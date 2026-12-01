@@ -2752,23 +2752,16 @@ def test_every_remotion_capability_is_reachable_from_the_authoring_path():
     """
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     docs = {}
-    for rel in ("SKILL.md", "agents/shot-director.md", "agents/shot-critic.md",
-                "references/remotion-shot-authoring.md"):
+    # The storyboard workflow and its shot-director were frozen on branch classic-frozen (2026-12-01); the
+    # requirements on them went with them. What stays is what the kept critic and register authors read.
+    for rel in ("SKILL.md", "agents/shot-critic.md", "references/remotion-shot-authoring.md"):
         docs[rel] = open(os.path.join(root, rel), encoding="utf-8").read()
-    # SKILL.md's classic workflow moved to references/classic-pipeline.md (2026-11-16): the skill's docs are both
-    docs["SKILL.md"] += open(os.path.join(root, "references", "classic-pipeline.md"), encoding="utf-8").read()
     everything = "\n".join(docs.values())
 
     # Per DOCUMENT, not the union. A dispatched agent reads its OWN brief; naming a capability only in
     # SKILL.md leaves the agent that must actually use it none the wiser, which is how a zero-line diff to
     # agents/ went unnoticed. Each capability is required where the person who must ACT on it will read it.
     required = [
-        ("agents/shot-director.md", "design_dna.seam",
-         "the storyboard author sets the film's native cut, and must know not setting it is the right answer"),
-        ("agents/shot-director.md", "camera",
-         "the per-beat camera is a storyboard field; nobody else can decide which beat earns a move"),
-        ("agents/shot-director.md", "PhotoPlate",
-         "reaching for real imagery is a register-SELECTION decision"),
         ("agents/shot-critic.md", "camera",
          "nothing reviews the camera, so a film can carry a nonsense one and pass"),
         ("references/remotion-shot-authoring.md", "engineering-case-law.md",
@@ -2781,36 +2774,11 @@ def test_every_remotion_capability_is_reachable_from_the_authoring_path():
          "depth is a thing a REGISTER does; its author reads this file before writing one"),
         ("references/remotion-shot-authoring.md", "captionBand",
          "a register derives its bottom edge from the band, and a literal bottom:N is the defect that shipped"),
-        ("SKILL.md", "scripts/seam_plan.py <out_dir>`",
-         "the planner has to be an invocable pipeline STEP, not prose in a tier description"),
-        ("SKILL.md", "critic_ledger.py <out_dir> --final",
-         "the independent delivery review has to be a gate in the workflow, not advice inside the critic"),
         ("agents/shot-critic.md", "critic_ledger.py",
          "the critic is the party that must WRITE the ledger; unnamed in its own brief it will not"),
-        ("SKILL.md", "scripts/sfx.py --calibrate",
-         "the audio chain's offset is measurable only if the workflow says how; unnamed it goes back to "
-         "being assumed, which is what it was"),
-        # Three gates were BUILT, tested, documented in the scripts list — and named nowhere in the run a
-        # film actually follows, which this repo has already recorded twice as indistinguishable from never
-        # having built them (seam_plan reached none of a 35-beat film's cuts; Plane reached 2 of 152
-        # registers). A gate in a catalogue nobody is told to open is a gate that does not exist.
-        ("SKILL.md", "scripts/cjk_type_qa.py <out_dir>",
-         "the CJK type gate must be a STEP on a Chinese film; text_safe_qa cannot see the defect it catches"),
-        ("SKILL.md", "scripts/energy_skeleton.py <out_dir>",
-         "the plan's energy per beat reaches the register picker only if the workflow says to check it"),
-        ("SKILL.md", "scripts/dna_from_deck.py <out_dir>",
-         "the deck's own brand reaches the film only if the run is told to derive it before the director"),
-        ("agents/shot-director.md", "cjk_type_qa",
-         "the author who writes a register's props is the party who must know the copy can collide"),
-        # A FOURTH: the ground-token gate was documented in its own docstring and named nowhere a run or a
-        # register author reads — while the two files they DO read pointed at `gen_dna_ground.py`, RETIRED
-        # and exiting 2, and at `DNA_GROUND`, a boolean set that no longer exists. The instruction that
-        # would have caught PaperSlot was dead text in the one file its author opens.
         ("references/remotion-shot-authoring.md", "measure_ground_luma.py",
          "the register author is the party who changes a ground; the table is a claim about pixels and "
          "only they know it moved"),
-        ("SKILL.md", "scripts/measure_ground_luma.py --check",
-         "the ground-token gate has to be an invocable library-maintenance step, not a docstring"),
     ]
     retired = [("SKILL.md", "gen_dna_ground.py"), ("references/remotion-shot-authoring.md", "gen_dna_ground.py")]
     for f, name in retired:
@@ -2956,8 +2924,7 @@ def test_shot_proofs_rendered_checks_are_not_opt_in():
     assert 'if "--stills" in argv:' not in src, (
         "shot_proof still gates its rendered checks behind an opt-in --stills flag")
 
-    skill = (open(os.path.join(os.path.dirname(__file__), "..", "SKILL.md"), encoding="utf-8").read()
-             + open(os.path.join(os.path.dirname(__file__), "..", "references", "classic-pipeline.md"), encoding="utf-8").read())
+    skill = open(os.path.join(os.path.dirname(__file__), "..", "SKILL.md"), encoding="utf-8").read()
     assert "shot_proof.py <out_dir> --stills" not in skill, (
         "SKILL.md still tells the author to pass --stills, which no longer exists")
 

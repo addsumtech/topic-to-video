@@ -12,16 +12,6 @@ def _read(*p):
     return open(os.path.join(_ROOT, *p), encoding="utf-8").read()
 
 
-def test_the_shot_director_is_told_to_build_and_how():
-    d = _read("agents", "shot-director.md")
-    for needle in ("## Step 0.55 — DESIGN FIRST", "shot_fit.ideal", "shot_fit.shares", "shot_adaptation.changes",
-                   "DESIGN_SHARE_FLOOR", "Designing a shot from nothing", "meta.build_list", '"ref"', "workshop.py <out_dir> new-object",
-                   "workshop.py <out_dir> new-shot", "workshop.py <out_dir> still", "ObjectStage", "ObjectCompare",
-                   "ObjectPath", "ObjectTurntable", "references/object-authoring.md", "references/building-blocks.md",
-                   "scripts/promote.py"):
-        assert needle in d, needle
-
-
 def test_s15_is_a_dimension_the_ledger_requires():
     import critic_ledger
     dims = dict(critic_ledger.dimensions())
@@ -41,13 +31,6 @@ def test_the_critic_brief_lists_what_the_film_built(tmp_path, monkeypatch):
     text = critic_brief.build(str(tmp_path))
     assert "**Built things**" in text and "`EspressoPuck`" in text
     assert "water forced through a packed bed" in text and "caption hidden, the bed resists" in text
-
-
-def test_skill_md_names_the_workshop_the_build_list_and_promotion():
-    s = _read("SKILL.md") + _read("references/classic-pipeline.md")  # the classic workflow moved there
-    for needle in ("scripts/workshop.py", "meta.build_list", "scripts/promote.py", "references/object-authoring.md",
-                   "PROMOTION IS THE USER'S CHOICE"):
-        assert needle in s, needle
 
 
 def test_the_authoring_reference_points_at_the_builder_s_two_references():

@@ -344,13 +344,12 @@ analogue of the html tier's `theme.css`). Reuse the structural idea, **never** c
   shots are DNA-aware vs still hardcoded, grouped by family; never a manual manifest that rots. (2) **`validate.py`
   lint** — on a DNA-THEMED film (a `design_dna` or a preset `shot_template`), every scene whose `shot` never reads
   `useDNA` WARNs (renders its own palette, breaking the global system) — so a gap surfaces instead of shipping
-  wrong. (3) **`python scripts/dna_migrate.py <ShotId>…`** — a CONSERVATIVE shadow-trick codemod for the CLEAN
-  pattern (named module colour consts + a single top-level component); it SKIPS anything it can't do safely
-  (module-scope sibling subcomponents, computed/inline-only palettes, style-locked registers like a synthwave
-  scene) and leaves those byte-identical for hand migration. It does LEVEL A only — after it, RENDER each migrated
-  shot under a themed DNA and LOOK (a green codemod is not a correct look; level-A recolours named tokens but a
-  shot with many inline hardcoded colours or an accent-as-prop-default needs a level-B hand pass). **The codemod
-  only migrates DARK-ground shots (`shotLuma` == 'dark').** Mechanically recolouring a LIGHT/mid-ground shot onto a
+  wrong. (3) **Migrating a hardcoded shot** — LEVEL A, the shadow trick, fits only the CLEAN pattern (named module colour
+  consts + a single top-level component); module-scope sibling subcomponents, computed/inline-only palettes and
+  style-locked registers (a synthwave scene) are hand migrations. After any migration, RENDER the shot under a
+  themed DNA and LOOK (level A recolours named tokens, but a shot with many inline hardcoded colours or an
+  accent-as-prop-default needs a level-B hand pass). **Level A fits only DARK-ground shots (`shotLuma` ==
+  'dark').** Mechanically recolouring a LIGHT/mid-ground shot onto a
   dark DNA INVERTS its contrast — it maps ink→`fg` (now light) while the usually-inline light ground stays put, so
   text renders light-on-light (invisible). Light-ground registers (a chat UI, a swiss/editorial spread, a blueprint
   on white paper, a riso/halftone print) are level-C HAND rebuilds — flip the whole ground + panels together (all
@@ -475,9 +474,9 @@ analogue of the html tier's `theme.css`). Reuse the structural idea, **never** c
   film's ground?". And never ink text with a token your own ground is painted from — `KineticManifesto`
   floods `accent -> accent2` and set its hero word `accent2`, which is 1.00:1 exactly where the gradient
   reaches it. `tests/test_remotion.py` asks that of all 160 registers, using the measured table.
-- **`python scripts/dna_smoke.py [--template <direction>]` renders EVERY registered shot once, in one film.** Static
-  tools cannot see a hook inserted into the wrong SCOPE (`dna is not defined`), and the bundler strips types without
-  checking them; only a render catches it. Run it after any bulk shot change, and under at least two DNAs.
+- **A bulk shot change is rendered, not only grepped.** Static tools cannot see a hook inserted into the wrong
+  SCOPE (`dna is not defined`), and the bundler strips types without checking them; only a render catches it:
+  render each changed shot under at least two DNAs and look.
 - **Consistency ≠ repetition** (shot-director Step 0.6) — a metric/chart/diagram beat inherits the type + palette
   + motion + 2–3 cues and records them in `shot_adaptation.theme_cues`; **shot-critic S11** audits per-frame
   coverage + the FINAL TEST (remove the obvious themed shots — can a viewer still infer the design language? if
@@ -596,9 +595,8 @@ typeface) is the one legitimate exception: it must stay dynamic and is never wir
 
 **Tooling:** `scripts/font_gate.py` (every declared face actually loads, not a silent fallback to its generic),
 a one-time codemod (removed 2026-11-16 once it reported 0 rewrites left) rewrote 355 declarations across ~122 shots onto these variables;
-`scripts/null_dna_pixel_gate.py` (proves an un-themed render is pixel-identical before/after), `scripts/
-type_specimens.py` (renders a per-direction specimen sheet for a human to confirm the eight directions actually
-read as different typographic systems, not just different colours), and `scripts/dna_audit.py --type` (per-role
+`scripts/null_dna_pixel_gate.py` (proves an un-themed render is pixel-identical before/after), and
+`scripts/dna_audit.py --type` (per-role
 reach report — how many of the 134 shots read `--f-display`/`--f-body`/`--f-mono`, the same tracked-metric
 discipline `dna_audit.py`'s DNA-awareness report already uses). `tests/test_remotion.py::
 test_every_shot_reads_the_type_variables_or_the_dna_directly` is the regression gate: it checks all four shapes
@@ -807,8 +805,6 @@ drift.
   `life(t, durationInFrames, fps, periodS, phase)` for a 0→1 modulator. Both throw below a 3s period, so a
   caller cannot tune their way into a vibration.
 - **`clamp01(t * k)` is fine** — a saturating fade-in is a reveal, not an oscillator.
-- **Run `python3 scripts/clock_qa.py`** after adding a register. It cross-references the scan with the
-  measured sweep, so it names a symptom and a cause together.
 - **A rhythm goes in LANDINGS, not in an easing** — `cadence(t, steps, accel)` in `runtime/motion.ts`.
   Every other easing in that file is continuous, and a peer-library audit found this one had escaped
   "uniform motion reads as cheap PowerPoint" by easing 121 of 152 registers: smooth EVERYWHERE is its own

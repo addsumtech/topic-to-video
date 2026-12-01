@@ -60,16 +60,6 @@ def test_a_short_film_is_left_alone():
     assert not _warn([{"index": i} for i in range(5)])
 
 
-def test_the_authoring_path_names_the_capability():
-    """The whole finding was that this system was built, tested, gated — and unreachable, because the agent
-    that writes every storyboard never said the word. A gate whose fix is undocumented just moves the
-    silence one step later."""
-    doc = open(os.path.join(ROOT, "agents", "shot-director.md"), encoding="utf-8").read()
-    assert "scene.ground" in doc or "`ground`" in doc, "shot-director never mentions ground"
-    for needed in ("ground: 0", "opposite key", "energy_waiver", "ARGUMENT turns"):
-        assert needed in doc, "the shot-director's light rule never mentions %r" % needed
-
-
 def test_a_ground_on_a_register_that_cannot_follow_one_is_caught_before_the_render():
     """The runtime already refuses it — mid-render, minutes in, which is the cost measure_ground_reach.py's
     own docstring says the pre-render check exists to avoid. Found by following the new authoring rule and

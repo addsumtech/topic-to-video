@@ -321,7 +321,7 @@ rules; append-only, like the rest of this file.
 > collapsed to ~10. Warnings do not block, which is exactly why they ship.
 
 **W4 · A BOTH-TIERS GATE IS NEVER INTRODUCED BY A ONE-TIER SENTENCE** (classic step 9a, the `BOTH TIERS`
-lead-ins; `tests/test_shared_gates_are_on_both_paths.py` holds it).
+lead-ins; its test went with the two-tier workflow to branch `classic-frozen`).
 > **Precedent — `c898edb`:** the `voice_qa` instruction sat between "On a remotion deck…" and "For an
 > HTML-tier deck…", so an html author reading down the page hit the remotion sentence, saw it was not their
 > tier, and skipped the voice gate with it. A rule that exists and is not on its reader's path is not a rule.

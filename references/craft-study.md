@@ -96,8 +96,7 @@ p90/p10 of shot lengths: **ours 1.6–1.9**, every reference with cuts **2.7–3
 its UI demos at 0.9–1.5 s and holds hero + type for 7–9 s; Arc cuts archival "1.0s" at 0.7 s between 1.2 s word cards.
 **Why ours was a metronome:** one beat = one sentence = one shot, and nothing cut inside a beat.
 → **coverage** (`scripts/coverage_plan.py`, `runtime/coverage.tsx`): a beat is cut between framings on its voice — a
-listed item the voice names gets a close-up, a long beat a punch-in on a clause — and `scripts/cut_rhythm_qa.py`
-reports the delivered film's numbers beside this band.
+listed item the voice names gets a close-up, a long beat a punch-in on a clause.
 
 ## P2 · Scale has range; fragments come before the whole [M on explainers, O on product films]
 Foreground share p90−p10: ANC 0.19, fridge 0.18, keyboard 0.26 against Kurzgesagt 0.51 and the product films 0.45–0.68;

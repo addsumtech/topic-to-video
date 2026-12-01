@@ -24,7 +24,10 @@ vocabulary SKILL.md's "Design is judgement" refers to. The classic version's oth
 - **A real, licensed image of a named subject:** `python3 scripts/imagefetch.py "<query>" img/<name>.jpg` (Wikimedia
   Commons, or `--source nasa`; the record beside it, `<file>.json`, carries the credit). For a real person, place or
   event, look first: `--candidates 12` lists the relevant ones and draws them on `img/<name>.candidates.jpg`; then
-  `--pick K`. A crop or treatment of a fetched picture is declared in `<film_dir>/images_ok.json`
+  `--pick K`. Nothing relevant and licence-clean found prints the refused candidates and why (rephrase the query the
+  way Commons names the subject, or `--require` the terms that ARE the subject); a `FetchError` (the CLI's exit 2) is
+  not that case: Commons did not answer (a rate limit, a server error, the network), so run it again after a minute,
+  never give up the picture on it. A crop or treatment of a fetched picture is declared in `<film_dir>/images_ok.json`
   (`{"img/x.png": {"from": "design/refs/x.jpg"}}`; `{"own": why}` for a picture the film computed, `{"generated":
   why}` for atmosphere); `film_qc` ("images") holds every picture the page names to a record, and `film_deliver`
   writes the credits beside the film.

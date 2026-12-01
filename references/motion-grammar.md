@@ -44,7 +44,7 @@ Unmotivated motion is distracting.
 
 ## Shot grammar — shot SIZE by narrative FUNCTION (image / Remotion tier)
 
-A beat's Ken Burns framing should follow its narrative JOB, not be uniform. The design-director emits a
+A beat's Ken Burns framing should follow its narrative JOB, not be uniform. The designer emits a
 `shot` per image beat and maps it to `motion.from/to/zoom`; the renderer already honours any anchor+zoom.
 
 | Beat's job | Shot | Ken Burns `from → to` |
@@ -58,12 +58,12 @@ A beat's Ken Burns framing should follow its narrative JOB, not be uniform. The 
 ## Motion INTENSITY — the visual-energy amplitude dial (`meta.intensity` + per-beat)
 
 `meta.intensity` (`subtle` | `balanced` default | `bold`) — and a per-scene `slide.intensity` the
-design-director derives from the beat's `energy` — scales the Ken Burns **move** (the renderer multiplies
+designer derives from the beat's `energy` — scales the Ken Burns **move** (the renderer multiplies
 the zoom-delta + pan by `subtle≈0.6 / balanced=1.0 / bold≈1.5`, then **clamps** the amplified result back
 under the ≤0.20 zoom-delta / ≤1.25 absolute-zoom / on-canvas-pan caps, so a bold beat can never lurch past
 the gate). This turns the fixed 1.0→1.12 default into an expressive dial: a calm intro can drift while the
 payoff pushes hard, so one video builds an arc. On the HTML tier (no Ken Burns) the SAME per-beat
-`energy`/intensity should steer the design-director's `motion_intent` verb, reveal stagger, and transition
+`energy`/intensity should steer the designer's `motion_intent` verb, reveal stagger, and transition
 length instead — bold ⇒ snappier reveals + a longer dip into the beat; subtle ⇒ gentle staggered fades.
 Author a deliberate arc rather than one flat intensity across every beat, and keep motion motivated.
 

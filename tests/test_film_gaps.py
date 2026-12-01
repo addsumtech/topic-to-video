@@ -1,12 +1,10 @@
 """Gaps an end-to-end run of the GPS test film (2026-10-16) hit that no unit test had: a board built from the plan
-without the fields its tools read, warnings that asked a built film for levers it cannot pull, and a remotion film
-the cross-film register could not record."""
+without the fields its tools read, and warnings that asked a built film for levers it cannot pull."""
 import json
 import os
 import subprocess
 import sys
 
-import register_ledger as rl
 import storyboard as sb
 import validate as v
 
@@ -58,19 +56,6 @@ def test_a_built_film_is_not_asked_for_a_ground_it_cannot_declare(tmp_path):
     warns = []
     v._beat_grounds([{"index": i + 1, "shot": "CinematicTitle"} for i in range(9)], [], warns, str(tmp_path))
     assert any("ONE flat exposure" in w for w in warns), "a library film still hears the original warning"
-
-
-def test_a_remotion_film_enters_the_cross_film_register(tmp_path, monkeypatch):
-    monkeypatch.setenv("SLIDES_TO_VIDEO_HOME", str(tmp_path / "home"))
-    film = tmp_path / "gps"
-    film.mkdir()
-    meta = {"renderer": "remotion", "language": "zh", "shot_template": "orbit-light",
-            "design_dna": {"bg": "#04060c", "accent": "#F2C46B"},
-            "shot_template_contest": {"directions": {"orbit-light": {"ideal": "a sunlit satellite over the limb"}}}}
-    json.dump({"meta": meta, "slides": []}, open(film / "storyboard.json", "w"))
-    e = rl.record(str(film))
-    assert e and e["register"] == "orbit-light" and e["mode"] == "dark" and e["accent"] == "#f2c46b"
-    assert e["angle"] == "a sunlit satellite over the limb" and rl.recent(1)[0]["deck"] == "gps"
 
 
 def test_a_built_films_unmeasured_energy_is_one_line_and_a_designed_direction_is_not_questioned(tmp_path):

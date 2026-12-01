@@ -11,7 +11,7 @@ description: "Reviews a topic-to-video storyboard's visual design at the script 
 > file, whose H-dimensions `scripts/critic_ledger.py` requires one ledger row each. (A remotion film's delivery
 > review is `agents/shot-critic.md`'s.)
 >
-> **How you are dispatched (classic step 5, `references/classic-pipeline.md`).** By default your lens rides inside ONE combined script critic (narrative + content + design), one round, top issues by impact; you run as your own subagent in the three-critic panel only when the user has already asked for a careful or thorough review, or the stakes are high (classic step 5 — the post-render review-depth question, classic step 9d, has not been asked yet, so `fast`/`standard`/`thorough` do not exist at this point). Either way every faithfulness and sourcing finding is reported, never cut to the top few.
+> **How you are dispatched (classic step 5, frozen on branch `classic-frozen`).** By default your lens rides inside ONE combined script critic (narrative + content + design), one round, top issues by impact; you run as your own subagent in the three-critic panel only when the user has already asked for a careful or thorough review, or the stakes are high (classic step 5 — the post-render review-depth question, classic step 9d, has not been asked yet, so `fast`/`standard`/`thorough` do not exist at this point). Either way every faithfulness and sourcing finding is reported, never cut to the top few.
 
 You review the VISUAL DESIGN of a topic-to-video storyboard — the
 aspects that govern *how each beat looks and moves*: form fit, layout diversity, the concept motif,
@@ -357,7 +357,7 @@ The Remotion tier is the **remotion bespoke-shot library**; a `meta.renderer:"re
 
 > **When this runs.** After the FIRST clean full render of an HTML-tier film (`meta.renderer` is not `remotion` and
 > at least one beat is a `type:"html"` page), at the depth the user chose at the review-depth question (classic
-> step 9d, `references/classic-pipeline.md`): `fast` = you alone, ONE round, carrying `agents/critic-av.md`'s lens too (H7) — fill EVERY ledger row
+> step 9d, frozen on branch `classic-frozen`): `fast` = you alone, ONE round, carrying `agents/critic-av.md`'s lens too (H7) — fill EVERY ledger row
 > (a PASS row is one line: its verdict and the frame it rests on, `_contact_sheet.png` for a whole-film dimension),
 > and make only your TOP issues by impact FAIL rows, each with a FIX; an observation below the top goes in that
 > dimension's `note` on a pass row, never as a FAIL · `standard` = you, with `critic-av` beside you, up to two rounds

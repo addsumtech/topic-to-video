@@ -262,7 +262,7 @@ that fights the content) and place them faithfully:
   subject; a background NEVER carries a fact, but it should never look like it belongs to a different video.
 
 ## Brand lockups (user-supplied `meta.brand` — cover + endcard)
-When `meta.brand` is set (`classic-pipeline.md` "Brand assets"), the `"cover"`/`"endcard"` placements are
+When `meta.brand` is set (its block: `references/voice-a-deck.md`, "A brand bug"), the `"cover"`/`"endcard"` placements are
 AUTHORED into the first/last pages — `render.py` does not draw them (only the optional corner
 `bug` is render-level). Rules binding both patterns: the logo is `<img>`'d VERBATIM — size by
 `height` only + `width:auto` (never stretched), never recolored/filtered/shadowed; **clear space

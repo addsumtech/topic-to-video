@@ -1,6 +1,6 @@
 # Visual-style catalog — the deck's named aesthetic register
 
-A **style is a rendering TREATMENT of the atmosphere, never the data.** The design-director picks ONE named
+A **style is a rendering TREATMENT of the atmosphere, never the data.** The designer picks ONE named
 style per deck (smart contest below), sets `meta.visual_style` + `theme.style` (a key here) and, on AI tiers,
 `meta.style_preamble`. It threads everywhere automatically: `imagegen._apply_style` prepends the preamble to
 EVERY generated prompt (sandwiched **subject → style → hard faithfulness tail**, so it can never leak into the
@@ -18,7 +18,7 @@ not generic style decoration).
 
 ## Smart selection (a ranked contest, not a reflex)
 
-STYLE-REGISTER SELECTION — a ranked contest, not a reflex. Drop-in replacement for the design-director's style_thesis authoring. The director already knows topic + brief + tone, so the SMART pick happens here. It widens the existing style_thesis vocabulary (blueprint/field-notebook/editorial/terminal/cartographic/specimen) to the full named-style catalog in references/visual-styles.md and crowns ONE the deck's register.
+STYLE-REGISTER SELECTION — a ranked contest, not a reflex. Drop-in replacement for the designer's style_thesis authoring. The director already knows topic + brief + tone, so the SMART pick happens here. It widens the existing style_thesis vocabulary (blueprint/field-notebook/editorial/terminal/cartographic/specimen) to the full named-style catalog in references/visual-styles.md and crowns ONE the deck's register.
 
 OUTPUT: an enriched style_thesis = { named_style (a catalog key, or "custom"+DNA), why (fit to THIS subject), rejected_style (nearest rival + the ONE separating clause), dna{palette_bias, type_treatment, texture/linework, composition_bias, motion_feel}, style_clause (the reusable prompt fragment), theme_bias{mode, accent_family}, tier_realization }. Mirror named_style into the top-level theme.style and meta.visual_style; on AI tiers also author meta.style_preamble (the catalog prompt_fragment adapted to this subject + palette accents).
 

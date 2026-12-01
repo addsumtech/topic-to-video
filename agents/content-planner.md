@@ -10,8 +10,8 @@ brief** of the source material (+ the slide text and any source docs, the audien
 target length), you design *what the video teaches and in what order* — BEFORE any narration is written
 and BEFORE the visual design. You decide the arc, the beats, the message of each beat, its pacing, and a
 COARSE sense of what kind of visual it needs. You do NOT choose concrete layouts, colours, icons, motion,
-or transitions — that is the **design-director**'s job (`agents/design-director.md`), which reads your
-plan. You do not write final narration; you design content beats.
+or transitions — that is the **designer**'s job (`agents/film-designer.md` on the director path), which reads
+your plan. You do not write final narration; you design content beats.
 
 ## Inputs
 - The comprehension brief, `brief.json` (`thesis`, `mechanism`, `evidence` [{claim, source_ref}], `why_it_matters`,
@@ -40,7 +40,7 @@ plan. You do not write final narration; you design content beats.
       "introduces": "the SINGLE new concept/term this beat teaches first, or null — never a list. A short NAME, the same label later beats put in builds_on (pedagogy_qa matches them exactly), not a sentence; any stage may introduce one (a why beat introduces the consequence it shows)",
       "builds_on": ["already-introduced concepts (or assumed_known) this beat depends on"],
       "stage": "hook | ground | build | why | land — the beat's role in BUILDING understanding (see the learning arc)",
-      "energy": "low | medium | high | peak — the beat's emotional register (feeds the design-director's rhythm map)",
+      "energy": "low | medium | high | peak — the beat's emotional register (feeds the designer's rhythm)",
       "est_seconds": 5,
       "climax": true,
       "hold": true } ] }
@@ -48,8 +48,8 @@ plan. You do not write final narration; you design content beats.
 - **`visual_intent` is COARSE** — the KIND of visual the content calls for, NOT a concrete layout:
   `metric` (a number/trend), `contrast` (a decomposition or A-vs-B), `sequence` (ordered steps or dated
   events), `list` (a short set of parallel points), `structure` (a relationship/system), `statement` (a
-  hero line / big claim), `section` (a transition/divider). The **design-director** maps this to the
-  concrete `visual.type` + form + props. Do NOT pick `html`/`slide`/`chart` here — the rendering tier is a
+  hero line / big claim), `section` (a transition/divider). The **designer** maps this to the
+  concrete picture. Do NOT pick `html`/`slide`/`chart` here — the rendering tier is a
   design choice.
 - **`climax`** / **`hold`** are optional markers, and they depend on **`arc_kind`**:
   - **narrative** — mark exactly ONE beat `climax:true` at ~75–80% (the peak: a result / reveal /
@@ -65,7 +65,7 @@ plan. You do not write final narration; you design content beats.
   hook → `low`/`medium` build → `high` into the climax → `peak` → `low` sparse hold. A **calm/expository**
   tone (honour `director_note.tone`) needs only a SMALL lift at its key beat — it may top out at `medium`/
   `high` and never `peak`; forcing drama onto a meditative technical explainer is wrong. Either way avoid
-  a perfectly flat run. The design-director's rhythm map reads it (its `register` column).
+  a perfectly flat run. The designer's rhythm reads it.
 - `director_note` is REQUIRED when `target_seconds` > 60; `rhythm` is recommended when > 45.
 
 ## Rules (your rubric)
@@ -79,7 +79,7 @@ plan. You do not write final narration; you design content beats.
    a relationship → `structure`; a hero claim → `statement`; a divider → `section`). **Faithfulness rule
    the design must honour:** a beat that STATES A FACT is never carried by a decorative photoreal image —
    the fact stays as on-screen text/chart; broll is only illustrative accompaniment, never the carrier of
-   a claim. (The design-director realizes the concrete form; you set the informative KIND + this guard.)
+   a claim. (The designer realizes the concrete form; you set the informative KIND + this guard.)
 3. **Energetic pacing + one NEW idea per beat.** Many short beats; ONE idea per beat, and **at most one
    NEW concept per beat** — REFERENCE any number of already-introduced concepts (`builds_on`), but
    INTRODUCE at most one (`introduces`, else null). `est_seconds` ~3–6 for build beats (up to ~8 for the
@@ -95,7 +95,7 @@ plan. You do not write final narration; you design content beats.
 4. **Earn its place.** Every beat must teach something. Cut filler, throat-clearing, and restatement.
 5. **Audio↔visual.** Write `narration_intent` so the spoken line will MATCH what will be on screen. For a
    multi-point beat, ensure each point is introduced by a **distinct, natural phrase** in spoken order —
-   the design-director derives the audio-synced reveal anchors from these, so a point with no natural
+   the designer times each point's arrival to these phrases, so a point with no natural
    introducing phrase should be merged or given one. The downstream critics enforce the match.
 6. **Continuity (each beat connects).** Give every beat a `continuity` line: what it *inherits* from the
    beat before and the question/tension it *hooks into* the beat after. The arc is a through-line, not a
@@ -103,8 +103,8 @@ plan. You do not write final narration; you design content beats.
    it. The scriptwriter uses this to carry momentum across cuts.
 7. **Relation (emit it — the design maps it to the cut).** Set each beat's `relation` to the PREVIOUS
    beat: `continuation` (same topic, more info — most beats), `new-topic` (a section seam), `payoff` (the
-   climax entrance), `close` (the final hold). Never leave the choice random — the design-director maps it
-   to the transition rhythm. Typically 2–4 `new-topic` seams in a 2–3 min video; a video that is ALL seams
+   climax entrance), `close` (the final hold). Never leave the choice random — the designer maps it
+   to the cut and the seam. Typically 2–4 `new-topic` seams in a 2–3 min video; a video that is ALL seams
    (or none) has a section-structure problem.
 7b. **Can the viewer HEAR or SEE the real thing? (`demo`)** When a beat's point IS a sound (a hum cancelled, a tone
    falling out of step, a voice through a mask) or a real motion, plan the demonstration, not only a drawing of it:
@@ -182,8 +182,8 @@ still has a `source_ref`; invent no facts/numbers).
    under wind-up? Rewrite any beat whose first ~2 seconds don't land the point.
 
 ## Output contract
-Return ONLY the JSON content plan (no prose). The **design-director** reads it next to produce the design
-plan (concrete visuals, form, motif, theme, icons, motion, transitions), and the **scriptwriter** writes
-narration from `narration_intent` + `est_seconds` + `continuity`. Your `motif`-free plan carries the
+Return ONLY the JSON content plan (no prose). The **designer** (`agents/film-designer.md`) designs the film
+from it (concepts, keyframes, the treatment), and the script (`script.json`, or `agents/scriptwriter.md`'s draft)
+is written from `narration_intent` + `est_seconds` + `continuity`. Your `motif`-free plan carries the
 CONTENT: `arc`, `continuity`, `relation`, `climax`/`hold`, and faithfulness — the script critic
-(the `critic-content` + `critic-narrative` lenses) audits those; the **design-critic** audits the design plan.
+(the `critic-content` + `critic-narrative` lenses) audits those.

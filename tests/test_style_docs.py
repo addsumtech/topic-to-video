@@ -16,12 +16,11 @@ def _read(*p):
     return open(os.path.join(ROOT, *p), encoding="utf-8").read()
 
 
-def test_style_scripts_are_indexed_and_documented():
-    skill, ps = _read("SKILL.md") + _read("references", "classic-pipeline.md"), _read("references", "pipeline-scripts.md")
+def test_style_scripts_are_documented():
+    # the storyboard workflow that indexed them was frozen on branch classic-frozen (2026-12-01); their entries stay
+    ps = _read("references", "pipeline-scripts.md")
     for s in ("style_spec.py", "style_sample.py", "style_qa.py", "style_coverage.py"):
-        assert s in skill, "SKILL.md does not index %s" % s
         assert re.search(r"scripts/%s" % re.escape(s), ps), "pipeline-scripts.md has no entry for %s" % s
-    assert "--signoff" in skill and "only after" in skill.lower(), "SKILL.md does not say the sign-off follows the user's yes"
 
 
 def test_the_reference_explains_every_axis():
@@ -33,9 +32,7 @@ def test_the_reference_explains_every_axis():
         assert rule in ref, rule
 
 
-def test_the_remotion_design_step_decomposes_a_named_style():
-    sd = _read("agents", "shot-director.md")
-    assert "references/style-engine.md" in sd and "meta.style" in sd
+def test_the_library_says_style_follows_the_film_s_spec():
     lib = _read("remotion", "LIBRARY.md")
     assert "## Style follows the film's spec" in lib
 

@@ -73,17 +73,17 @@ And every film gets a **signature idea** only its subject could have: a brain sl
 
 ## Two paths
 
-| | **Director path** (default) | **Classic mode** |
+| | **Director path** (default) | **Voice a deck as-is** |
 | --- | --- | --- |
-| What it makes | A film designed as a whole: one look, a signature idea, built sequence by sequence | Your deck voiced as it is, a designed HTML page per beat, or a film assembled from 227 hand-built shot designs (Remotion) |
-| Best for | Explainers, launch and product films, anything that should feel made | Narrating existing slides, teaching pages, a fast library-built cut |
-| Needs | Chrome; Blender for real 3D | ffmpeg only (deck as-is); Chrome (pages); Node.js (Remotion) |
+| What it makes | A film designed as a whole: one look, a signature idea, built sequence by sequence | Your deck narrated unchanged: a voice and captions over your own slides |
+| Best for | Explainers, launch and product films, anything that should feel made | Narrating finished slides (a slide-maker deck included) |
+| Needs | Chrome; Blender for real 3D; Node.js for library shots and moving maths | ffmpeg; LibreOffice for .pptx |
 
-Ask for a topic or a product and you get the director path. Say "voice my deck as it is" or name the shot library and you get classic mode.
+Ask for a topic or a product and you get the director path. Say "voice my deck as it is" and your slides stay as they are. The older per-beat storyboard mode (designed HTML pages, a film assembled from the 227-shot library) is frozen on the `classic-frozen` branch.
 
 ## Quick start
 
-**1. Install the tools:** Python 3.9+, ffmpeg and Google Chrome. Add Blender (optional) for real 3D shots, LibreOffice for .pptx input, and Node.js for classic mode's Remotion renderer.
+**1. Install the tools:** Python 3.9+, ffmpeg and Google Chrome. Add Blender (optional) for real 3D shots, LibreOffice for .pptx input, and Node.js for the Remotion runtime (library shots as parts, maths that moves).
 
 ```bash
 # macOS (Linux: apt install ffmpeg libreoffice)
@@ -99,7 +99,7 @@ git clone --depth 1 https://github.com/addsumtech/topic-to-video.git ~/.claude/s
 git clone --depth 1 https://github.com/addsumtech/topic-to-video.git ~/.agents/skills/topic-to-video
 
 python3 -m pip install pillow pymupdf python-pptx edge-tts pyte faster-whisper pypinyin
-cd ~/.claude/skills/topic-to-video/remotion && npm install   # classic mode's Remotion renderer, once
+cd ~/.claude/skills/topic-to-video/remotion && npm install   # the Remotion runtime, once
 ```
 
 <details>
@@ -108,7 +108,7 @@ cd ~/.claude/skills/topic-to-video/remotion && npm install   # classic mode's Re
 - **Claude Code plugin:** `/plugin marketplace add addsumtech/topic-to-video`, then `/plugin install topic-to-video@topic-to-video`. Remove any copy in `~/.claude/skills/` first, or the skill shows up twice. Update with `/plugin marketplace update topic-to-video`.
 - **npx skills:** `npx skills add addsumtech/topic-to-video`.
 
-However you install it, the tools in step 1 still apply, and for the Remotion renderer run `npm install` once inside the skill's `remotion/` folder.
+However you install it, the tools in step 1 still apply, and for the Remotion runtime run `npm install` once inside the skill's `remotion/` folder.
 </details>
 
 **3. Ask for a video.** You don't have to say "skill":

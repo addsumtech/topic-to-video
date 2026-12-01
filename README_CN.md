@@ -73,17 +73,17 @@
 
 ## 两条路径
 
-| | **导演式**（默认） | **经典模式** |
+| | **导演式**（默认） | **幻灯片原样配音** |
 | --- | --- | --- |
-| 做出来的是 | 作为整体设计的一部片：一种风格、一个招牌创意，一段一段地搭出来 | 幻灯片原样配解说、每段一张设计好的 HTML 页面，或用 227 种手工打磨的镜头设计拼出的影片（Remotion） |
-| 最适合 | 讲解片、发布片和产品片，任何需要"做出来"质感的片子 | 给现成幻灯片配解说、教学页面、用镜头库快速出片 |
-| 需要 | Chrome；真 3D 需要 Blender | 只要 ffmpeg（幻灯片原样）；Chrome（页面）；Node.js（Remotion） |
+| 做出来的是 | 作为整体设计的一部片：一种风格、一个招牌创意，一段一段地搭出来 | 你的幻灯片一页不改，配上解说和字幕 |
+| 最适合 | 讲解片、发布片和产品片，任何需要"做出来"质感的片子 | 给做好的幻灯片配解说（包括 slide-maker 做的） |
+| 需要 | Chrome；真 3D 需要 Blender；镜头库部件和动态公式需要 Node.js | ffmpeg；输入 .pptx 需要 LibreOffice |
 
-说一个主题或产品，走的就是导演式；说"把我的幻灯片原样配音"或点名要镜头库，走的就是经典模式。
+说一个主题或产品，走的就是导演式；说"把我的幻灯片原样配音"，幻灯片就保持原样。旧的逐段分镜模式（每段一张 HTML 页面、用 227 种镜头拼片）冻结在 `classic-frozen` 分支上。
 
 ## 快速开始
 
-**1. 装好工具：** Python 3.9+、ffmpeg、Google Chrome。真 3D 镜头可选装 Blender，输入 .pptx 需要 LibreOffice，经典模式的 Remotion 渲染需要 Node.js。
+**1. 装好工具：** Python 3.9+、ffmpeg、Google Chrome。真 3D 镜头可选装 Blender，输入 .pptx 需要 LibreOffice，Remotion 运行时（镜头库部件、动态公式）需要 Node.js。
 
 ```bash
 # macOS（Linux：apt install ffmpeg libreoffice）
@@ -99,7 +99,7 @@ git clone --depth 1 https://github.com/addsumtech/topic-to-video.git ~/.claude/s
 git clone --depth 1 https://github.com/addsumtech/topic-to-video.git ~/.agents/skills/topic-to-video
 
 python3 -m pip install pillow pymupdf python-pptx edge-tts pyte faster-whisper pypinyin
-cd ~/.claude/skills/topic-to-video/remotion && npm install   # 经典模式的 Remotion 渲染，只需一次
+cd ~/.claude/skills/topic-to-video/remotion && npm install   # Remotion 运行时，只需一次
 ```
 
 <details>
@@ -108,7 +108,7 @@ cd ~/.claude/skills/topic-to-video/remotion && npm install   # 经典模式的 R
 - **Claude Code 插件：** `/plugin marketplace add addsumtech/topic-to-video`，然后 `/plugin install topic-to-video@topic-to-video`。先删掉 `~/.claude/skills/` 里已有的副本，否则会出现两个同名技能。更新用 `/plugin marketplace update topic-to-video`。
 - **npx skills：** `npx skills add addsumtech/topic-to-video`。
 
-不管用哪种方式安装，第 1 步的工具都需要；要用 Remotion 渲染，在技能的 `remotion/` 文件夹里运行一次 `npm install`。
+不管用哪种方式安装，第 1 步的工具都需要；Remotion 运行时需要在技能的 `remotion/` 文件夹里运行一次 `npm install`。
 </details>
 
 **3. 直接说你要什么视频**，不用提"技能"两个字：

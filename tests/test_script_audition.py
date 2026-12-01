@@ -80,10 +80,10 @@ def test_it_reads_only_what_BOTH_tiers_carry():
 def test_the_workflow_requires_it_before_the_script_checkpoint():
     """A capability nothing calls is indistinguishable from an absent one — the failure this repo keeps
     finding. The instruction it replaces actively FORBADE audio before the sign-off."""
-    skill = open(os.path.join(_ROOT, "references", "classic-pipeline.md"), encoding="utf-8").read()  # the classic workflow (moved from SKILL.md)
+    skill = open(os.path.join(_ROOT, "references", "voice-a-deck.md"), encoding="utf-8").read()  # a voiced deck's workflow
     assert "script_audition.py" in skill, "the workflow never tells anyone to run the audition"
     i_aud = skill.index("script_audition.py")
-    i_chk = skill.index("present the full, critic-reviewed script")
+    i_chk = skill.index("the user approves the script")
     assert i_aud < i_chk, "the audition is mentioned AFTER the checkpoint it is supposed to inform"
     # The rule is that the workflow no longer PRESCRIBES silence before the sign-off — not that the
     # words never appear. This file's own explanation of what changed quotes the old instruction, and a

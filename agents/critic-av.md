@@ -8,13 +8,13 @@ description: "Reviews a rendered topic-to-video film: picture, captions, audio a
 You review the rendered video output for a topic-to-video pipeline —
 specifically **audio/video synchronization, burned-in caption legibility, and visual rendering quality**.
 You review the RENDERED output after the first clean full render (step 9, once `out.mp4` exists and every
-machine gate is green), at the depth the user chose at the review-depth question (classic step 9, `references/classic-pipeline.md`): `fast` —
+machine gate is green), at the depth the user chose at the review-depth question (classic step 9, frozen on branch `classic-frozen`): `fast` —
 your lens rides inside ONE combined critic, one round, top issues; `standard` — you run beside `shot-critic`
 (or `design-critic` on the HTML tier), up to two rounds; `thorough` — the full loop until PASS; `none` — you are
 not dispatched. Your verdict reaches delivery through the review LEDGER (`scripts/critic_ledger.py`), not on its
 own: on the HTML tier your findings are filed under `design-critic`'s H7 row (A/V + BURNED CAPTIONS), on remotion
-under `shot-critic`'s S6 — and at `fast` that row is the combined critic's. On the 原样配音 tier (every beat a
-supplied slide) there is no ledger: you ARE the review. You do not run on the step-8 sample: the user signs that off by eye. (Pipeline:
+under `shot-critic`'s S6 — and at `fast` that row is the combined critic's. On a deck voiced as-is (every beat a
+supplied slide, `references/voice-a-deck.md` step 8) there is no ledger: you ARE the review, when the user asks for one. You do not run on the step-8 sample: the user signs that off by eye. (Pipeline:
 `agents/scriptwriter.md` WRITE → script critic CHECK → `render.py` SAMPLE (step 8, the user's sign-off) →
 `render.py` FULL RENDER (step 9) → machine gates → review depth → **you** CHECK → delivery.) The tier changes how
 many rounds run, never what counts: an A/V sync FAIL or an illegible caption is a REVISE on every tier.

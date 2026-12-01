@@ -9,9 +9,8 @@ description: >-
   pick the voice, designs the film (concepts, hero keyframes, an animatic on the real
   voice for the user to approve), builds it in one look sequence by sequence (with
   lighting, material and 3D where it fits), adds sound, captions and subtitles, and
-  checks the picture. Classic modes: voice a deck as-is, designed HTML pages, or the
-  227-shot Remotion library. Any language; can voice a
-  deck in a different language than its slides. Use whenever the user wants a short
+  checks the picture. Can also voice a finished deck as-is (narrated unchanged). Any
+  language; can voice a deck in a different language than its slides. Use whenever the user wants a short
   video about a subject or from slides — e.g. "make a video explaining how MRI works",
   "make a launch video for this product", "做一个讲解视频介绍X", "turn these slides into
   a video", "narrate my pptx", "add a voiceover to my slides", "把幻灯片做成视频",
@@ -29,7 +28,7 @@ say it in a few plain words; everything they cannot be expected to know is your 
 **Why this path is the default.** In blind tests (2026-11-16/17) the old per-beat assembly (a shot chosen per beat
 from a 227-shot library) never won: rich content, but it read as assembled. The skill's research and content plan,
 handed to one director who designs the whole film in one look, with the skill's picture checks on the result, won
-or tied every round. The old flow is kept whole as the classic mode (`references/classic-pipeline.md`); its strongest
+or tied every round. The old flow is kept whole on the `classic-frozen` branch; its strongest
 parts are tools here.
 
 **Full effort, every time** (the user, 2026-11-14: "make the skill never shy away from effort, at any point; use your full potential and creativity"):
@@ -44,7 +43,7 @@ the keyframes and the animatic as many times as the film needs. After the animat
 | The request | Path |
 |---|---|
 | Any topic, an explainer, a launch/promo, a how-to; material given or not (a paper, docs, screenshots, a link, a deck used as SOURCE material) | **Director path** (below) — the default |
-| "Voice my deck as-is", "narrate my pptx" with no redesign; designed HTML pages per slide; the user names the Remotion tier, the storyboard, or the shot library | **Classic mode** — `references/classic-pipeline.md` |
+| "Voice my deck as-is", "narrate my pptx" with no redesign (a slide-maker deck included) | **Voice a deck as-is** — `references/voice-a-deck.md` |
 | A product promo built as a shot table over real product captures, when the user wants that form | `references/promo-film.md` (`scripts/promo_film.py`) |
 
 If a request is ambiguous between a new film and voicing a deck as-is, ask (one menu, below).
@@ -135,14 +134,14 @@ heavy/light pair, an eyebrow, one left-aligned block) and the commands: toolbox,
 
 ### 2. Understand — the content (the skill's strength; never skip)
 
-Do it exactly as the classic mode specifies:
-- **Research and the brief** — classic step 3 (`references/classic-pipeline.md`, "Understand the material
+Do it exactly as `references/research-and-plan.md` specifies:
+- **Research and the brief** — its §1 ("Understand the material
   DEEPLY"). Read the material properly, or research the topic up to today; capture every passage a claim rests
   on with `scripts/sources.py add` (tier the source; date time-sensitive facts with `--as-of`); write
   `<film_dir>/brief.json` (thesis, mechanism, evidence with `source_ref`, why_it_matters, the_one_thing,
   misconceptions, unknowns, coverage, source_health, self_check). Gate: `python3 scripts/brief_qa.py <film_dir>`.
   A deck, PDF or image folder given as material is read through `scripts/ingest.py` (toolbox).
-- **The content plan** — classic step 3.5: dispatch `agents/content-planner.md` with the brief, the material, and
+- **The content plan** — its §2: dispatch `agents/content-planner.md` with the brief, the material, and
   the purpose from step 1. Save `<film_dir>/content_plan.json` (audience, viewer_question, arc, beats with
   introduces/builds_on/stage, the climax). Gate: `python3 scripts/pedagogy_qa.py <film_dir>`.
 
@@ -448,11 +447,14 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
 - **Ask before spending money** (cloud TTS, paid image generation).
 - **Report honestly:** if a check is red and cannot be fixed, say so with its output.
 
-## Classic mode and its references
+## Voicing a deck as-is, and the references
 
-`references/classic-pipeline.md` holds the full classic workflow: the deck
-tiers (voice-as-is / designed HTML / cinematic Remotion), the storyboard, the interview, the critics, every gate and
-its order, the shot library, promotion, and troubleshooting. Follow it whole when the classic mode is chosen.
-Other references: `director-toolbox.md` (the director path's commands), `promo-shotcraft.md` (product-film technique), `pipeline-scripts.md` (every script),
+`references/voice-a-deck.md` holds the one classic path kept: the user's deck narrated unchanged (ingest, the
+brief, a spoken passage per slide, the audition and voice pick, the voice, the sample, the render, its checks and
+the hand-off). Follow it whole when that path is chosen. The rest of the classic pipeline (the per-beat storyboard,
+the designed-HTML and cinematic Remotion tiers, their interview, critics and gates) is frozen on the
+`classic-frozen` branch.
+Other references: `director-toolbox.md` (the director path's commands), `research-and-plan.md` (step 2),
+`promo-shotcraft.md` (product-film technique), `pipeline-scripts.md` (every script),
 `troubleshooting.md`, `engineering-case-law.md` (why the rules are what they are), `motion-grammar.md`,
 `launch-film-study.md`, `craft-standard.md`.

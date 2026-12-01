@@ -658,7 +658,7 @@ reviewer walks it. That is the gap worth closing next, and it is not a shot.
 
 `textShadow` 48 vs 9, `drop-shadow` 24 vs 13, `burst`/`trail` higher. More importantly it has things they do
 not: a Design DNA carrying one visual system across a whole film, per-beat re-grounding (`light.tsx`), and
-measured gates — `film_energy_qa`, `shake_qa` (+ `flicker`), `clock_qa`, `text_safe_qa`. Their equivalent of
+measured gates — `film_energy_qa`, `shake_qa` (+ `flicker`), `text_safe_qa`. Their equivalent of
 Q3 ("keep the camera steady — no handheld shake") is a doctrine enforced by review; ours is an instrument
 calibrated on eight controls. Their R2 ("uniform motion reads as cheap PowerPoint") was checked against this
 library and found clean: zero raw-`t` lerps, 121 of 152 registers using an easing.

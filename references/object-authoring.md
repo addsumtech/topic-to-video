@@ -7,7 +7,49 @@ that has a slot for one — `ObjectStage`, `ObjectCompare`, `ObjectPath`, `Objec
 `HudReticle` (`object`), a device's `screen` — and is named on the film's `meta.build_list`. What to draw it WITH is
 `references/building-blocks.md`.
 
-> **Designing a shot from nothing** — the per-beat method and the premium checklist (one idea, encoding, focal hierarchy, restraint, type hierarchy, colour that means, motion that reveals, a signature moment) live in ONE place: `agents/shot-director.md` Step 0.55. This file is what you assemble the result FROM.
+> **Designing a shot from nothing** — the premium checklist (one idea, encoding, focal hierarchy, restraint, type hierarchy, colour that means, motion that reveals, a signature moment) is below, "Designing a shot from nothing". `references/building-blocks.md` is what you assemble the result FROM.
+
+## Designing a shot from nothing — the per-beat checklist (premium, not merely new)
+<!-- moved from agents/shot-director.md Step 0.55 on 2026-12-01 (that agent is frozen on branch classic-frozen) -->
+- [ ] **What the viewer must see** — the one claim, as a picture; one strong visual idea per beat.
+- [ ] **Encoding** — which quantity/relation rides on position, size, colour, motion or sequence (each channel
+      means one thing; nothing decorative on a channel that carries data).
+- [ ] **Focal hierarchy** — one focal point, then a second read, then detail; the eye's path is the argument's.
+- [ ] **Restraint** — few elements, real whitespace; cut anything the claim does not need.
+- [ ] **Typography with hierarchy** — at most three sizes; the display size goes to the one word that matters.
+- [ ] **Colour that MEANS** — the accent marks the thing the beat is about, nothing else.
+- [ ] **Motion reveals the argument in sequence** — cause before effect, part before whole; it settles, and then
+      KEEPS LIVING (the held object's idle clock, an orbit that keeps turning, light that moves). A frame frozen for
+      seconds after its reveal reads as a slide: the old diagram films were frozen 30-74% of many beats, and
+      film_energy_qa now names each beat's frozen seconds.
+- [ ] **The film's SUBJECT, crafted once, recurring** — find the ONE thing this topic is made of and build it as an
+      object with real craft, then let it recur in different compositions. The GPS film drew one GPS satellite
+      (gold-foil body, radiator, cell wings, helix array) and used it in 11 of 15 beats — wide, cropped, engraved,
+      flat. The test: name three parts of the subject that are DRAWN (body, material, a working part, light on it); a
+      shape you cannot name three parts of is a pictogram — the HTTPS test's phone and router were clean line icons and
+      the judge now ranks such a hero below a drawn one. A physical topic has its object (a puck, a cell, an engine). An ABSTRACT topic's subject is its
+      domain's own artifact: inflation → the receipt, the price tag, the basket of goods; a law → the document,
+      the seal; an algorithm → the data it moves; a historical event → the map, the letter, the instrument of the
+      time. Never an icon in a container standing in for it.
+- [ ] **Composition chosen from the idea, not repeated** — wide/establishing, close-up/cropped, off-centre with real
+      negative space, split/compare, full-bleed, macro detail, a diagram plane. Two adjacent beats must not share a
+      composition, and the title MOVES with it (bottom over the ground, right column, inside the scene) or is left
+      out where the picture speaks: the user's first review of the GPS design found nearly every title top-left, and
+      the compound-interest test put 9 of 11 there. `text_safe_qa` ERRORS when ≥60% of the beats (≥4) set their title
+      in one ninth of the frame, unless `meta.fixed_title_position` says why one position IS this film's system.
+- [ ] **Type a viewer can read on a phone** — labels ≥ ~30 px and titles ≥ ~56 px at 1080 (≈2.8% and ≈5% of the
+      frame's short side). Cut words rather than shrink them; `text_safe_qa` reports type under the floor.
+- [ ] **Supporting frames are not a step down** — every beat after the hero is held to the hero's craft; flat blocks
+      in an off-palette grey beside a crafted hero read as two films (the GPS contest judge's finding).
+- [ ] **Signature moment** — the film builds toward one built beat designed to SURPRISE: an unexpected but RIGHT
+      metaphor or encoding a viewer would remember. Bold never overrides clarity or faithfulness.
+
+**Object or shot?** Build an OBJECT when a template's frame is right and only its subject is missing — the stage,
+the compare, the route, the turntable, a plate's field, a device's screen already say what the beat's FORM is.
+Build a SHOT when the form itself is new. An object is reusable across the film's beats (the same puck loose on
+beat 3 and tamped on beat 4, through its `props`) and across templates; a shot is one composition. A film-local
+shot declares `GROUND` (the DNA token its ground is painted from — the caption's ink is picked from it and
+`shot_proof.py` measures the claim) and `PROVENANCE` (its idiom world).
 
 ## The rules
 
