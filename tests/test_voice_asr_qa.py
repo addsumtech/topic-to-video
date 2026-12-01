@@ -85,6 +85,26 @@ def test_an_unchanged_voice_is_not_heard_twice(tmp_path, monkeypatch, capsys):
     assert v.main([str(tmp_path)]) == 0 and len(calls) == 2, "an edited timeline is heard again"
 
 
+def test_a_deck_voiced_as_is_is_timed_from_its_storyboard(tmp_path, monkeypatch):
+    """A voiced deck has no timeline.json: its slides play back to back, so slide 2's words start after slide 1."""
+    (tmp_path / "audio").mkdir()
+    (tmp_path / "audio" / "02.words.json").write_text(json.dumps([{"w": "Press", "t": 0.1}, {"w": "start", "t": 0.5}]))
+    board = {"meta": {"tts_lexicon": {"AgentHalo": "Agent Halo"}}, "slides": [
+        {"index": 1, "narration": "", "duration": 2.0},
+        {"index": 2, "narration": "Press start.", "audio": "audio/02.mp3", "duration": 3.0}]}
+    (tmp_path / "storyboard.json").write_text(json.dumps(board))
+    tl = v.storyboard_timeline(str(tmp_path))
+    assert [(l["id"], l["start"], l["end"]) for l in tl["lines"]] == [("slide 2", 2.0, 5.0)]
+    assert [w["t"] for w in tl["lines"][0]["words"]] == [2.1, 2.5] and tl["lexicon"] == {"AgentHalo": "Agent Halo"}
+    board["slides"][1]["duration"] = None                       # not voiced yet: nothing to hold the voice to
+    (tmp_path / "storyboard.json").write_text(json.dumps(board))
+    assert v.storyboard_timeline(str(tmp_path)) is None
+    board["slides"][1]["duration"] = 3.0
+    board["meta"]["renderer"] = "remotion"                      # its clips overlap at the seams: not this clock
+    (tmp_path / "storyboard.json").write_text(json.dumps(board))
+    assert v.storyboard_timeline(str(tmp_path)) is None
+
+
 def test_chinese_is_compared_by_sound_and_english_inside_it_whole():
     pytest = __import__("pytest")
     pytest.importorskip("pypinyin")

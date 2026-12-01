@@ -4,7 +4,8 @@
     python3 scripts/voice_asr_qa.py <film_dir> [--model small] [--json]
 
 Transcribes the film's voice track once (audio/voice.wav, else the plan video's audio) with faster-whisper, word
-timestamps on, on the film's own clock, and holds every line of timeline.json against what was heard inside its span:
+timestamps on, on the film's own clock, and holds every line of timeline.json against what was heard inside its span
+(a deck voiced as-is has no timeline.json: each slide's narration is a line, timed from its storyboard.json):
   - DROPPED / MISREAD (red): three or more script words in a row not heard (a skipped clause, a garbled name, a line
     cut short by a trim); fewer is a place to LISTEN (warn): a recogniser mishears single words, a voice rarely drops one;
   - EXTRA (red): three or more words heard that the line does not have (a repeated phrase, a doubled take);
@@ -233,10 +234,14 @@ def main(argv):
         return 2
     d = os.path.abspath(args[0])
     tp = os.path.join(d, "timeline.json")
-    if not os.path.isfile(tp):
-        print("voice_asr_qa: no timeline.json in %s" % d, file=sys.stderr)
-        return 2
-    tl = json.load(open(tp, encoding="utf-8"))
+    if os.path.isfile(tp):
+        tl = json.load(open(tp, encoding="utf-8"))
+    else:
+        tp = os.path.join(d, "storyboard.json")
+        tl = storyboard_timeline(d)
+        if tl is None:
+            print("voice_asr_qa: no timeline.json (or voiced storyboard.json of a deck) in %s" % d, file=sys.stderr)
+            return 2
     src = os.path.join(d, "audio", "voice.wav")
     if not os.path.isfile(src):
         pp = os.path.join(d, "_plan.json")
@@ -252,7 +257,7 @@ def main(argv):
     text = " ".join(l["text"] for l in tl.get("lines") or [])
     zh = len(_CJK.findall(text)) > 0.3 * max(1, len(re.sub(r"\s", "", text)))
     lp = os.path.join(d, "lexicon.json")
-    lexicon = json.load(open(lp, encoding="utf-8")) if os.path.isfile(lp) else {}
+    lexicon = json.load(open(lp, encoding="utf-8")) if os.path.isfile(lp) else tl.get("lexicon") or {}
     if isinstance(lexicon, dict) and "words" in lexicon and isinstance(lexicon["words"], dict):
         lexicon = lexicon["words"]
     # heard once per voice: the voice is checked at step 4 and rarely changes after, so film_qc's run reads that
@@ -272,6 +277,33 @@ def main(argv):
             json.dump({"key": key, "rows": rows}, f, ensure_ascii=False)
         os.replace(cp + ".tmp", cp)
     return _report(rows, argv, cached is not None)
+
+
+def storyboard_timeline(d):
+    """A deck voiced as-is (references/voice-a-deck.md): render.py plays its slides back to back, so each slide's
+    narration is a line from the sum of the durations before it, its words.json times shifted by the same, and
+    meta.tts_lexicon is its lexicon. None when the folder holds no such board (no storyboard, a slide not yet voiced,
+    or a remotion board, whose clips overlap at the seams)."""
+    sp = os.path.join(d, "storyboard.json")
+    if not os.path.isfile(sp):
+        return None
+    sb = json.load(open(sp, encoding="utf-8"))
+    meta = sb.get("meta") or {}
+    if meta.get("renderer") == "remotion":
+        return None
+    t0, lines = 0.0, []
+    for i, s in enumerate(sb.get("slides") or []):
+        if s.get("duration") is None:
+            return None
+        text = (s.get("narration") or "").strip()
+        wp = os.path.join(d, os.path.splitext(s.get("audio") or "")[0] + ".words.json")
+        words = json.load(open(wp, encoding="utf-8")) if text and s.get("audio") and os.path.isfile(wp) else None
+        if text:
+            lines.append({"id": "slide %s" % s.get("index", i + 1), "text": text, "start": t0,
+                          "end": t0 + float(s["duration"]),
+                          "words": [{"w": w["w"], "t": t0 + float(w["t"])} for w in words] if words else None})
+        t0 += float(s["duration"])
+    return {"lines": lines, "lexicon": meta.get("tts_lexicon") or {}} if lines else None
 
 
 def _stamp(p):
