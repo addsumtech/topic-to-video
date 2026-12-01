@@ -134,6 +134,23 @@ finding it prints that you do not understand.
   same film: 21.9 / 11.9); delivery −14.0 LUFS, −2.0 dBFS peak, 48 kHz. The listen-proxies (tests/test_score.py: no
   clipping, crest 10–18 dB, <50% of the energy under 100 Hz, ≥10% in 400 Hz–2 kHz) can say it is wrong, never that
   it is good. **A person must listen to it before delivery.**
+- `scripts/soundlib.py fetch [--only music|sfx] | list | pick --seconds S [--energy low|mid|high] [--bpm B] | cut <id>
+  --seconds S --out audio/music.wav [--cuts _plan.json|T1,..] [--hit T] | credits <film_dir> [--write]` — the **REAL
+  SOUND LIBRARY**: CC0 music (9 FreePD tracks chosen for product/launch films) and CC0 SFX (Kenney UI Audio + Interface
+  Sounds), curated in `assets/sound/catalog.json` (sha256 pinned, cue map), downloaded into `~/.topic-to-video/sound/`
+  (`TTV_SOUND_DIR`) with `manifest.json` (source URL as fetched, licence, title/author, sha256, duration, bpm, beats,
+  downbeats, bar levels, ending, listen-proxies) and `licences/<source>.txt` (page, licence text seen, date). Never in
+  the repo; nothing paid or behind a login (freepd.com closed in 2025: its files and licence page come from the
+  Internet Archive). Beat grid: `beatgrid.detect` on 30 s windows every 15 s, which must agree on one tempo (0.5 %) and
+  phase (a half-beat-locked window is outvoted); a track whose windows do not agree is refused at fetch. The ending:
+  the bar line after the last bar at groove level with its beats; beats still playing after it (a fade-out) mean no
+  ending, so the cut makes a button (a phrase downbeat held 0.12 s, then a 0.25 s decay). `cut` splices the head to
+  the track's last 4 bars before that ending on a bar line (40 ms crossfade before the downbeat; the jump a whole
+  number of 4-bar phrases), places the ending at `--hit` or as late as leaves 1 s of ring, chooses the pickup from
+  `--cuts` so the film's cuts sit on beats, levels the cut to -18 LUFS, and writes `<out>.beats.json` and
+  `<out>.credits.json`. `sfx.py --library` takes the mapped cues from it (`soundlib.sfx_bank`). Tests on a generated
+  fixture (tests/test_soundlib.py: tempo, beat one, the hit within 20 ms; the cut's re-detected beats within 10 ms of
+  the grid it writes). **A person must listen before delivery.**
 - `scripts/theme.py <out_dir> [--mode light|dark] [--accent #hex] [--accent2 #hex] [--bg #hex] [--style <key>] [--brand-logo <png>]` —
   derive a topic-fitting palette from `frames/` (or the passed overrides) and write
   `<out_dir>/theme.css` (the HTML tier links it; the programmatic renderers parse the same

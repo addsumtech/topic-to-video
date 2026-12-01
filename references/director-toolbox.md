@@ -516,10 +516,24 @@ A starting point measured on 20 official launch films (`references/craft-standar
 
 ## Sound (step 7)
 - Score: `python3 scripts/score.py --bpm 112 --seconds S [--climax T] score.wav` (a generated score on a beat grid).
-- SFX: `python3 scripts/sfx.py --cues cues.json --seconds S --out sfx.wav`, cues `[{"t": s, "cue": name, "gain": 0..1}]`
+- Library music (real CC0 recordings, the alternative to the generated score for a launch or promo):
+  `python3 scripts/soundlib.py fetch` once (FreePD tracks via the Internet Archive and two Kenney SFX packs into
+  `~/.topic-to-video/sound/`, every file checked against the sha256 pinned in `assets/sound/catalog.json`, licence
+  records in `licences/`); `soundlib.py pick --seconds S [--energy low|mid|high] [--bpm B]` ranks the tracks;
+  `soundlib.py cut <id> --seconds S --out audio/music.wav [--cuts _plan.json|T1,T2,..] [--hit T]` cuts one on bar lines
+  and ends it on the track's own ending (its final hit lands at `--hit`, or as late as leaves 1 s of ring; a track
+  that fades out gets a button on a phrase downbeat instead), with `audio/music.beats.json` (bpm, first downbeat,
+  beats, hit, splice). A type-clock film: pick first, `type_clock.py --bpm <the track's bpm>`, then cut; a film whose
+  cuts are already fixed: `--cuts` sets the pickup so its cuts sit on the track's beats. Mixed by `mix.py --music
+  audio/music.wav` exactly like the score. `soundlib.py credits <film_dir> --write` puts what the film used (title,
+  author, source, CC0) in NOTES.md. A person listens before it ships: tempo, phase and ending are measurements.
+- SFX: `python3 scripts/sfx.py --cues cues.json --seconds S --out sfx.wav [--library]`, cues `[{"t": s, "cue": name, "gain": 0..1}]`
   from 14 synthesised, deterministic sounds (`sfx.py --list`: click, key, tick, focus, whoosh, pop, riser, impact,
   sparkle, strike, chime, swell, settle, reveal); recorded takes in `assets/sfx/kenney/` (click, select, drop, glass:
-  UI-game timbres; a product film prefers real-world foley, `promo-shotcraft.md` §4).
+  UI-game timbres; a product film prefers real-world foley, `promo-shotcraft.md` §4). `--library` plays recorded
+  Kenney takes (level-matched to the synthesised cue's peak, rotated) for click (a mouse press + release), key, tick,
+  pop and chime, and synthesises the rest; the sounds used go to `<out>.credits.json`. A recorded tutorial's
+  `screenrec_cues.py` cues take `--library` as they are.
 - Mix: `python3 scripts/mix.py --voice audio/voice.wav --music audio/score.wav --sfx audio/sfx.wav --out audio/mix.wav`.
   The music follows the voice: 20 dB under it while it speaks (`--under`; WCAG 1.4.7's floor, mixers use 18-24),
   8 dB up between lines (`--lift`, never above 6 dB under the voice), down before each line starts; SFX high-passed;
