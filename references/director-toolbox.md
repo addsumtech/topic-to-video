@@ -72,7 +72,9 @@ each sequence seam; no clipping, even loudness across lines.
   20/50/85 % of the shot, else a grey card from the treatment marked BOARD MISSING), each caption ON the picture at the
   film's caption home, the shot id and line in a strip under it, the voice on the timeline. With `--page` it runs the
   fast layout checks on the blocking: the caption home must be clear ground, and it runs page_overlap_qa (~80 s for
-  2 minutes). It exits 1 until they pass. The user approves it before the full build.
+  2 minutes). It exits 1 until they pass. The user approves it before the full build. To look at a blocking between
+  animatic runs, render only the moments (`film_frames.py <film_dir> --at 2.9,8.9 --out work/look`), never the whole
+  film: that is the build's render, after approval.
 - `references/video-looks.md` (11 looks, a vocabulary) and `references/visual-styles.md` (palette and type
   sub-registers, with the vetoes).
 - `python3 scripts/theme.py <film_dir> --style <key>` writes `theme.css`: the style's contrast-safe palette and type as
@@ -535,7 +537,12 @@ A starting point measured on 20 official launch films (`references/craft-standar
 ## Rendering and delivery (steps 6 and 8)
 - Frames: `python3 scripts/film_frames.py <film_dir> [--from A --to B] [--workers 4] [--probe 6]` -> `work/frames/`
   (every frame written; refuses canvas text drawn before its font loaded; the probe compares K moments in two fresh
-  pages). A film page MUST draw canvas text only after `await document.fonts.load(...)` (in `filmReady`), and mark its
+  pages); `--at T1,T2,...` renders only those seconds (one page, no probe), to look at.
+- The render ledger: film_frames, animatic, blender_clip and `workshop.py clip` each append their run to
+  `<film_dir>/_renders.jsonl` (`scripts/render_ledger.py`: tool, frames rendered, size, purpose, time). film_frames
+  prints the running total against the film's frames when it finishes, and `film_status.py` shows it by stage (design,
+  animatic, build after the last animatic run), flagging the build past ~1.5x the film's frames and any full-film
+  render before the animatic was approved. It reports; it never refuses a render. A film page MUST draw canvas text only after `await document.fonts.load(...)` (in `filmReady`), and mark its
   caption element `data-caption` (the cover hides it). A vertical page declares its size in its `<head>`:
   `<meta name="film-size" content="1080x1920">`; without it the page is opened at 1920x1080 and a 9:16 film is
   captured as its top half.
@@ -551,10 +558,12 @@ fragment; mark a deliberate stack `data-overlap-ok`) and caption size (`caption_
 ~54-56 px font at 1080p) on `final.mp4`; exit 1 on any red. `_plan.json`:
 `{"video": "final.mp4", "fps": 30, "frames": N, "cuts": [...], "segments": [{"start", "end", "kind": "shot"|"loop"}]}`,
 the cuts computed by the same rule the renderer uses to switch shots (a plan that rounded differently put a cut one
-frame off and rewind_qa reported a replay). Known blind spot of picture_glide_qa: a sky or light whose colours change
-with nothing moving, and a fast move over a near-textureless gradient (proved on the sky film, 2026-11-16); and
-captions changing inside a shot under a slow push read as extra motion (the diamond film, 2026-11-17: 0.128 px with
-captions, 0.080 without). A turning object that repeats by design is a `kind: "loop"` segment in `_plan.json`, with
+frame off and rewind_qa reported a replay). picture_glide_qa judges a tile only in the directions its texture pins
+down above the grain, so a sky or light whose colours change with nothing moving, a smooth ramp and a beam or band no
+longer read as steps (the v4.0.0 sky film's s02, s11 and s19, 2026-12-02); a shot whose only texture is such ground
+reads "too little texture" or "nothing moving", which is not a pass by eye. Still open (open-work.md): a tilt under a
+recomputed sky (the 2026-11-16 sky film's opening, 0.128) and a slow push with captions changing (the diamond film,
+0.120) can read as steps; prove such a red on its frames. A turning object that repeats by design is a `kind: "loop"` segment in `_plan.json`, with
 the seam proved (the wrap frame differs no more than consecutive frames).
 Content moving over much of the frame under a camera move (tops spinning, films playing in windows, a line being typed)
 reads as stepping: MRI s13 0.126 px, topic-to-video s04 0.134 and s08 0.400 (2026-11-19); the two topic-to-video

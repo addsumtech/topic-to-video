@@ -11,7 +11,9 @@ edited after the frames were rendered, frames re-rendered after the encode, the 
 the first missing or stale step is NEXT, with the command for the mechanical ones. The film's own clock (the earliest
 and latest file it wrote) is said, and the measured cost of the mechanical steps left (frames ~0.03 s each with 4
 pages, an encode ~2 min, film_qc ~5 min for a 2-minute film); the steps an agent does (research, design, building) are
-never given a number nobody measured.
+never given a number nobody measured. The frames rendered so far are shown by stage from <film_dir>/_renders.jsonl
+(scripts/render_ledger.py, written by every director-path renderer), flagging a build past ~1.5x the film's frames and a
+full-film render before the animatic was approved.
 
 WHY. The MRI film's run (2026-11-19) stopped at a usage limit in the middle of its fix round: shots fixed, two Blender
 clips re-rendered, the frames, encode and check not yet redone. Picking it up meant reading two transcripts to learn
@@ -125,8 +127,13 @@ def status(d):
             prog = progress.line(json.load(open(os.path.join(d, "_progress.json"), encoding="utf-8")))
         except (OSError, ValueError):
             prog = None
+    # every frame the film's renderers drew, by stage (scripts/render_ledger.py): reported, never refused
+    import _filmpage
+    import render_ledger
+    led = render_ledger.read(d)
+    renders = render_ledger.summary(led, n_plan or _filmpage.film_frames_count(d, float(plan.get("fps") or 30))) if led else None
     return {"steps": steps, "next": nxt, "mechanical_left_s": round(left) if nxt else 0,
-            "clock_h": round((clock[1] - clock[0]) / 3600, 2) if clock else None, "progress": prog}
+            "clock_h": round((clock[1] - clock[0]) / 3600, 2) if clock else None, "progress": prog, "renders": renders}
 
 
 def main(argv):
@@ -148,6 +155,9 @@ def main(argv):
         print("  %s %-38s %s" % (mark[s["state"]], s["step"], "; ".join(x for x in (s["why"], s["note"]) if x)))
     if r["progress"]:
         print("  now: %s" % r["progress"])
+    if r["renders"]:
+        import render_ledger
+        print("\n".join("  " + ln for ln in render_ledger.table(r["renders"])))
     if r["next"]:
         n = r["next"]
         print("NEXT: %s%s" % (n["step"], (" — " + n["next"]) if n["next"] and n["step"][0] in "568" else ""))

@@ -220,7 +220,11 @@ the wide that orients, the insert on what the voice names, the reaction; straigh
 sequence, carried seams only between sequences. One beat held as one shot is the metronome the craft study measured.
 The build blocks every shot from this treatment and the user approves the cut as an ANIMATIC on the real voice
 (`scripts/animatic.py`) before anything is polished: write each shot so its blocking reads; a rough board of your
-own for any shot (`design/boards/<shot id>.png`) is used in place of the blocking frame. Draft `shot_plan.json` in the format
+own for any shot (`design/boards/<shot id>.png`) is used in place of the blocking frame. Look at the blocking through
+the animatic and its sheet (`scripts/review_sheet.py <film_dir> --video=<film_dir>/design/animatic.mp4`), or at chosen
+moments with `scripts/film_frames.py <film_dir> --at 2.9,8.9,19.8 --out work/look`: never render the whole film before
+the animatic is approved (the v4.0.0 bench promo rendered all 900 frames twice before its animatic only to tile 28 of
+them; every render is counted in `_renders.jsonl` and `film_status.py` names a full-film pass made that early). Draft `shot_plan.json` in the format
 of `scripts/shot_plan_qa.py` (with `signature`, the clever `moments` from 2b, the hero moments marked `hero: true`,
 and each shot's `sequence` and `framing`) and make it pass.
 

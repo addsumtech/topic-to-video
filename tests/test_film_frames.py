@@ -154,3 +154,18 @@ def test_a_face_first_used_mid_film_is_loaded_before_the_first_frame(tmp_path):
             p.close()
     finally:
         srv.shutdown()
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_every_run_is_counted_in_the_ledger_and_at_renders_only_its_moments(tmp_path):
+    import json
+    d = _film(tmp_path, seconds=1.0)                                   # 30 frames
+    r = _run(d, "--probe", "0")
+    assert r.returncode == 0 and "30 page frames rendered for this 30-frame film (1.00x)" in r.stdout, r.stdout + r.stderr
+    r = _run(d, "--at", "0.1,0.5", "--out", "work/look")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert sorted(p.name for p in (d / "work" / "look").glob("f_*.jpg")) == ["f_00003.jpg", "f_00015.jpg"]
+    led = [json.loads(ln) for ln in (d / "_renders.jsonl").read_text().splitlines()]
+    assert [(e["tool"], e["frames"], e["purpose"].split(" ")[0]) for e in led] == [
+        ("film_frames.py", 30, "full"), ("film_frames.py", 2, "2")], led
+    assert "32 page frames rendered" in r.stdout

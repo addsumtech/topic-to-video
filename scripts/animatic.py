@@ -47,6 +47,9 @@ room half full when the inquiry says water was only coming up from under its flo
 top of the bulkhead (the inquiry's own turning point) never shown. Nobody had written down how the flooding behaves,
 so the build improvised it. The user: details must be accurate and true to life, "符合实际".
 
+THE LEDGER. Each run is counted in <film_dir>/_renders.jsonl (scripts/render_ledger.py): its page captures as rendered
+frames, the pasted animatic frames apart (`composited`); film_status reads the last run as the approved cut.
+
 Exit 0 written (prints how many shots lack a board), 1 written but a layout check or the objects list found something
 to fix first (listed), 2 usage error or missing plan/timeline.
 """
@@ -403,6 +406,12 @@ def main(argv):
         cmd += ["-vf", _c.BT709_VF, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-movflags", "+faststart", out]
         subprocess.run(cmd, check=True)
         blocked = home_blocked(steps, shots, chunks) if steps else []
+    import render_ledger
+    caps = sum(len(v) for v in steps.values())
+    render_ledger.log(d, render_ledger.ANIMATIC_TOOL, caps,
+                      _fp.page_size(os.path.join(d, vals["page"])) if vals["page"] else (W, H),
+                      "animatic: %d page capture(s) of %d shot(s), %d frames pasted at %g fps" % (caps, len(steps), n, fps),
+                      composited=n)
     found = page_checks(d, vals["page"]) if vals["page"] else {}
     obj_probs, obj_sheet = object_sheet(d, plan)
     ph_probs, ph = physics_list(plan, shots)

@@ -440,21 +440,24 @@ between two tilted lines could equally be missed.
 > is simpler as well as wider, and it has no singularity at 45°.
 
 
-### picture_glide_qa false STEPS on changing light and fast textureless moves (found 2026-11-16)
-The director-path film `rebirth/skill_v3_sky` (why the sky is blue) read STEPS on its opening shot: a time-lapse sky
-plus a 1.2 s tilt. Measured on the final frames, the horizon eases 0.2 -> 16.4 -> 0.06 px/frame with one change of
-acceleration and no step. A control render with nothing moving (sun removed, only the computed sky's colours
-changing) still read 0.103 px against the 0.12 px line. The tile tracker reads a colour change as displacement and
-cannot follow a fast move over a near-textureless gradient. Fix only with a corpus check (a measurement change is
-diffed against the old code on generated cases): candidate fixes are normalising each tile's luma before the phase
-correlation, and returning "too little texture" when the tile's gradient energy is below a floor.
+### ~~picture_glide_qa false STEPS on a locked camera under changing light~~ (CLOSED 2026-12-02); a tilt under it and the caption case stay open
+Reproduced on the v4.0.0 bench sky film (s02 locked camera, s11 a glow brightening, s19 the sky recomputed: 0.12-0.13
+px STEPS). The reading came from tiles that cannot measure a shift: a sky ramp, a beam, a limb band, whose shift along
+themselves is the delivery grain; every ridge tile read exactly 0. Fixed at the measure: a tile's step error is
+judged only in the directions its structure tensor pins down above the grain (`picture_glide_qa.structure`,
+pipeline-scripts.md); the shimmer reading is unchanged. Luma normalisation was not needed. Corpus (old vs new): the
+bench sky film FAIL [2, 19] -> OK, the bench promo OK -> OK; every generated staircase, step, creep and stair under
+changing light still red. Still open: `rebirth/skill_v3_sky` s01 (time-lapse sky + a 1.2 s tilt, proved smooth on
+its frames) 0.178 -> 0.128, still red; the diamond film's slow push with captions (`rebirth/gem_3d` beat 14) 0.128
+-> 0.120, still red. The captions are not in the tiles (they stop at 80 % of the height, above the caption home), so
+"exclude the caption band" would change nothing; what the caption swap does to that shot is not yet measured.
 
-### picture_glide_qa reads caption swaps as picture motion (found 2026-11-17)
-On the director-path diamond film a slow push-in measured 0.128 px RMS (red) with burned captions and 0.080 (OK) for
-the same segment captured without them: the caption band's text changing inside a shot adds to the tile tracker's
-residual. Candidate fix (corpus-checked only): exclude the caption band from the tiles, as empty_frame_qa does.
-An exact affine render of a fast pan over the dim stone also failed (0.146), the textureless blind spot already
-logged above.
+### picture_glide_qa: a label that appears mid-shot and steps is not judged (found 2026-12-02)
+The sky film's s20, rebuilt with its old yaw drift, moved the sun label at a rounded x (1, 2, 1, 2 px a frame). Its
+tiles are textured for under 80 % of the span, so neither the old nor the new check judges them (the old red there
+came from the limb bands' grain, not the label). Judging a tile on its longest textured stretch caught it (0.46 px)
+but also added unverified reds on three other shots (sky s03, s15; WorkBuddy s10), so it was not kept. Until a
+corpus says otherwise, a label placed at a computed position is set at sub-pixel x (no Math.round) when it moves.
 
 ### ink_contrast_qa misses a few unreadable labels beside large coloured shapes (found 2026-11-17)
 ChartRace drew '#fff' and pale labels on a warm-paper DNA (unreadable in the render) and still passed
