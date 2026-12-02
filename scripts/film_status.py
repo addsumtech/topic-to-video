@@ -34,6 +34,10 @@ SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 S = "python3 %s/scripts/" % SKILL.replace(os.path.expanduser("~"), "~")
 
 
+# what a rendered frame is drawn from: a frame older than any of these (by more than 1 s) is stale (film_deliver too)
+PAGE_SRC = ("film.html", "shots/*", "lib/*", "*.js", "media/*", "clips/*.mp4", "img/*")
+
+
 def _m(d, *rel):
     """Newest mtime among the paths (globs allowed) under d, or None."""
     ts = [os.path.getmtime(p) for r in rel for p in glob.glob(os.path.join(d, r)) if os.path.isfile(p)]
@@ -52,7 +56,7 @@ def status(d):
     video = plan.get("video", "final.mp4")
     stem = os.path.splitext(video)[0]
     frames = glob.glob(os.path.join(d, "work", "frames", "f_*.jpg"))
-    page_src = ("film.html", "shots/*", "lib/*", "*.js", "media/*", "clips/*.mp4", "img/*")
+    page_src = PAGE_SRC
     qc = {}
     if os.path.isfile(os.path.join(d, "_qc.json")):
         qc = json.load(open(os.path.join(d, "_qc.json"), encoding="utf-8"))

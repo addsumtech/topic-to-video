@@ -3,7 +3,7 @@
 a cover image, and the copy to the user's Desktop.
 
     python3 scripts/film_deliver.py <film_dir> [--encode] [--frames work/frames] [--audio audio/mix.wav]
-                                    [--grain 3] [--no-copy]
+                                    [--grain 3] [--stale-ok REASON] [--no-copy]
 
 --encode   <frames>/f_%05d.jpg + the mix -> the plan's video (final.mp4): H.264 High, preset medium (2.5x faster
            than slow and no worse: SSIM 0.992 vs 0.991 on the QR film, 2026-11-18), CRF 17, `aq-mode=3` (bits where a
@@ -11,6 +11,9 @@ a cover image, and the copy to the user's Desktop.
            Then the DELIVERED true peak is measured: over the mix's ceiling (its .mix.json `tp`, else -2 dBTP; the AAC
            encode overshoots on bright transients), the mix is limited again by the overshoot and the audio alone
            re-encoded, once (`hold_true_peak`); a film already under it is left as encoded.
+           Frames older than the page (film_status.PAGE_SRC: film.html, shots/, lib/, media/ ...) are refused, with
+           their ranges and the re-render command; `--stale-ok "<reason>"` encodes them anyway, the reason written
+           to NOTES.md and _renders.jsonl.
            WHY THE GRAIN: an 8-bit dark gradient encodes as visible steps; the Grok Bot night sky measured CAMBI 8.0
            (visible past 5) on 9 of 26 shots; with grain 3 the worst was 4.1 and the median 0.13, UI text unchanged.
 Always:    `<video stem>.share.mp4`, the film small enough to send or host (CRF 23, under 95 MB; `share()`), delivered
@@ -36,7 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
 
 _USAGE = ("usage: film_deliver.py <film_dir> [--encode] [--frames work/frames] [--audio audio/mix.wav] [--grain 3]"
-          " [--no-copy]")
+          " [--stale-ok REASON] [--no-copy]")
 
 
 def _ts(t):
@@ -104,6 +107,29 @@ def page_captions(d, page, duration):
             p.close()
     finally:
         srv.shutdown()
+
+
+def stale_frames(d, frames):
+    """(the newest file the page draws from, [(first, last)] ranges of frame numbers older than it), by film_status's
+    rule (PAGE_SRC, 1 s of slack); (None, []) when none is stale. WHY: twice in the slide-maker intro (2026-12-02)
+    film.html was edited, only the shots believed changed were re-rendered, and the film was encoded; a full
+    re-render then showed a fix (s21's list) missing from final.mp4."""
+    import re
+    import film_status
+    src = [(os.path.getmtime(p), os.path.relpath(p, d)) for r in film_status.PAGE_SRC
+           for p in glob.glob(os.path.join(d, r)) if os.path.isfile(p)]
+    if not src:
+        return None, []
+    t, newest = max(src)
+    old = sorted(int(m.group(1)) for f in glob.glob(os.path.join(frames, "f_*.jpg"))
+                 for m in [re.search(r"f_(\d+)\.jpg$", f)] if m and os.path.getmtime(f) + 1 < t)
+    ranges = []
+    for n in old:
+        if ranges and n == ranges[-1][1] + 1:
+            ranges[-1][1] = n
+        else:
+            ranges.append([n, n])
+    return (newest if ranges else None), [tuple(r) for r in ranges]
 
 
 def encode(d, frames, audio, video, grain, start=0, count=None):
@@ -268,8 +294,8 @@ def remember(d, video):
 
 
 def main(argv):
-    _c.refuse_unknown(argv, valued=("frames", "audio", "grain"), switches=("encode", "no-copy"), usage=_USAGE)
-    vals = {k: _c.argflag(argv, k, None) for k in ("frames", "audio", "grain")}
+    _c.refuse_unknown(argv, valued=("frames", "audio", "grain", "stale-ok"), switches=("encode", "no-copy"), usage=_USAGE)
+    vals = {k: _c.argflag(argv, k, None) for k in ("frames", "audio", "grain", "stale-ok")}
     args = [a for a in argv if not a.startswith("--") and a not in vals.values()]
     if len(args) != 1 or not os.path.isdir(args[0]):
         print(_USAGE, file=sys.stderr)
@@ -288,6 +314,26 @@ def main(argv):
             if not glob.glob(os.path.join(frames, "f_*.jpg")):
                 print("film_deliver: no frames in %s (render them with scripts/film_frames.py)" % frames, file=sys.stderr)
                 return 2
+            newest, old = stale_frames(d, frames)
+            if old and not vals["stale-ok"]:
+                n = len(glob.glob(os.path.join(frames, "f_*.jpg")))
+                print("film_deliver: %d of %d frames are older than %s (edited after they were rendered): %s. Encoding "
+                      "them would ship the old picture. Re-render the whole film (about %d s), then encode again:\n"
+                      "  python3 %s %s --workers 4\nEncode them anyway only with --stale-ok \"<why they cannot "
+                      "differ>\" (written to NOTES.md and _renders.jsonl)." % (
+                          sum(b - a + 1 for a, b in old), n, newest,
+                          ", ".join("f_%05d-%05d" % r if r[0] != r[1] else "f_%05d" % r[0] for r in old[:8])
+                          + (", …" if len(old) > 8 else ""), max(10, round(n * 0.024)),
+                          os.path.join(os.path.dirname(os.path.abspath(__file__)), "film_frames.py"), d), file=sys.stderr)
+                return 1
+            if old:
+                import datetime
+                import render_ledger
+                why = "encoded %d stale frame range(s) (older than %s): %s" % (len(old), newest, vals["stale-ok"])
+                render_ledger.log(d, "film_deliver.py", 0, "-", why, stale=old)
+                with open(os.path.join(d, "NOTES.md"), "a", encoding="utf-8") as fh:
+                    fh.write("\n- %s film_deliver: %s\n" % (datetime.date.today().isoformat(), why))
+                print("[film_deliver] WARN %s (NOTES.md, _renders.jsonl)" % why)
             encode(d, frames, audio if os.path.isfile(audio) else None, video, int(vals["grain"] or 3))
             print("[film_deliver] encoded %s (grain %s)%s" % (os.path.relpath(video, d), vals["grain"] or 3,
                                                                "" if os.path.isfile(audio) else "  — NO AUDIO found"))

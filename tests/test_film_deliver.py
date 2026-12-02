@@ -83,6 +83,28 @@ def test_the_srt_is_the_captions_the_page_shows(tmp_path):
     assert s.count(" --> ") == 3 and s.split("\n")[1] == "00:00:00,500 --> 00:00:01,000", s
 
 
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_frames_older_than_the_page_are_not_encoded_without_a_written_reason(tmp_path):
+    # the slide-maker intro (2026-12-02): film.html edited, only some shots re-rendered, the film encoded; a full
+    # re-render showed the s21 fix missing from final.mp4
+    d = _film(tmp_path, page=False)
+    (d / "film.html").write_text("<!doctype html><html><body><script>window.seek = () => {};</script></body></html>")
+    old = os.path.getmtime(d / "film.html") - 60
+    for i in list(range(10, 20)) + [40]:
+        os.utime(d / "work" / "frames" / ("f_%05d.jpg" % i), (old, old))
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--encode", "--audio", "mix.wav", "--no-copy"],
+                       capture_output=True, text=True, timeout=300)
+    assert r.returncode == 1 and not (d / "final.mp4").exists(), r.stdout + r.stderr
+    assert "11 of 120 frames are older than film.html" in r.stderr and "f_00010-00019, f_00040" in r.stderr, r.stderr
+    assert "film_frames.py %s --workers 4" % d in r.stderr and "--stale-ok" in r.stderr, r.stderr
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--encode", "--audio", "mix.wav", "--no-copy",
+                        "--stale-ok", "only the colour of s09's title changed"], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0 and (d / "final.mp4").exists(), r.stdout + r.stderr
+    assert "only the colour of s09's title changed" in (d / "NOTES.md").read_text()
+    led = [json.loads(ln) for ln in (d / "_renders.jsonl").read_text().splitlines()]
+    assert led[-1]["stale"] == [[10, 19], [40, 40]] and "s09's title" in led[-1]["purpose"], led
+
+
 def test_without_a_page_the_cover_says_it_carries_a_caption(tmp_path):
     d = _film(tmp_path, page=False)
     r = subprocess.run([sys.executable, SCRIPT, str(d), "--encode", "--audio", "mix.wav", "--no-copy"],
