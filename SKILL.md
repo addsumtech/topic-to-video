@@ -152,7 +152,7 @@ The plan's beats are IDEAS, not shots. Several may live in one continuous sequen
 Write `<film_dir>/script.json`: spoken lines grouped into **3-6 sequences** (hook · setup · build… · payoff ·
 close), each line one idea, in the order of the content plan, covering all of it. A hook in the first 3-5 seconds
 that SHOWS a tension; short sentences; numbers said the way people say them; every fact traceable to the brief; no
-filler, no AI voice tics. Fit the length with `scripts/pace.py --budget`; over length → cut lines, never speed the
+filler, no AI voice tics. Fit the length with `scripts/pace.py <film_dir>` (`--budget` per line); over length → cut lines, never speed the
 voice past natural.
 
 ### 4. Hear the script, choose the voice — then lock the cut

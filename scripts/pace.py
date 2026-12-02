@@ -2,6 +2,7 @@
 """How long will this narration play? — the ONE spoken-length model, calibrated on this skill's own films.
 
     python3 scripts/pace.py <out_dir>                 # per beat + the film's predicted length against its target
+                                                      # (storyboard.json, or a director path's script.json)
     python3 scripts/pace.py --budget 4 --lang zh      # how much narration a 4 s beat holds
 
 WHY THIS EXISTS. Four places guessed the pace, each its own way — rhythm_qa (5 CJK chars/s), the scriptwriter and
@@ -226,6 +227,18 @@ def overrun_warning(board, tolerance=0.15):
                 ", ".join("beat %s %.1f s" % (r["index"], r["measured"] or r["predicted"]) for r in worst)))
 
 
+def load_board(out_dir):
+    """{meta, slides} from either flow: `storyboard.json`, or the director path's `script.json` (sequences -> lines,
+    one beat per line; its `target_seconds` when it has one). WHY: on the director path pace.py read only
+    storyboard.json, so the slide-maker intro (2026-12-02) sized its script by synthesizing every line."""
+    if os.path.isfile(os.path.join(out_dir, "storyboard.json")):
+        return json.load(open(os.path.join(out_dir, "storyboard.json"), encoding="utf-8"))
+    import script_audition
+    meta, slides = script_audition.load(out_dir)
+    tgt = json.load(open(os.path.join(out_dir, "script.json"), encoding="utf-8")).get("target_seconds")
+    return {"meta": dict(meta, **({"target_seconds": tgt} if tgt else {})), "slides": slides}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument("out_dir", nargs="?")
@@ -243,7 +256,11 @@ def main(argv=None):
     if not a.out_dir:
         ap.print_help()
         return 2
-    board = json.load(open(os.path.join(a.out_dir, "storyboard.json"), encoding="utf-8"))
+    try:
+        board = load_board(a.out_dir)
+    except RuntimeError as e:
+        print("pace: %s" % e, file=sys.stderr)
+        return 2
     f = film(board)
     for r in f["beats"]:
         print("  beat %-3s %4d chars  predicted %5.1f s%s" % (r["index"], r["chars"], r["predicted"],

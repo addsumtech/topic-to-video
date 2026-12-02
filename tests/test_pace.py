@@ -128,3 +128,17 @@ def test_film_reads_the_board_tier():
     html = pace.film(_board(beats, target=20, lang="zh", renderer="local"))["total"]
     rem = pace.film(_board(beats, target=20, lang="zh"))
     assert abs(rem["total"] + rem["seams"] - html - 4 * pace._seam_seconds({}, "remotion")) < 1e-9
+
+
+def test_a_director_script_is_read_sequences_to_lines(tmp_path, capsys):
+    # the slide-maker intro (2026-12-02): pace.py read only storyboard.json, so the film's length was found by
+    # synthesizing every line of its director-path script.json
+    seqs = [{"name": "hook", "lines": [{"id": "l01", "text": GPS_FINAL[0]}, {"id": "l02", "text": GPS_FINAL[1]}]},
+            {"name": "payoff", "lines": [{"id": "l%02d" % i, "text": t} for i, t in enumerate(GPS_FINAL[2:], 3)]}]
+    (tmp_path / "script.json").write_text(json.dumps({"language": "zh", "target_seconds": 80, "sequences": seqs}))
+    assert pace.main([str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert out.count("  beat ") == len(GPS_FINAL) and "against target 80 s" in out, out
+    f = pace.film(pace.load_board(str(tmp_path)))
+    assert f["total"] == pace.film(_board(GPS_FINAL, target=80, renderer=None))["total"], f
+    assert pace.main([str(tmp_path / "nothing")]) == 2
