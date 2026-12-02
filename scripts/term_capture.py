@@ -8,7 +8,7 @@
 Runs the command in a pseudo-terminal of cols x rows (a clean environment: HOME, PATH, LANG, TERM=xterm-256color,
 COLORTERM=truecolor, nothing of the session that runs this script), presses `--keys` at their times, and keeps the
 screen it shows: one frame at the end, and with `--type`, one frame after each character typed (never Enter: nothing
-is sent to anyone). It refuses to write a capture that still shows your home path or login name (the program may
+is sent to anyone). It refuses to write a capture that still shows your home path, login name or an email (the program may
 shorten a path, e.g. "/…/-Users-name/…": replace what it shows). Each frame is the grid itself: every cell's character, its colours (truecolor hex or an ANSI
 name), bold / italic / underline / reverse, and the cursor. `--replace "A=>B"` swaps account-specific text (a plan
 name, a path, an email) in every frame, cell for cell; the run fails if a replacement does not fit where A was.
@@ -39,6 +39,7 @@ import _common as _c  # noqa: E402
 _USAGE = __doc__.strip().splitlines()[2].strip()
 # kitty keyboard-protocol and other private queries pyte does not parse (it printed their final byte as text)
 _PRIVATE = re.compile(rb"\x1b\[[<>=?][0-9;]*[uqc]")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
 
 
 def _screen(cols, rows, fd):
@@ -239,6 +240,9 @@ def main(argv):
     names = {os.environ.get("USER", ""), os.environ.get("LOGNAME", "")}
     private = [x for x in {os.path.expanduser("~")} | names | {n[:5] for n in names if len(n) >= 5} if len(x) > 2]
     hits = sorted({(x, k) for k, f in enumerate(frames) for runs in f["rows"] for x in private if x in "".join(r[0] for r in runs)})
+    # and an account's email (a CLI header prints the signed-in account: "name@example.com's Organization")
+    hits = sorted(set(hits) | {(m, k) for k, f in enumerate(frames) for runs in f["rows"]
+                               for m in _EMAIL.findall("".join(r[0] for r in runs))})
     if hits and "--allow-private" not in opts:
         print("term_capture: frame(s) %s show %s; --replace it (the program may shorten a path: replace what it shows)"
               % (sorted({k for _, k in hits}), sorted({x for x, _ in hits})), file=sys.stderr)

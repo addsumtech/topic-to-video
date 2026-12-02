@@ -100,3 +100,11 @@ window.seek = () => {};</script></body></html>""" % json.dumps(cap))
     assert lr[0] < 60, "its lower-right quadrant is empty (U+259B leaves it out): %s" % (lr,)
     full = col(x0 - cw * 0.5, rh * 0.5)
     assert full[0] > 180, "the full block next to it fills its cell: %s" % (full,)
+
+
+def test_an_account_email_is_refused(tmp_path):
+    # a CLI header prints the signed-in account ("someone@example.com's Organization"): never in a film
+    r, _ = _cap(tmp_path, say="a.person@example.com")
+    assert r.returncode == 2 and "a.person@example.com" in r.stderr and "--replace" in r.stderr, r.stderr
+    r, _ = _cap(tmp_path, "--replace", "a.person@example.com=>you", say="a.person@example.com")
+    assert r.returncode == 0, r.stderr

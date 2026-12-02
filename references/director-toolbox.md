@@ -319,7 +319,8 @@ picture going back, as on a Memphis film's label pops).
         --type "the request" --type-at 5 --type-every 0.08 --replace "<path it shows>=>~/job-search" -- claude
   one frame per typed character (Enter is never pressed); answer a first-run question with `--keys '[[5, "3"]]'` (a
   menu number is safer than arrow keys, whose timing can land on another option); it refuses a capture that still
-  shows your home path or login name. Crop a frame's rows to what the shot needs (an account's own notices, a tip);
+  shows your home path, login name or an email. Crop a frame's rows to what the shot needs: never the account, plan,
+  usage or MCP lines of a header, nor a `/` popup (it lists the user's own skills and commands);
   never add text it did not show. Draw it: `const t = Stage3D.terminal(frame, {px: 16, title: 'job-search — claude —
   84×14'})` -> `{html, css, size}` for `Stage3D.screen` (a canvas of `size`'s aspect); typing = the frames in turn.
 - `Stage3D.caret(on, {color, block})` in any screen markup: a caret that cannot move its line (zero-height anchor,
@@ -445,8 +446,12 @@ uses its screenshots and captures; a terminal program is `term_capture.py`; a we
 1. Write the steps (`steps.json`, format in `app_record.py`'s header): the app, its window size, then `click` (window
    points) / `click_text` (the words on screen) / `menu` (a path, clicked item by item) / `type` / `key` / `drag` /
    `wait`, each with an optional `label` (what the narration calls it). Prepare the app's document first (demo
-   content only, declared in `copy_ok.json` as `demo`), and close anything private on screen.
-2. `python3 scripts/app_record.py <film_dir> steps.json --name rec`, outside Claude Code's command sandbox (inside it
+   content only, declared in `copy_ok.json` as `demo`), and close anything private on screen: an app's start gallery
+   (Excel's lists the user's recent files) is not the document: open the document, and take a still by the window
+   whose title is the document's name, never "the app's biggest window".
+2. A recording drives the real mouse: ask the user to leave the desktop free for the take's length plus a minute, and
+   never run it while they use the machine (it stops, nothing sent, when the app is not in front).
+   `python3 scripts/app_record.py <film_dir> steps.json --name rec`, outside Claude Code's command sandbox (inside it
    the app's windows are invisible to Accessibility). It needs macOS Screen Recording and Accessibility for the terminal, and stops with where to turn them on if either is missing (ask the user; never imitate the app
    instead). The real cursor is moved at a human pace by `app_drive.swift`; the window is recorded at its own pixels
    into `clips/rec/` (rec.mp4, frames/, rec.json with every action's time and place).
