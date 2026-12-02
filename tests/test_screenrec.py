@@ -218,3 +218,42 @@ document.title = JSON.stringify({shift: k(3.1), ret: k(5.2), none: k(4.2), film:
     assert abs(got["film"] - 3.0) < 0.02, got
     assert got["cur0"] == [100, 100] and got["curEnd"] == [700, 400], got
     assert 100 < got["curMid"][0] < 700, got          # mid-glide toward C7, eased
+
+
+@pytest.mark.parametrize("capture", ["avfoundation", "screencapture"])
+def test_a_failed_step_stops_the_screen_recorder(tmp_path, monkeypatch, capture):
+    """A step that fails mid-take must stop the recorder before the error propagates: an avfoundation ffmpeg records the
+    whole screen until told to stop (a failed PowerPoint take, 2026-12-02, kept recording the user's display 73 min)."""
+    class FakeCap:
+        def __init__(self, *a, **k):
+            self.stopped = None
+            FakeCap.last = self
+
+        def poll(self):
+            return None if self.stopped is None else 0
+
+        def communicate(self, data=None, timeout=None):
+            self.stopped = "q:%r" % data
+
+        def terminate(self):
+            self.stopped = "terminate"
+
+        def kill(self):
+            self.stopped = "kill"
+
+    class Failed:
+        returncode, stdout, stderr = 1, "", "no such element"
+
+    monkeypatch.setattr(ar, "preflight", lambda: None)
+    monkeypatch.setattr(ar, "_driver", lambda: "/nonexistent/app_drive")
+    monkeypatch.setattr(ar, "_window", lambda app, size, top_left=False: [100, 100, 800, 600])
+    monkeypatch.setattr(ar, "_screen_device", lambda: "2")
+    monkeypatch.setattr(ar.subprocess, "Popen", FakeCap)
+    monkeypatch.setattr(ar.subprocess, "run", lambda *a, **k: Failed())
+    monkeypatch.setattr(ar.time, "sleep", lambda s: None)
+    spec = {"app": "Microsoft PowerPoint", "steps": [{"click": [10, 10], "label": "the chart"}]}
+    if capture == "avfoundation":
+        spec["capture"] = "avfoundation"
+    with pytest.raises(ar.RecordError):
+        ar.run(str(tmp_path), spec, name="take")
+    assert FakeCap.last.stopped == ("q:b'q'" if capture == "avfoundation" else "terminate")

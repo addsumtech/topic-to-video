@@ -300,60 +300,70 @@ def run(film_dir, spec, name="rec"):
         return win[0] + p[0], win[1] + p[1]
 
     acts = []
-    for s in spec["steps"]:
-        ms, label = s.get("ms", 650), s.get("label", "")
-        a0 = clock()
-        if "wait" in s:
-            time.sleep(s["wait"])
-            continue
-        if "click" in s or "move" in s:
-            gx, gy = at(s.get("click") or s.get("move"))
-            got = drive(*(("click", gx, gy, ms, s.get("clicks", 1), s.get("mods", "")) if "click" in s
-                          else ("move", gx, gy, ms)))
-            if abs(int(got[0]) - round(gx)) > 2 or abs(int(got[1]) - round(gy)) > 2:
-                raise RecordError("the cursor did not arrive (Accessibility off for this terminal?)")
-            acts.append({"kind": "click" if "click" in s else "move", "label": label, "t": clock(), "t_end": clock(),
-                         "clicks": s.get("clicks", 1), **({"mods": s["mods"]} if s.get("mods") else {}),
-                         "x": gx - reg[0], "y": gy - reg[1]})
-        elif "click_text" in s:
-            import screen_text
-            fd, png = tempfile.mkstemp(suffix=".png")
-            os.close(fd)
-            subprocess.run(["screencapture", "-x", "-R%d,%d,%d,%d" % tuple(win), png], check=True)
-            hit = screen_text.find_text(screen_text.recognize(png), s["click_text"], s.get("nth"))
-            os.remove(png)
-            px, py = hit["x"] * win[2], hit["y"] * win[3]
-            drive("click", *at([px, py]), ms, s.get("clicks", 1), s.get("mods", ""))
-            acts.append({"kind": "click", "label": label or s["click_text"], "t": clock(), "t_end": clock(),
-                         "clicks": s.get("clicks", 1),
-                         "x": px + win[0] - reg[0], "y": py + win[1] - reg[1]})
-        elif "menu" in s:
-            last = len(s["menu"]) - 1
-            for k, (bx, by, bw, bh) in enumerate(_menu_boxes(app, s["menu"])):
-                gx, gy = bx + bw / 2, by + bh / 2
-                if k:   # an L, never a diagonal: a diagonal crosses the next menu-bar title or another item's submenu
-                    cx, cy = [float(v) for v in drive("pos")]
-                    drive("move", *((cx, gy) if k == 1 else (gx, cy)), 300)
-                drive("click", gx, gy, ms if k == 0 else 300)
-                acts.append({"kind": "click", "label": (label or s["menu"][k]) if k == last else
-                             " > ".join(s["menu"][:k + 1]), "t": clock(), "t_end": clock(),
+    try:
+        for s in spec["steps"]:
+            ms, label = s.get("ms", 650), s.get("label", "")
+            a0 = clock()
+            if "wait" in s:
+                time.sleep(s["wait"])
+                continue
+            if "click" in s or "move" in s:
+                gx, gy = at(s.get("click") or s.get("move"))
+                got = drive(*(("click", gx, gy, ms, s.get("clicks", 1), s.get("mods", "")) if "click" in s
+                              else ("move", gx, gy, ms)))
+                if abs(int(got[0]) - round(gx)) > 2 or abs(int(got[1]) - round(gy)) > 2:
+                    raise RecordError("the cursor did not arrive (Accessibility off for this terminal?)")
+                acts.append({"kind": "click" if "click" in s else "move", "label": label, "t": clock(), "t_end": clock(),
+                             "clicks": s.get("clicks", 1), **({"mods": s["mods"]} if s.get("mods") else {}),
                              "x": gx - reg[0], "y": gy - reg[1]})
-                time.sleep(0.35)
-        elif "drag" in s:
-            (x1, y1), (x2, y2) = at(s["drag"][0]), at(s["drag"][1])
-            drive("drag", x1, y1, x2, y2, s.get("ms", 900))
-            acts.append({"kind": "drag", "label": label, "t": a0, "t_end": clock(), "x": x2 - reg[0], "y": y2 - reg[1]})
-        elif "type" in s:
-            drive("type", s["type"], s.get("cps", 9))
-            acts.append({"kind": "type", "label": label or s["type"], "text": s["type"], "t": a0, "t_end": clock(),
-                         "x": None, "y": None})
-        elif "scroll" in s:
-            drive("scroll", s["scroll"])
-            acts.append({"kind": "scroll", "label": label, "t": a0, "t_end": clock(), "x": None, "y": None})
-        elif "key" in s:
-            drive("key", s["key"])
-            acts.append({"kind": "key", "label": label or s["key"], "key": s["key"], "t": clock(), "t_end": clock(),
-                         "x": None, "y": None})
+            elif "click_text" in s:
+                import screen_text
+                fd, png = tempfile.mkstemp(suffix=".png")
+                os.close(fd)
+                subprocess.run(["screencapture", "-x", "-R%d,%d,%d,%d" % tuple(win), png], check=True)
+                hit = screen_text.find_text(screen_text.recognize(png), s["click_text"], s.get("nth"))
+                os.remove(png)
+                px, py = hit["x"] * win[2], hit["y"] * win[3]
+                drive("click", *at([px, py]), ms, s.get("clicks", 1), s.get("mods", ""))
+                acts.append({"kind": "click", "label": label or s["click_text"], "t": clock(), "t_end": clock(),
+                             "clicks": s.get("clicks", 1),
+                             "x": px + win[0] - reg[0], "y": py + win[1] - reg[1]})
+            elif "menu" in s:
+                last = len(s["menu"]) - 1
+                for k, (bx, by, bw, bh) in enumerate(_menu_boxes(app, s["menu"])):
+                    gx, gy = bx + bw / 2, by + bh / 2
+                    if k:   # an L, never a diagonal: a diagonal crosses the next menu-bar title or another item's submenu
+                        cx, cy = [float(v) for v in drive("pos")]
+                        drive("move", *((cx, gy) if k == 1 else (gx, cy)), 300)
+                    drive("click", gx, gy, ms if k == 0 else 300)
+                    acts.append({"kind": "click", "label": (label or s["menu"][k]) if k == last else
+                                 " > ".join(s["menu"][:k + 1]), "t": clock(), "t_end": clock(),
+                                 "x": gx - reg[0], "y": gy - reg[1]})
+                    time.sleep(0.35)
+            elif "drag" in s:
+                (x1, y1), (x2, y2) = at(s["drag"][0]), at(s["drag"][1])
+                drive("drag", x1, y1, x2, y2, s.get("ms", 900))
+                acts.append({"kind": "drag", "label": label, "t": a0, "t_end": clock(), "x": x2 - reg[0], "y": y2 - reg[1]})
+            elif "type" in s:
+                drive("type", s["type"], s.get("cps", 9))
+                acts.append({"kind": "type", "label": label or s["type"], "text": s["type"], "t": a0, "t_end": clock(),
+                             "x": None, "y": None})
+            elif "scroll" in s:
+                drive("scroll", s["scroll"])
+                acts.append({"kind": "scroll", "label": label, "t": a0, "t_end": clock(), "x": None, "y": None})
+            elif "key" in s:
+                drive("key", s["key"])
+                acts.append({"kind": "key", "label": label or s["key"], "key": s["key"], "t": clock(), "t_end": clock(),
+                             "x": None, "y": None})
+    except BaseException:
+        # A failed step must never leave the recorder running: an avfoundation ffmpeg records the WHOLE screen until
+        # told to stop (a failed PowerPoint take, 2026-12-02, kept recording the user's display for 73 min).
+        if cap.poll() is None:
+            try:
+                cap.communicate(b"q", timeout=10) if steady else cap.terminate()
+            except Exception:
+                cap.kill()
+        raise
     end = clock() + spec.get("tail", 1.5)
     crop = None
     if steady:
