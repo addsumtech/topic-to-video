@@ -299,7 +299,7 @@ def main(argv):
     rep = mix(v, _c.argflag(argv, "music"), _c.argflag(argv, "sfx"), out, under, float(_c.argflag(argv, "lift", 8)),
               float(_c.argflag(argv, "sfx-gain", 0.8)), float(_c.argflag(argv, "lufs", -14)), float(_c.argflag(argv, "tp", -2)),
               float(_c.argflag(argv, "band-deep", 9)))
-    rep.update(music=_c.argflag(argv, "music"), sha1=_sha1(out))
+    rep.update(music=_c.argflag(argv, "music"), sha1=_sha1(out), tp=float(_c.argflag(argv, "tp", -2)))
     with open(report_path(out), "w") as f:      # what film_qc's "mix" check reads: this exact file, measured
         json.dump(rep, f, indent=1)
     print(json.dumps(rep))

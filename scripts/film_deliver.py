@@ -8,6 +8,9 @@ a cover image, and the copy to the user's Desktop.
 --encode   <frames>/f_%05d.jpg + the mix -> the plan's video (final.mp4): H.264 High, preset medium (2.5x faster
            than slow and no worse: SSIM 0.992 vs 0.991 on the QR film, 2026-11-18), CRF 17, `aq-mode=3` (bits where a
            dark flat ground needs them), AAC 192k, faststart, and a fine temporal luma GRAIN (`--grain`, 0 = off).
+           Then the DELIVERED true peak is measured: over the mix's ceiling (its .mix.json `tp`, else -2 dBTP; the AAC
+           encode overshoots on bright transients), the mix is limited again by the overshoot and the audio alone
+           re-encoded, once (`hold_true_peak`); a film already under it is left as encoded.
            WHY THE GRAIN: an 8-bit dark gradient encodes as visible steps; the Grok Bot night sky measured CAMBI 8.0
            (visible past 5) on 9 of 26 shots; with grain 3 the worst was 4.1 and the median 0.13, UI text unchanged.
 Always:    `<video stem>.share.mp4`, the film small enough to send or host (CRF 23, under 95 MB; `share()`), delivered
@@ -75,6 +78,46 @@ def encode(d, frames, audio, video, grain, start=0, count=None):
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
+
+
+DELIVERY_TP = -2.0    # SKILL.md §7: the DELIVERED film peaks at or under -2 dBTP (mix.py's default --tp)
+
+
+def mix_tp(audio):
+    """The true-peak ceiling the mix was made for: its <name>.mix.json's `tp` (mix.py), else DELIVERY_TP."""
+    try:
+        return float(json.load(open(os.path.splitext(audio)[0] + ".mix.json", encoding="utf-8"))["tp"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return DELIVERY_TP
+
+
+def hold_true_peak(video, audio, target):
+    """The AAC encode can put a true peak back over the mix's ceiling: a bright transient overshoots (a recorded
+    Kenney click, -2.2 dBTP in the mix, came out at -1.9, 2026-12-02). Measured on the DELIVERED file; when it is over,
+    the mix is limited again with the overshoot as extra headroom and only the audio is re-encoded, once. A film
+    already under its ceiling is not touched. Returns (delivered TP before, after) — after is None when untouched."""
+    import check_av
+    tp = check_av.delivery_audio(video)[2]
+    if tp is None:
+        raise OSError("the delivered true peak of %s could not be measured" % video)
+    if tp <= target:
+        return tp, None
+    lim = os.path.join(os.path.dirname(video), ".tp_limited.wav")
+    tmp = os.path.join(os.path.dirname(video), ".encoding." + os.path.basename(video))
+    try:
+        ceil = 10 ** ((target - (tp - target) - 0.2) / 20.0)      # the mix's own limiter sits 0.2 dB under its tp
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", audio, "-af",
+                        "aresample=192000,alimiter=limit=%.5f:level=false:attack=1:release=50,aresample=48000" % ceil,
+                        "-ar", "48000", lim], check=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-i", lim, "-map", "0:v", "-map", "1:a",
+                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", tmp],
+                       check=True)
+        os.replace(tmp, video)
+    finally:
+        for f in (lim, tmp):
+            if os.path.exists(f):
+                os.remove(f)
+    return tp, check_av.delivery_audio(video)[2]
 
 
 CAPTION_SELECTORS = "[data-caption], #cap, #caption, #captions, .caption, .captions, #subtitle, .subtitle"
@@ -199,6 +242,16 @@ def main(argv):
             encode(d, frames, audio if os.path.isfile(audio) else None, video, int(vals["grain"] or 3))
             print("[film_deliver] encoded %s (grain %s)%s" % (os.path.relpath(video, d), vals["grain"] or 3,
                                                                "" if os.path.isfile(audio) else "  — NO AUDIO found"))
+            if os.path.isfile(audio):
+                target = mix_tp(audio)
+                tp0, tp1 = hold_true_peak(video, audio, target)
+                if tp1 is None:
+                    print("[film_deliver] delivered true peak %.1f dBTP (ceiling %.1f)" % (tp0, target))
+                else:
+                    print("[film_deliver] delivered true peak %.1f dBTP after the AAC encode, over %.1f: the mix limited "
+                          "%.1f dB lower and the audio re-encoded -> %.1f dBTP%s" % (
+                              tp0, target, tp0 - target, tp1,
+                              "" if tp1 <= target else "  STILL OVER: re-mix with a lower mix.py --tp"))
         if not os.path.isfile(video):
             print("film_deliver: no video at %s (pass --encode)" % video, file=sys.stderr)
             return 2

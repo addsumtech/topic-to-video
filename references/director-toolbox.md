@@ -546,7 +546,8 @@ A starting point measured on 20 official launch films (`references/craft-standar
   `<meta name="film-size" content="1080x1920">`; without it the page is opened at 1920x1080 and a 9:16 film is
   captured as its top half.
 - `python3 scripts/film_deliver.py <film_dir> --encode [--grain 3]`: the frames + `audio/mix.wav` -> `final.mp4`
-  (CRF 17, aq-mode 3, a fine temporal luma grain against banding), `final.srt` (the classic caption chunker on the
+  (CRF 17, aq-mode 3, a fine temporal luma grain against banding; the delivered true peak measured and, when the AAC
+  encode put it over the mix's ceiling, the mix limited by the overshoot and the audio alone re-encoded once), `final.srt` (the classic caption chunker on the
   timeline's words, 0.1 s lead), `out.cover.png` (the final film's first hero shot, captions hidden), and the copy to
   the Desktop (`--no-copy` to skip).
 
