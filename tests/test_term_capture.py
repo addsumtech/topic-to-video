@@ -108,3 +108,35 @@ def test_an_account_email_is_refused(tmp_path):
     assert r.returncode == 2 and "a.person@example.com" in r.stderr and "--replace" in r.stderr, r.stderr
     r, _ = _cap(tmp_path, "--replace", "a.person@example.com=>you", say="a.person@example.com")
     assert r.returncode == 0, r.stderr
+
+
+PROMPT_PROG = ("import os,sys,time,tty; tty.setraw(0); sys.stdout.write(%r); sys.stdout.flush()\n"
+               "t=time.time()\n"
+               "while time.time()-t<4:\n"
+               "    c=os.read(0,1)\n"
+               "    if c in (b'\\r',b'\\n'): open(%r,'w').write('pressed'); break\n")
+
+
+def _prompt_cap(tmp_path, screen, keys):
+    mark = tmp_path / "pressed.txt"
+    out = tmp_path / "cap.json"
+    r = subprocess.run([sys.executable, SCRIPT, "--out", str(out), "--cols", "60", "--rows", "4", "--wait", "1.5",
+                        "--keys", json.dumps(keys), "--", sys.executable, "-c", PROMPT_PROG % (screen, str(mark))],
+                       capture_output=True, text=True, timeout=60)
+    return r, mark.exists()
+
+
+def test_enter_on_a_self_update_prompt_is_never_pressed(tmp_path):
+    # a Codex capture (2026-12-02): a Return meant for a trust screen confirmed Codex's own "update now?" and left the
+    # user's codex half-installed
+    r, pressed = _prompt_cap(tmp_path, "A new version is available. Update now? [Y/n]", [[0.8, "\r"]])
+    assert r.returncode == 3 and not pressed, (r.returncode, r.stderr)
+    assert "was NOT pressed" in r.stderr, r.stderr
+
+
+def test_a_key_that_names_its_screen_is_pressed_only_on_that_screen(tmp_path):
+    r, pressed = _prompt_cap(tmp_path, "Do you trust the files in this folder? 1. Yes", [[0.8, "\r", "trust the files"]])
+    assert r.returncode == 0 and pressed, r.stderr
+    (tmp_path / "other").mkdir()
+    r, pressed = _prompt_cap(tmp_path / "other", "Something else entirely", [[0.8, "\r", "trust the files"]])
+    assert r.returncode == 0 and not pressed and "skipped" in r.stderr, r.stderr

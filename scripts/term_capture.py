@@ -20,8 +20,12 @@ WHY. A film's Claude Code window was written from memory: an old "Welcome to Cla
 of imitated: the same characters, the same colours, the same layout, at the size the film uses.
 
 Before a program will show its main screen it may ask something first (Claude Code asks whether to trust a new
-folder): answer it with `--keys`, or run it in a folder it already trusts and `--replace` the path.
-Exit 0 written, 2 usage, the command could not start, or a replacement did not fit.
+folder): answer it with `--keys`, or run it in a folder it already trusts and `--replace` the path. A key may name the
+screen it answers, `[5, "\r", "trust this folder"]`: it is pressed only if that text is on screen (else skipped and
+said). Enter or y on a screen that offers to UPDATE or UPGRADE the program is never pressed: the run stops (exit 3)
+instead, because confirming it runs an installer on this machine (a Codex capture, 2026-12-02, answered Codex's own
+"update now?" with a Return meant for a trust screen and left the user's codex half-installed).
+Exit 0 written, 2 usage, the command could not start, or a replacement did not fit; 3 a key refused on an update prompt.
 """
 import json
 import os
@@ -121,6 +125,18 @@ def replace(fr, pairs):
     return fr
 
 
+CONFIRM_KEYS = {"\r", "\n", "\r\n", "y", "Y", "yes\r", "y\r", "Y\r"}
+UPDATE_PROMPT = re.compile(r"\b(update|upgrade)\b[^\n]{0,80}(\?|\bnow\b|\bavailable\b)|\bnew version\b", re.I)
+
+
+class KeyRefused(Exception):
+    """A key that would have confirmed a program's self-update."""
+
+
+def screen_text(scr):
+    return "\n".join(scr.display)
+
+
 def capture(cmd, cols=100, rows=30, cwd=None, wait=6.0, keys=(), typed="", type_at=None, type_every=0.06,
             keep_env=False):
     env = dict(os.environ) if keep_env else {k: os.environ[k] for k in ("HOME", "PATH", "LANG", "USER", "LOGNAME", "SHELL")
@@ -145,10 +161,11 @@ def capture(cmd, cols=100, rows=30, cwd=None, wait=6.0, keys=(), typed="", type_
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
     scr = _screen(cols, rows, fd)
     stream = pyte.ByteStream(scr)
-    events = sorted([(float(t), s, False) for t, s in keys] +
-                    [((type_at if type_at is not None else wait) + i * type_every, ch, True) for i, ch in enumerate(typed)])
+    events = sorted([(float(k[0]), k[1], False, k[2] if len(k) > 2 else None) for k in keys] +
+                    [((type_at if type_at is not None else wait) + i * type_every, ch, True, None)
+                     for i, ch in enumerate(typed)])
     end = max([wait] + [e[0] + 0.6 for e in events])
-    frames, t0, ei, pending, typed_before = [], time.time(), 0, None, False
+    frames, t0, ei, pending, typed_before, refused = [], time.time(), 0, None, False, None
 
     def drain(timeout=0.02):
         """Feed everything the program has written so far (up to `timeout` s of waiting); False once it has exited."""
@@ -178,6 +195,20 @@ def capture(cmd, cols=100, rows=30, cwd=None, wait=6.0, keys=(), typed="", type_
                 if events[ei][2] and typed_before:
                     drain(0)                       # the screen with the last character drawn: a full interval after it
                     frames.append(frame(scr, now))
+                if not events[ei][2]:
+                    drain(0)
+                    shown = screen_text(scr)
+                    if events[ei][1] in CONFIRM_KEYS and UPDATE_PROMPT.search(shown):
+                        refused = KeyRefused("the program is asking to update itself; %r was NOT pressed (it would run an "
+                                         "installer on this machine). Start it with its update check off, or answer "
+                                         "the prompt's 'skip'. Screen: %s" % (events[ei][1], " ".join(shown.split())[:200]))
+                        break
+                    expect = events[ei][3]
+                    if expect and expect.lower() not in shown.lower():
+                        print("term_capture: key %r at %.1f s skipped: %r is not on screen" % (events[ei][1], events[ei][0], expect),
+                              file=sys.stderr)
+                        ei += 1
+                        continue
                 os.write(fd, events[ei][1].encode())
                 if events[ei][2]:
                     typed_before = True
@@ -198,10 +229,15 @@ def capture(cmd, cols=100, rows=30, cwd=None, wait=6.0, keys=(), typed="", type_
                 end = time.time() + 1.0
                 while time.time() < end:
                     if os.waitpid(pid, os.WNOHANG)[0]:
-                        return frames
+                        break
                     time.sleep(0.05)
+                else:
+                    continue
+                break
             except (OSError, ChildProcessError):
-                return frames
+                break
+    if refused:
+        raise refused
     return frames
 
 
@@ -232,6 +268,9 @@ def main(argv):
                          None if _c.argflag(opts, "type-at") is None else float(_c.argflag(opts, "type-at")),
                          float(_c.argflag(opts, "type-every", 0.06)), "--keep-env" in opts)
         frames = [replace(f, pairs) for f in frames]
+    except KeyRefused as e:
+        print("term_capture: %s" % e, file=sys.stderr)
+        return 3
     except (OSError, ValueError) as e:
         print("term_capture: %s" % e, file=sys.stderr)
         return 2
