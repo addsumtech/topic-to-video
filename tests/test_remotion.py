@@ -2767,7 +2767,8 @@ def test_every_remotion_capability_is_reachable_from_the_authoring_path():
         ("references/remotion-shot-authoring.md", "engineering-case-law.md",
          "the engineering case law is walked by whoever EDITS a register, and this is the file they read "
          "before writing one; named only in SKILL.md it reaches the pipeline and not the author"),
-        ("SKILL.md", "references/engineering-case-law.md",
+        # SKILL.md lists its references by bare name; the full path came from classic-pipeline.md (frozen).
+        ("SKILL.md", "`engineering-case-law.md`",
          "a body of case law nobody is told to walk is prose — the same failure as the commit messages "
          "it was extracted from"),
         ("references/remotion-shot-authoring.md", "Plane",
