@@ -65,13 +65,25 @@ def _worker(port, page, frames, fps, out, quality, q):
         q.put(("err", "%s: %s" % (type(e).__name__, e)))
 
 
+# a picture drawn under half its own pixels: Chrome may decode it at a reduced scale, differently in each page (a
+# ~3200 px picture drawn at 0.46 differed between two fresh pages at 80.7 s of the slide-maker intro, 2026-12-02)
+SMALL_RASTER = 0.5
+_SMALL_JS = """[...document.querySelectorAll('img, video')].map(e => { const r = e.getBoundingClientRect(),
+  nw = e.naturalWidth || e.videoWidth, nh = e.naturalHeight || e.videoHeight, cs = getComputedStyle(e);
+  if (!nw || !nh || r.width < 1 || cs.visibility === 'hidden' || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth
+      || r.top >= innerHeight) return null;
+  const k = Math.max(r.width / nw, r.height / nh);
+  return k < %s ? [(e.currentSrc || e.src).split('/').pop(), nw, Math.round(k * 100) / 100] : null; }).filter(Boolean)"""
+
+
 def probe(port, page, times, out):
-    """Draw `times` in two fresh pages as PNG; return [(t, share_of_pixels_that_differ)] for the ones that differ."""
+    """Draw `times` in two fresh pages as PNG; return [(t, share_of_pixels_that_differ, [[picture, its px width,
+    drawn scale], ...] drawn under SMALL_RASTER of their pixels at t)] for the ones that differ."""
     import numpy as np
     from PIL import Image
     d = os.path.join(out, "_probe")
     os.makedirs(d, exist_ok=True)
-    shots = []
+    shots, small = [], {}
     for k in ("a", "b"):
         p = _fp.FilmPage(port, page)
         try:
@@ -80,6 +92,8 @@ def probe(port, page, times, out):
                 p.seek(t)
                 p.shot(path, "png")
                 shots.append(path)
+                if k == "a":
+                    small[t] = p.ev(_SMALL_JS % SMALL_RASTER) or []
         finally:
             p.close()
     bad = []
@@ -88,7 +102,7 @@ def probe(port, page, times, out):
         b = np.asarray(Image.open(os.path.join(d, "b_%08.3f.png" % t)).convert("RGB")).astype(int)
         share = float((np.abs(a - b).sum(2) > PROBE_LEVEL).mean())
         if share > PROBE_SHARE:
-            bad.append((t, share))
+            bad.append((t, share, small[t]))
     if not bad:
         for s in shots:
             os.remove(s)
@@ -172,8 +186,11 @@ def main(argv):
             times = [round(a / fps + span * (i + 0.5) / k, 3) for i in range(k)]
             bad = probe(port, page, times, out)
             if bad:
-                for t, share in bad:
+                for t, share, small in bad:
                     print("PAGE-DEPENDENT  t=%.3fs  %.3f%% of pixels differ between two fresh pages" % (t, share * 100))
+                    for name, nw, k in small:
+                        print("  %s (%d px wide) is drawn at %.2f of its pixels: Chrome may decode it at another scale in"
+                              " each page; scale the file down to about its drawn size" % (name, nw, k))
                 print("[film_frames] RED  a frame is not a pure function of t (fonts loaded after drawing? random?"
                       " timers?): compare %s" % os.path.relpath(os.path.join(out, "_probe"), d))
                 return 1

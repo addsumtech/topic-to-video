@@ -169,3 +169,19 @@ def test_every_run_is_counted_in_the_ledger_and_at_renders_only_its_moments(tmp_
     assert [(e["tool"], e["frames"], e["purpose"].split(" ")[0]) for e in led] == [
         ("film_frames.py", 30, "full"), ("film_frames.py", 2, "2")], led
     assert "32 page frames rendered" in r.stdout
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_a_page_dependent_frame_names_a_picture_drawn_under_half_its_pixels(tmp_path):
+    # the slide-maker intro (2026-12-02): a ~3200 px picture drawn at 0.46 decoded differently in two fresh pages
+    d = _film(tmp_path, fill="'hsl(' + Math.floor(Math.random() * 360) + ',90%,50%)'")
+    Image.new("RGB", (2000, 200), (200, 200, 200)).save(d / "big.png")
+    Image.new("RGB", (400, 40), (200, 200, 200)).save(d / "fit.png")
+    html = (d / "film.html").read_text().replace(
+        "<script>", '<img src="big.png" style="position:absolute;left:0;top:0;width:600px">'
+                    '<img src="fit.png" style="position:absolute;left:0;top:200px;width:300px"><script>', 1)
+    (d / "film.html").write_text(html)
+    r = _run(d, "--probe", "2")
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "big.png (2000 px wide) is drawn at 0.30" in r.stdout, r.stdout
+    assert "fit.png" not in r.stdout, "a picture drawn at 0.75 is not named"
