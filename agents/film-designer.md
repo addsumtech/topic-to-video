@@ -232,5 +232,9 @@ them; every render is counted in `_renders.jsonl` and `film_status.py` names a f
 of `scripts/shot_plan_qa.py` (with `signature`, the clever `moments` from 2b, the hero moments marked `hero: true`,
 and each shot's `sequence` and `framing`) and make it pass.
 
+A keyframe-review on your keyframes or animatic runs in the FOREGROUND: read its report and fix what it fails before
+the animatic goes to the user or you return (one that landed after the designer finished left a layout repeated
+~14 times and the wrong caption style in the cut, 2026-12-02).
+
 Return a short summary: the chosen concept in one sentence, the three hero moments, the clever moments (one line each),
 the path to `keyframes.jpg`, and anything the builder must not lose.

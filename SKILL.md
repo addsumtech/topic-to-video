@@ -227,7 +227,7 @@ each shot at 20/50/85 %, the caption drawn at its home; `design/boards/<shot>.pn
 also runs the fast layout checks on the blocking: a caption home that is not clear ground, and words colliding or cut
 by the frame's edge; and it refuses a plan without `objects` or `physics` and writes the objects' sheet. It exits 1 until they are fixed;
 fix them before the user sees the cut. Judge the blocking through the animatic or `scripts/film_frames.py --at`;
-never render the whole film before it is approved. Then ONE round of `agents/keyframe-review.md` in its animatic mode, on the
+never render the whole film before it is approved. Then ONE round of `agents/keyframe-review.md` in its animatic mode, in the foreground (act on its report before the user sees the cut), on the
 animatic's sheet (`scripts/review_sheet.py <film_dir> --video=<film_dir>/design/animatic.mp4`) and
 `design/objects.jpg`, with the full taste brief: it judges EVERY shot and EVERY object, not only the heroes, and the
 designer fixes what it fails. **Checkpoint 3:**
