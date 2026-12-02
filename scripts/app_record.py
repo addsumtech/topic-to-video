@@ -45,11 +45,14 @@ click rings against the frames before building on them (the agreement figure is 
 NEEDS (macOS): Screen Recording and Accessibility for the terminal that runs this, and a process outside Claude
 Code's command sandbox (inside it System Events answers 0 windows for every app; this stops and says so). Without Screen Recording it stops
 before driving anything and says exactly where to turn it on; it never falls back to an imitation.
+Before every pointer or key action the spec's app must be the front app and the point inside one of its windows;
+otherwise it stops with nothing sent (front_problem).
 Exit 0 recorded; 2 a usage error, a missing permission, an app or step that could not be carried out.
 """
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -210,6 +213,31 @@ def _window(app, size, top_left=False):
     return [x, y, w, h]
 
 
+def _front():
+    """(the frontmost process's name, [[x, y, w, h], ...] its windows in global points)."""
+    out = _osa('tell application "System Events" to tell (first application process whose frontmost is true) to '
+               'get {name, position of every window, size of every window}')
+    parts = [p.strip() for p in out.split(",")]
+    k = len(parts)
+    while k > 1 and re.fullmatch(r"-?\d+(\.\d+)?", parts[k - 1]):
+        k -= 1
+    nums = [float(v) for v in parts[k:]]
+    n = len(nums) // 4
+    return ",".join(parts[:k]), [nums[2 * i:2 * i + 2] + nums[2 * n + 2 * i:2 * n + 2 * i + 2] for i in range(n)]
+
+
+def front_problem(app, front, wins, points=()):
+    """Why an action must NOT be sent, or None: the spec's app is not the frontmost one, or a point (global points)
+    lies outside every window of it. The slide-maker intro take (2026-12-02) clicked into the user's own iTerm and
+    Overleaf: the app had not come to the front, and the driver moves the REAL pointer wherever the steps say."""
+    if front.strip().casefold() != app.strip().casefold():
+        return "%s is not the front app (%s is)" % (app, front or "nothing")
+    for x, y in points:
+        if not any(wx <= x <= wx + ww and wy <= y <= wy + wh for wx, wy, ww, wh in wins):
+            return "the point (%d, %d) is outside every %s window %s" % (x, y, app, wins)
+    return None
+
+
 def menu_item_follows(prev, box, depth):
     """Is `box` (x, y, w, h, points) where an OPEN menu puts the item after `prev`? depth 1: in the menu that drops
     from the menu-bar title `prev`; deeper: in the submenu beside the item `prev`. A closed menu reports a stale
@@ -279,11 +307,20 @@ def run(film_dir, spec, name="rec"):
 
     path, cur = [], None          # the cursor's glides (global points), for a halo that follows it (screenrec.js)
 
-    def drive(*args):
+    def drive(*args, menu=False):
         nonlocal cur
         ts = clock()
         if cur is None and args[0] != "pos":
             cur = [float(v) for v in drive("pos")]
+        if args[0] != "pos":      # every pointer or key action: the app in front, its point inside its window
+            pts = ([] if menu else [(float(args[1]), float(args[2]))] if args[0] in ("move", "click") else
+                   [(float(args[1]), float(args[2])), (float(args[3]), float(args[4]))] if args[0] == "drag" else
+                   [tuple(cur)] if args[0] == "scroll" else [])
+            why = front_problem(app, *_front(), pts)
+            if why:
+                raise RecordError("%s; nothing was clicked or typed (step %s). The recording drives the real mouse and "
+                                  "keyboard: ask the user to leave the desktop free for the take, then run it again"
+                                  % (why, " ".join(str(a) for a in args)))
         r = subprocess.run([drv] + [str(a) for a in args], capture_output=True, text=True)
         if r.returncode != 0 or not r.stdout.startswith("ok"):
             raise RecordError("the cursor driver failed on %s: %s" % (args, (r.stderr or r.stdout).strip()))
@@ -334,8 +371,8 @@ def run(film_dir, spec, name="rec"):
                     gx, gy = bx + bw / 2, by + bh / 2
                     if k:   # an L, never a diagonal: a diagonal crosses the next menu-bar title or another item's submenu
                         cx, cy = [float(v) for v in drive("pos")]
-                        drive("move", *((cx, gy) if k == 1 else (gx, cy)), 300)
-                    drive("click", gx, gy, ms if k == 0 else 300)
+                        drive("move", *((cx, gy) if k == 1 else (gx, cy)), 300, menu=True)
+                    drive("click", gx, gy, ms if k == 0 else 300, menu=True)
                     acts.append({"kind": "click", "label": (label or s["menu"][k]) if k == last else
                                  " > ".join(s["menu"][:k + 1]), "t": clock(), "t_end": clock(),
                                  "x": gx - reg[0], "y": gy - reg[1]})

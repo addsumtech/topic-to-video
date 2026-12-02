@@ -257,3 +257,59 @@ def test_a_failed_step_stops_the_screen_recorder(tmp_path, monkeypatch, capture)
     with pytest.raises(ar.RecordError):
         ar.run(str(tmp_path), spec, name="take")
     assert FakeCap.last.stopped == ("q:b'q'" if capture == "avfoundation" else "terminate")
+
+
+@pytest.mark.parametrize("front, wins, why", [
+    ("iTerm2", [[0, 0, 1000, 800]], "iTerm2 is"),                         # the user's own window in front
+    ("Numbers", [[500, 500, 300, 300]], "outside every Numbers window"),  # the app in front, the point outside it
+])
+def test_no_action_is_sent_unless_the_app_is_in_front_and_the_point_inside_it(tmp_path, monkeypatch, front, wins, why):
+    """The slide-maker intro take (2026-12-02) clicked into the user's iTerm and Overleaf: the app was not in front."""
+    calls = []
+
+    class Cap:
+        def __init__(self, *a, **k):
+            pass
+
+        stderr = None
+
+        def poll(self):
+            return 0
+
+        def wait(self):
+            return 0
+
+    class Ok:
+        returncode, stderr = 0, ""
+
+        def __init__(self, cmd):
+            self.stdout = "ok %s %s" % ((cmd[2], cmd[3]) if cmd[1] in ("click", "move") else (100, 100))
+
+    def run(cmd, *a, **k):
+        calls.append(cmd)
+        return Ok(cmd)
+
+    monkeypatch.setattr(ar, "preflight", lambda: None)
+    monkeypatch.setattr(ar, "_driver", lambda: "/fake/app_drive")
+    monkeypatch.setattr(ar, "_window", lambda app, size, top_left=False: [100, 100, 800, 600])
+    monkeypatch.setattr(ar.subprocess, "Popen", Cap)
+    monkeypatch.setattr(ar.subprocess, "run", run)
+    monkeypatch.setattr(ar.time, "sleep", lambda s: None)
+    spec = {"app": "Numbers", "steps": [{"click": [10, 10]}, {"type": "Revenue"}]}
+    monkeypatch.setattr(ar, "_front", lambda: (front, wins))
+    with pytest.raises(ar.RecordError, match=why):
+        ar.run(str(tmp_path), spec, name="take")
+    assert [c[1] for c in calls] == ["pos"], "nothing clicked or typed: %s" % calls
+    # the app in front with the point inside its window: the click is sent
+    calls.clear()
+    monkeypatch.setattr(ar, "_front", lambda: ("Numbers", [[100, 100, 800, 600]]))
+    with pytest.raises(ar.RecordError, match="wrote no video"):
+        ar.run(str(tmp_path), spec, name="take")
+    assert [c[1] for c in calls] == ["pos", "click", "type"], calls
+
+
+def test_the_front_app_and_its_windows_are_read_from_system_events(monkeypatch):
+    monkeypatch.setattr(ar, "_osa", lambda s: "Numbers, 80, 60, 10, 20, 1440, 900, 300, 200")
+    assert ar._front() == ("Numbers", [[80, 60, 1440, 900], [10, 20, 300, 200]])
+    monkeypatch.setattr(ar, "_osa", lambda s: "Finder")
+    assert ar._front() == ("Finder", [])
