@@ -45,6 +45,14 @@ or set `meta.transition: "none"`. Close it in flash_qa (a run at a planned cut o
 lie on a monotone ramp to and from it is a dip) or in render.py (end the fade-out on the ground colour), with a test
 on a rendered two-slide deck.
 
+### Slow pushes on detailed pictures shimmer (measured 2026-12-01, no fix yet)
+A slow push or creep on a detailed photo shimmers: it is in the rendered frames (bilinear resampling as the scale
+crawls) and x264's B-frames add to it. Tried and dropped: a sub-frame shutter (averaging 8 sub-frames) moved the
+reading from 15.2 % to 14.6 % at 11x the render time; `bframes=0` lowers the encoded reading (to 2.4-3.1 %) but the
+Apollo s02 push still reads 3.9 % on lossless frames; no single picture_glide_qa threshold separates a real
+bilinear creep (5.9 %) from that shot (5.9 %). Until a fix is measured, hold pictures still or push faster than a
+creep (SKILL.md's push guidance stands). Evidence: `film_work/bench/mb/` (compare.jpg, enc/table.txt).
+
 ## Backlog (from the retired HyperFrames notes, 2026-11-16; classic D5)
 - 3-4 vetted design presets beyond theme.py's sampled palette, each palette + type scale + spacing + composition +
   a pre-render self-audit.

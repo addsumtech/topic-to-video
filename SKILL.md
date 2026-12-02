@@ -226,14 +226,15 @@ film's ship stayed a box from 0:13 to the build, 2026-11-27). Then
 each shot at 20/50/85 %, the caption drawn at its home; `design/boards/<shot>.png` overrides a shot). With `--page` it
 also runs the fast layout checks on the blocking: a caption home that is not clear ground, and words colliding or cut
 by the frame's edge; and it refuses a plan without `objects` or `physics` and writes the objects' sheet. It exits 1 until they are fixed;
-fix them before the user sees the cut. Then ONE round of `agents/keyframe-review.md` in its animatic mode, on the
+fix them before the user sees the cut. Judge the blocking through the animatic or `scripts/film_frames.py --at`;
+never render the whole film before it is approved. Then ONE round of `agents/keyframe-review.md` in its animatic mode, on the
 animatic's sheet (`scripts/review_sheet.py <film_dir> --video=<film_dir>/design/animatic.mp4`) and
 `design/objects.jpg`, with the full taste brief: it judges EVERY shot and EVERY object, not only the heroes, and the
 designer fixes what it fails. **Checkpoint 3:**
 the user watches it and approves the rhythm, the cuts and what is on screen under each line, or names the shots to
 change. Problems found here cost minutes; after the build, a re-render each (a 1.5 s pull from close to wide, a
 scribble standing in for an idea, two shots of one framing were all visible in a Grok Bot animatic).
-Non-interactive: watch it yourself shot by shot, fix what does not read, then build.
+Non-interactive: go through the animatic's review sheet shot by shot, fix what does not read, then build.
 
 The designer draws on `references/video-looks.md` (11 looks), `references/visual-styles.md` (palettes, type and their
 vetoes: no playful register on a somber subject, no busy ground under data), `references/taste-notes.md` and
@@ -246,7 +247,8 @@ the logo's cursor that types the task) — the thing that, more than anything el
 
 **After the animatic is approved, the build is ONE pass** (the user, 2026-11-26: "the skill serves the user… the time and cost of making a film should stay within reason"). Build every shot to its
 approved blocking, render, run `film_qc` on the whole film once, fix the reds and what the user named, re-render only
-those frames, deliver. Aim to render under ~1.5x the film's frames in all.
+those frames, deliver. Aim to render under ~1.5x the film's frames in all;
+`scripts/film_status.py` shows the count by stage (`_renders.jsonl`).
 - A flaw that no binding rule names (a nicer easing, a tighter crop) goes on a "could improve" list in `NOTES.md`,
   offered at hand-off. It is not reworked silently: the user's review judges polish.
 - A red that is deliberate motion (a piece that drops and regrows, a light that flickers) is proved on its frames and
@@ -392,8 +394,8 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
   user's own track), mixed by `scripts/mix.py`: about 20 dB under the voice while it speaks, by measurement (a film's
   own hand-set mix left its score 2 dB under the words, job-hunt 2026-11-19).
 - **An operating-steps film** (a recorded tutorial) sounds its real actions: a soft click on every recorded click and a
-  key on every keystroke, placed on the second the edit plays them (`scripts/screenrec_cues.py`, then `sfx.py` and
-  `mix.py --sfx`; the user, 2026-11-25: "add some click or typing sound effects in scenes like this").
+  key on every keystroke, placed on the second the edit plays them (`scripts/screenrec_cues.py`, then `sfx.py --library`
+  (recorded clicks and keys; `scripts/soundlib.py fetch` once) and `mix.py --sfx`; the user, 2026-11-25: "add some click or typing sound effects in scenes like this").
 - **SFX** on a few real events, short and high-passed (`scripts/sfx.py --cues`: 14 synthesised sounds). Not every cut
   gets a sound. A product film speaks the film vocabulary (whoosh, impact, riser, sparkle) with real foley for
   visible actions, never game-feedback tones (`references/promo-shotcraft.md` §4).
