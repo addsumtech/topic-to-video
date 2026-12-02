@@ -72,8 +72,8 @@ each sequence seam; no clipping, even loudness across lines.
 - The designer's brief includes the user's taught taste, every stage: `python3 scripts/taste_ledger.py brief --stage all`.
 - `python3 scripts/animatic.py <film_dir> [--page film.html] [--width 1280]` -> `design/animatic.mp4`: each shot's
   board (`design/boards/<shot>.png`, else the hero keyframes in hero order, else — with `--page` — the page itself at
-  20/50/85 % of the shot, else a grey card from the treatment marked BOARD MISSING), each caption ON the picture at the
-  film's caption home, the shot id and line in a strip under it, the voice on the timeline. With `--page` it runs the
+  20/50/85 % of the shot, else a grey card from the treatment marked BOARD MISSING), each caption ON the picture: the
+  page's own `data-caption` (with `--page`), else at the film's caption home; never over a keyframe (it has its own); the shot id and line in a strip under it, the voice on the timeline. With `--page` it runs the
   fast layout checks on the blocking: the caption home must be clear ground, and it runs page_overlap_qa (~80 s for
   2 minutes). It exits 1 until they pass. The user approves it before the full build. To look at a blocking between
   animatic runs, render only the moments (`film_frames.py <film_dir> --at 2.9,8.9 --out work/look`), never the whole
@@ -562,8 +562,8 @@ A starting point measured on 20 official launch films (`references/craft-standar
   captured as its top half.
 - `python3 scripts/film_deliver.py <film_dir> --encode [--grain 3]`: the frames + `audio/mix.wav` -> `final.mp4`
   (CRF 17, aq-mode 3, a fine temporal luma grain against banding; the delivered true peak measured and, when the AAC
-  encode put it over the mix's ceiling, the mix limited by the overshoot and the audio alone re-encoded once), `final.srt` (the classic caption chunker on the
-  timeline's words, 0.1 s lead), `out.cover.png` (the final film's first hero shot, captions hidden), and the copy to
+  encode put it over the mix's ceiling, the mix limited by the overshoot and the audio alone re-encoded once), `final.srt` (the captions the page's
+  `data-caption` element shows; without one, the classic chunker on the timeline's words), `out.cover.png` (the final film's first hero shot, captions hidden), and the copy to
   the Desktop (`--no-copy` to skip).
 
 ## Checks (step 8)

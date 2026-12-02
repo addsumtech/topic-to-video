@@ -14,10 +14,14 @@ caption. The voice: `audio/voice.wav` when the film has one, else every line's c
 20 / 50 / 85 % of its span (scripts/_filmpage.py; the page's own captions hidden) and shown as three steps, so the
 animatic is the real composition on the real clock, rough as it is; boards and keyframes still win where they exist.
 
-THE CAPTION AT ITS HOME. Each caption chunk (the chunker film_deliver's .srt uses) is drawn ON the picture at the film's
-one caption home, bottom centre (caption_spots.HOME), at 56 px of 1080. The user approves the animatic with the
-captions where the film will have them. On 2026-11-26 the Apollo animatic showed the line only under the picture.
-Re-framing every shot for a fixed caption after approval cost a full re-render.
+THE CAPTION AT ITS HOME. With --page, the captions are the page's own: its `[data-caption]` element read through the
+film (the cues film_deliver's .srt uses) and drawn by the page alone, so each shows in the film's colour, face, size
+and place. Without a page caption, each chunk of the classic chunker is drawn ON the picture at the film's one
+caption home, bottom centre (caption_spots.HOME), at 56 px of 1080. A hero keyframe is a finished frame that carries
+its own caption: nothing is drawn over it (the slide-maker intro showed two, 2026-12-02); a board in design/boards
+is a caption-free blocking frame. The user approves the animatic with the captions where the film will have them.
+On 2026-11-26 the Apollo animatic showed the line only under the picture. Re-framing every shot for a fixed caption
+after approval cost a full re-render.
 
 THE LAYOUT CHECKS (with --page), before the user sees the cut: every capture's caption home must be one clear ground
 (caption_spots.ground), plus page_overlap_qa (words colliding, a readable line cut by the frame's edge; ~80 s for a
@@ -68,14 +72,46 @@ _USAGE = "usage: animatic.py <film_dir> [--out design/animatic.mp4] [--fps 12] [
 STEPS = (0.2, 0.5, 0.85)
 
 
-def page_boards(d, page, shots, have, td):
-    """{shot id: [3 capture paths]} for shots not in `have`, drawn by the film's own page at 20/50/85 % of each."""
+ONLY_CAPTION = ("(() => { const s = document.createElement('style'); s.id = '__only_caption'; s.textContent ="
+                " '* { visibility: hidden !important } [data-caption], [data-caption] * { visibility: visible !important }"
+                " html, body { background: transparent !important }'; document.head.appendChild(s); })()")
+
+
+def page_caption_layers(p, total, td):
+    """[(t0, t1, text, png)] the page's own captions (film_deliver.page_cues), each drawn by the page alone on a
+    transparent frame at its cue's middle: its colour, face, size, outline and place, one layer per cue. [] when the
+    page marks no `[data-caption]` or never shows one. WHY: the slide-maker intro's animatic (2026-12-02) drew every
+    caption white with a black outline, wrapped, chunked by the classic rule: a caption the film would not use."""
+    import film_deliver as fdl
+    cues = fdl.page_cues(p, total) or []
+    if not cues:
+        return []
+    out = []
+    p.cmd("Emulation.setDefaultBackgroundColorOverride", {"color": {"r": 0, "g": 0, "b": 0, "a": 0}}, p.sid)
+    p.ev(ONLY_CAPTION)
+    try:
+        for k, (a, b, text) in enumerate(cues):
+            path = os.path.join(td, "cap_%04d.png" % k)
+            p.seek((a + b) / 2)
+            p.shot(path, "png")
+            out.append((a, b, text, path))
+    finally:
+        p.ev("document.getElementById('__only_caption').remove()")
+        p.cmd("Emulation.setDefaultBackgroundColorOverride", {}, p.sid)
+    return out
+
+
+def page_boards(d, page, shots, have, td, total=None):
+    """({shot id: [3 capture paths]} for shots not in `have`, drawn by the film's own page at 20/50/85 % of each,
+    page_caption_layers when `total` is given)."""
     import _filmpage as _fp
     port, srv = _fp.serve(d)
-    out = {}
+    out, caps = {}, []
     try:
         p = _fp.FilmPage(port, page)
         from film_deliver import CAPTION_SELECTORS
+        if total:
+            caps = page_caption_layers(p, total, td)
         hide = ("document.querySelectorAll(%s).forEach(e => e.style.setProperty('visibility', 'hidden', 'important'))"
                 % json.dumps(CAPTION_SELECTORS))
         try:
@@ -95,7 +131,7 @@ def page_boards(d, page, shots, have, td):
             p.close()
     finally:
         srv.shutdown()
-    return out
+    return out, caps
 
 
 def treatment_lines(path):
@@ -180,12 +216,13 @@ def _card(W, H, shot, para):
     return im
 
 
-def _fit(path, W, H):
+def _fit(path, W, H, mode="RGB"):
+    """The picture fitted into W x H (centred); mode "RGBA" keeps its transparency around it."""
     from PIL import Image
-    src = Image.open(path).convert("RGB")
+    src = Image.open(path).convert(mode)
     k = min(W / src.width, H / src.height)
     src = src.resize((max(1, int(src.width * k)), max(1, int(src.height * k))), Image.LANCZOS)
-    im = Image.new("RGB", (W, H), (0, 0, 0))
+    im = Image.new(mode, (W, H), (0, 0, 0, 0) if mode == "RGBA" else (0, 0, 0))
     im.paste(src, ((W - src.width) // 2, (H - src.height) // 2))
     return im
 
@@ -236,20 +273,29 @@ def caption_box(text, w, h):
 
 def home_blocked(steps, shots, chunks):
     """[(shot id, step %, caption)] where the caption home is not one clear ground on a page capture, for any caption
-    spoken in the shot."""
+    spoken in the shot. A page's own caption layer (a 4th item) is judged where the page draws it."""
     import numpy as np
     from PIL import Image
     import caption_spots as cs
     out = []
     for s in shots:
-        caps = [c[2] for c in chunks if c[0] < float(s["end"]) and c[1] > float(s["start"])]
+        caps = [c for c in chunks if c[0] < float(s["end"]) and c[1] > float(s["start"])]
         if not steps.get(s["id"]) or not caps:
             continue
         for k, path in enumerate(steps[s["id"]]):
             a = np.asarray(Image.open(path).convert("RGB"))
             h, w = a.shape[:2]
-            for text in caps:
-                x0, y0, x1, y1 = caption_box(text, w, h)[2]
+            for c in caps:
+                text = c[2]
+                if len(c) > 3:
+                    bb = Image.open(c[3]).getchannel("A").getbbox()
+                    if not bb:
+                        continue
+                    k = w / Image.open(c[3]).width
+                    x0, y0, x1, y1 = (max(0, int(bb[0] * k) - cs.MARGIN), max(0, int(bb[1] * k) - cs.MARGIN),
+                                      min(w, int(bb[2] * k) + cs.MARGIN), min(h, int(bb[3] * k) + cs.MARGIN))
+                else:
+                    x0, y0, x1, y1 = caption_box(text, w, h)[2]
                 if x0 < 0 or y0 < 0 or x1 > w or y1 > h or not cs.ground([a[y0:y1, x0:x1]]):
                     out.append((s["id"], int(STEPS[k] * 100), text))
                     break
@@ -360,7 +406,8 @@ def main(argv):
                 return 2
             import _filmpage as _fp
             try:
-                steps = page_boards(d, vals["page"], shots, bd, td)
+                steps, layers = page_boards(d, vals["page"], shots, bd, td, total)
+                chunks = layers or chunks          # the page's own captions, as the film draws them
             except _fp.PageError as e:
                 print("animatic: %s" % e, file=sys.stderr)
                 return 2
@@ -385,7 +432,13 @@ def main(argv):
             im.paste(cache[key], (0, 0))
             g = ImageDraw.Draw(im)
             ch = next((c for c in chunks if c[0] <= t < c[1]), None)
-            if ch:                          # the burned caption, at the film's home
+            if ch and bd[shot["id"]] and os.path.dirname(bd[shot["id"]]) == os.path.join(d, "design", "keyframes"):
+                ch = None                   # a hero keyframe is a finished frame: it carries its own caption
+            if ch and len(ch) > 3:          # the page's own caption, drawn by the page
+                if ch[3] not in cache:
+                    cache[ch[3]] = _fit(ch[3], W, H, "RGBA")
+                im.paste(cache[ch[3]], (0, 0), cache[ch[3]])
+            elif ch:                        # no page caption: the burned caption, at the film's home
                 cl, cf, (bx0, by0, bx1, by1) = caption_box(ch[2], W, H)
                 for i, c in enumerate(cl):
                     g.text((W / 2, by1 - cf.size * 0.8 - (len(cl) - 1 - i) * cf.size * 1.25), c, fill=(255, 255, 255),

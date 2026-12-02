@@ -1250,8 +1250,8 @@ agent on the beats it points at.
   the captions after the animatic was approved. Each run goes into the render ledger: its page captures as rendered
   frames, its pasted frames as `composited` (the sky bench counted 2,460 "animatic frames" that were 102 captures).
 - `scripts/film_deliver.py <film_dir> [--encode] [--grain 3] [--no-copy]` — the final encode (CRF 17, aq-mode 3, a
-  fine temporal grain against banding: the Grok Bot night sky CAMBI 8.0 -> 4.1), `final.srt` from the timeline's
-  words (the classic chunker), `out.cover.png` (the final film's hero shot, `data-caption` hidden), the Desktop copy.
+  fine temporal grain against banding: the Grok Bot night sky CAMBI 8.0 -> 4.1), `final.srt` = the captions the page's
+  `data-caption` shows (else the classic chunker on the timeline's words), `out.cover.png` (the final film's hero shot, `data-caption` hidden), the Desktop copy.
 - `scripts/word_align.py --ref ref.mp3 --ref-words ref.words.json --target paid.mp3 --out paid.words.json` — word
   starts carried from a timed edge recording onto an untimed one of the same words (DTW over log-mel; median 0-18 ms
   on real voices); `say.py` calls it for minimax / openai / say voices; refuses silence and unrelated recordings.

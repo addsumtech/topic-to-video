@@ -16,8 +16,9 @@ a cover image, and the copy to the user's Desktop.
 Always:    `<video stem>.share.mp4`, the film small enough to send or host (CRF 23, under 95 MB; `share()`), delivered
            beside the master as "<name> - share.mp4"; `<video stem>.credits.txt`, the credit every sourced picture the
            page shows and its map data are owed (imagefetch.credit_lines, geo.credit_lines), delivered beside it.
-Always:    `final.srt` beside the video, from timeline.json (each line chunked by the classic renderer's caption rule,
-           every chunk starting on its first word); `out.cover.png`, the film's cover — the final film's first hero shot at its
+Always:    `final.srt` beside the video: the captions film.html shows (its `[data-caption]` read through the film,
+           `page_cues`), else from timeline.json (each line chunked by the classic renderer's caption rule, every
+           chunk starting on its first word); `out.cover.png`, the film's cover — the final film's first hero shot at its
            settled moment, drawn by film.html with its captions hidden (`data-caption`); then
            scripts/deliver.py copies the film, its .srt and the cover to the Desktop (a re-delivery takes the clean
            name and moves the film's own earlier copy into work/superseded; a file the user made is never touched),
@@ -46,15 +47,63 @@ def _ts(t):
 def srt(timeline):
     """SRT text for a director timeline: each line's captions by the classic chunker, timed on the line's words."""
     import render
-    out, n = [], 0
+    cues = []
     for ln in timeline.get("lines") or []:
         a, b = float(ln["start"]), float(ln["end"])
         words = [{"w": w["w"], "t": float(w["t"]) - a} for w in ln.get("words") or []]
         caps = render._captions_for({"narration": ln["text"], "duration": max(0.1, b - a)}, words or None)
-        for c in caps:
-            n += 1
-            out += [str(n), "%s --> %s" % (_ts(a + c["start"]), _ts(a + c["end"])), c["text"], ""]
+        cues += [(a + c["start"], a + c["end"], c["text"]) for c in caps]
+    return srt_text(cues)
+
+
+def srt_text(cues):
+    """SRT text of [(t0, t1, text)]."""
+    out = []
+    for n, (a, b, text) in enumerate(cues, 1):
+        out += [str(n), "%s --> %s" % (_ts(a), _ts(b)), text, ""]
     return "\n".join(out)
+
+
+CUE_STEP = 0.1      # s between readings of the page's caption
+
+
+def page_cues(p, duration, step=CUE_STEP):
+    """[(t0, t1, text)] the captions an open film page (_filmpage.FilmPage) itself shows: its `[data-caption]` element
+    read every `step` s through the film, while visible; None when the page marks no caption element.
+    WHY: the slide-maker intro's final.srt came from the classic chunker (32 cues) while its page burned 48
+    phrase-split ones (2026-12-02); the subtitles and the animatic's captions are the ones the film shows."""
+    texts = p.ev("""(async () => { if (!document.querySelector('[data-caption]')) return null; const out = [];
+      for (let i = 0; i < %d; i++) { const r = window.seek(i * %r); if (r && r.then) await r;
+        const e = document.querySelector('[data-caption]'), cs = e && getComputedStyle(e);
+        out.push(e && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05 ? e.innerText : ''); }
+      return out; })()""" % (int(duration / step) + 1, step), True)
+    if texts is None:
+        return None
+    cues, cur, t0 = [], "", 0.0
+    for i, raw in enumerate(texts + [""]):
+        text = "\n".join(x.strip() for x in raw.splitlines() if x.strip())
+        if text != cur:
+            t = min(round(i * step, 3), duration)
+            if cur and t > t0:
+                cues.append((t0, t, cur))
+            cur, t0 = text, t
+    return cues
+
+
+def page_captions(d, page, duration):
+    """page_cues of <d>/<page> in a fresh page, or None (no page, or no `[data-caption]` on it)."""
+    if not os.path.isfile(os.path.join(d, page)):
+        return None
+    import _filmpage as _fp
+    port, srv = _fp.serve(d)
+    try:
+        p = _fp.FilmPage(port, page)
+        try:
+            return page_cues(p, duration)
+        finally:
+            p.close()
+    finally:
+        srv.shutdown()
 
 
 def encode(d, frames, audio, video, grain, start=0, count=None):
@@ -265,10 +314,14 @@ def main(argv):
             cp = os.path.splitext(video)[0] + ".credits.txt"
             open(cp, "w", encoding="utf-8").write("".join("%s\n%s\n" % (h, "\n".join(x)) for h, x in (("Pictures", pics), ("Maps", maps)) if x))
             print("[film_deliver] %s  %d picture and %d map-data credit(s)" % (os.path.relpath(cp, d), len(pics), len(maps)))
-        s = srt(json.load(open(tp, encoding="utf-8")))
+        tl = json.load(open(tp, encoding="utf-8"))
+        cues = page_captions(d, "film.html", float(tl.get("duration") or max(
+            [float(ln["end"]) for ln in tl.get("lines") or []] or [0])))
+        s = srt_text(cues) if cues else srt(tl)
         sp = os.path.splitext(video)[0] + ".srt"
         open(sp, "w", encoding="utf-8").write(s)
-        print("[film_deliver] %s  %d caption(s)" % (os.path.relpath(sp, d), s.count(" --> ")))
+        print("[film_deliver] %s  %d caption(s), %s" % (os.path.relpath(sp, d), s.count(" --> "), "the page's own" if cues
+              else "the classic chunker (no [data-caption] text on film.html)"))
         how = cover(d, video, plan, os.path.join(d, "out.cover.png"))
         print("[film_deliver] out.cover.png  (%s)" % how)
         if "--no-copy" not in argv:

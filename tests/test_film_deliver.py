@@ -65,6 +65,24 @@ def test_encode_srt_and_a_cover_without_its_caption(tmp_path):
     assert px[0] < 100, "the red caption box was not hidden on the cover: %s" % (px,)
 
 
+PHRASED = """<!doctype html><html><body style="margin:0;background:#103050">
+<div data-caption style="position:absolute;left:0;right:0;top:960px;color:#fff;font:56px sans-serif"></div>
+<script>const c = document.querySelector('[data-caption]');
+window.seek = (t) => { c.textContent = t >= 0.5 && t < 1.0 ? 'Hand it' : t >= 1.0 && t < 1.7 ? 'the work.'
+  : t >= 1.7 && t < 3.0 ? 'Keep the final say.' : ''; };</script></body></html>"""
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_the_srt_is_the_captions_the_page_shows(tmp_path):
+    # the slide-maker intro (2026-12-02): final.srt had the classic chunker's 32 cues, the film burned 48 phrase-split
+    (tmp_path / "film.html").write_text(PHRASED)
+    cues = fd.page_captions(str(tmp_path), "film.html", 4.0)
+    assert [c[2] for c in cues] == ["Hand it", "the work.", "Keep the final say."], cues
+    assert [(round(a, 2), round(b, 2)) for a, b, _ in cues] == [(0.5, 1.0), (1.0, 1.7), (1.7, 3.0)], cues
+    s = fd.srt_text(cues)
+    assert s.count(" --> ") == 3 and s.split("\n")[1] == "00:00:00,500 --> 00:00:01,000", s
+
+
 def test_without_a_page_the_cover_says_it_carries_a_caption(tmp_path):
     d = _film(tmp_path, page=False)
     r = subprocess.run([sys.executable, SCRIPT, str(d), "--encode", "--audio", "mix.wav", "--no-copy"],

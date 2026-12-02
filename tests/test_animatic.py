@@ -174,3 +174,46 @@ def test_the_physics_the_film_shows_is_written_down_or_the_animatic_is_red(tmp_p
     (d / "shot_plan.json").write_text(json.dumps(plan))
     r = subprocess.run([sys.executable, SCRIPT, str(d)], capture_output=True, text=True, timeout=300)
     assert r.returncode == 0 and "physics: flooding (s02)" in r.stdout, r.stdout + r.stderr
+
+
+def _ink(im, y, x0=150, x1=490):
+    """The brightest pixel sum along row y (white caption ink reads > 600)."""
+    return max(sum(im.getpixel((x, y))) for x in range(x0, x1))
+
+
+def test_a_hero_keyframe_carries_its_own_caption_and_gets_no_second_one(tmp_path):
+    # the slide-maker intro (2026-12-02): the animatic drew its caption over keyframes that already showed one
+    d = _film(tmp_path)
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--width", "640"], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr
+    home = round(360 * 1012 / 1080)
+    kf = _frame(d / "design" / "animatic.mp4", 1.9)             # s02, the hero keyframe, while l02 is spoken
+    assert kf.getpixel((320, 150))[0] > 150 and _ink(kf, home) < 600, "no caption drawn over the keyframe"
+    bd = _frame(d / "design" / "animatic.mp4", 0.6)             # s01, its own board: the caption is drawn
+    assert _ink(bd, home) > 600
+
+
+@pytest.mark.skipif(not CHROME, reason="needs Chrome")
+def test_page_mode_shows_the_pages_own_caption_phrase_by_phrase(tmp_path):
+    # the slide-maker intro (2026-12-02): the animatic drew each line white, outlined and wrapped, by the classic
+    # chunker; the film's page drew short phrases in its own colour. The animatic now shows the page's own.
+    d = _film(tmp_path)
+    for p in list((d / "design" / "boards").glob("*")) + list((d / "design" / "keyframes").glob("*")):
+        p.unlink()
+    (d / "film.html").write_text("""<!doctype html><html><body style="margin:0;background:#20242a">
+<div data-caption style="position:absolute;left:0;right:0;top:960px;text-align:center;color:#00ff00;font:bold 64px sans-serif"></div>
+<script>const c = document.querySelector('[data-caption]');
+window.seek = (t) => { c.textContent = t >= 0.2 && t < 0.7 ? 'The first' : t >= 0.7 && t < 1.2 ? 'line.'
+  : t >= 1.8 && t < 2.8 ? 'The second line.' : ''; };</script></body></html>""")
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--width", "640", "--page", "film.html"], capture_output=True,
+                       text=True, timeout=300)
+    assert r.returncode == 0, r.stdout + r.stderr
+    im = _frame(d / "design" / "animatic.mp4", 0.5)
+    rows = [im.getpixel((x, y)) for y in range(325, 350) for x in range(150, 490)]
+    assert any(g > 180 and r_ < 100 and b < 100 for r_, g, b in rows), "the page's green caption"
+    assert not any(min(p) > 200 for p in rows), "no white caption of the animatic's own"
+    # one phrase at a time, as the page shows it: "The first" is narrower than the classic "The first line."
+    xs = [x for x in range(640) if any(im.getpixel((x, y))[1] > 180 > im.getpixel((x, y))[0] for y in range(325, 350))]
+    later = _frame(d / "design" / "animatic.mp4", 0.9)
+    xs2 = [x for x in range(640) if any(later.getpixel((x, y))[1] > 180 > later.getpixel((x, y))[0] for y in range(325, 350))]
+    assert xs and xs2 and (max(xs) - min(xs)) > (max(xs2) - min(xs2)), "'The first' then 'line.'"
