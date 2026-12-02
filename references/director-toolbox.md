@@ -462,7 +462,8 @@ uses its screenshots and captures; a terminal program is `term_capture.py`; a we
 Check the click rings against the frames once (the log is aligned to the video by the picture's own changes).
 4. Sound: `python3 scripts/screenrec_cues.py <film_dir> --until <the take's usable end> --skip <actions before the
    film>` puts a click on every click and a key on every keystroke at the second the edit plays it, then
-   `sfx.py --cues audio/cues.json --seconds <duration> --out audio/sfx.wav` and `mix.py --voice … --sfx …`.
+   `sfx.py --cues audio/cues.json --seconds <duration> --out audio/sfx.wav --library` (recorded clicks and keys:
+   `soundlib.py fetch` once) and `mix.py --voice … --sfx …`.
 
 Set the take up so the film can teach from it (a fresh review of the first Numbers cut, 2026-11-25, found each of
 these missing):
@@ -519,10 +520,15 @@ A starting point measured on 20 official launch films (`references/craft-standar
 
 ## Sound (step 7)
 - Score: `python3 scripts/score.py --bpm 112 --seconds S [--climax T] score.wav` (a generated score on a beat grid).
-- SFX: `python3 scripts/sfx.py --cues cues.json --seconds S --out sfx.wav`, cues `[{"t": s, "cue": name, "gain": 0..1}]`
+- SFX: `python3 scripts/sfx.py --cues cues.json --seconds S --out sfx.wav [--library]`, cues `[{"t": s, "cue": name, "gain": 0..1}]`
   from 14 synthesised, deterministic sounds (`sfx.py --list`: click, key, tick, focus, whoosh, pop, riser, impact,
   sparkle, strike, chime, swell, settle, reveal); recorded takes in `assets/sfx/kenney/` (click, select, drop, glass:
-  UI-game timbres; a product film prefers real-world foley, `promo-shotcraft.md` §4).
+  UI-game timbres; a product film prefers real-world foley, `promo-shotcraft.md` §4). `--library` plays recorded
+  Kenney takes (CC0; `python3 scripts/soundlib.py fetch` once into `~/.topic-to-video/sound/`, licence records beside
+  them; level-matched to the synthesised cue's peak, rotated) for click (a mouse press + release), key, tick, pop and
+  chime, and synthesises the rest; the sounds used go to `<out>.credits.json` (`soundlib.py credits <film_dir> --write`
+  puts them in NOTES.md). A recorded tutorial always uses it (the user preferred the recorded clicks and keys on the
+  Numbers tutorial, 2026-12-01); other films' SFX stay synthesised unless asked.
 - Mix: `python3 scripts/mix.py --voice audio/voice.wav --music audio/score.wav --sfx audio/sfx.wav --out audio/mix.wav`.
   The music follows the voice: 20 dB under it while it speaks (`--under`; WCAG 1.4.7's floor, mixers use 18-24),
   8 dB up between lines (`--lift`, never above 6 dB under the voice), down before each line starts; SFX high-passed;
@@ -543,7 +549,8 @@ A starting point measured on 20 official launch films (`references/craft-standar
   `<meta name="film-size" content="1080x1920">`; without it the page is opened at 1920x1080 and a 9:16 film is
   captured as its top half.
 - `python3 scripts/film_deliver.py <film_dir> --encode [--grain 3]`: the frames + `audio/mix.wav` -> `final.mp4`
-  (CRF 17, aq-mode 3, a fine temporal luma grain against banding), `final.srt` (the classic caption chunker on the
+  (CRF 17, aq-mode 3, a fine temporal luma grain against banding; the delivered true peak measured and, when the AAC
+  encode put it over the mix's ceiling, the mix limited by the overshoot and the audio alone re-encoded once), `final.srt` (the classic caption chunker on the
   timeline's words, 0.1 s lead), `out.cover.png` (the final film's first hero shot, captions hidden), and the copy to
   the Desktop (`--no-copy` to skip).
 

@@ -1,0 +1,66 @@
+{
+ "about": "The recorded SFX library (scripts/soundlib.py, sfx.py --library). The audio is NOT in the repo: `soundlib.py fetch` downloads it into ~/.topic-to-video/sound/ and checks each pack against the sha256 pinned here. Licences checked 2026-12-01 on the pages named below; the text seen is in `licence_seen`.",
+ "sources": {
+  "kenney": {
+   "name": "Kenney (kenney.nl)",
+   "licence": "CC0 1.0 Universal (Public Domain Dedication)",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "licence_seen": "Asset page: \"CC0 License\"; the pack's License.txt: \"License (Creative Commons Zero, CC0) http://creativecommons.org/publicdomain/zero/1.0/ ... You may use these assets in personal and commercial projects.\" (Interface Sounds: \"Support us by crediting Kenney or www.kenney.nl (this is not mandatory)\")",
+   "note": "Downloaded through the page's own 'Continue without donating' link (a signed URL from kenney.nl/download-link/<id>, no account).",
+   "checked": "2026-12-01"
+  }
+ },
+ "sfx_packs": [
+  {
+   "id": "kenney-ui-audio",
+   "title": "UI Audio",
+   "author": "Kenney",
+   "page": "https://kenney.nl/assets/ui-audio",
+   "download_id": "6173736574732f75692d617564696f",
+   "sha256": "946fc23a63d535d693eb31b2eabb80c8c28d6351e2186b344ceb71b2cb1d5eb6"
+  },
+  {
+   "id": "kenney-interface-sounds",
+   "title": "Interface Sounds",
+   "author": "Kenney",
+   "page": "https://kenney.nl/assets/interface-sounds",
+   "download_id": "6173736574732f696e746572666163652d736f756e6473",
+   "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+  }
+ ],
+ "sfx_map_note": "Each cue name of sfx.py maps to TAKES (rotated, so a repeated sound is not the same sound twice); a take is one sound or a list of layers [sound, offset_s, gain]. Mapped only where the recording is the same kind of sound (measured: duration, spectral centroid, where it peaks); every other cue stays synthesised. The film vocabulary (whoosh, riser, impact, sparkle, swell, settle, reveal, strike) has no match in these packs: their swooshes (open_/maximize_) are 4-13 kHz hiss, the 'tsss' sfx.py's whoosh was rebuilt to avoid, and confirmation_/question_ are the UI-event tones the user rejected as game-like.",
+ "sfx_map": {
+  "click": [
+   [
+    [
+     "kenney-ui-audio/mouseclick1",
+     0.0,
+     1.0
+    ],
+    [
+     "kenney-ui-audio/mouserelease1",
+     0.082,
+     0.55
+    ]
+   ]
+  ],
+  "key": [
+   "kenney-ui-audio/click3",
+   "kenney-ui-audio/click4",
+   "kenney-ui-audio/click5",
+   "kenney-ui-audio/switch12"
+  ],
+  "tick": [
+   "kenney-interface-sounds/tick_001",
+   "kenney-interface-sounds/tick_002"
+  ],
+  "pop": [
+   "kenney-interface-sounds/drop_002",
+   "kenney-interface-sounds/drop_004"
+  ],
+  "chime": [
+   "kenney-interface-sounds/glass_001",
+   "kenney-interface-sounds/glass_003"
+  ]
+ }
+}

@@ -4,7 +4,7 @@ placed on the film second the EDIT plays it.
 
     python3 scripts/screenrec_cues.py <film_dir> [--rec clips/rec/rec.json] [--page film.html] [--edit E]
         [--until 40.0] [--skip 0,13] [--out audio/cues.json]
-    then: python3 scripts/sfx.py --cues audio/cues.json --seconds <duration> --out audio/sfx.wav
+    then: python3 scripts/sfx.py --cues audio/cues.json --seconds <duration> --out audio/sfx.wav --library
           python3 scripts/mix.py --voice audio/voice.wav --sfx audio/sfx.wav --out audio/mix.wav
 
 WHY (2026-11-25, the Numbers tutorial): "我觉得可以适当加一些点击或者打字的声音特效对于这种类似情景" (add some click and
@@ -20,6 +20,9 @@ double-click ("clicks": 2), a drag's press 0.5 s after it starts (app_drive glid
 its end, every typed character evenly over the type step (its "text"; without one, about 10 a second), a key at
 its logged time - 0.05 s ("return"/"enter" a little louder). --until drops events after the recording's usable end
 (seconds); --skip drops actions by index (one before the film, one the edit never shows).
+
+SOUND: `--library` plays recorded Kenney clicks and keys (scripts/soundlib.py; `soundlib.py fetch` once) — the user
+preferred them to the synthesised ones on the Numbers tutorial (2026-12-01).
 
 Exit 0 written, 2 usage error or the page failed.
 """

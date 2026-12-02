@@ -993,18 +993,31 @@ if __name__ == "__main__":                          # CLI: preview the cue plan 
         names = ("click", "key", "tick", "focus", "whoosh", "pop", "riser", "impact", "sparkle", "strike", "chime",
                  "swell", "settle", "reveal")
         if "--list" in sys.argv[1:] or "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
-            print("usage: sfx.py --cues cues.json --seconds S --out sfx.wav    (cues: [{t, cue, gain}])\n"
+            print("usage: sfx.py --cues cues.json --seconds S --out sfx.wav [--library]    (cues: [{t, cue, gain}])\n"
+                  "       --library: recorded CC0 takes (scripts/soundlib.py) where the catalog maps the cue, synthesised "
+                  "otherwise\n"
                   "       sfx.py --calibrate | sfx.py <storyboard out_dir>\ncues: " + " ".join(names))
             sys.exit(0)
-        _common.refuse_unknown(sys.argv[1:], valued=("cues", "seconds", "out"), switches=(),
-                               usage="usage: sfx.py --cues cues.json --seconds S --out sfx.wav")
+        _common.refuse_unknown(sys.argv[1:], valued=("cues", "seconds", "out"), switches=("library",),
+                               usage="usage: sfx.py --cues cues.json --seconds S --out sfx.wav [--library]")
         spec = json.load(open(_common.argflag(sys.argv[1:], "cues", "")))
         bad = [c.get("cue") for c in spec if c.get("cue") not in names]
         if bad:
             print("[sfx] unknown cue(s) %s; known: %s" % (bad, " ".join(names)), file=sys.stderr); sys.exit(2)
         out = _common.argflag(sys.argv[1:], "out", "sfx.wav")
+        bank = None
+        if "--library" in sys.argv[1:]:
+            # REAL TAKES where the library has the same kind of sound (soundlib's catalog), synthesised otherwise; the
+            # sounds used are recorded beside the track (<out>.credits.json) for the film's credits
+            import soundlib
+            try:
+                bank, used = soundlib.sfx_bank()
+            except soundlib.LibraryError as e:
+                print("[sfx] %s" % e, file=sys.stderr); sys.exit(2)
+            ids = [i for c in spec if c.get("cue") in used for i in used[c["cue"]]]
+            json.dump(soundlib.sfx_credits(ids), open(os.path.splitext(out)[0] + ".credits.json", "w"), indent=1)
         ok = build_sfx_track([(float(c["t"]), c["cue"], float(c.get("gain", 0.6))) for c in spec],
-                             float(_common.argflag(sys.argv[1:], "seconds", 0)), out)
+                             float(_common.argflag(sys.argv[1:], "seconds", 0)), out, bank=bank)
         print("[sfx] %d cue(s) -> %s" % (len(spec), out) if ok else "[sfx] needs numpy")
         sys.exit(0 if ok else 1)
     out_dir = sys.argv[1]

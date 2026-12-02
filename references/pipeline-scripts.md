@@ -135,6 +135,15 @@ finding it prints that you do not understand.
   same film: 21.9 / 11.9); delivery −14.0 LUFS, −2.0 dBFS peak, 48 kHz. The listen-proxies (tests/test_score.py: no
   clipping, crest 10–18 dB, <50% of the energy under 100 Hz, ≥10% in 400 Hz–2 kHz) can say it is wrong, never that
   it is good. **A person must listen to it before delivery.**
+- `scripts/soundlib.py fetch | list | credits <film_dir> [--write]` — the **RECORDED SFX LIBRARY** `sfx.py --library`
+  plays: Kenney's CC0 UI Audio and Interface Sounds packs, named in `assets/sound/catalog.json` (zip sha256 pinned; the
+  cue map: click = mouse press + release 82 ms apart, key, tick, pop, chime; every other cue synthesised), downloaded
+  through each page's own no-donation link into `~/.topic-to-video/sound/` (`TTV_SOUND_DIR`) with `manifest.json`
+  (source, licence, sha256, duration per sound) and `licences/<pack>.txt` (page, date, the pack's License.txt). Never in
+  the repo. A page that no longer says "CC0 License", or a zip that is not the pinned one, is refused. Takes are
+  level-matched to the synthesised cue's peak. The default for a recorded tutorial's `screenrec_cues.py` cues (the user
+  preferred them on the Numbers tutorial, 2026-12-01). A FreePD music library was tried beside the generated score the
+  same day and lost the blind A/B: removed.
 - `scripts/theme.py <out_dir> [--mode light|dark] [--accent #hex] [--accent2 #hex] [--bg #hex] [--style <key>] [--brand-logo <png>]` —
   derive a topic-fitting palette from `frames/` (or the passed overrides) and write
   `<out_dir>/theme.css` (the HTML tier links it; the programmatic renderers parse the same
