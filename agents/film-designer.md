@@ -78,6 +78,8 @@ Before any picture: what must THIS viewer understand, feel, and do by the end, a
 usually: the tension they live with → how the product works (the real workflow, step by step, so they can picture
 using it) → what they get → why to start now. A film that only shows results ("look what it made") without showing how
 is a gallery, not a launch. Write the journey as 4-7 movements, each with the line of narration it rides on.
+A cold open or flash-forward shows only what a first-time viewer reads in under a second without context (the promise,
+an action, a face), held long enough to read; never a data table, a cropped screen or a payoff that only makes sense later.
 
 ## 1b. The register first — what kind of truth this film shows decides its style
 Before any concept, name the film's REGISTER: where its truth lives, and so what the viewer must believe they are
@@ -183,6 +185,8 @@ is written down before it is animated, in `shot_plan.json` `physics`: `[{"phenom
 the order of its stages, and what it never does (water never rises above the sea that drives it; a free surface stays
 level in the world while the hull tilts). `basis` is the source passage (`source_id#quote`) or the first principle.
 Every shot in `shots` is built to that line and checked against it. A film with none says so in `"physics_note"`.
+A simulation that fails to show the phenomenon its line claims is missing physics, not honest: add the missing term from
+the sources, or show the real phenomenon (a real photograph, credited); never ship a picture that contradicts its narration.
 Where the brief gives the stages of a process (times, levels, the moment a threshold is crossed), the film shows THAT
 moment, not a vaguer one.
 The picture fills the frame: no caption band or strip under it. Captions sit on the picture's own empty ground, at

@@ -200,7 +200,9 @@ and forgettable.
    `design/treatment.md` with every shot's picture (not only the heroes'), and a draft `shot_plan.json` whose
    `objects` lists the film's recurring objects, each modelled to its real reference and rendered beside it
    (`design/objects.jpg`, written by `animatic.py`), and whose `physics` says how each physical process the film
-   shows really behaves, with its source. If a film on
+   shows really behaves, with its source. A simulation that fails to show the phenomenon its line claims is missing
+   physics, not honest: add the missing term from the sources, or show the real phenomenon (a real photograph, credited);
+   never ship a picture that contradicts its narration. If a film on
    this subject already exists, give the designer its path: the new one is judged side by side with it.
 2. **Checkpoint 2.** Show the user the three concepts (one line each), `design/keyframes.jpg` and `design/objects.jpg`, and ask
    (`AskUserQuestion`): go with this concept, take another of the three, or push it further. **Non-interactive:** one
@@ -424,7 +426,8 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
 3. **Accuracy, of words AND pictures**: every number, name and quote on screen or in the voice traces to the
    brief's sources; and every drawn subject is checked on a close settled frame against its real reference: count
    its parts (legs, fingers, wheels, keys), check proportions, direction and labels. A wrong drawing is a factual
-   error, fixed before delivery like a wrong number.
+   error, fixed before delivery like a wrong number; so is a picture that contradicts its narration (a simulation
+   missing the phenomenon its line claims: add the missing term from the sources, or show the real one, credited).
 4. Write `<film_dir>/NOTES.md`: what was made, the look and why, what the checks found and how it was fixed,
    anything not done. `python3 scripts/film_deliver.py <film_dir>` writes `final.srt` and the cover (the final
    film's hero shot, captions hidden — mark the page's caption element `data-caption`) and copies them with the film

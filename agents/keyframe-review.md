@@ -57,7 +57,8 @@ reference beside it. Fail, and name the shot:
 - **ordinary**: correct, and nothing a viewer would remember, between heroes that are not;
 - **untrue**: a physical process moving against its `physics` line in `shot_plan.json` (the wrong direction, a level
   past what drives it, a stage shown too early or too full, a free surface tilting with its container). The Titanic
-  film sprayed the sea OUT of the hull it was flooding (2026-11-27);
+  film sprayed the sea OUT of the hull it was flooding (2026-11-27); and a simulation that fails to show what its line
+  claims (a sunset computed without aerosols reads khaki under a line about red) is missing physics, not honest;
 - **coarse**: at 100 %, a curve built of stepped segments, surfaces flickering into a mosaic, or any region you cannot
   name. Open the frames at full size (`_review/full/`), not only the sheet.
 

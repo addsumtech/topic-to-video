@@ -141,7 +141,9 @@ Each: what it says → its critical point. Durations at 30 fps.
 - Hard-cut bursts as percussion: three white-flash cuts on one subject (wide → card → detail), intervals tightening,
   then a LONGER hold than usual.
 - Freeze and annotate: the flow stops, a marker circles the point, the flow resumes.
-- Cold-open hook: three of the best shots cut fast (~9 f each), one beat of black, then the title.
+- Cold-open hook: two or three shots a first-time viewer reads in under a second without context (the promise, an
+  action, a face), each held long enough to read, one beat of black, then the title; never a data table, a cropped
+  screen or a payoff that only makes sense after the film (a 0.43 s glimpse of a payoff sheet read as noise).
 - Theme-cycle on the beat: the list steps, the centre pill recolours and the ground changes on the same frame.
 
 **Close (the energy peak, the brand holds ≥1 s)**

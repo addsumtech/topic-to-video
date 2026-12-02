@@ -377,7 +377,8 @@ before.
 2. **Shape the arc from those four, not from the block list.** Film the product as OBJECTS (§ Staging): each feature
    is an `object` shot of its component with a feature label, breadth is a `wall`, and a full page appears once at
    most.
-   - **The hook is the first 2 s.** It can be the proof itself (open on the result, then show how), a tension line, a
+   - **The hook is the first 2 s.** It can be the proof itself (open on the result, then show how: a result a first-time viewer reads in
+     under a second without context, never a table, a cropped screen or a payoff that needs the film), a tension line, a
      detail macro, or the brand. Whatever it is, it is chosen for this product.
    - **Each block earns its place.**
      - A chapter card belongs only where the argument has chapters.
