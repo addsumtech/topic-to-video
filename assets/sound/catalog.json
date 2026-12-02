@@ -1,16 +1,6 @@
 {
- "about": "The curated real-sound library (scripts/soundlib.py). The audio is NOT in the repo: `soundlib.py fetch` downloads it into ~/.topic-to-video/sound/ and checks every file against the sha256 pinned here. Licences checked 2026-12-01 on the pages named below; the text seen is in `licence_seen`.",
+ "about": "The recorded SFX library (scripts/soundlib.py, sfx.py --library). The audio is NOT in the repo: `soundlib.py fetch` downloads it into ~/.topic-to-video/sound/ and checks each pack against the sha256 pinned here. Licences checked 2026-12-01 on the pages named below; the text seen is in `licence_seen`.",
  "sources": {
-  "freepd": {
-   "name": "FreePD (freepd.com)",
-   "licence": "CC0 1.0 Universal (Public Domain Dedication)",
-   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-   "page": "https://freepd.com/",
-   "archived_page": "http://web.archive.org/web/20241231185827/https://freepd.com/",
-   "licence_seen": "\"This music is all licensed CC0 1.0 Universal Public Domain Dedication.\" and, per track, \"This music is available for commercial and non-commercial purposes.\" FAQ: \"Must I credit the musician in my film? Nope - but we do like it.\"",
-   "note": "freepd.com was taken offline in 2025 (its home page now reads 'FreePD.com - Site Closed'); the tracks and the licence text are fetched from the Internet Archive's snapshots of the same URLs (no login, no payment). Only tracks still listed on the site's last (2024-2025) category pages are curated.",
-   "checked": "2026-12-01"
-  },
   "kenney": {
    "name": "Kenney (kenney.nl)",
    "licence": "CC0 1.0 Universal (Public Domain Dedication)",
@@ -20,50 +10,57 @@
    "checked": "2026-12-01"
   }
  },
- "music": [
-  {"id": "arpent", "title": "Arpent", "author": "Kevin MacLeod", "file": "Arpent.mp3", "category": "electronic",
-   "description": "Upbeat, uplifting and inspiring. Technology and innovation.",
-   "sha256": "ef06d8b524c196a31954dfb1f3261e7d37459e43f4afd9df31ee2965c6094a56"},
-  {"id": "inspiration", "title": "Inspiration", "author": "Rafael Krux", "file": "Inspiration.mp3", "category": "upbeat",
-   "description": "Positive, uplifting and inspiring track suitable for commercials and advertising.",
-   "sha256": "a254227da398809c79a0c753073a3a92c7341672abc92bb0166b6326e126f0b4"},
-  {"id": "advertime", "title": "Advertime", "author": "Rafael Krux", "file": "Advertime.mp3", "category": "upbeat",
-   "description": "Uplifting, positive and light track made with acoustic guitars, piano and light percussion. Perfect for commercials, advertising.",
-   "sha256": "6f0d4433cf788304d60add551cc460dd877865e6d84a2ab3fa7d15ba3f55d6ce"},
-  {"id": "city-sunshine", "title": "City Sunshine", "author": "Kevin MacLeod", "file": "City Sunshine.mp3", "category": "upbeat",
-   "description": "Not your average corporate piece! The occasionally off-beat bass makes this an excellent piece to add energy to your project.",
-   "sha256": "e05c1bd683174cff77d492b7ac77262ff4617f99f69d82564b66831cf48352d6"},
-  {"id": "funky-energy-loop", "title": "Funky Energy Loop", "author": "Kevin MacLeod", "file": "Funky Energy Loop.mp3", "category": "scoring",
-   "description": "Designed to be played under people talking. Not enough to distract from the verbal messages, but enough to push the energy.",
-   "sha256": "b7990b4287cc345b2f42af743c96e26e126b2b03adfad661961a28640fb94c55"},
-  {"id": "limit-70", "title": "Limit 70", "author": "Kevin MacLeod", "file": "Limit 70.mp3", "category": "upbeat",
-   "description": "Upbeat and driving (the highway lines at 70 mph match its beat).",
-   "sha256": "b3d2463a32cd6e87a2e0bdb9056113f3702883acbe617a6b029cc14c85561f33"},
-  {"id": "from-page-to-practice", "title": "From Page to Practice", "author": "Bryan Teoh", "file": "From Page to Practice.mp3", "category": "upbeat",
-   "description": "Inspired by a new day: anticipating a big, good change.",
-   "sha256": "dd20cb51c948a14e45d71b9a03b9d6afc48a4b7fd7b5020da623fbd86390b519"},
-  {"id": "adding-the-sun", "title": "Adding the Sun", "author": "Kevin MacLeod", "file": "Adding the Sun.mp3", "category": "misc",
-   "description": "Energizing and uplifting!",
-   "sha256": "00180cd2ffd21eb397449e9a96081502f16e4e7c82cc9a98570e6ea7256594ed"},
-  {"id": "energizing", "title": "Energizing", "author": "Kevin MacLeod", "file": "Energizing.mp3", "category": "misc",
-   "description": "Purity is the word! Start your day with energy from this piece. (Sparse and gentle: the quiet end of the set.)",
-   "sha256": "6b6f002c9721debbdb4a870fd7a084ec920761a064ca0333ad603e6348a538a4"}
- ],
- "music_url": "http://web.archive.org/web/2024id_/https://freepd.com/music/{file}",
  "sfx_packs": [
-  {"id": "kenney-ui-audio", "title": "UI Audio", "author": "Kenney", "page": "https://kenney.nl/assets/ui-audio",
+  {
+   "id": "kenney-ui-audio",
+   "title": "UI Audio",
+   "author": "Kenney",
+   "page": "https://kenney.nl/assets/ui-audio",
    "download_id": "6173736574732f75692d617564696f",
-   "sha256": "946fc23a63d535d693eb31b2eabb80c8c28d6351e2186b344ceb71b2cb1d5eb6"},
-  {"id": "kenney-interface-sounds", "title": "Interface Sounds", "author": "Kenney", "page": "https://kenney.nl/assets/interface-sounds",
+   "sha256": "946fc23a63d535d693eb31b2eabb80c8c28d6351e2186b344ceb71b2cb1d5eb6"
+  },
+  {
+   "id": "kenney-interface-sounds",
+   "title": "Interface Sounds",
+   "author": "Kenney",
+   "page": "https://kenney.nl/assets/interface-sounds",
    "download_id": "6173736574732f696e746572666163652d736f756e6473",
-   "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"}
+   "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
+  }
  ],
  "sfx_map_note": "Each cue name of sfx.py maps to TAKES (rotated, so a repeated sound is not the same sound twice); a take is one sound or a list of layers [sound, offset_s, gain]. Mapped only where the recording is the same kind of sound (measured: duration, spectral centroid, where it peaks); every other cue stays synthesised. The film vocabulary (whoosh, riser, impact, sparkle, swell, settle, reveal, strike) has no match in these packs: their swooshes (open_/maximize_) are 4-13 kHz hiss, the 'tsss' sfx.py's whoosh was rebuilt to avoid, and confirmation_/question_ are the UI-event tones the user rejected as game-like.",
  "sfx_map": {
-  "click": [[["kenney-ui-audio/mouseclick1", 0.0, 1.0], ["kenney-ui-audio/mouserelease1", 0.082, 0.55]]],
-  "key": ["kenney-ui-audio/click3", "kenney-ui-audio/click4", "kenney-ui-audio/click5", "kenney-ui-audio/switch12"],
-  "tick": ["kenney-interface-sounds/tick_001", "kenney-interface-sounds/tick_002"],
-  "pop": ["kenney-interface-sounds/drop_002", "kenney-interface-sounds/drop_004"],
-  "chime": ["kenney-interface-sounds/glass_001", "kenney-interface-sounds/glass_003"]
+  "click": [
+   [
+    [
+     "kenney-ui-audio/mouseclick1",
+     0.0,
+     1.0
+    ],
+    [
+     "kenney-ui-audio/mouserelease1",
+     0.082,
+     0.55
+    ]
+   ]
+  ],
+  "key": [
+   "kenney-ui-audio/click3",
+   "kenney-ui-audio/click4",
+   "kenney-ui-audio/click5",
+   "kenney-ui-audio/switch12"
+  ],
+  "tick": [
+   "kenney-interface-sounds/tick_001",
+   "kenney-interface-sounds/tick_002"
+  ],
+  "pop": [
+   "kenney-interface-sounds/drop_002",
+   "kenney-interface-sounds/drop_004"
+  ],
+  "chime": [
+   "kenney-interface-sounds/glass_001",
+   "kenney-interface-sounds/glass_003"
+  ]
  }
 }
