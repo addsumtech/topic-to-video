@@ -514,7 +514,8 @@ A starting point measured on 20 official launch films (`references/craft-standar
   a crop pushes onto the exact component the voice names, within the screenshot's pixel density, when the screen reads
   at that size; when it cannot (its pixels are too few), the UI is drawn simplified from it, honest: its layout, colours
   and sourced words; the demo world inside it (another app's inbox, a slide, a file list) as plausible generic demo
-  content declared `demo` in copy_ok.json, on every screen and at every size: never grey bars or empty blocks standing
+  content declared `demo` in copy_ok.json, on every screen and at every size (a demo value set inside real material,
+  a chart's number on a real slide, keeps every statement of that material true): never grey bars or empty blocks standing
   in for it (they read as a wireframe, the user 2026-11-18, and as a screen with nothing on it, 2026-11-26); text too
   small to read is still drawn as text, which reads as texture. `placeholders` in film_qc (`placeholder_qa.py`) is red
   on a screen of empty bars or blocks;
