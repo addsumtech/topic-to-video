@@ -95,6 +95,8 @@ window.seek = (t) => { g.fillStyle = t < 1 ? '#00ff00' : '#ffff00'; g.fillRect(0
     a, b = _frame(d / "design" / "animatic.mp4", 0.5), _frame(d / "design" / "animatic.mp4", 2.5)
     assert a.getpixel((320, 150))[1] > 200 and a.getpixel((320, 150))[0] < 80, "s01 drawn by the page (green)"
     assert b.getpixel((320, 150))[0] > 200 and b.getpixel((320, 150))[1] > 200, "s03 drawn by the page (yellow)"
+    led = [json.loads(ln) for ln in (d / "_renders.jsonl").read_text().splitlines()]
+    assert [(e["tool"], e["frames"], e["composited"]) for e in led] == [("animatic.py", 9, 36)], led   # 3 shots x 3 captures
 
 
 def test_missing_inputs_are_refused(tmp_path):

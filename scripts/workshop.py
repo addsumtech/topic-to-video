@@ -2143,7 +2143,8 @@ def render_clip(out_dir, name, props=None, aspect=None, dna=None, frames=None):
     The page draws frame N at its time, so the clip IS its PNG frames, rendered straight from Remotion: the old mp4
     had to be extracted by hand (no script did it) and added an H.264 4:2:0 generation and BT.601 tags on the way
     (end to end through the page and film_deliver it cost 0.5 dB, 2026-11-26). The mp4 beside them is a preview,
-    encoded from the same PNGs as every delivered video is (_common.BT709_VF)."""
+    encoded from the same PNGs as every delivered video is (_common.BT709_VF). Counted in <out_dir>/_renders.jsonl
+    (scripts/render_ledger.py), as every director-path render is."""
     comp, payload, _dur = still_plan(out_dir, name, props, aspect=aspect, dna=dna)
     outd = os.path.join(os.path.abspath(out_dir), "clips")
     seq = os.path.join(outd, name)
@@ -2168,6 +2169,10 @@ def render_clip(out_dir, name, props=None, aspect=None, dna=None, frames=None):
     # the clip's own order, so the page's `clips/<name>/${String(i).padStart(4,'0')}.png` never depends on --frames
     for i, f in enumerate(pngs):
         os.replace(os.path.join(seq, f), os.path.join(seq, "%04d.png" % i))
+    import render_ledger
+    from PIL import Image
+    render_ledger.log(os.path.abspath(out_dir), "workshop.py clip", len(pngs), Image.open(os.path.join(seq, "0000.png")).size,
+                      "clip %s%s" % (name, " frames " + frames if frames else ""))
     fps = str(int(payload.get("fps") or 30)) if isinstance(payload, dict) else "30"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", fps, "-i", os.path.join(seq, "%04d.png"),
                     "-vf", _c.BT709_VF, "-c:v", "libx264", "-crf", "17", "-x264-params", "aq-mode=3", "-pix_fmt", "yuv420p",

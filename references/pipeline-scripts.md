@@ -354,6 +354,18 @@ finding it prints that you do not understand.
   does a PICTURE under a moving camera glide or step? It reads the pixels.
   - **Method.**
     - Textured tiles on a grid are phase-correlated per frame pair at sub-pixel precision (upsample 20).
+    - A tile judges only the directions its texture pins down above the delivery grain (`structure()`: the
+      structure tensor after a 1 px blur). Both, when its smaller eigenvalue clears `CORNER_FLOOR` (0.08); only the
+      shift ACROSS its one strong direction when the larger clears twice that (a beam, a limb band, an edge), and the
+      camera field is fitted to that component alone; none for a smooth ramp. The step error is judged on those
+      readings; the shimmer is read as before, on every tile with contrast (leaving the ramps out of its median
+      turned content acts into shimmer: a fan swinging into a ruler, a diagram's travelling waves, 13-27 %).
+      Why (2026-12-02): on the v4.0.0 sky film s02 (a locked camera), s11 (a glow brightening) and s19 (the sky
+      recomputed while the ridge stood at 0,0 px) read 0.12-0.13 px STEPS from sky-ramp and beam tiles whose
+      readings were the grain (smaller eigenvalue 0.01-0.03; ridges 0.5-1.7). The captions were not the cause: the
+      tiles stop at 80 % of the height, above the caption home. Old vs new on the real films and a generated set
+      (staircases, 1 px steps, a dim photo, a bilinear photo creep, a diagonal stair on a limb photo, a stair under
+      changing light): every generated red still red.
     - Each tile's shift series is compared with its own smoothed self (Savitzky-Golay, 9 frames).
     - The error counts only on SLOW stretches: 0.05-6 px a frame, 4+ pairs from a fast move. A staircase shows there,
       and a fast move's own acceleration is not one.
@@ -1156,11 +1168,12 @@ agent on the beats it points at.
   films: it reported the two real holds and nothing else.
 - `scripts/workshop.py <film_dir> clip <Name> [--props p.json] [--aspect 9:16] [--frames a-b]` — render a workshop
   shot or object to `<film_dir>/clips/<Name>.mp4` at full size, silent, so a film assembled outside the storyboard
-  renderer can place the kit's lit / material / 3D work in it.
+  renderer can place the kit's lit / material / 3D work in it. Counted in the render ledger (`_renders.jsonl`).
 - `scripts/blender_clip.py <film_dir> <scene.py> --seconds S [--name N] [--fps 30] [--size WxH] [--engine eevee|cycles]
   [--samples N] [--env] [--params JSON] [--still F]` — a Blender scene (the plate scene API and kit) rendered as a
   clip for a director-path film, with no storyboard: `blender/runner.py --no-reuse` into `<film_dir>/clips/<name>/rgba/`
   (alpha PNGs, or opaque with `--env`) plus a preview `<name>.mp4`; `--still F` renders one frame to look at first.
+  Each still or clip is counted in the render ledger (`_renders.jsonl`).
 - `scripts/caption_size_qa.py <film.mp4 | dir> [--json]` — burned captions too small for a phone: the tallest caption
   line in the bottom 22 %, median over 16 frames, under 4.6 % of the frame height in glyph ink (~54 px font at
   1080p; glyph ink ≈ 0.93 of the font size, calibrated on rendered captions). A film without burned captions is not
@@ -1202,10 +1215,19 @@ agent on the beats it points at.
   and Large are CC-BY-NC-4.0, never swap them in) on onnxruntime's CPU, fetched once to
   `~/.topic-to-video/models/depth-anything-v2-small/` (`TTV_MODELS` overrides). Prints the weights' licence. Exit 2
   with the reason when onnxruntime is missing or the model cannot be fetched.
+- `scripts/render_ledger.py` (a module, no CLI) — `log()` appends one render run to `<film_dir>/_renders.jsonl`
+  (time, tool, frames rendered, size, purpose; animatic runs add `composited`); `summary()`/`table()` are what
+  film_status and film_frames print. Writers: film_frames, animatic, blender_clip, `workshop.py clip`.
 - `scripts/film_status.py <film_dir> [--json]` — where a director-path film stands, read off its folder: each step
   done / stale / skipped / to do (the script after the voice, page code after the frames, frames or mix after the
   encode, the encode after the last `film_qc` run recorded in `_qc.json`), NEXT with its command, the measured time of
   the mechanical steps left (frames, encode, check) and the film's own clock. The resume entry for a stopped run.
+  It also prints the render ledger (`<film_dir>/_renders.jsonl`, `scripts/render_ledger.py`) by stage: page frames
+  and their multiple of the film's frames, animatic captures (the pasted animatic frames apart), Blender/workshop
+  frames, full-film passes; design = before the first animatic run, animatic = up to the last one, build = after it.
+  It flags the build past ~1.5x the film's frames and any full-film render before the last animatic run; it never
+  refuses. Why: the v4.0.0 bench promo rendered 5,083 frames for a 900-frame film (two whole-film blocking passes
+  before its animatic, a 1.68x build) and nothing counted until the bench did.
 - `scripts/picture_legibility_qa.py <film_dir> [--page film.html] [--every 0.5] [--frames A-B] [--json]` — every
   picture on screen (page img / canvas / video of 160x90 px or more and under 60 % of the frame, and each stage3d panel
   via `st.pictures()`) cropped off the rendered frame: blurred-luma std under 4 and 1-99 % spread under 16 levels for
@@ -1217,13 +1239,16 @@ agent on the beats it points at.
   (each frame written, never skipped; contiguous blocks per page). A page is ready only when `filmReady` is "ok", its
   fonts loaded, and no canvas text was drawn before its font loaded (that text falls back per page and flickers).
   The probe draws K moments in two fresh pages and fails on any difference (fonts, Math.random, timers). Shared page
-  driver: `scripts/_filmpage.py` (local http, GPU, backlog sized for parallel pages).
+  driver: `scripts/_filmpage.py` (local http, GPU, backlog sized for parallel pages). `--at T1,T2,...` renders only
+  those seconds (one page, no probe): the way to look at chosen moments. Every run goes into the render ledger, and
+  the running total against the film's frames is printed when it finishes.
 - `scripts/animatic.py <film_dir> [--page film.html] [--width 1280] [--fps 12]` — the film's boards cut to its real
   voice (checkpoint 3): own boards, hero keyframes, or (`--page`) the blocking page at 20/50/85 % of each shot; a grey
   BOARD MISSING card from the treatment otherwise; each caption drawn at the film's caption home (bottom centre), the
   shot id and line in a strip under the picture. `--page` also runs the fast layout checks on the blocking (caption
   home clear, page_overlap_qa). Exit 1 when one is red. Why: Apollo 2026-11-26 re-framed every shot for
-  the captions after the animatic was approved.
+  the captions after the animatic was approved. Each run goes into the render ledger: its page captures as rendered
+  frames, its pasted frames as `composited` (the sky bench counted 2,460 "animatic frames" that were 102 captures).
 - `scripts/film_deliver.py <film_dir> [--encode] [--grain 3] [--no-copy]` — the final encode (CRF 17, aq-mode 3, a
   fine temporal grain against banding: the Grok Bot night sky CAMBI 8.0 -> 4.1), `final.srt` from the timeline's
   words (the classic chunker), `out.cover.png` (the final film's hero shot, `data-caption` hidden), the Desktop copy.

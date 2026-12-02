@@ -16,6 +16,8 @@ of rendering (blender/kit/glb.py: sheen kept right; --ao R bakes Cycles ambient 
 <name>_ao.png, which Stage3D.glb applies). Use it when the camera or the story must move in the page around an object
 Blender models best (references/3d-engines.md).
 
+Every still or clip rendered is counted in <film_dir>/_renders.jsonl (scripts/render_ledger.py).
+
 WHY. blender_plate.py builds plates from a classic storyboard's slide.blender; a film the director builds as one
 page has no storyboard. This is the same runner and kit through a door that needs none.
 Exit 0 on success, 1 when Blender fails (its log tail is printed), 2 on a usage error.
@@ -106,6 +108,9 @@ def main(argv):
         print("blender_clip: Blender failed (exit %d)\n%s" % (r.returncode, "\n".join((r.stdout + r.stderr).splitlines()[-30:])),
               file=sys.stderr)
         return 1
+    import render_ledger
+    render_ledger.log(os.path.abspath(a.film_dir), "blender_clip.py", 1 if a.still else frames, (w, h),
+                      "%s %s (%s, %d samples)" % ("still %d of" % a.still if a.still else "clip", name, a.engine, a.samples))
     if a.still:
         print("[blender_clip] still -> %s" % os.path.join(out, "still_%04d.png" % a.still))
         return 0

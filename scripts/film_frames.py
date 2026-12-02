@@ -3,17 +3,24 @@
 
     python3 scripts/film_frames.py <film_dir> [--page film.html] [--fps 30] [--from A] [--to B] [--workers 4]
                                    [--out work/frames] [--probe 6] [--quality 95]
+    python3 scripts/film_frames.py <film_dir> --at 2.9,8.9,19.8 [--out work/look]    # just these moments (seconds)
 
 Writes <out>/f_%05d.jpg for frames A..B-1 (default: the whole film, from _plan.json "frames" or timeline.json
 "duration"). EVERY frame in the range is written: an existing file is replaced, never skipped (a renderer that skipped
 existing frames re-rendered nothing after an edit, and the stale frames were judged as new, Grok Bot 2026-11-18).
 Workers take CONTIGUOUS blocks, each its own page (scripts/_filmpage.py: ready = filmReady ok + fonts loaded + seek).
+`--at` renders only the frames at the given seconds, in one page and without the probe: the way to LOOK at chosen
+moments of a blocking or a build. On the v4.0.0 bench (2026-12-01) a designer rendered the whole 900-frame film twice
+before the animatic only to tile 28 stills of it.
 
 THE PROBE. A frame must be a pure function of t, the same in any page. After rendering, `--probe` K moments spread over
 the range are drawn in two FRESH pages as PNG and compared; any visible difference fails (exit 1) and both pictures
 are kept in <out>/_probe/. It catches what alternating render pages turn into flicker: canvas text drawn before its
 font loaded (a fallback in one page, the real font in another), Math.random, timers, a texture still loading.
 `--probe 0` skips it (a draft render).
+
+Every run is counted in <film_dir>/_renders.jsonl (scripts/render_ledger.py) and the running total is printed against
+the film's frames: film_status.py shows it by stage.
 
 Encode afterwards with scripts/film_deliver.py (it converts to limited-range BT.709 and tags it: _common.BT709_VF).
 
@@ -36,9 +43,10 @@ from multiprocessing import Process, Queue
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
 import _filmpage as _fp  # noqa: E402
+import render_ledger as _rl  # noqa: E402
 
 _USAGE = ("usage: film_frames.py <film_dir> [--page film.html] [--fps 30] [--from A] [--to B] [--workers 4]"
-          " [--out work/frames] [--probe 6] [--quality 95]")
+          " [--out work/frames] [--probe 6] [--quality 95] | --at T1,T2,...")
 PROBE_LEVEL = 24        # a pixel differs when its RGB sum moves more than this (PNG: identical renders differ by 0)
 PROBE_SHARE = 0.0002    # and the frame differs when more than this share of pixels do (a glyph, a speck, a texture)
 
@@ -88,8 +96,8 @@ def probe(port, page, times, out):
 
 
 def main(argv):
-    _c.refuse_unknown(argv, valued=("page", "fps", "from", "to", "workers", "out", "probe", "quality"), usage=_USAGE)
-    vals = {k: _c.argflag(argv, k, None) for k in ("page", "fps", "from", "to", "workers", "out", "probe", "quality")}
+    _c.refuse_unknown(argv, valued=("page", "fps", "from", "to", "workers", "out", "probe", "quality", "at"), usage=_USAGE)
+    vals = {k: _c.argflag(argv, k, None) for k in ("page", "fps", "from", "to", "workers", "out", "probe", "quality", "at")}
     args = [a for a in argv if not a.startswith("--") and a not in vals.values()]
     if len(args) != 1 or not os.path.isdir(args[0]):
         print(_USAGE, file=sys.stderr)
@@ -110,14 +118,27 @@ def main(argv):
     if not 0 <= a < b:
         print("film_frames: empty range %d..%d" % (a, b), file=sys.stderr)
         return 2
+    frames = list(range(a, b))
+    if vals["at"]:
+        try:
+            frames = sorted({int(round(float(x) * fps)) for x in vals["at"].split(",") if x.strip()})
+        except ValueError:
+            print("film_frames: --at takes seconds, comma-separated (got %r)" % vals["at"], file=sys.stderr)
+            return 2
+        if not frames or frames[0] < 0 or (total and frames[-1] >= total):
+            print("film_frames: --at moments must lie inside the film (0-%s s)" % (total and "%.2f" % (total / fps)),
+                  file=sys.stderr)
+            return 2
+        a, b = frames[0], frames[-1] + 1
+        vals["probe"] = vals["probe"] or "0"
+        vals["workers"] = vals["workers"] or "1"
     out = os.path.join(d, vals["out"] or os.path.join("work", "frames"))
     os.makedirs(out, exist_ok=True)
-    nw = max(1, min(int(vals["workers"] or 4), b - a))
+    nw = max(1, min(int(vals["workers"] or 4), len(frames)))
     quality = int(vals["quality"] or 95)
     port, srv = _fp.serve(d)
     t0 = time.time()
     try:
-        frames = list(range(a, b))
         size = -(-len(frames) // nw)
         blocks = [frames[i:i + size] for i in range(0, len(frames), size)]
         q = Queue()
@@ -132,7 +153,19 @@ def main(argv):
             print("film_frames: a render page failed: %s" % errs[0], file=sys.stderr)
             return 2
         print("[film_frames] rendered frames %d-%d (%d) in %.0f s with %d page(s) -> %s"
-              % (a, b - 1, b - a, time.time() - t0, len(ps), os.path.relpath(out, d)))
+              % (a, b - 1, len(frames), time.time() - t0, len(ps), os.path.relpath(out, d)))
+        full = bool(total) and len(frames) >= _rl.FULL_SHARE * total
+        _rl.log(d, _rl.PAGE_TOOL, len(frames), _fp.page_size(os.path.join(d, page)),
+                "%s %d-%d -> %s" % ("full film" if full else ("%d moments" % len(frames) if vals["at"] else "frames"),
+                                    a, b - 1, os.path.relpath(out, d)),
+                range=[a, b], seconds=round(time.time() - t0))
+        if total:
+            s = _rl.summary(_rl.read(d), total)
+            n = sum(r["page"] for r in s["rows"].values())
+            since = ("; since the last animatic {:,} ({:.2f}x, aim under ~{:.1f}x)".format(
+                s["rows"]["build"]["page"], s["rows"]["build"]["x_film"], _rl.BUILD_AIM) if s["animatic_runs"] else "")
+            print("[film_frames] ledger: {:,} page frames rendered for this {:,}-frame film ({:.2f}x){}".format(
+                n, total, n / total, since))
         k = int(vals["probe"] if vals["probe"] is not None else 6)
         if k > 0:
             span = (b - a) / fps

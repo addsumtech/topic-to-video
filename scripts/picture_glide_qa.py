@@ -34,6 +34,29 @@ FAIL_SHIMMER = 0.03  # sharpness change a frame on creeping pairs; calibrated be
 POP = 0.6            # px; a single pair's error this large is a visible jump
 SEAM = 12            # frames at each beat edge left out (the cut / dissolve)
 TILE = 160
+# A tile judges a shift only in the directions its texture pins down above the grain (structure()): both when the
+# smaller eigenvalue clears this floor, else only ACROSS its one strong direction when the larger clears twice it, else
+# none. Measured on the v4.0.0 bench films (2026-12-02, film_deliver's grain 3): the smaller eigenvalue of grain-only and
+# one-directional tiles (dusk sky ramps, s11's beams, s20's limb bands) 0.01-0.03, ridges 0.5-1.7; the larger of a sky
+# ramp 0.03-0.10, of a beam or band 0.2-70. Shifts along a ramp, beam or band were all grain: the sky film's s02 (a
+# locked camera; the caption sits below the tiles, which stop at 80 %), s11 (a glow brightening) and s19 (the sky
+# recomputed) read 0.12-0.13 px "STEPS" from six to ten such tiles while every ridge tile measured a shift of exactly 0.
+CORNER_FLOOR = 0.08
+
+
+def structure(tile):
+    """(smaller, larger eigenvalue, unit direction (x, y) of the larger) of the tile's structure tensor: mean gradient
+    products in grey levels^2 per px^2, after a 1 px Gaussian so the delivery grain is not read as texture. The smaller
+    says how well the tile pins a shift down in BOTH directions (Shi & Tomasi's "good features to track"); a sky ramp,
+    a beam or a limb band has one strong direction and none across it, so a shift ALONG it is unmeasurable and phase
+    correlation returns the grain there."""
+    from scipy import ndimage as _ndi
+    gy, gx = np.gradient(_ndi.gaussian_filter(tile, 1.0))
+    a, b, c = float((gx * gx).mean()), float((gx * gy).mean()), float((gy * gy).mean())
+    r = np.sqrt((a - c) ** 2 + 4 * b * b)
+    lo, hi = 0.5 * ((a + c) - r), 0.5 * ((a + c) + r)
+    v = np.array([b, hi - a]) if abs(b) > 1e-12 else (np.array([1.0, 0.0]) if a >= c else np.array([0.0, 1.0]))
+    return lo, hi, v / np.linalg.norm(v)
 
 
 def _probe(video):
@@ -147,9 +170,10 @@ def judge_span(video, a, b, W, H, fps, film=None):
     tl = tiles_for(W, H)
     from scipy import ndimage as _ndi
     prev = None
-    shifts = {t: [] for t in tl}
+    shifts = {t: [] for t in tl}      # what each tile can measure: both directions, the one across it, or nothing (nan)
+    raw = {t: [] for t in tl}         # the full 2-D reading of every tile with contrast (std >= 6): the shimmer's input
     sharp = {t: [] for t in tl}
-    textured = {t: True for t in tl}
+    across = {t: [] for t in tl}      # per pair: None (the tile measures both directions) or the one direction it measures
     for k, fr in enumerate(film.span(a, b) if film is not None else frames(video, a, b, W, H, fps)):
         for t in tl:
             x, y = t
@@ -159,44 +183,72 @@ def judge_span(video, a, b, W, H, fps, film=None):
                 x, y = t
                 p0, p1 = prev[y:y + TILE, x:x + TILE], fr[y:y + TILE, x:x + TILE]
                 if p0.std() < 6:
-                    textured[t] = False
+                    raw[t].append((np.nan, np.nan))
                     shifts[t].append((np.nan, np.nan))
+                    across[t].append(None)
                     continue
                 sh, err, _ = phase_cross_correlation(p0, p1, upsample_factor=20, normalization=None)
+                raw[t].append((sh[1], sh[0]))
+                lo, hi, e = structure(p0)
+                if hi < 2 * CORNER_FLOOR:
+                    shifts[t].append((np.nan, np.nan))
+                    across[t].append(None)
+                    continue
+                if lo < CORNER_FLOOR:           # one direction only: keep the shift across it, the part it measures
+                    k = sh[1] * e[0] + sh[0] * e[1]
+                    sh = (k * e[1], k * e[0])
                 shifts[t].append((sh[1], sh[0]))
+                across[t].append(e if lo < CORNER_FLOOR else None)
         prev = fr
+    # The step error is judged on what each tile can measure. The shimmer is judged as it always was, on every tile
+    # with contrast: a sharpness pulse needs no shift measured, and leaving the ramps out of its median turned content
+    # acts into shimmer (the sky film's fan swinging into a ruler, a diagram's travelling waves: 13-27 %, 2026-12-02).
+    per_tile, _, worst_pop = _analyse(shifts, across, sharp, tl, W, H, savgol_filter)
+    _, shimmer, _ = _analyse(raw, {t: [None] * len(raw[t]) for t in tl}, sharp, tl, W, H, savgol_filter)
+    sh = float(np.median(shimmer)) if len(shimmer) >= 3 else None
+    if len(per_tile) < 3:
+        return None if not per_tile and sh is None else {"rms": None, "tiles": len(per_tile), "pop": worst_pop, "shimmer": sh}
+    return {"rms": float(np.median(per_tile)), "tiles": len(per_tile), "pop": worst_pop, "shimmer": sh}
+
+
+def _analyse(shifts, across, sharp, tl, W, H, savgol_filter):
+    """(per-tile step RMS, per-tile shimmer, worst pair) from the tiles' shift series."""
     # THE CAMERA IS COHERENT; AN ELEMENT IS LOCAL. Per pair, the tiles' shifts are fitted with one field — a translation
     # plus a uniform scale about the frame centre (a pan and a push) — refitted once without the worst tile; a tile more
     # than LOCAL px off the field on that pair is watching its OWN element move (a card popping in, a label rising) and
     # that pair is not counted for it. A whole-page staircase is in the field itself, so it is still measured; measured
     # on a 9:16 beat whose shapes pop in one by one, the acts alone read 0.230 px against 0.081 for the camera alone.
-    keys = [t for t in tl if textured[t] and len(shifts[t]) and not np.isnan(np.array(shifts[t], float)).all()]
+    keys = [t for t in tl if len(shifts[t]) and not np.isnan(np.array(shifts[t], float)).any()]
     n_pairs = max((len(shifts[t]) for t in tl), default=0)
     local = {t: np.zeros(n_pairs, bool) for t in tl}
     LOCAL = 0.4
     for i in range(n_pairs):
-        pts = [(t, shifts[t][i]) for t in keys if i < len(shifts[t]) and not np.isnan(shifts[t][i][0])]
+        pts = [(t, shifts[t][i], across[t][i]) for t in keys if i < len(shifts[t]) and not np.isnan(shifts[t][i][0])]
         if len(pts) < 3:
             continue
         use = list(range(len(pts)))
         for _ in range(2):
             A, bx, by = [], [], []
             for j in use:
-                (x, y), (dx, dy) = pts[j]
+                (x, y), (dx, dy), e = pts[j]
                 cx_, cy_ = x + TILE / 2 - W / 2, y + TILE / 2 - H / 2
-                A.append([1, 0, cx_]); bx.append(dx)
-                A.append([0, 1, cy_]); bx.append(dy)
+                if e is None:
+                    A.append([1, 0, cx_]); bx.append(dx)
+                    A.append([0, 1, cy_]); bx.append(dy)
+                else:                       # a one-directional tile constrains the field across itself only
+                    A.append([e[0], e[1], e[0] * cx_ + e[1] * cy_]); bx.append(dx * e[0] + dy * e[1])
             sol, *_ = np.linalg.lstsq(np.array(A, float), np.array(bx, float), rcond=None)
             res = []
-            for j, ((x, y), (dx, dy)) in enumerate(pts):
+            for j, ((x, y), (dx, dy), e) in enumerate(pts):
                 cx_, cy_ = x + TILE / 2 - W / 2, y + TILE / 2 - H / 2
-                res.append(np.hypot(dx - (sol[0] + sol[2] * cx_), dy - (sol[1] + sol[2] * cy_)))
+                fx, fy = sol[0] + sol[2] * cx_, sol[1] + sol[2] * cy_
+                res.append(np.hypot(dx - fx, dy - fy) if e is None else abs((dx - fx) * e[0] + (dy - fy) * e[1]))
             worst = int(np.argmax([res[j] for j in use]))
             if len(use) > 3 and res[use[worst]] > LOCAL:
                 use.pop(worst)
             else:
                 break
-        for j, (t, _) in enumerate(pts):
+        for j, (t, _, _) in enumerate(pts):
             if res[j] > LOCAL:
                 local[t][i] = True
     mags = np.array([[np.hypot(*shifts[t][i]) if i < len(shifts[t]) and not np.isnan(shifts[t][i][0]) else np.nan for t in keys]
@@ -252,10 +304,7 @@ def judge_span(video, a, b, W, H, fps, film=None):
                 shimmer.append(float(np.percentile(d, 90)))
         per_tile.append(float(np.sqrt((e[moving] ** 2).mean())))
         worst_pop = max(worst_pop, float(e[moving].max()))
-    sh = float(np.median(shimmer)) if len(shimmer) >= 3 else None
-    if len(per_tile) < 3:
-        return None if not per_tile else {"rms": None, "tiles": len(per_tile), "pop": worst_pop, "shimmer": sh}
-    return {"rms": float(np.median(per_tile)), "tiles": len(per_tile), "pop": worst_pop, "shimmer": sh}
+    return per_tile, shimmer, worst_pop
 
 
 def spans_of(out_dir, spec=None):
@@ -385,8 +434,14 @@ def main(argv):
         if r is None:
             print("  beat %2d  frames %d-%d  nothing moving to judge" % (beat, a, b))
             continue
-        if r["rms"] is None:
+        if r["rms"] is None and not (r["shimmer"] or 0) > FAIL_SHIMMER:
             print("  beat %2d  frames %d-%d  too little texture to judge (%d tile(s); a verdict needs 3)" % (beat, a, b, r["tiles"]))
+            continue
+        if r["rms"] is None:                    # its shimmer is judged though no step can be: too few tiles pin a shift
+            judged += 1
+            bad.append(beat)
+            print("  beat %2d  frames %d-%d  step not judged (%d tile(s)) · shimmer %.1f%%   <- SHIMMERS"
+                  % (beat, a, b, r["tiles"], r["shimmer"] * 100))
             continue
         judged += 1
         shim = r.get("shimmer")

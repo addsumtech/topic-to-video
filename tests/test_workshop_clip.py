@@ -39,6 +39,8 @@ def test_clip_renders_the_still_composition_full_size(tmp_path, monkeypatch):
     assert not any(c.startswith("--scale") for c in cmd)            # full size, unlike the motion probe
     pf = next(c for c in cmd if c.startswith("--props="))[len("--props="):]
     assert json.load(open(pf)) == {"a": 1}
+    led = [json.loads(ln) for ln in open(os.path.join(str(tmp_path), "_renders.jsonl"))]
+    assert [(e["tool"], e["frames"], e["size"]) for e in led] == [("workshop.py clip", 3, "64x36")], led
 
 
 def test_clip_is_a_subcommand():
