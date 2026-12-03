@@ -287,7 +287,7 @@
       const app = apps[i];
       h += '<div class="mac-tile' + (o.pressed === app.id ? ' mac-pressed' : '') + '" data-app="' + esc(app.id) + '" style="left:' + r2(it.x) + 'px;top:' + r2(it.y) + 'px;width:' + r2(it.size) + 'px;height:' + r2(it.size) + 'px">' + icon(app, it.size) + '</div>';
       // the name label: shown for `label: id`, and by the CSS while the pointer is over the tile (uikit's hover); hidden
-      // ones are transparent, not visibility:hidden, so the screen lint (it skips opacity 0) does not read them as ink
+      // ones are display:none, so the screen lint does not read their words as ink (visibility/opacity did not stop it)
       h += '<div class="mac-label' + (o.label === app.id ? ' mac-on' : '') + '" style="left:' + r2(it.cx) + 'px;top:' + r2(it.labelY) + 'px"><span>' + esc(app.name || app.id) + '</span>' + TAIL + '</div>';
       if (it.running) h += '<div class="mac-dot" style="left:' + r2(it.dot.cx - it.dot.d / 2) + 'px;top:' + r2(it.dot.cy - it.dot.d / 2) + 'px;width:' + r2(it.dot.d) + 'px;height:' + r2(it.dot.d) + 'px"></div>';
     });
@@ -415,10 +415,10 @@
 .mac-sep{position:absolute;width:1px;background:rgba(0,0,0,0.22)}
 .mac-tile{position:absolute}.mac-icon{display:block;width:100%;height:100%}
 .mac-tile:active .mac-icon,.mac-pressed .mac-icon{filter:brightness(${M.dock.pressed})}
-.mac-label{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;opacity:0;pointer-events:none}
+.mac-label{position:absolute;transform:translate(-50%,-100%);display:none;flex-direction:column;align-items:center;pointer-events:none}
 .mac-label span{height:${M.label.h}px;line-height:${M.label.h}px;padding:0 ${M.label.pad}px;border-radius:${M.label.h / 2}px;font-size:${M.label.font}px;letter-spacing:-0.15px;white-space:nowrap;background:rgba(255,255,255,${M.label.glass});color:rgba(0,0,0,0.85);box-shadow:inset 0 0.5px 0 rgba(255,255,255,0.45)}
 .mac-tail{display:block;fill:rgba(255,255,255,${M.label.glass});margin-bottom:-${r2(8 - M.label.tail)}px}
-.mac-label.mac-on,.mac-tile:hover+.mac-label{opacity:1}
+.mac-label.mac-on,.mac-tile:hover+.mac-label{display:flex}
 .mac-dot{position:absolute;border-radius:50%;background:rgba(0,0,0,0.78)}
 .mac-notch{position:absolute;top:0;background:#000;border-radius:0 0 8px 8px}
 .mac-window{position:absolute;border-radius:${W.radius}px;background:#fff;box-shadow:${W.shadow};overflow:hidden}

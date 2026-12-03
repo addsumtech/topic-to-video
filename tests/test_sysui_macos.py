@@ -194,7 +194,7 @@ window.filmReady = (async () => {
     MacOS.window({x: 700, y: 100, w: 520, h: 372, title: 'Untitled', toolbar: false, lights: 'hover'})]});
   await document.fonts.ready;
   const R = (e) => e.getBoundingClientRect(), Q = (q) => document.querySelector(q), QA = (q) => [...document.querySelectorAll(q)];
-  const vis = (e) => getComputedStyle(e).visibility, op = (e) => getComputedStyle(e).opacity;
+  const vis = (e) => getComputedStyle(e).visibility, op = (e) => getComputedStyle(e).display;
   const tile = R(Q('.mac-tile[data-app=mail]')), pill = R(Q('.mac-label.mac-on span')), tail = R(Q('.mac-label.mac-on .mac-tail')), panel = R(Q('.mac-dock'));
   const labels = QA('.mac-label'), firstTile = Q('.mac-tile');
   const hidden0 = op(labels[0]);
@@ -229,7 +229,7 @@ window.seek = () => {};</script></body></html>""")
     # the label: a 26-pt capsule centred over its icon, the tail's tip 2 pt above the Dock's glass, hidden until hovered
     assert near(r["pillH"], 26) and near(r["pillCx"], r["tileCx"], 0.5) and near(r["tailTop"], r["pillBottom"], 0.6), r
     assert near(r["panelTop"] - r["tip"], 2 - (8 - 7.45), 0.05), r
-    assert r["hidden0"] == "0" and r["hovered"] == "1" and r["onVis"] == "1", r
+    assert r["hidden0"] == "none" and r["hovered"] == "flex" and r["onVis"] == "flex", r
     # the ground, the Dock's glass and a dropped menu lie under / over other ink by construction: the screen lint skips them
     assert r["overlapOk"] == [True, True, True], r
     assert r["activeF"] == "brightness(0.47)" and r["restF"] == "none", r
