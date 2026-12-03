@@ -344,36 +344,47 @@ picture going back, as on a Memphis film's label pops).
   world matrices they read: a page's own `obj.matrixWorld` read before the first `render()` is the identity, and its
   first frame is wrong in every render page (probe_creative B, 2026-12-03; film_frames' probe now catches it).
 
-**Acting on a real screen** (`assets/html/uikit.js`; `examples/uikit_demo.html` runs it on the slide-maker site, strip
-`references/uikit-strip.jpg`): a cursor, or the product's character, DOES something on the product's own screen and the
-screen really answers. Use it whenever a film shows a click, a choice, a typed query, a drag, or the mascot working the
-UI; never draw a pointer, a press or a ring by hand (probe_creative B: a hand-made stomp read as a pancake, the click had
-no pointer, its ring was cut by the frame).
+**Acting on a real screen** (`assets/html/uikit.js`; `examples/uikit_demo.html` runs it on the macOS desktop of
+`sysui/macos.js` with the slide-maker site in a window, strip `references/uikit-strip.jpg`): a cursor, or the film's
+figure, DOES something on a real screen and the screen really answers (the Dock bounces and the app's window opens, the
+site re-renders its grid, a palette chip turns the card to night). Never a pointer, a press or a ring drawn by hand
+(probe_creative B: a hand-made stomp read as a pancake, the click had no pointer, its ring was cut by the frame).
+- **Use it when** an agent or a character OPERATES software in a product or agent film, for a launch hook, or for a
+  moment that shows what a tool does by doing it. At most ONE such sequence per film, unless the film is about
+  operating the UI.
+- **Don't** use it for a how-to or a tutorial: there the operating steps stay RECORDED from the real app
+  (`app_record.py`, `term_capture.py`, "Operating steps: a real recording" below), and a simulated cursor is never shown
+  as if it were a real recording.
 
     python3 scripts/macos_cursors.py <film_dir>                  # the Mac's own pointers -> cursors/ (Apple's art: stays in the film)
     const s = await UIKit.surface({html, css, size: [1512, 982], scale: 3});   // the real markup, laid out live, measured every frame
     const ui = UIKit.timeline(s, {cursors: await UIKit.cursors('cursors/'), start: [1200, 700]}).attach(st, st.laptop(s.canvas));
-    ui.move(sel, t0, t1).click(sel, t, {then: () => ui.attr(sel, 'aria-pressed', 'true')});  // aims, hovers, presses, rests
+    ui.hook((t) => ui.html('#dockbox', MacOS.dock({t, launch: {app: 'browser', at: 2.7}})));   // a screen that animates itself
+    ui.move(sel, t0, t1).click(sel, t, {down: {filter: 'brightness(.55)'}, then: () => ui.attr(sel, 'aria-pressed', 'true')});
     ui.type('#q', 'chalk', t0, 8, {then: (n) => ui.html('#grid', states[n])});                // a real caret; the pointer hides
-    ui.drag(sel, to, t0, t1);  ui.hook((t) => Moments.morph.draw(t, plan));                    // the item lifted; a morph each frame
-    const m = ui.character(st.inflate('mascot.png', {width: 1}), {width: 54});                 // width in layout px
-    m.stand(sel, 0); m.hopTo(sel2, t0, t1); m.press(sel2, t, {then}); m.carry(item, to, t0, t1);
+    ui.drag(sel, to, t0, t1);                                                                  // the item lifted under the hand
+    const f = ui.character(figure, {width: 40});           // the FILM's figure (st.inflate group or any Object3D), layout px
+    f.stand(sel, 0); f.hopTo(sel2, t0, t1); f.press(sel2, t, {down, then}); f.carry(item, to, t0, t1);
     window.seek = async (t) => { await ui.seek(t); st.render(path(t)); };    // full frame: ui.view2d({width, height}) + ui.follow(t)
 
-- The screen is the product's REAL markup and CSS (a capture of the live page, `examples/uikit_site/capture.py`), never
-  a redrawn UI. Its `:hover`, `:active`, `:focus`, `:focus-within` work: the pointer's hit test and the clicks set them,
-  so a button takes its site's own hover colour and a field its focus border; the pointer is the one the CSS asks for
-  (arrow, hand, I-beam over text and fields, closed hand while dragging grab). Transitions are off.
-- Anchors are measured from the live DOM each frame: a character standing on an element rides it while it moves (a
-  card re-sorting, a bubble being sent); a pointer's approach aims at a moving target and then RESTS where it arrived
-  (a mouse does not ride the element away). State is replayed from the first layout up to t every frame (`ui.attr`,
-  `ui.cls`, `ui.style`, `ui.text`, `ui.html` inside a `then`), so any frame in any order is the same picture.
-- The character stays the lit 3D body standing just off the glass, its feet on the element's top edge, with a soft
-  shadow drawn on the screen; squash keeps volume and is capped (0.3 refused): a stomp crouches, jumps a little and
-  presses the element 2 px on landing. `ripple` (off by default) shrinks to stay inside the frame. `agent: {color,
-  label}` tints the pointer and hangs a name on it; `ui.follow(t, {lag, window})` gives the point a camera trails.
-- Scale the surface for the closest shot: a card that fills ~900 frame px needs `scale: 3` and its pictures at
-  ~1000 px (the demo's close-up was soft at 2). `film_frames`' probe passes on the demo (identical in two pages).
+- The screen is REAL markup and CSS: a capture of the product's live page (`examples/uikit_site/capture.py`) or the
+  measured macOS of `sysui/macos.js` (Dock tiles `.mac-tile[data-app=...]`, windows, menu bar), never a redrawn UI.
+  Its `:hover`, `:active`, `:focus`, `:focus-within` work (the pointer's hit test and the clicks set them), so a button
+  takes its site's hover colour and a field its focus border; the pointer is the one the CSS asks for (arrow, hand,
+  I-beam over text and fields, closed hand while dragging grab). A press reads hover, press-down (`down`: the app's own
+  pressed look, a Dock icon darkens), release, then the app's response in a `then` or a hook. Transitions are off.
+- Anchors are measured from the live DOM each frame: a figure standing on an element rides it while it moves (a
+  bouncing Dock icon, a bubble being sent); a pointer's approach aims at a moving target, then RESTS where it arrived (a
+  mouse does not ride the element away). State is replayed from the first layout up to t every frame (`ui.attr`,
+  `ui.cls`, `ui.style`, `ui.text`, `ui.html`), so any frame in any order is the same picture.
+- **No default figure.** The figure is the subject's own character when it has one (a brand mascot, the product's icon
+  as a body) or one designed for this film; the demo's orange blob is a labelled PLACEHOLDER, never a figure to reuse.
+  It stays the lit 3D body standing just off the glass, feet on the element's top edge, a soft shadow on the screen;
+  squash keeps volume and is capped (0.3 refused); a stomp crouches, jumps a little and presses the element 2 px.
+- `ripple` (off by default) shrinks to stay inside the frame. `agent: {color, label}` tints the pointer and hangs a name
+  on it; `ui.follow(t, {lag, window})` gives the point a camera trails (the demo's follow stays under 48 px a frame).
+- Scale the surface for the closest shot: a card that fills ~900 frame px needs `scale: 3` and its pictures at ~1000
+  px (the demo's close-up was soft at 2). `film_frames`' probe passes on the demo (identical in two pages).
 
 **Moments.** `assets/html/moments.js` (`examples/moments.html` runs every one), each a pure function of the film's t:
 the small exact motions where ONE element keeps its identity while it changes what it means. `choose` (one-frame

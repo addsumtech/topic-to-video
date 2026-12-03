@@ -1,20 +1,22 @@
-/* uikit.js — a cursor or the product's character ACTS on a real app screen: the screen is the product's own markup,
+/* uikit.js — a cursor or the film's figure ACTS on a real app screen: the screen is the product's own markup,
  * laid out live (hidden) in the page so every element can be measured each frame, and painted onto the canvas a
  * device or the frame shows (Stage3D.screen). A cursor glides to a button, hovers (the site's own :hover look), presses
- * it, and the page really changes; a character (st.inflate body, lit 3D) hops onto an element's top edge, rides it
- * while it moves, stomps it as a click. Every frame is a pure function of t (no clock, no timers, no Math.random).
+ * it, and the page really changes; a figure (lit 3D: the subject's own character or one designed for this film, never
+ * a stock one) hops onto an element's top edge, rides it while it moves, stomps it as a click. Every frame is a pure
+ * function of t (no clock, no timers, no Math.random).
  *
- *   <script src="stage3d.js"></script><script src="moments.js"></script><script src="uikit.js"></script>
+ *   <script src="stage3d.js"></script><script src="uikit.js"></script>   (+ sysui/macos.js for a Mac's desktop)
  *   const cur = await UIKit.cursors('cursors/');          // the Mac's own pointers: python3 scripts/macos_cursors.py <dir>
  *   const s = await UIKit.surface({html, css, size: [1512, 982], scale: 2});   // s.canvas -> st.laptop(s.canvas, ...)
  *   const ui = UIKit.timeline(s, {cursors: cur, start: [1200, 700]});
  *   ui.attach(st, lp);                                    // or ui.view2d({width: 1920, height: 1080}) for full frame
  *   ui.move('#kinds [data-kind=drawn]', 1.0, 1.7);        // eased approach; the pointer turns into the hand over it
  *   ui.click('#kinds [data-kind=drawn]', 1.9, {then: () => ui.attr('#kinds [data-kind=drawn]', 'aria-pressed', 'true')});
+ *                                                         // {down: {filter: 'brightness(.5)'}}: the app's own pressed look
  *   ui.type('#q', 'chalk', 2.6, 9);                       // a real caret; the pointer hides while typing (macOS)
  *   ui.drag('.file', '.folder', 4.0, 4.8);                // the item lifted, following the closed hand
- *   const bot = ui.character(st.inflate('mascot.png', {width: 1}), {width: 64});
- *   bot.stand('#card-ink', 0); bot.hopTo('#card-ink [data-ground=night]', 3.4, 3.9); bot.press('#card-ink [data-ground=night]', 4.4, {then});
+ *   const fig = ui.character(figure, {width: 64});      // the film's own figure (st.inflate group or any Object3D)
+ *   fig.stand('.mac-dock', 0); fig.hopTo('.mac-tile[data-app=browser]', 1.4, 1.9); fig.press('.mac-tile[data-app=browser]', 2.3, {then});
  *   window.seek = async (t) => { await ui.seek(t); st.render(path(t)); };
  *
  * The screen's own CSS states are real: `:hover`, `:active`, `:focus`, `:focus-within` are rewritten to attributes the
@@ -235,6 +237,7 @@
         if (now < t) return;
         var el = s.q(tg), down = now < t + PRESS;
         if (down) chainAttr(el, 'data-active');
+        if (down && co.down) Object.keys(co.down).forEach(function (k) { ui.style(el, k, co.down[k]); });   // the app's own pressed look
         var pr = pressAmount(now, t) * (co.press == null ? 0.03 : co.press);
         if (pr > 0) ui.style(el, 'scale', String(1 - pr));
         if (co.then) co.then(now - t);
@@ -317,10 +320,26 @@
       return 'arrow';
     }
 
-    // -- characters: an st.inflate body that stands on, hops between, rides and presses elements of the screen
+    // -- a figure that stands on, hops between, rides and presses elements of the screen. It is whatever the FILM
+    // supplies: the subject's own character (a brand's mascot, the product's icon as a body) or one designed for this
+    // film; never a stock one. An st.inflate group keeps its eyes and squashes its body; any other Object3D is taken
+    // as built, standing on its own y = 0 (its feet), facing +z.
     ui.character = function (group, co) {
       co = co || {};
       if (!view || !view.st) throw new Error('ui.character: attach the screen to a device first (ui.attach(st, device))');
+      var dims = null, back0;
+      var measure = function () {      // on first use: an st.inflate group knows its size only once it has loaded
+        if (dims) return;
+        dims = group.userData.size;
+        if (dims) { back0 = (co.back == null ? 0.3 : co.back) * dims[0] / 2; return; }      // inflate's back dome
+        var T0 = view.st.THREE, keep = [group.position.clone(), group.quaternion.clone(), group.scale.clone()];
+        group.position.set(0, 0, 0); group.quaternion.identity(); group.scale.set(1, 1, 1); group.updateMatrixWorld(true);
+        var bb = new T0.Box3().setFromObject(group);
+        group.position.copy(keep[0]); group.quaternion.copy(keep[1]); group.scale.copy(keep[2]);
+        if (bb.isEmpty()) throw new Error('ui.character: the figure has no geometry');
+        dims = [bb.max.x - bb.min.x, bb.max.y - bb.min.y]; back0 = -bb.min.z;
+        if (Math.abs(bb.min.y) > 0.02 * dims[1]) throw new Error('ui.character: stand the figure on its own y = 0 (its lowest point is at ' + bb.min.y.toFixed(3) + ')');
+      };
       var segs = [], wpx = co.width || 64, squash = co.squash == null ? 0.16 : co.squash;
       if (squash > 0.3) throw new Error('ui.character: squash ' + squash + ' flattens the body (0.3 at most; volume is kept)');
       var blinkAt = [], rnd = S3().rng(co.seed || 11); for (var bt = 0.8 + rnd() * 1.5; bt < 600; bt += 2.4 + rnd() * 2.2) blinkAt.push(bt);
@@ -337,7 +356,7 @@
         segs.push({t0: t - 0.34, t1: t + 0.3, kind: 'press', to: tg, at: po.at || 0.5, hit: t}); sortS();
         acts.push({t: t, kind: 'stomp', tg: tg, apply: function (now) {
           if (now < t) return;
-          var el = s.q(tg); if (now < t + PRESS) chainAttr(el, 'data-active');
+          var el = s.q(tg); if (now < t + PRESS) { chainAttr(el, 'data-active'); if (po.down) Object.keys(po.down).forEach(function (k) { ui.style(el, k, po.down[k]); }); }
           var pr = pressAmount(now, t);
           if (pr > 0) { nudge(el, 0, 2 * pr); ui.style(el, 'scale', String(1 - 0.03 * pr)); }
           if (po.then) po.then(now - t);
@@ -365,7 +384,7 @@
       };
       function sortS() { segs.sort(function (a, b) { return a.t0 - b.t0; }); }
       var foot = function (tg, at) { var r = s.rect(tg); return [r.x + r.w * at, r.y]; };
-      var H = function () { return wpx * group.userData.size[1] / group.userData.size[0]; };
+      var H = function () { measure(); return wpx * dims[1] / dims[0]; };
       // its pose at t, in layout px: feet (x, y), body height h, squash, a turn toward where it goes, where it looks
       ch.pose = function (t) {
         if (!segs.length || t < segs[0].t0) throw new Error('char: nothing places it before ' + (segs.length ? segs[0].t0 : '?') + ' s (char.stand(target, t))');
@@ -398,13 +417,13 @@
         return p;
       };
       ch.place = function (t) {
-        var p = ch.pose(t), sp = view.world(p.x, p.y), T = view.st.THREE, sc = wpx * sp.px / group.userData.size[0];
-        var back = (co.back == null ? 0.3 : co.back) * group.userData.size[0] / 2 * sc;   // inflate's back dome, scaled
-        group.position.copy(sp.pos).addScaledVector(sp.normal, back + 2 * sp.px);
+        measure(); var p = ch.pose(t), sp = view.world(p.x, p.y), T = view.st.THREE, sc = wpx * sp.px / dims[0];
+        group.position.copy(sp.pos).addScaledVector(sp.normal, back0 * sc + 2 * sp.px);   // its back just off the glass
         var m = new T.Matrix4().makeBasis(sp.right, sp.up, sp.normal);
         group.quaternion.setFromRotationMatrix(m).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), p.turn));
-        group.scale.setScalar(sc);
-        var body = group.userData.body; body.position.set(0, 0, 0); body.scale.set(p.sx, p.sy, p.sx);
+        var body = group.userData.body;
+        if (body) { group.scale.setScalar(sc); body.position.set(0, 0, 0); body.scale.set(p.sx, p.sy, p.sx); }
+        else group.scale.set(sc * p.sx, sc * p.sy, sc * p.sx);
         S3().blink(group, p.blink); S3().look(group, p.lx, p.ly);
         return p;
       };

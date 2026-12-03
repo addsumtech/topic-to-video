@@ -37,7 +37,7 @@ const css = '.app{position:absolute;inset:0;background:#f4f5f7;font:16px Helveti
 const s = await UIKit.surface({html, css, size: [1512, 982], scale: 2});
 const st = Stage3D.create({canvas: document.getElementById('c'), background: '#20232a', pixelRatio: 1}); st.studio();
 const lp = st.laptop(s.canvas, {width: 3.13, open: 1.9});
-const bot = st.inflate('mascot.png', {width: 1});
+const bot = st.inflate('figure.png', {width: 1});
 await st.ready();
 const ui = UIKit.timeline(s, %(opts)s).attach(st, lp);
 ui.hook((t) => ui.style('#bubble', 'translate', '0 ' + (-160 * Math.min(1, Math.max(0, t - 1))).toFixed(3) + 'px'));
@@ -53,7 +53,7 @@ window.__ui = ui; window.__s = s; window.__st = st; window.__lp = lp; window.__b
 def _page(tmp_path, opts="{}"):
     for f in ("stage3d.js", "uikit.js"):
         shutil.copy(os.path.join(ROOT, "assets", "html", f), tmp_path)
-    shutil.copy(os.path.join(ROOT, "assets", "html", "examples", "uikit_site", "mascot.png"), tmp_path)
+    shutil.copy(os.path.join(ROOT, "assets", "html", "examples", "uikit_site", "placeholder_figure.png"), tmp_path / "figure.png")
     (tmp_path / "p.html").write_text("""<!doctype html><html><head><meta charset="utf-8"><meta name="film-size" content="960x540">
 </head><body style="margin:0;background:#000"><canvas id="c" width="960" height="540" style="width:960px;height:540px"></canvas>
 <script src="stage3d.js"></script><script src="uikit.js"></script><script>
@@ -159,7 +159,7 @@ def test_a_dragged_item_rides_lifted_under_the_pointer_and_a_carried_one_sits_on
     _page(tmp_path)
     (tmp_path / "p.html").write_text((tmp_path / "p.html").read_text().replace(
         "const pose = st.frameRegion", """ui.move('#st', 3.4, 3.9).drag('#st', [900, 300], 4.0, 4.8);
-const m2 = ui.character(st.inflate('mascot.png', {width: 1}), {width: 50}); m2.stand('#send', 0);
+const m2 = ui.character(st.inflate('figure.png', {width: 1}), {width: 50}); m2.stand('#send', 0);
 m2.carry('#bubble', '#st', 5.0, 6.0);
 const pose = st.frameRegion"""))
     port, srv = _fp.serve(str(tmp_path))
@@ -183,3 +183,35 @@ const pose = st.frameRegion"""))
     assert float(b["lift"]) > 1.01, "a dragged item is lifted"
     c = out["5.6"]
     assert abs(c["bubble"][0] - c["head"][0]) < 1 and 0 < c["head"][1] - c["bubble"][1] < 8, "the carried bubble sits just above the head: %s" % c
+
+
+@chrome
+def test_any_object_the_film_supplies_can_be_the_figure_and_a_press_shows_the_apps_pressed_look(tmp_path):
+    _page(tmp_path)
+    (tmp_path / "p.html").write_text((tmp_path / "p.html").read_text().replace(
+        "const pose = st.frameRegion", """const T = st.THREE, box = new T.Mesh(new T.BoxGeometry(1, 2, 0.5), new T.MeshStandardMaterial({color: '#3a7'}));
+box.position.y = 1; const prop = new T.Group(); prop.add(box); st.scene.add(prop);      // a film's own figure, feet on y = 0
+const p2 = ui.character(prop, {width: 30}); p2.stand('#send', 0); p2.press('#send', 3.5, {down: {filter: 'brightness(0.5)'}});
+const pose = st.frameRegion"""))
+    port, srv = _fp.serve(str(tmp_path))
+    try:
+        p = _fp.FilmPage(port, "p.html", 960, 540)
+        try:
+            out = p.ev("""(async () => { const r = {};
+              for (const t of [3.3, 3.55, 3.9]) { await window.seek(t);
+                const b = __s.rect('#send'), sp = __st.screenPoint(__lp, b.x + b.w / 2, b.y), g = window.__prop || null;
+                r[t] = {filter: __s.q('#send').style.filter, top: b.y}; }
+              return r; })()""", True)
+            fig = p.ev("""(async () => { await window.seek(2.5); const o = __st.scene.children.find((c) => c.type === 'Group' && c.children[0]
+                && c.children[0].geometry && c.children[0].geometry.type === 'BoxGeometry');
+              const b = __s.rect('#send'), sp = __st.screenPoint(__lp, b.x + b.w / 2, b.y), off = o.position.clone().sub(sp.pos);
+              const along = off.dot(sp.normal); return {side: off.addScaledVector(sp.normal, -along).length() / sp.px,
+                along: along / sp.px, w: 1 * o.scale.x / sp.px}; })()""", True)
+        finally:
+            p.close()
+    finally:
+        srv.shutdown()
+    assert out["3.3"]["filter"] == "" and out["3.55"]["filter"] == "brightness(0.5)" and out["3.9"]["filter"] == "", out
+    assert out["3.55"]["top"] > out["3.3"]["top"], "the landing presses the button down: %s" % out
+    assert fig["side"] < 0.01 and 0 < fig["along"] < 30, "a plain Object3D stands on the button's top edge: %s" % fig
+    assert abs(fig["w"] - 30) < 0.01, "and is the width asked for, in layout px: %s" % fig
