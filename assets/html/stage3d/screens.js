@@ -73,6 +73,9 @@ async function screen(canvas, html, o) {
   return canvas;
 }
 
+// the layout size (CSS px) a canvas was drawn at by screen(), or null for a canvas screen() never drew
+const layoutSize = (canvas) => (registry.has(canvas) ? registry.get(canvas).size : null);
+
 // the canvases a visible mesh shows right now (directly, or through a device's letterbox canvas)
 function shownCanvases(stages) {
   const out = new Set();
@@ -292,4 +295,4 @@ function brackets(g, quad, o) {
   g.restore();
 }
 
-export {screen, lintScreens, screenTexts, brackets, caret, terminal, registry as screenRegistry};
+export {screen, lintScreens, screenTexts, brackets, caret, terminal, layoutSize, registry as screenRegistry, fontFaces, inlineRefs};

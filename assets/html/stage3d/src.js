@@ -14,6 +14,12 @@
 //   window.seek = (t) => { a.rotation.y = -0.25 + 0.1 * Stage3D.ease(t / 4);
 //     st.render({pos: [0, 2.2, 9 - t], look: [0, 1.9, 0], fov: 32, focus: 9 - t}); };
 //
+// Screen <-> world, for a film that moves between a device's screen and the room (a push onto a button, a dive into a
+// display, a 2D layer over the canvas): st.screenPoint(device, x, y) -> {pos, normal, right, up, px, size};
+// st.frameRegion(device, {x, y, w, h}, {fill, fov, from}) -> a pose framing that layout region; st.cameraPath(keys) ->
+// path(t), a smooth camera through poses; st.toScreen(worldPos) -> [x, y, depth] in the frame. Stage3D.rng(seed) for
+// anything scattered (never Math.random).
+//
 // Units are scene metres; a 16:9 screen 6.4 wide is about a laptop display at the default camera. The panel's front
 // face shows the image at its own aspect (height follows the image unless given). Colour is sRGB in, ACES out.
 import * as THREE from 'three';
@@ -30,6 +36,7 @@ import {ExtrudeGeometry} from './extrude_r169.js';
 import {makeFinish} from './finish.js';
 import * as DEV from './devices.js';
 import * as SCR from './screens.js';
+import * as emit from './emit.js';
 
 // the three a page sees (Stage3D.THREE): the stage's own, with r169's ExtrudeGeometry (extrude_r169.js), so a film's
 // extruded shapes keep their look on the newer three
@@ -558,15 +565,55 @@ function create(o) {
       return place(group, p, baseName(src, 'card' + solids.length));
     },
     // a point in the scene -> its [x, y] in the canvas's CSS pixels (W x H), for 2D marks drawn over the frame
-    project(v) { const q = (v.isVector3 ? v.clone() : new THREE.Vector3(...v)).project(camera); return [(q.x + 1) / 2 * W, (1 - q.y) / 2 * H]; },
+    project(v) { camera.updateMatrixWorld(); const q = (v.isVector3 ? v.clone() : new THREE.Vector3(...v)).project(camera); return [(q.x + 1) / 2 * W, (1 - q.y) / 2 * H]; },
     // the four corners of a panel's, card's or device's front face (or of local points p.corners) on screen, in order
     // round it: what a mark that frames the object follows (Stage3D.brackets), so it tilts and foreshortens WITH it
     quad(obj, p) {
-      p = p || {}; obj.updateMatrixWorld(true); const s = p.size || obj.userData.display && [obj.userData.display.w, obj.userData.display.h] || obj.userData.size;
+      p = p || {}; obj.updateWorldMatrix(true, true); const s = p.size || obj.userData.display && [obj.userData.display.w, obj.userData.display.h] || obj.userData.size;
       const z = p.z != null ? p.z : (obj.userData.faceZ || obj.userData.depth / 2 || 0), m = p.margin || 0;
       const pts = p.corners || [[-s[0] / 2 - m, s[1] / 2 + m, z], [s[0] / 2 + m, s[1] / 2 + m, z], [s[0] / 2 + m, -s[1] / 2 - m, z], [-s[0] / 2 - m, -s[1] / 2 - m, z]];
       return pts.map((q) => st.project(new THREE.Vector3(...q).applyMatrix4(obj.matrixWorld)));
     },
+    // SCREEN <-> WORLD. Every helper here brings the world matrices it reads up to date first (parents included): on a
+    // page's first frame nothing has rendered yet, and a matrix read then is the identity (probe_creative B,
+    // 2026-12-03: the first frame each render page drew had the camera elsewhere).
+    // st.screenPoint(device, x, y): layout pixel (x, y) of a device's display (st.phone / tablet / laptop) or of a panel's
+    // or card's picture (a Stage3D.screen canvas: its layout `size`; a canvas the page paints itself: the object's
+    // userData.layout = [w, h] when set, else its pixels; a letterboxed picture: where it is drawn) -> {pos (world Vector3, on the face), normal (outward, unit), right and up (unit, the
+    // layout's +x and -y in the world), px (world size of one layout px), size: [layout w, h]}
+    screenPoint(obj, x, y) {
+      const f = displayFace(obj); f.mesh.updateWorldMatrix(true, false);
+      const at = (xx, yy) => f.local(xx, yy).applyMatrix4(f.mesh.matrixWorld);
+      const pos = at(x, y), M = f.mesh.matrixWorld;
+      return {pos, normal: new THREE.Vector3(0, 0, 1).transformDirection(M), right: new THREE.Vector3(1, 0, 0).transformDirection(M),
+        up: new THREE.Vector3(0, 1, 0).transformDirection(M), px: at(x + 1, y).distanceTo(pos), size: f.size};
+    },
+    // a camera pose that frames the layout-px region {x, y, w, h} of a device's screen: its centre in the middle of the
+    // frame, the region `fill` of the frame along its tighter side, seen square on (or from the world direction `from`,
+    // [dx, dy, dz] toward the camera), the screen's own up as the camera's. -> {pos, look, fov, up}: pass it to render(),
+    // or as a key of cameraPath ({t, ...pose}). Computed for where the device is NOW (a device that moves later: call
+    // it again at that pose's time).
+    frameRegion(obj, r, o) {
+      o = o || {}; const fill = o.fill == null ? 0.8 : o.fill, fov = o.fov || 30, aspect = o.aspect || W / H;
+      if (!(r && r.w > 0 && r.h > 0)) throw new Error('st.frameRegion: give the region {x, y, w, h} in layout px (w, h > 0)');
+      if (!(fill > 0 && fill <= 1)) throw new Error('st.frameRegion: fill is the share of the frame, 0 < fill <= 1');
+      const c = st.screenPoint(obj, r.x + r.w / 2, r.y + r.h / 2), tan = Math.tan(fov * Math.PI / 360);
+      const dir = o.from ? new THREE.Vector3(...o.from).normalize() : c.normal;
+      if (Math.abs(dir.dot(c.up)) > 0.999) throw new Error('st.frameRegion: `from` runs along the screen\'s up; no camera can keep it up');
+      const dist = Math.max(r.h * c.px / 2 / tan, r.w * c.px / 2 / (tan * aspect)) / fill, pos = c.pos.clone().addScaledVector(dir, dist);
+      return {pos: [pos.x, pos.y, pos.z], look: [c.pos.x, c.pos.y, c.pos.z], fov, up: [c.up.x, c.up.y, c.up.z]};
+    },
+    // a world point -> [x, y, depth]: its pixel in the frame (canvas CSS px, W x H, where a 2D layer over the canvas
+    // draws it) and its distance in front of the camera (negative: behind it, x and y mean nothing). The camera as the
+    // last render() set it, or as the pose `cam` sets it (same fields as render()) without drawing.
+    toScreen(v, cam) {
+      if (cam) aim(cam);
+      camera.updateMatrixWorld();
+      const p = v.isVector3 ? v.clone() : new THREE.Vector3(...v), q = p.clone().project(camera);
+      const depth = p.sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3()));
+      return [(q.x + 1) / 2 * W, (1 - q.y) / 2 * H, depth];
+    },
+    cameraPath: (keys) => cameraPath(keys),
     // the panels and cards the camera shows now, each as its front face's corners in PAGE pixels: what
     // picture_legibility_qa crops off the rendered frame to ask whether the picture on it can be seen at all
     // (userData.blankOk: a face meant to be empty)
@@ -579,6 +626,8 @@ function create(o) {
         && fr.containsPoint(new THREE.Vector3().setFromMatrixPosition(ob.matrixWorld)))
         .map((ob) => ({name: ob.name, quad: st.quad(ob).map(([x, y]) => [rc.left + x * rc.width / W, rc.top + y * rc.height / H])}));
     },
+    // an object built outside the stage (Stage3D.emit's cards) joins the checks: contacts(), pictures()
+    adopt(g) { if (!solids.includes(g)) solids.push(g); return g; },
     ready() { return Promise.all(pending); },
     // what is physically wrong in the current pose, as [{a, b, kind, share}]: 'penetrates' — points of a panel's face
     // or of a character's surface lie INSIDE a character's body (a card sunk into a head, a card swung through a Bot);
@@ -692,18 +741,41 @@ function create(o) {
         (e) => { throw new Error('stage3d.splat: cannot load ' + url + ' (' + (e && e.message || e) + ')'); });
       pending.push(p); return p;
     },
-    // one frame: camera position, where it looks, its fov, and the focus distance for depth of field
+    // one frame: camera position, where it looks, its fov, the focus distance for depth of field, and `up` (the
+    // camera's up, [0, 1, 0] unless given; a pose that looks straight down needs one: frameRegion gives it)
     render(c) {
       c = c || {};
-      if (c.pos) camera.position.set(...c.pos);
-      camera.lookAt(...(c.look || [0, 2, 0]));
-      if (c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
+      aim(c);
       if (c.lens && !acc) throw new Error('Stage3D.render: lens (depth of field by the lens) needs Stage3D.create({passes: 32 or more})');
       keepR169Blending(scene);
       if (!spark) return draw(c);
       camera.updateMatrixWorld();
       return spark.update({scene, camera}).then(() => draw(c));
     },
+  };
+  // the camera as a pose sets it (render, toScreen). An `up` holds for that pose only: the next pose without one gets
+  // the world's up back, so no frame inherits the frame before it (a page that sets camera.up itself keeps its own)
+  let ownUp = false;
+  const aim = (c) => {
+    if (c.up) { camera.up.set(...c.up); ownUp = true; } else if (ownUp) { camera.up.set(0, 1, 0); ownUp = false; }
+    if (c.pos) camera.position.set(...c.pos);
+    camera.lookAt(...(c.look || [0, 2, 0]));
+    if (c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
+  };
+  // the face a device or panel shows its picture on: its mesh, the layout size, and layout px -> mesh-local point
+  const displayFace = (obj) => {
+    let mesh = obj && obj.userData && obj.userData.displayMesh;
+    // a panel or card (not a group that holds several): its face is the child that carries the picture
+    if (!mesh && obj && obj.userData && obj.userData.kind === 'panel') mesh = obj.children.find((m) => m.isMesh && m.material && m.material.map && m.material.map.image);
+    if (!mesh) throw new Error('st.screenPoint: ' + (obj && obj.name || obj) + ' has no display (a device, panel or card, after await st.ready())');
+    const cv = mesh.material.map.image, src = cv.__src || cv;
+    const size = SCR.layoutSize(src) || obj.userData.layout || [src.naturalWidth || src.width, src.naturalHeight || src.height];
+    // a picture letterboxed into the display (fit: 'contain') sits centred at its own aspect
+    const k = Math.min(cv.width / src.width, cv.height / src.height), dw = src.width * k / cv.width, dh = src.height * k / cv.height;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    const bb = mesh.geometry.boundingBox, fw = bb.max.x - bb.min.x, fh = bb.max.y - bb.min.y;
+    const local = (x, y) => new THREE.Vector3(bb.min.x + ((1 - dw) / 2 + x / size[0] * dw) * fw, bb.max.y - ((1 - dh) / 2 + y / size[1] * dh) * fh, bb.max.z);
+    return {mesh, size: [size[0], size[1]], local};
   };
   const draw = (c) => {
       if (acc) {
@@ -755,6 +827,50 @@ function create(o) {
   };
   stages.push(st);
   return st;
+}
+
+// A CAMERA PATH: keys [{t, pos, look, fov, up?, focus?, stop?}, ...] in time order -> path(t), a pure function of t
+// giving {pos, look, fov, up, focus?} for render(). Between keys a cubic in time with Catmull-Rom velocities (the
+// velocity runs on through each key; no corner), at rest at the first and last key and at a key with `stop: true`
+// (it settles there and leaves again); held before the first key and after the last. `up` defaults to [0, 1, 0];
+// focus is followed when every key has one. Keys spaced very unevenly may overshoot between them: add a key or a stop.
+//   const path = st.cameraPath([{t: 0, pos: [3, 1.4, 4.6], look: [0.8, 0.6, 0], fov: 30},
+//                               {t: 3.2, ...st.frameRegion(lp, {x: 600, y: 300, w: 300, h: 200}), stop: true}]);
+//   window.seek = (t) => st.render(path(t));
+function cameraPath(keys) {
+  if (!Array.isArray(keys) || keys.length < 1) throw new Error('cameraPath: give at least one key {t, pos, look, fov}');
+  keys.forEach((k, i) => {
+    if (!(typeof k.t === 'number' && k.pos && k.look && k.fov)) throw new Error('cameraPath: key ' + i + ' needs t, pos, look and fov');
+    if (i && !(k.t > keys[i - 1].t)) throw new Error('cameraPath: keys must be in time order (key ' + i + ' at ' + k.t + ' s)');
+  });
+  const focus = keys.every((k) => typeof k.focus === 'number');
+  const vec = (k) => [...k.pos, ...k.look, k.fov, ...(k.up || [0, 1, 0]), focus ? k.focus : 0];
+  const V = keys.map(vec), T = keys.map((k) => k.t), n = keys.length;
+  const vel = V.map((v, i) => (i === 0 || i === n - 1 || keys[i].stop ? v.map(() => 0)
+    : v.map((_, j) => (V[i + 1][j] - V[i - 1][j]) / (T[i + 1] - T[i - 1]))));
+  const out = (v) => { const u = new THREE.Vector3(v[7], v[8], v[9]).normalize(), r = {pos: v.slice(0, 3), look: v.slice(3, 6), fov: v[6], up: [u.x, u.y, u.z]};
+    if (focus) r.focus = v[10]; return r; };
+  return (t) => {
+    if (t <= T[0]) return out(V[0]);
+    if (t >= T[n - 1]) return out(V[n - 1]);
+    let i = 0; while (t > T[i + 1]) i++;
+    const h = T[i + 1] - T[i], s = (t - T[i]) / h, s2 = s * s, s3 = s2 * s;
+    const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+    return out(V[i].map((a, j) => h00 * a + h10 * h * vel[i][j] + h01 * V[i + 1][j] + h11 * h * vel[i + 1][j]));
+  };
+}
+
+// a seeded random generator (mulberry32, as accents.js): Stage3D.rng(seed) -> () => a number in [0, 1), the same
+// sequence for the same seed in every page. A frame is a pure function of t: never Math.random.
+function rng(seed) {
+  if (!Number.isFinite(seed)) throw new Error('Stage3D.rng: give a number seed');
+  let a = (seed >>> 0) || 1;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let r = Math.imul(a ^ (a >>> 15), 1 | a);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 // a character's hop over its own clock t01 in 0..1 (anticipation crouch, an arc, a landing squash, recovery) with its
@@ -810,4 +926,5 @@ const screen = SCR.screen, brackets = SCR.brackets, caret = SCR.caret, terminal 
 const lintScreens = () => SCR.lintScreens(stages), screenTexts = () => SCR.screenTexts(stages);
 const DEVICES = DEV.SPEC;
 
-export {screen, lintScreens, screenTexts, brackets, caret, terminal, DEVICES, create, stages, ease, easeOut, lerp, lerp3, clamp01, hop, carry, blink, look, THREE_PAGE as THREE};
+// a swarm out of a screen or a region into a designed end state (emit.js)
+export {emit, screen, lintScreens, screenTexts, brackets, caret, terminal, DEVICES, create, stages, ease, easeOut, lerp, lerp3, clamp01, hop, carry, blink, look, rng, THREE_PAGE as THREE};

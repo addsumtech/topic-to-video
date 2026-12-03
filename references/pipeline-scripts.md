@@ -1238,7 +1238,8 @@ agent on the beats it points at.
   [--probe 6]` — THE renderer for a director-path page: every frame `window.seek(t)` captured to `<out>/f_%05d.jpg`
   (each frame written, never skipped; contiguous blocks per page). A page is ready only when `filmReady` is "ok", its
   fonts loaded, and no canvas text was drawn before its font loaded (that text falls back per page and flickers).
-  The probe draws K moments in two fresh pages and fails on any difference (fonts, Math.random, timers). Shared page
+  The probe draws K moments in two fresh pages, the second in reverse order, and fails on any difference (fonts,
+  Math.random, timers, state only an earlier frame sets). Shared page
   driver: `scripts/_filmpage.py` (local http, GPU, backlog sized for parallel pages). `--at T1,T2,...` renders only
   those seconds (one page, no probe): the way to look at chosen moments. Every run goes into the render ledger, and
   the running total against the film's frames is printed when it finishes.

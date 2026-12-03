@@ -331,6 +331,77 @@ picture going back, as on a Memphis film's label pops).
   hand-built rounded face on a square backing.
 - `st.quad(obj)` -> the object's face corners on screen; `Stage3D.brackets(ctx2d, quad, {grow, arm, lineWidth})` draws a
   scanner's corners along them (grow 1.2 -> 1 to close in).
+- **Screen <-> world** (a push onto a button, a dive into a display, a 2D layer kept on a 3D point), never hand-written:
+  `st.screenPoint(dev, x, y)` -> `{pos, normal, right, up, px, size}` for layout px (x, y) of a device's display or a
+  panel's/card's picture (layout = the `Stage3D.screen` size; a canvas the page paints itself: set
+  `dev.userData.layout = [w, h]`, else its pixels; a letterboxed picture where it is drawn); `px` = world size of one
+  layout px. `st.frameRegion(dev, {x, y, w, h}, {fill: 0.8, fov: 30, from})` -> `{pos, look, fov, up}` framing that
+  region square on (or from the world direction `from`) with the screen's up. `st.cameraPath([{t, pos, look, fov, up?,
+  focus?, stop?}, ...])` -> `path(t)` for `st.render(path(t))`: smooth through every key (Catmull-Rom velocities in
+  time), at rest at the ends and at a `stop` key, held outside; a frameRegion pose is a key: `{t: 3.2, ...pose}`.
+  `st.toScreen(worldPos[, pose])` -> `[x, y, depth]` in the frame's CSS px (depth < 0: behind the camera).
+  `Stage3D.rng(seed)` -> a seeded `() => [0, 1)` for anything scattered; never `Math.random`. These helpers update the
+  world matrices they read: a page's own `obj.matrixWorld` read before the first `render()` is the identity, and its
+  first frame is wrong in every render page (probe_creative B, 2026-12-03; film_frames' probe now catches it).
+
+**Swarms: a burst, a constellation, a pile, a converge** (`Stage3D.emit`, `assets/html/stage3d/emit.js`; worked
+examples `examples/emit_chat.html` and `examples/emit_converge.html`). Every frame a pure function of t; every choice
+from a seed. The end state is composed, never scattered.
+
+When to use it, and when not:
+- USE it when the swarm IS the point: overload turning to calm (a flood of messages or notifications settling into
+  order), many becoming one (scattered items converging on the one thing that matters), scale made felt (a count you
+  can see), a count that IS the content.
+- At most ONE swarm moment per film, unless the film is about scale itself: one signature staging repeated over a
+  whole film reads as a gimmick (the user reverted such a pass before). Never as decoration or a transition filler.
+- A converge figure is TRUE: a real, sourced number, or the swarm's own count (the demo's 3,000 pills form "3,000").
+  Never a number made up for the shape.
+- The objects are the film's own material (its app's real elements, its product's items). Nothing in the kit is a
+  character or mascot; a figure, when a film has one, is designed for that film's subject.
+
+    const S = Stage3D.emit;
+    const els = await S.elements({html, css, size: [393, 852]}, [['[data-b="7"]', '[data-a="7"]'], ...]); // rects, radii, pictures
+    const px = st.screenPoint(phone, 0, 0).px, cards = els.map((e) => S.card(st, e, {px})); // one object each, 9 % thick
+    const lay = S.constellation(st, cards.map((c, i) => ({w: c.userData.size[0], h: c.userData.size[1], text: c.userData.text,
+                                weight: W[i]})), {cam: END, px: [500, 1080], depth: [2.9, 4.8], avoid: [phone], floor: 0,
+                                focus: [1060, 400], read: {weight: 0.7}, keepOut: [captionBand]});
+    const sw = S.swarm({objects: cards, from: S.fromScreen(st, phone, rects, {depth}), to: lay.ends, start: 1,
+                        stagger: {accel: [0.17, 0.09], order: 'farthest'}, dur: [1.25, 1.55], lift: 0.55, arrive: 0.35,
+                        float: {amp: 0.012, period: 4.2}, seed: 7, clear: {st, cam: path, delays: [0]}});
+    S.shadows(st, sw, {y: 0});                         // soft contact shadows, one draw
+    window.seek = async (t) => { /* the screen's own next state */ sw.apply(t); st.render(path(t)); };
+
+- Sources: `fromScreen` (rects of a device's display, start ON the glass in its orientation), `fromRegion(st, dev,
+  rect, n)`, `fromBox(min, max, n)`. Screen elements are cut with `elements` from the screen's markup AS IT IS at each
+  one's launch (the rest hidden, layout kept); an array of selectors is ONE object (a bubble with its avatar); an
+  element the screen does not show whole is refused. Keep the screen alive: the row folds away, older messages scroll
+  in, a new one arrives — never a blank screen behind the burst.
+- Ends: `constellation` composes in the END camera's frame (`compose`: inside the title-safe 90 % less `pad` for the
+  float, off `avoid`'s silhouettes and `keepOut` boxes, `gap` px of air growing outward, heaviest items first and
+  nearest `focus`, each beside two placed ones (no orphan at the edge); `mode: 'orbit'` rings `center` instead; it
+  THROWS when items cannot fit), heavier nearer (`depth`). READ OR TEXTURE: an item with words (`text`, a card's
+  `userData.text`) and weight >= `read.weight` gets words >= 32 px; the rest are held smaller and dimmed (their end
+  pose's `dim`), visibly background. `pile(n, {base, thick})` (with `stagger: {accel}` and `path: 'ballistic'`: the
+  pile-up quickens, then rests); `shape({text, font} | canvas | image, n, {center, width, quat, lattice: 0.6})` puts
+  exactly n points inside a number, word or mark — with `lattice` on aligned brick rows that fill it cleanly (size
+  the items from its `pitch`; float them with `turn: 0` so the settled figure stays crisp); `assign(from, to)` pairs
+  neighbours with neighbours; `stream(n, {from, dir, clear})` is an endless flow past the camera, its middle clear.
+- Paths: `'bezier'` (lift off the face, curve in), `'ballistic'` (lands exactly under `gravity`), `'spring'`
+  (`damping` 1 = no overshoot). `stagger`: seconds, `{each, accel, order: 'farthest'}` (far places fill before the near
+  ones they would cross), or the times themselves. `clear: {st, cam: path}` picks each card's route (lift, a bow to
+  either side, duration; `delays` may add a wait) so that through the film's camera no card ever passes behind
+  another; `sw.conflicts` counts those still within `margin` px.
+- Cards are registered with the stage: `st.contacts()` and `st.pictures()` see them (a card lying on the glass it
+  leaves is not "stacked").
+- Scale: `S.instanced(st, n, {size, colors})` is one InstancedMesh: 3,000 items pose in 1.7 ms a frame, and the
+  converge demo renders at 1920x1080, pixelRatio 2, in ~0.25 s a frame per page (165 frames: 10 s on 4 pages).
+  `S.rects(st, objs, cam)` gives each card's frame box: check the hold, not only the landing.
+- Fidelity: the chat demo is Signal for iOS measured from its open source (the page's header lists every number);
+  a film's own app is measured from ITS real screens the same way.
+
+| `examples/emit_chat_strip.jpg` | `examples/emit_converge_strip.jpg` |
+|---|---|
+| ![chat burst](../assets/html/examples/emit_chat_strip.jpg) | ![converge](../assets/html/examples/emit_converge_strip.jpg) |
 
 
 **Moments.** `assets/html/moments.js` (`examples/moments.html` runs every one), each a pure function of the film's t:
