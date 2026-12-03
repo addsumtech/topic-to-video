@@ -332,6 +332,7 @@ picture going back, as on a Memphis film's label pops).
 - `st.quad(obj)` -> the object's face corners on screen; `Stage3D.brackets(ctx2d, quad, {grow, arm, lineWidth})` draws a
   scanner's corners along them (grow 1.2 -> 1 to close in).
 
+
 **Moments.** `assets/html/moments.js` (`examples/moments.html` runs every one), each a pure function of the film's t:
 the small exact motions where ONE element keeps its identity while it changes what it means. `choose` (one-frame
 press, solid flip, the rest dim to 18 % IN PLACE), `become` (a thing turns into another on one hard frame, holds,
@@ -385,6 +386,44 @@ off: a 3D letter is its own resampled layer, dropped on its last frame). Measure
 frame, `tests/test_gsapseek.py`): 0.08 px RMS against its true place with the unlock (Skia's quarter-pixel floor),
 0.29 px without it (a whole-pixel staircase). A per-letter split is not judged by `film_copy_qa` (one letter per
 element); read the settled line yourself.
+
+## macOS system UI: real, measured (`assets/html/sysui/macos.js`)
+A Mac on screen shows macOS as it is, never a desktop drawn by hand (a gradient, a flat placeholder Dock and a toy
+window read at once as "nothing like a Mac", 2026-12-03). The module is markup for `Stage3D.screen` (st.laptop's
+1512x982) or a full-frame page; every part is a pure function of t:
+
+    const body = '<div class="note">...</div>';                          // the app's own content: demo content, your CSS
+    const html = MacOS.desktop({t, menu: {app: 'Notes', menus: ['File', 'Edit', 'Format', 'View', 'Window', 'Help']},
+      dock: {apps: MacOS.APPS, running: ['files'], launch: {app: 'notes', at: 1.2}, hover: null},   // hover = slot index
+      windows: [MacOS.window({x: 286, y: 130, w: 900, h: 560, title: 'Weekend plan', buttons: ['compose', 'share'],
+                              sidebar: {sections: [{title: 'iCloud', items: [{label: 'Notes', icon: 'folder', selected: true}]}]}, body})]});
+    await Stage3D.screen(canvas, html, {size: [1512, 982], css: MacOS.css() + APP_CSS, name: 'mac'});
+
+- Parts: `menuBar`, `dock`, `window` (titled 32 / toolbar 52, traffic lights, optional sidebar, glass toolbar buttons),
+  `wallpaper` (`{src}` / `{css}` / the default lookalike), `icon`, `desktop` (`notch: true` only full frame: st.laptop has its own); `dockLayout(o)` gives every tile's box at
+  t (to put a character on the Dock, a cursor on an icon); `magnify(n, px)`, `bounce(t, t0)` are the motions.
+- Your product's icon goes in the Dock as `{id, name, src}` at its real artwork. The neutral apps in `MacOS.APPS`
+  (Files, Browser, Mail, Chat, Calendar, Notes, Photos, Music, Terminal, Settings, Downloads, Trash) are on Apple's icon
+  grid and light; Apple's own app icons, wallpapers and UI-kit artwork are not used: the Apple Design Resources licence
+  allows them only in mock-ups of apps for Apple platforms and forbids extracting or redistributing them (2A-2C).
+- Measured (macOS 27 Golden Gate, current Dec 2026), each number's source beside it in the module:
+  - window chrome: screencapture -l of AppKit/SwiftUI windows opened on this Mac (macOS 27.0.1), with the AppKit metrics
+    themselves (radius 16, title bar 32, toolbar 52, lights 14 pt at a 23 pt pitch centred 16/26 pt in, sidebar 180,
+    rows 32, shadow fitted to the captured key window). Re-measure on a new macOS with
+    `swiftc -O scripts/sysui_ref_capture.swift -o /tmp/cap && /tmp/cap <out dir>`: it opens two windows of its own over a
+    grey backdrop of its own, captures only them, and never activates or types.
+  - menu bar and Dock: Apple's newsroom iMac M6 images (2026-10), the screen rescaled to its 2240x1260 points: titles 13
+    pt, 21 pt from the edges, 20.5 pt apart; Dock 82 pt tall around a 64 tile (68 pitch, squircle 51.5, end radius 24, 6
+    pt above the screen's edge, dot 3.5 pt). The notched laptop's menu bar is 34 (ceil of safeAreaInsets.top, read on a
+    notched Mac); default tile 48 (macos-defaults.com), every Dock ratio scales with it; it shrinks to fit like the real one.
+  - motion: magnification `1 + (large/tile - 1) cos(pi/2 d/3)` for d pitches from the pointer, measured frame by frame on a
+    macOS 26 screen recording (1, 0.87, 0.48, 0.04 at 0-3 pitches); launch bounce a gravity hop of tile/3 every 0.70 s,
+    tracked on a recording of a launching app. Magnification is OFF on a default Mac: use it only when the shot is about it.
+- Lookalike, and said so: the wallpaper (silk folds in the default's warm grey; Apple's picture is not licensed), the
+  neutral icons, the status glyphs and toolbar glyphs (drawn here, not SF Symbols). Light appearance only. The Apple
+  menu is the system font's own glyph (U+F8FF): it draws only where SF is installed (macOS).
+- Check it like the user will: render the screen at 1512x982 beside a real reference at the same scale (the window
+  beside a capture, the Dock beside Apple's picture) before a film uses it; `tests/test_sysui_macos.py` pins the numbers.
 
 ## Maths that moves (step 6; `assets/html/math.js`)
 A derivation is shown as typeset maths that MOVES, never as an image of an equation or Unicode text: the Remotion
