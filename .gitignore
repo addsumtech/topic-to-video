@@ -30,3 +30,6 @@ tests/_promo_ledger_test.json
 
 # the Mac's own pointers, extracted per machine by scripts/macos_cursors.py (Apple's artwork: never committed)
 assets/html/examples/uikit_site/cursors/
+# the Mac's own app icons and default wallpaper, extracted at film time by scripts/macos_icons.py into <dir>/macos/
+# (Apple's artwork: never committed or shipped)
+macos/

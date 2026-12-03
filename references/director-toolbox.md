@@ -594,15 +594,17 @@ A Mac on screen shows macOS as it is, never a desktop drawn by hand (a gradient,
 window read at once as "nothing like a Mac", 2026-12-03). The module is markup for `Stage3D.screen` (st.laptop's
 1512x982) or a full-frame page; every part is a pure function of t:
 
+    python3 scripts/macos_icons.py <film_dir> [--app id=/path/To.app]   // THIS Mac's icons + default wallpaper -> <film_dir>/macos/
+    await MacOS.load('macos/');                                          // the real ones by default (false + loud if absent)
     const body = '<div class="note">...</div>';                          // the app's own content: demo content, your CSS
     const html = MacOS.desktop({t, menu: {app: 'Notes', menus: ['File', 'Edit', 'Format', 'View', 'Window', 'Help']},
-      dock: {apps: MacOS.APPS, running: ['files'], launch: {app: 'notes', at: 1.2}, hover: null},   // hover = slot index
+      dock: {add: ['terminal'], running: ['finder'], launch: {app: 'notes', at: 1.2}, date: {dow: 'Wed', day: 1}},
       windows: [MacOS.window({x: 286, y: 130, w: 900, h: 560, title: 'Weekend plan', buttons: ['compose', 'share'],
                               sidebar: {sections: [{title: 'iCloud', items: [{label: 'Notes', icon: 'folder', selected: true}]}]}, body})]});
     await Stage3D.screen(canvas, html, {size: [1512, 982], css: MacOS.css() + APP_CSS, name: 'mac'});
 
 - Parts: `menuBar`, `dock`, `window` (titled 32 / toolbar 52, traffic lights, optional sidebar, glass toolbar buttons),
-  `wallpaper` (`{src}` / `{css}` / the default lookalike), `icon`, `desktop` (`notch: true` only full frame: st.laptop has its own); `dockLayout(o)` gives every tile's box at
+  `wallpaper` (this Mac's default, `{src}`, `{css}`), `icon`, `desktop` (`notch: true` only full frame: st.laptop has its own); `dockLayout(o)` gives every tile's box at
   t (to put a character on the Dock, a cursor on an icon); `magnify(n, px)`, `bounce(t, t0)` are the motions.
 - States the real one shows, each measured: the Dock's name label (`dock: {label: 'terminal'}`, or uikit's pointer over a
   tile), a held icon darkening (`dock: {pressed: id}`, or uikit's press: the CSS `:active`), the lights' hover glyphs
@@ -610,11 +612,17 @@ window read at once as "nothing like a Mac", 2026-12-03). The module is markup f
   keys: '⇧⌘N', sub, disabled} | {sep: true}], highlight: i}}`; the item under uikit's pointer lights, `.mac-mi[data-i=i]`
   is the click target). `MacOS.opening(t, at)` (a window appearing as its app launches) is APPROXIMATE, and says so: the
   WindowServer animates it outside the window's own pixels, so no window capture sees it. Not drawn: the menu title's
-  highlight while its menu is open and the click's blink (not measured), the glass's backdrop blur.
-- Your product's icon goes in the Dock as `{id, name, src}` at its real artwork. The neutral apps in `MacOS.APPS`
-  (Files, Browser, Mail, Chat, Calendar, Notes, Photos, Music, Terminal, Settings, Downloads, Trash) are on Apple's icon
-  grid and light; Apple's own app icons, wallpapers and UI-kit artwork are not used: the Apple Design Resources licence
-  allows them only in mock-ups of apps for Apple platforms and forbids extracting or redistributing them (2A-2C).
+  highlight while its menu is open and the click's blink (not measured).
+- REAL ICONS AND WALLPAPER, from this Mac at render time: `scripts/macos_icons.py` draws every app's own icon as the
+  Finder and the Dock show it (NSWorkspace, 1024 px), the system's Downloads folder and the Dock's empty Trash, and the
+  macOS 27 default wallpaper ("Golden Gate", /System/Library/Wallpapers/.default) into the FILM's folder; `MacOS.load`
+  makes them the default: the Dock is macOS 27's default Dock (22 apps, separator, Downloads, Trash; `add` for the
+  film's own), the Calendar tile shows the film's day and date as the Dock draws it. They are Apple's artwork: kept out of
+  git (`macos/` is ignored), never committed or shipped with the skill. Any remaining licence doubt for a SPECIFIC film
+  (a commercial release, say) is asked of the user at intake, never settled by drawing a lookalike instead. Without them
+  the module falls back to its drawn LOOKALIKES (`MacOS.APPS`: Files, Browser, ...; a silk-fold wallpaper) LOUDLY: a
+  console error and `data-lookalike` in the markup, which stage_contacts_qa reports as red (SCREEN-LOOKALIKE). Your
+  product's icon goes in the Dock as `{id, name, src}` at its real artwork.
 - Measured (macOS 27 Golden Gate, current Dec 2026), each number's source beside it in the module:
   - window chrome: screencapture -l of AppKit/SwiftUI windows opened on this Mac (macOS 27.0.1), with the AppKit metrics
     themselves (radius 16, title bar 32, toolbar 52, lights 14 pt at a 23 pt pitch centred 16/26 pt in, sidebar 180,
@@ -632,8 +640,12 @@ window read at once as "nothing like a Mac", 2026-12-03). The module is markup f
     from its own menu bar (capsule 26 pt, SF 14, tail tip 2 pt above the glass; a held icon x 0.47 in sRGB, on and off in
     one frame); a dropped NSMenu and the hovered lights captured from windows of the capture tool's own (rows 24, 5 in,
     text at 16, highlight #3478F6 r 6, separator 11, shortcut columns, shadow fitted; glyph colours and shapes).
-- Lookalike, and said so: the wallpaper (silk folds in the default's warm grey; Apple's picture is not licensed), the
-  neutral icons, the status glyphs and toolbar glyphs (drawn here, not SF Symbols). Light appearance only. The Apple
+  - Liquid Glass (Dock, label, menu): the backdrop saturated x1.3 (fitted on the iMac image over a light wallpaper and the
+    macOS 27 recording over a dark one, rms 6) with a white veil (Dock 0.06, label and menu 0.53), the Dock's 1.3-pt top
+    rim and fainter bottom one, no drop shadow (none visible on either); the blur radius (6) is NOT measured: both
+    wallpapers are smooth behind the glass. The name label stays through a click while the pointer stays (measured);
+    through a launch bounce it was not seen (neither recording shows one under the pointer) and is kept.
+- Still drawn here, and said so: the status glyphs and toolbar glyphs (not SF Symbols). Light appearance only. The Apple
   menu is the system font's own glyph (U+F8FF): it draws only where SF is installed (macOS).
 - Check it like the user will: render the screen at 1512x982 beside a real reference at the same scale (the window
   beside a capture, the Dock beside Apple's picture) before a film uses it; `tests/test_sysui_macos.py` pins the numbers.

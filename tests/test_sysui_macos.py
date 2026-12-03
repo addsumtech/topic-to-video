@@ -241,3 +241,78 @@ window.seek = () => {};</script></body></html>""")
     assert near(r["rowTop0"], 5) and near(r["pitch"], 24) and near(r["rowH"], 24) and near(r["inset"], 5) and near(r["rightInset"], 5), r
     assert near(r["sepH"], 11) and near(r["afterSep"], 0) and near(r["textX"], 16, 0.05) and near(r["keyC"], 23.7, 0.05), r
     assert r["hlBg"] == "rgb(52, 120, 246)" and r["hlR"] == "6px" and r["dropR"] == "12px", r
+
+
+# ---- this Mac's own icons and wallpaper (scripts/macos_icons.py at film time), lookalikes only as a flagged fallback;
+# the Liquid Glass of the Dock, its label and a dropped menu (fitted on the newsroom iMac image and a macOS 27 recording)
+
+@needs_node
+def test_without_this_macs_icons_the_lookalikes_are_flagged_never_silent():
+    r = _node("""
+const errs = []; console.error = (m) => errs.push(String(m));
+const d = M.desktop({});
+console.log(JSON.stringify({flag: d.includes('data-lookalike'), real: M.real, said: errs.some((e) => e.includes('LOOKALIKES')),
+  glass: M.M.glass, cal: M.M.cal}));""")
+    assert r["flag"] and r["real"] is False and r["said"], r
+    g = r["glass"]
+    assert (g["sat"], g["dock"]) == (1.3, 0.06) and "1.3px" in g["rim"], g
+    assert r["cal"]["dow"]["y"] == 333 and r["cal"]["day"]["size"] == 529, r
+
+
+@needs_chrome
+def test_with_this_macs_icons_the_dock_is_macos_27s_default_in_liquid_glass(tmp_path):
+    from PIL import Image
+    shutil.copy(JS, tmp_path)
+    d = tmp_path / "macos"
+    d.mkdir()
+    ids = ["finder", "apps", "safari", "calendar", "settings", "terminal", "downloads", "trash"]
+    for k, i in enumerate(ids + ["calendar_face", "reminders"]):       # stand-in pictures (the test never ships Apple's)
+        Image.new("RGBA", (64, 64), (40 * k % 255, 90, 160, 255)).save(d / (i + ".png"))
+    Image.new("RGB", (400, 260), (30, 80, 140)).save(d / "wallpaper.jpg")
+    apps = [{"id": i, "name": i.title(), "src": i + ".png", "dock": i not in ("terminal", "downloads", "trash")} for i in ids[:6]]
+    apps += [{"id": i, "name": i.title(), "src": i + ".png", "end": True} for i in ("downloads", "trash")]
+    (d / "macos.json").write_text(json.dumps({"apps": apps, "wallpaper": "wallpaper.jpg", "calendarFace": "calendar_face.png"}))
+    (tmp_path / "p.html").write_text("""<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0">
+<script src="macos.js"></script><script>
+window.filmReady = (async () => {
+  const ok = await MacOS.load('macos/');
+  const st = document.createElement('style'); st.textContent = MacOS.css(); document.head.appendChild(st);
+  const html = MacOS.desktop({dock: {add: ['terminal'], label: 'safari', date: {dow: 'Thu', day: 2}},
+    menu: {menus: ['File'], open: {title: 'File', items: [{label: 'New'}]}}});
+  document.body.innerHTML = html;
+  await Promise.all([...document.images].map((i) => i.decode()));
+  const bf = (q) => getComputedStyle(document.querySelector(q)).backdropFilter;
+  window.__r = {ok, real: MacOS.real, flag: html.includes('data-lookalike'), order: [...document.querySelectorAll('.mac-tile')].map((e) => e.dataset.app),
+    sepAfter: document.querySelector('.mac-sep').previousElementSibling.previousElementSibling.dataset.app,
+    wall: document.querySelector('.mac-wall').tagName + ' ' + document.querySelector('.mac-wall').getAttribute('src'),
+    cal: [...document.querySelectorAll('.mac-cal text')].map((t) => t.textContent),
+    glass: [bf('.mac-dock'), bf('.mac-label.mac-on span'), bf('.mac-label.mac-on .mac-tail'), bf('.mac-drop')]};
+  return 'ok'; })();
+window.seek = () => {};</script></body></html>""")
+    port, srv = _fp.serve(str(tmp_path))
+    try:
+        p = _fp.FilmPage(port, "p.html", 1512, 982)
+        try:
+            r = p.ev("window.__r")
+        finally:
+            p.close()
+    finally:
+        srv.shutdown()
+    assert r["ok"] and r["real"] and not r["flag"], r
+    assert r["order"] == ["finder", "apps", "safari", "calendar", "settings", "terminal", "downloads", "trash"], r
+    assert r["sepAfter"] == "terminal" and r["wall"] == "IMG macos/wallpaper.jpg", r
+    assert r["cal"] == ["Thu", "2"], "the Calendar tile shows the film's own day and date, as the Dock draws it"
+    assert r["glass"] == ["blur(6px) saturate(1.3)"] * 4, r
+
+
+@pytest.mark.skipif(sys.platform != "darwin" or not shutil.which("swift"), reason="reads this Mac's own icons (macOS + swift)")
+def test_macos_icons_reads_this_macs_icons_and_wallpaper_into_an_ignored_folder(tmp_path):
+    out = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "macos_icons.py"), str(tmp_path)], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    m = json.loads((tmp_path / "macos" / "macos.json").read_text())
+    ids = [a["id"] for a in m["apps"]]
+    assert ids[0] == "finder" and ids[-2:] == ["downloads", "trash"] and "terminal" in ids, ids
+    assert [a["id"] for a in m["apps"] if a.get("dock")][:3] == ["finder", "apps", "safari"], "the default Dock's order"
+    assert all((tmp_path / "macos" / a["src"]).is_file() for a in m["apps"]) and m["calendarFace"] and m["wallpaper"], m
+    ign = subprocess.run(["git", "-C", ROOT, "check-ignore", "-q", "assets/html/examples/uikit_site/macos/finder.png"])
+    assert ign.returncode == 0, "the extracted artwork is git-ignored wherever a film puts it"

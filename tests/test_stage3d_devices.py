@@ -306,3 +306,17 @@ def test_the_laptops_lower_bezel_is_clean_glass_at_low_camera_angles(tmp_path):
     for i, rows in enumerate(res):
         jumps = sum(1 for r in rows for a, b in zip(r, r[1:]) if abs(a - b) > 40)
         assert jumps == 0, "pose %d: the lower bezel breaks into blocks (%d jumps between neighbouring samples)" % (i, jumps)
+
+
+def test_a_systems_drawn_lookalike_is_reported(tmp_path):
+    res = _run(tmp_path, """
+      const mk = () => { const c = document.createElement('canvas'); c.width = 400; c.height = 200; return c; };
+      const a = mk(), b = mk();
+      await Stage3D.screen(a, '<div style="padding:20px"><svg data-lookalike width="40" height="40"><rect width="40" height="40" fill="#39f"/></svg></div>', {size: [200, 100], name: 'drawn'});
+      await Stage3D.screen(b, '<div style="padding:20px;font:16px Helvetica">Real</div>', {size: [200, 100], name: 'real'});
+      const st = Stage3D.create({canvas: document.getElementById('c')}); st.studio();
+      st.card(a, {width: 0.8, x: -0.5}); st.card(b, {width: 0.8, x: 0.5});
+      await st.ready(); st.render({pos: [0, 0, 3], look: [0, 0, 0], fov: 60});
+      return await Stage3D.lintScreens();""")
+    by = {r["screen"]: [i["kind"] for i in r["issues"]] for r in res}
+    assert "lookalike" in by.get("drawn", []) and "lookalike" not in by.get("real", []), by
