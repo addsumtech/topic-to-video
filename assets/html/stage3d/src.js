@@ -626,6 +626,8 @@ function create(o) {
         && fr.containsPoint(new THREE.Vector3().setFromMatrixPosition(ob.matrixWorld)))
         .map((ob) => ({name: ob.name, quad: st.quad(ob).map(([x, y]) => [rc.left + x * rc.width / W, rc.top + y * rc.height / H])}));
     },
+    // an object built outside the stage (Stage3D.emit's cards) joins the checks: contacts(), pictures()
+    adopt(g) { if (!solids.includes(g)) solids.push(g); return g; },
     ready() { return Promise.all(pending); },
     // what is physically wrong in the current pose, as [{a, b, kind, share}]: 'penetrates' — points of a panel's face
     // or of a character's surface lie INSIDE a character's body (a card sunk into a head, a card swung through a Bot);

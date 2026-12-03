@@ -44,18 +44,20 @@ window.filmReady = (async () => {
   await Stage3D.screen(cv, HTML, {size: [393, 852], css: CSS, name: 'chats'});
   const ph = st.phone(cv, {width: 0.71, finish: 'black', x: -2.05, y: 0.7425, rotY: 0.42});
   await st.ready();
-  // the pills: Signal's two bubble colours, outgoing ultramarine and incoming grey, as small slabs
-  const mesh = S.instanced(st, N, {size: [0.03, 0.017, 0.006], colors: ['#2C6BED', '#2C6BED', '#E9E9E9'], seed: 5});
+  // the figure: SF Heavy's "3,000" filled by a brick lattice of exactly N places, the pills sized from its pitch, so
+  // the settled number reads as aligned rows with a clean outline
   const END = {pos: [-0.3, 1.12, 5.7], look: [-0.15, 0.98, 0], fov: 30};
   const cf = (() => { st.toScreen([0, 0, 0], END); return st.camera.quaternion.clone(); })();
-  const to = S.shape({text: '3,000', font: '800 300px system-ui'}, N, {center: [0.55, 1.18, 0.2], width: 3.0, quat: cf, res: 900, seed: 3});
+  const to = S.shape({text: '3,000', font: '800 300px system-ui'}, N, {center: [0.55, 1.18, 0.2], width: 3.0, quat: cf, res: 900, lattice: 0.6, seed: 3});
+  // the pills: Signal's two bubble colours, outgoing ultramarine and incoming grey, as small slabs
+  const mesh = S.instanced(st, N, {size: [to.pitch[0] * 0.86, to.pitch[1] * 0.74, 0.006], colors: ['#2C6BED', '#2C6BED', '#E9E9E9'], seed: 5});
   const from = S.fromRegion(st, ph, {x: 0, y: 110, w: 393, h: 650}, N, {seed: 8});
   const targets = S.assign(from, to);
   sw = S.swarm({mesh, from, to: targets, start: 0.8, stagger: {each: 1.3 / N, order: 'random'}, dur: [1.5, 2.1],
-    path: 'bezier', lift: 0.9, arrive: 0.5, spin: 1.2, float: {amp: 0.003, period: 3.5, turn: 0.05}, seed: 2});
+    path: 'bezier', lift: 0.9, arrive: 0.5, spin: 1.2, float: {amp: 0.0015, period: 3.5, turn: 0}, seed: 2});
   path = st.cameraPath([{t: 0, pos: [-1.1, 1.0, 3.3], look: [-1.4, 0.8, 0], fov: 30}, {t: 0.7, pos: [-1.1, 1.0, 3.3], look: [-1.4, 0.8, 0], fov: 30},
                         {t: 3.6, ...END, stop: true}]);
-  window.__emit = {sw, mesh, targets, END};
+  window.__emit = {sw, mesh, targets, shape: to, END};
   return 'ok';
 })().catch((e) => 'ERR ' + (e && e.stack || e));
 

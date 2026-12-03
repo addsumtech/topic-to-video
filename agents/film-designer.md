@@ -28,7 +28,8 @@ yourself and try your best." What that means in practice:
   - photographs that move in depth;
   - kinetic type and morphs, typeset maths, maps and data that animate;
   - light, particles and the lens finish;
-  - swarms: a screen's own elements, or thousands of items, flying to a composed end state (`Stage3D.emit`);
+  - swarms (`Stage3D.emit`) only where the swarm IS the point (overload to calm, many to one, a count that IS the
+    content, and a true number), one swarm moment a film unless it is about scale;
   - real screens and recordings, generated atmosphere, sound cut to the picture.
 
   Each sequence can earn its own technique under the one look. A film told in one technique throughout is a

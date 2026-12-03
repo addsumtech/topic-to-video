@@ -69,10 +69,9 @@ def test_the_chat_constellation_stays_inside_the_safe_area_off_the_phone_and_apa
           const ph = st.scene.children.find(o => o.userData && o.userData.device === 'phone'), box = S.frameBox(st, ph, END);
           const last = Math.max(...sw.starts.map((s, i) => s + sw.durs[i]));
           for (let t = last; t <= 6.5; t += 0.25) { sw.apply(t);
-            const objs = cards.flatMap(c => c.userData.avatar ? [c, c.userData.avatar] : [c]);
-            out.push({t, rects: S.rects(st, objs, END), owner: objs.map(o => cards.indexOf(o) >= 0 ? cards.indexOf(o) : cards.findIndex(c => c.userData.avatar === o))}); }
+            out.push({t, rects: S.rects(st, cards, END), owner: cards.map((c, i) => i)}); }
           return {box, out, n: cards.length, last}; })()""")
-        assert res["n"] == 12 and res["last"] < 4.0, res["last"]
+        assert res["n"] == 8 and res["last"] < 4.0, res["last"]
         bx = res["box"]
         for f in res["out"]:
             R = f["rects"]
@@ -96,13 +95,17 @@ def test_the_chat_constellation_stays_inside_the_safe_area_off_the_phone_and_apa
 def test_each_bubble_leaves_from_exactly_where_the_screen_showed_it():
     srv, p = _page("examples/emit_chat.html")
     try:
-        err = p.ev("""(() => { const {sw, cards} = window.__emit, st = Stage3D.stages[0];
+        err = p.ev("""(async () => { const {sw, cards} = window.__emit, st = Stage3D.stages[0], S = Stage3D.emit;
           const ph = st.scene.children.find(o => o.userData && o.userData.device === 'phone'); let worst = 0;
-          cards.forEach((c, i) => { const r = c.userData.rect, s = sw.at(sw.starts[i])[i];
+          const idx = ORDER.slice().sort((a, b) => a - b);
+          for (let k = 0; k < cards.length; k++) { const c = cards[k], i = idx[k], s = sw.at(sw.starts[k])[k];
+            // the bubble on the screen as the screen shows it the moment before it leaves
+            const sel = MSGS[i][0] !== 'me' ? ['[data-b="' + i + '"]', '[data-a="' + i + '"]'] : '[data-b="' + i + '"]';
+            const r = (await S.elements({html: app(state(sw.starts[k] - 1e-4, heights)), css: CSS, size: SIZE}, [sel], {scale: 1}))[0].rect;
             const sp = st.screenPoint(ph, r.x + r.w / 2, r.y + r.h / 2);
             const want = sp.pos.clone().addScaledVector(sp.normal, c.userData.depth / 2 + 0.0005);
-            worst = Math.max(worst, s.pos.distanceTo(want) / sp.px, s.on ? 0 : 1e9); });
-          return worst; })()""")
+            worst = Math.max(worst, s.pos.distanceTo(want) / sp.px, s.on ? 0 : 1e9); }
+          return worst; })()""", True)
         assert err < 0.01, "a bubble starts %.3f layout px away from its place on the screen" % err
     finally:
         p.close(); srv.shutdown()
@@ -213,3 +216,97 @@ def test_the_toolbox_shows_each_example_strip():
         assert "examples/%s.html" % name in doc
         jpg = os.path.join(HTML, "examples", name + "_strip.jpg")
         assert "examples/%s_strip.jpg" % name in doc and 5000 < os.path.getsize(jpg) <= 300 * 1024, name
+
+
+READ_PX = 32     # promo-shotcraft 9: words meant to be read are >= ~32 px at 1080p; the rest is texture
+
+
+@chrome
+def test_every_card_is_read_or_texture_nothing_in_between():
+    srv, p = _page("examples/emit_chat.html")
+    try:
+        res = p.ev("""(() => { const {sw, cards, END} = window.__emit, st = Stage3D.stages[0], S = Stage3D.emit;
+          sw.apply(6.3); const R = S.rects(st, cards, END);
+          return cards.map((c, i) => ({name: c.name, text: c.userData.text * (R[i].y1 - R[i].y0) / c.userData.size[1], dim: c.userData.dim})); })()""")
+        read = [c for c in res if c["text"] >= READ_PX]
+        assert len(read) >= 3, res
+        for c in res:
+            if c["text"] >= READ_PX:
+                assert c["dim"] in (None, 1), c
+            else:
+                assert c["text"] <= 0.62 * READ_PX and c["dim"] <= 0.5, "%s: %.1f px words, neither read nor texture" % (c["name"], c["text"])
+    finally:
+        p.close(); srv.shutdown()
+
+
+def _overlap(a, b):
+    return max(0, min(a["x1"], b["x1"]) - max(a["x0"], b["x0"])) * max(0, min(a["y1"], b["y1"]) - max(a["y0"], b["y0"]))
+
+
+@chrome
+def test_no_card_passes_behind_another_in_flight():
+    srv, p = _page("examples/emit_chat.html")
+    try:
+        res = p.ev("""(() => { const {sw, cards, path} = window.__emit, st = Stage3D.stages[0], S = Stage3D.emit, out = [];
+          const last = Math.max(...sw.starts.map((s, i) => s + sw.durs[i]));
+          for (let t = Math.min(...sw.starts); t <= last + 0.05; t += 1 / 30) { const s = sw.apply(t);
+            const on = cards.map((c, i) => i).filter(i => s[i].on);
+            out.push({t, on, u: on.map(i => s[i].u), r: S.rects(st, on.map(i => cards[i]), path(t))}); }
+          return out; })()""")
+        for f in res:
+            for a in range(len(f["on"])):
+                for b in range(a + 1, len(f["on"])):
+                    ov = _overlap(f["r"][a], f["r"][b])
+                    assert ov <= 1, "cards %d and %d overlap by %.0f px2 at %.3f s (u %.2f, %.2f)" % (
+                        f["on"][a], f["on"][b], ov, f["t"], f["u"][a], f["u"][b])
+    finally:
+        p.close(); srv.shutdown()
+
+
+@chrome
+def test_the_constellation_has_no_orphan_every_card_has_two_near_neighbours():
+    srv, p = _page("examples/emit_chat.html")
+    try:
+        R = p.ev("window.__emit.lay.rects")
+        edge = lambda a, b: ((max(0, a["x"] - b["x"] - b["w"], b["x"] - a["x"] - a["w"]) ** 2
+                              + max(0, a["y"] - b["y"] - b["h"], b["y"] - a["y"] - a["h"]) ** 2) ** 0.5)
+        for i, a in enumerate(R):
+            near = sum(1 for j, b in enumerate(R) if j != i and edge(a, b) <= 132)
+            assert near >= 2, "card %d has %d neighbour(s) within 132 px: an orphan at the cluster's edge" % (i, near)
+    finally:
+        p.close(); srv.shutdown()
+
+
+@chrome
+def test_the_converged_number_settles_crisp_aligned_pills_filling_the_glyphs_without_holes():
+    srv, p = _page("examples/emit_converge.html")
+    try:
+        res = p.ev("""(() => { const {sw, mesh, shape} = window.__emit, T = Stage3D.THREE; sw.apply(5.4);
+          const M = new T.Matrix4(), q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(); let q0 = null, dq = 0;
+          for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, M); M.decompose(P, q, S); if (!q0) q0 = q.clone(); dq = Math.max(dq, 1 - Math.abs(q.dot(q0))); }
+          // every pixel of the glyphs within reach of a pill: no hole, and the outline is lined, not frayed
+          const m = shape.mask, g = m.canvas.getContext('2d').getImageData(0, 0, m.canvas.width, m.canvas.height).data, pts = shape.map(e => e.uv);
+          let worst = 0;
+          for (let y = 0; y < m.canvas.height; y += 3) for (let x = 0; x < m.canvas.width; x += 3) { if (g[(y * m.canvas.width + x) * 4 + 3] < 128) continue;
+            let best = Infinity; for (const [u, v] of pts) { const d = Math.max(Math.abs(u - x) / m.pitch[0], Math.abs(v - y) / m.pitch[1]); if (d < best) best = d; }
+            worst = Math.max(worst, best); }
+          return {dq, worst, n: shape.length}; })()""")
+        assert res["n"] == 3000
+        assert res["dq"] < 1e-6, "the settled pills are not aligned (quaternion spread %.2e)" % res["dq"]
+        assert res["worst"] <= 1.0, "a pixel of the glyph lies %.2f pitches from the nearest pill: a hole" % res["worst"]
+    finally:
+        p.close(); srv.shutdown()
+
+
+@chrome
+def test_emitted_cards_are_seen_by_the_stage_checks():
+    srv, p = _page("examples/emit_chat.html")
+    try:
+        res = p.ev("""(() => { const {sw, path} = window.__emit, st = Stage3D.stages[0], out = {};
+          for (const t of [1.0, 1.5, 2.2, 3.0, 6.3]) { sw.apply(t); st.render(path(t)); out[t] = st.contacts(); }
+          return {contacts: out, pics: st.pictures().map(p => p.name)}; })()""")
+        assert sum(1 for n in res["pics"] if n.startswith("bubble")) == 8, res["pics"]
+        for t, c in res["contacts"].items():
+            assert c == [], "contacts at %s s: %s" % (t, c)
+    finally:
+        p.close(); srv.shutdown()

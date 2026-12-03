@@ -19,17 +19,16 @@
 <script>
 const S = Stage3D.emit, E = Stage3D.ease, cl = Stage3D.clamp01;
 const SIZE = [393, 852];
-// the conversation: [sender, text, time]; 'me' is the phone's owner. The last FLY messages lift off.
+// the conversation: [sender, text, time]; 'me' is the phone's owner. The last FLY messages (all the screen shows) lift off.
 const MSGS = [
   ['Sam', 'Anyone checked the forecast?', '8:41 AM'], ['Leo', 'Sunny, 24°', '8:44 AM'], ['Sam', 'Then we’re swimming', '8:44 AM'],
   ['me', 'Bring the paddleboard?', '8:50 AM'], ['Maya', 'Yes please', '8:52 AM'], ['Leo', 'I can fit it on my roof', '8:55 AM'],
   ['Maya', 'Lake trip is on for Saturday', '9:02 AM'], ['Leo', 'Finally', '9:03 AM'], ['me', 'Who has the big tent?', '9:05 AM'],
   ['Sam', 'Me. It sleeps four', '9:06 AM'], ['Maya', 'Perfect', '9:06 AM'],
-  ['Leo', 'What time do we leave?', '9:10 AM'], ['Maya', 'Who’s in for Saturday?', '9:12 AM'], ['me', 'Me!', '9:13 AM'],
-  ['Leo', 'Count me in', '9:13 AM'], ['Sam', 'Bringing the tent', '9:14 AM'], ['me', 'I’ll drive', '9:15 AM'],
-  ['Maya', 'Leaving at 8?', '9:15 AM'], ['Leo', '8 is brutal', '9:16 AM'], ['Sam', '9 then', '9:16 AM'], ['me', 'Deal', '9:17 AM'],
-  ['Maya', 'Snacks on me', '9:18 AM'], ['Leo', 'Playlist is ready', '9:19 AM'], ['Sam', 'See you there!', '9:20 AM']];
-const FLY = 12, FIRST = MSGS.length - FLY;
+  ['Leo', 'What time do we leave?', '9:10 AM'], ['Maya', 'Who’s in for Saturday?', '9:12 AM'], ['Leo', 'Count me in', '9:13 AM'],
+  ['Sam', 'Bringing the tent', '9:14 AM'], ['me', 'I’ll drive', '9:15 AM'], ['Maya', 'Leaving at 8?', '9:15 AM'], ['Sam', '9 then', '9:16 AM'],
+  ['me', 'Deal', '9:17 AM'], ['Sam', 'See you there!', '9:20 AM']];
+const FLY = 8, FIRST = MSGS.length - FLY;   // the messages the screen shows whole at the start
 const NEW = ['Maya', 'Leaving now — see you at the lake', '9:41 AM'];
 // Signal's avatar themes (AvatarModel A100-A190: background, initials) and group name colours (GroupNameColors, light)
 const PEOPLE = {Maya: {bg: '#EAE0FD', fg: '#661AFF', name: '#C13215'}, Leo: {bg: '#CDE4CD', fg: '#067906', name: '#067906'},
@@ -103,10 +102,11 @@ function app(s) {
     + '<div class="home"><i></i></div></div>';
 }
 
-// TIMING. The bubbles leave newest first, quicker and quicker (a deal), from 1.0 s; each row folds away over 0.32 s
-// after its bubble leaves, so the older messages scroll down into view.
+// TIMING. From 1.0 s the bubbles leave quicker and quicker (a deal), the ones flying farthest first, so none crosses a
+// place already filled (LAUNCH takes the swarm's starts); each row folds away over 0.32 s after its bubble leaves, so
+// the older messages scroll down into view.
 const ORDER = [...Array(FLY).keys()].map((k) => MSGS.length - 1 - k);
-const LAUNCH = {}; { let t = 1.0; ORDER.forEach((i, k) => { LAUNCH[i] = t; t += 0.16 * Math.pow(0.055 / 0.16, k / (FLY - 1)); }); }
+const LAUNCH = {}; ORDER.forEach((i) => { LAUNCH[i] = Infinity; });
 const FOLD = 0.32, TYPING = [4.3, 5.1], ARRIVE = 5.1;
 function state(t, heights) {
   const gone = new Set(), squash = new Map();
@@ -123,47 +123,42 @@ window.filmReady = (async () => {
   const L = st.studio({key: 1.9, rim: 1.5, fill: 0.45, env: 0.5});
   st.floor({color: '#12151b', roughness: 0.62, metalness: 0.2});
   // the row heights, measured once in the untouched layout (a folding row shrinks from its own height)
-  const rows = await S.elements({html: app(state(0)), css: CSS, size: SIZE}, MSGS.map((m, i) => '[data-row="' + i + '"]'), {scale: 1});
+  const rows = await S.elements({html: app(state(0)), css: CSS, size: SIZE}, MSGS.map((m, i) => '[data-row="' + i + '"]'), {scale: 1, whole: false});
   heights = rows.map((e) => e.rect.h);
   phCanvas = document.createElement('canvas'); phCanvas.width = 1179; phCanvas.height = 2556;
   await Stage3D.screen(phCanvas, app(state(0, heights)), {size: SIZE, css: CSS, name: 'chat'});
   ph = st.phone(phCanvas, {width: 0.71, finish: 'black', x: -0.95, y: 0.7425, z: 0, rotY: 0.32});
   const spot = st.spot(ph, {from: [-2.2, 5.5, 4.5], intensity: 22, angle: 0.5});
   await st.ready();
-  // each flying bubble cut from the screen AS IT IS when it leaves (rows below it have folded away by then)
-  const els = [], avs = [];
-  for (const i of ORDER) {
-    const spec = {html: app(state(LAUNCH[i] - 1e-4, heights)), css: CSS, size: SIZE}, inc = MSGS[i][0] !== 'me';
-    const got = await S.elements(spec, ['[data-b="' + i + '"]'].concat(inc ? ['[data-a="' + i + '"]'] : []));
-    els[i] = got[0]; avs[i] = got[1] || null;
-  }
+  // each flying bubble cut from the screen, with its sender's avatar as ONE object
+  const sel = (i) => (MSGS[i][0] !== 'me' ? ['[data-b="' + i + '"]', '[data-a="' + i + '"]'] : '[data-b="' + i + '"]');
+  const got = await S.elements({html: app(state(0, heights)), css: CSS, size: SIZE}, ORDER.map(sel));
+  const els = []; ORDER.forEach((i, k) => { els[i] = got[k]; });
   const px = st.screenPoint(ph, 0, 0).px, idx = ORDER.slice().sort((a, b) => a - b);
-  cards = idx.map((i) => {
-    const c = S.card(st, els[i], {px, name: 'bubble' + i});
-    if (avs[i]) { const a = S.card(st, avs[i], {px, name: 'avatar' + i, depth: c.userData.depth}); st.scene.remove(a); c.add(a);
-      a.position.set((avs[i].rect.x + avs[i].rect.w / 2 - els[i].rect.x - els[i].rect.w / 2) * px, -(avs[i].rect.y + avs[i].rect.h / 2 - els[i].rect.y - els[i].rect.h / 2) * px, 0);
-      c.userData.avatar = a; }
-    return c;
-  });
+  cards = idx.map((i) => S.card(st, els[i], {px, name: 'bubble' + i}));
   // the END frame: the phone on the left third, the messages composed beside it
   END = {pos: [-0.55, 1.0, 3.9], look: [-0.25, 0.78, 0], fov: 30};
-  // importance: the question, the answer that settles it, the driver, the sign-off (the story of the thread)
-  const WEIGHT = {'Who\u2019s in for Saturday?': 1, 'See you there!': 0.9, 'I\u2019ll drive': 0.8, '9 then': 0.75, 'Bringing the tent': 0.55,
-    'Leaving at 8?': 0.5, 'Deal': 0.45};
-  const items = cards.map((c, k) => { const i = idx[k], [w, h] = c.userData.size, a = c.userData.avatar;
-    if (!a) return {w, h, weight: WEIGHT[MSGS[i][1]] || 0.2};
-    const aw = a.userData.size[0], gap = (els[i].rect.x - avs[i].rect.x - avs[i].rect.w) * px;   // the avatar's side widens the box
-    return {w: w + aw + gap, h, weight: WEIGHT[MSGS[i][1]] || 0.2, off: [(aw + gap) / 2, 0]}; });
-  const lay = S.constellation(st, items, {cam: END, px: [500, 1080], depth: [2.9, 4.8], avoid: [ph], floor: 0.02,
-    focus: [1060, 400], gap: 30, air: 1.2, keepOut: [{x0: 0, y0: 900, x1: 1920, y1: 1080}], seed: 4});
-  const from = S.fromScreen(st, ph, idx.map((i) => els[i].rect), {depth: cards.map((c) => c.userData.depth)});
-  sw = S.swarm({objects: cards, from, to: lay.ends, stagger: idx.map((i) => LAUNCH[i]), dur: [1.25, 1.55], path: 'bezier',
-    lift: 0.55, arrive: 0.35, spin: 0.35, float: {amp: 0.012, period: 4.2}, seed: 7});
-  S.shadows(st, sw, {y: 0, fade: 0.9, opacity: 0.35});
   // the camera: on the conversation, then back and round to the end frame as the bubbles leave
   const near = st.frameRegion(ph, {x: 0, y: 0, w: 393, h: 852}, {fill: 0.9, fov: 30, from: [0.42, 0.1, 1]});
   path = st.cameraPath([{t: 0, ...near}, {t: 0.9, ...near}, {t: 3.3, ...END, stop: true}]);
-  window.__emit = {sw, cards, lay, END};
+  // importance: the question, the answer that settles it, the driver, the sign-off (the story of the thread). These
+  // four are read (their words >= 32 px); the rest of the thread stays behind them as dimmed texture.
+  const WEIGHT = {'Who\u2019s in for Saturday?': 1, 'See you there!': 0.9, 'I\u2019ll drive': 0.8, '9 then': 0.75, 'Bringing the tent': 0.55,
+    'Leaving at 8?': 0.5, 'Deal': 0.45};
+  const items = cards.map((c, k) => ({w: c.userData.size[0], h: c.userData.size[1], text: c.userData.text, weight: WEIGHT[MSGS[idx[k]][1]] || 0.2}));
+  const lay = S.constellation(st, items, {cam: END, px: [500, 1080], depth: [2.9, 4.8], avoid: [ph], floor: 0.02, read: {weight: 0.7},
+    focus: [1060, 400], gap: 30, air: 1.2, keepOut: [{x0: 0, y0: 900, x1: 1920, y1: 1080}], seed: 4});
+  // the launch order (farthest flight first) and times, then where each bubble is on the screen AT its launch (rows
+  // that left before it have folded away): its start
+  const depth = cards.map((c) => c.userData.depth), FLIGHT = {dur: [1.25, 1.55], path: 'bezier', lift: 0.55, arrive: 0.35, spin: 0.35, seed: 7};
+  const plan = S.swarm({...FLIGHT, objects: cards, from: S.fromScreen(st, ph, idx.map((i) => els[i].rect), {depth}), to: lay.ends,
+    start: 1.0, stagger: {accel: [0.17, 0.09], order: 'farthest'}});
+  idx.forEach((i, k) => { LAUNCH[i] = plan.starts[k]; });
+  const rects = []; for (const i of idx) rects.push((await S.elements({html: app(state(LAUNCH[i] - 1e-4, heights)), css: CSS, size: SIZE}, [sel(i)], {scale: 1}))[0].rect);
+  sw = S.swarm({...FLIGHT, objects: cards, from: S.fromScreen(st, ph, rects, {depth}), to: lay.ends, stagger: plan.starts,
+    float: {amp: 0.012, period: 4.2}, clear: {st, cam: path, delays: [0]}});
+  S.shadows(st, sw, {y: 0, fade: 0.9, opacity: 0.35});
+  window.__emit = {sw, cards, lay, END, path};
   return 'ok';
 })().catch((e) => 'ERR ' + (e && e.stack || e));
 
