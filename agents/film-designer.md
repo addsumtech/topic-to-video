@@ -173,6 +173,7 @@ screens are its REAL screens made readable by the camera, rebuilt as HTML (`Stag
 move, and then at the real screen's proportions, scaled as one object (never one element's text enlarged: SKILL.md
 step 6); marks follow the tilted object they frame (`st.quad` + `Stage3D.brackets`) — the toolbox,
 "Devices, app screens, cards, marks".
+A Mac's own desktop around the product (menu bar, Dock, windows) is `assets/html/sysui/macos.js`, never hand-drawn — the toolbox, "macOS system UI: real, measured".
 Every drawn object is checked against its real reference before it is drawn (`references/object-authoring.md`).
 The film's recurring objects (the ship, the device, the machine, the character) are modelled FIRST, from real plans
 and photos (Blender for a physical object, the stage's kit for devices), and listed in `shot_plan.json` `objects`:

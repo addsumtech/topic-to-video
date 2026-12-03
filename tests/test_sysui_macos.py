@@ -1,0 +1,139 @@
+"""assets/html/sysui/macos.js: the macOS 27 desktop a film shows on a Mac's screen, measured from real references.
+WHY: a probe's laptop showed a hand-drawn desktop (gradient wallpaper, flat placeholder Dock, toy Notes window) and the
+user saw at once it was nothing like a Mac (2026-12-03). These pin the measured constants (a change to one is a change
+to what was measured, so it must come with a new measurement), check that the browser lays the markup out at exactly
+those numbers, and that the Dock's magnification and launch bounce are pure functions of time (seek)."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+JS = os.path.join(ROOT, "assets", "html", "sysui", "macos.js")
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import _common as _c  # noqa: E402
+import _filmpage as _fp  # noqa: E402
+
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+try:
+    CHROME = _c.find_chrome()
+except Exception:
+    CHROME = None
+needs_chrome = pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+
+
+def _node(body):
+    out = subprocess.run(["node", "-e", "const M = require(process.argv[1]);\n" + body, JS], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+@needs_node
+def test_the_measured_constants_are_the_measured_ones():
+    m = _node("console.log(JSON.stringify(M.M))")
+    assert m["screen"] == [1512, 982]
+    assert (m["menu"]["h"], m["menu"]["hFlat"], m["menu"]["font"], m["menu"]["inset"]) == (34, 28, 13, 21)
+    w = m["win"]
+    assert (w["radius"], w["titleH"], w["toolbarH"], w["light"], w["lightPitch"]) == (16, 32, 52, 14, 23)
+    assert (w["lightInsetTitle"], w["lightInsetToolbar"], w["sidebarW"], w["rowH"], w["button"]) == (16, 26, 180, 32, 36)
+    d = m["dock"]
+    at64 = {k: round(d[k] * 64, 2) for k in ("pitch", "padY", "padX", "radius", "bottom", "dot", "dotY", "sep", "sepInset")}
+    assert at64 == {"pitch": 68, "padY": 9, "padX": 5.75, "radius": 24, "bottom": 6, "dot": 3.5, "dotY": 4.5, "sep": 28, "sepInset": 10.25}
+    assert (d["tile"], d["large"], d["reach"], d["bounceT"]) == (48, 128, 3, 0.7) and abs(d["bounceH"] - 1 / 3) < 1e-12
+
+
+@needs_node
+def test_magnification_follows_the_measured_cosine_and_is_pure():
+    r = _node("""
+const a = M.magnify(9, 4, {tile: 64, large: 128}), b = M.magnify(9, 4, {tile: 64, large: 128});
+console.log(JSON.stringify({a, same: JSON.stringify(a) === JSON.stringify(b), none: M.magnify(5, null), off: M.magnify(3, 1, {tile: 64, large: 64})}));""")
+    a = r["a"]
+    norm = [(s - 1) / (2 - 1) for s in a]
+    # measured on a macOS 26 recording: 1, 0.87, 0.48, 0.04 at 0, 1, 2, 3 pitches from the pointer
+    assert [round(v, 2) for v in norm[4:]] == [1.0, 0.87, 0.5, 0.0, 0.0]
+    assert a[:4] == a[5:][::-1], "symmetric about the pointer"
+    assert r["same"] and r["none"] == [1] * 5 and r["off"] == [1, 1, 1]
+
+
+@needs_node
+def test_the_launch_bounce_is_a_gravity_hop_that_ends_and_is_pure():
+    r = _node("""
+const f = (t) => M.bounce(t, 1.0, {tile: 48, count: 2});
+const ts = []; for (let k = 0; k <= 200; k++) ts.push(k / 100);
+console.log(JSON.stringify({before: f(0.99), at: f(1.0), peak: f(1.35), land: f(1.7), second: f(2.05), after: f(2.41), late: f(9),
+  same: ts.every((t) => f(t) === f(t)), nonneg: ts.every((t) => f(t) >= 0)}));""")
+    assert r["before"] == 0 and r["at"] == 0 and r["after"] == 0 and r["late"] == 0
+    assert abs(r["peak"] - 16) < 1e-9 and abs(r["second"] - 16) < 1e-9, "a third of the tile at mid-hop"
+    assert abs(r["land"]) < 1e-9
+    assert r["same"] and r["nonneg"]
+
+
+@needs_node
+def test_dock_layout_magnifies_up_from_one_baseline_and_shrinks_to_fit():
+    r = _node("""
+const items = M.APPS.map((a) => a.sep ? {sep: true} : {id: a.id});
+const L = M.dockLayout({items, hover: 3}), N = M.dockLayout({items});
+const many = M.dockLayout({items: Array.from({length: 40}, (_, i) => ({id: 'files'}))});
+const apps = L.items.filter((i) => !i.sep);
+console.log(JSON.stringify({bottoms: apps.map((i) => +(i.y + i.size).toFixed(6)), sizes: apps.map((i) => i.size), plain: N.items.filter((i) => !i.sep).map((i) => i.size),
+  wider: L.panel.w > N.panel.w, manyTile: many.tile, manyW: many.panel.w, centred: Math.abs(N.panel.x + N.panel.w / 2 - 756) < 1e-9,
+  same: JSON.stringify(M.dockLayout({items, hover: 3, t: 2})) === JSON.stringify(M.dockLayout({items, hover: 3, t: 2}))}));""")
+    assert len(set(r["bottoms"])) == 1, "magnified icons grow up from the same baseline"
+    assert max(r["sizes"]) == 128 and r["plain"] == [48] * len(r["plain"])
+    assert r["wider"] and r["centred"] and r["same"]
+    assert r["manyTile"] < 48 and r["manyW"] <= 1512 - 16 + 1e-9
+
+
+@needs_node
+def test_a_launching_app_bounces_in_the_markup_and_an_unknown_icon_is_refused():
+    r = _node("""
+const at = (t) => M.desktop({t, dock: {launch: {app: 'notes', at: 1}}});
+let err = ''; try { M.icon({id: 'nope'}, 48); } catch (e) { err = String(e.message); }
+const own = M.icon({id: 'acme', name: 'Acme', src: 'acme.png'}, 48);
+console.log(JSON.stringify({still: at(0.5) === at(0.9), moves: at(0.5) !== at(1.35), lands: at(5) === at(9) && at(5).includes('mac-dot') && !at(0.5).includes('mac-dot'), same: at(1.2) === at(1.2), err, own}));""")
+    assert r["still"] and r["moves"] and r["lands"] and r["same"], r
+    assert "no icon" in r["err"] and "acme.png" in r["own"]
+
+
+@needs_chrome
+def test_the_browser_lays_the_chrome_out_at_the_measured_numbers(tmp_path):
+    shutil.copy(JS, tmp_path)
+    (tmp_path / "p.html").write_text("""<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0">
+<script src="macos.js"></script><script>
+window.filmReady = (async () => {
+  const st = document.createElement('style'); st.textContent = MacOS.css(); document.head.appendChild(st);
+  document.body.innerHTML = MacOS.desktop({size: [2240, 1260], menu: {notch: false}, dock: {tile: 64, running: ['files']},
+    windows: [MacOS.window({x: 100, y: 100, w: 760, h: 460, title: 'Documents', buttons: ['grid'], sidebar: {sections: []}}),
+              MacOS.window({x: 1000, y: 100, w: 520, h: 372, title: 'Untitled', toolbar: false})]});
+  await document.fonts.ready;
+  const R = (q, i) => document.querySelectorAll(q)[i || 0].getBoundingClientRect();
+  const tiles = [...document.querySelectorAll('.mac-tile')].map((e) => e.getBoundingClientRect());
+  const dock = R('.mac-dock'), ws = [...document.querySelectorAll('.mac-window')];
+  const tl = (w) => [...w.querySelectorAll('.mac-tl')].map((e) => e.getBoundingClientRect());
+  const c = (w) => { const r = w.getBoundingClientRect(), l = tl(w); return [l[0].left + l[0].width / 2 - r.left, l[0].top + l[0].height / 2 - r.top]; };
+  window.__r = {menuH: R('.mac-menubar').height, dockH: dock.height, dockGap: 1260 - dock.bottom, tile: tiles[0].width, pitch: tiles[1].left - tiles[0].left,
+    squircleInset: tiles[0].left + tiles[0].width * 100 / 1024 - dock.left, dot: R('.mac-dot').width,
+    light: tl(ws[0])[0].width, lightPitch: tl(ws[0])[1].left - tl(ws[0])[0].left, toolbarLight: c(ws[0]), titleLight: c(ws[1]),
+    toolbarH: R('.mac-toolbar').height, titleH: R('.mac-titlebar').height, sidebarW: R('.mac-side').width,
+    winR: getComputedStyle(ws[0]).borderRadius, dockR: getComputedStyle(document.querySelector('.mac-dock')).borderRadius};
+  return 'ok'; })();
+window.seek = () => {};</script></body></html>""")
+    port, srv = _fp.serve(str(tmp_path))
+    try:
+        p = _fp.FilmPage(port, "p.html", 2240, 1260)
+        try:
+            r = p.ev("window.__r")
+        finally:
+            p.close()
+    finally:
+        srv.shutdown()
+    near = lambda a, b: abs(a - b) < 0.01  # noqa: E731
+    assert near(r["menuH"], 28) and near(r["dockH"], 82) and near(r["dockGap"], 6), r
+    assert near(r["tile"], 64) and near(r["pitch"], 68) and near(r["squircleInset"], 14) and near(r["dot"], 3.5), r
+    assert near(r["light"], 14) and near(r["lightPitch"], 23), r
+    assert [round(v, 2) for v in r["toolbarLight"]] == [26, 26] and [round(v, 2) for v in r["titleLight"]] == [16, 16], r
+    assert near(r["toolbarH"], 52) and near(r["titleH"], 32) and near(r["sidebarW"], 180), r
+    assert r["winR"] == "16px" and r["dockR"] == "24px", r
