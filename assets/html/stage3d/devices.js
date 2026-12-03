@@ -139,7 +139,7 @@ function handheld(st, kind, src, o) {
     if (!st.scene.environment) back.material.envMap = envFor(st.renderer);
     back.rotation.y = Math.PI; back.position.z = -D / 2 - mm(0.02); group.add(back); }
   group.userData = {kind: 'panel', device: kind, size: [W, H], depth: D, display: {w: mm(d.w), h: mm(d.h)}, screen: sm.tex,
-    canvas: sm.canvas, refresh: sm.refresh, faceZ: D / 2, displayMesh: disp, setOn: (on) => { disp.visible = !!on; }};
+    canvas: sm.canvas, refresh: sm.refresh, faceZ: D / 2, displayMesh: disp, glass: sm.glass, setOn: (on) => { disp.visible = !!on; }};
   return group;
 }
 
@@ -194,7 +194,7 @@ function laptop(st, src, o) {
   const setLid = (a) => { pivot.rotation.x = -a; };
   setLid(o.open == null ? 1.9 : o.open);
   group.userData = {kind: 'laptop', device: 'laptop', size: [W, DP], top: BH + LH, baseTop: BH, pivot, lid, display: {w: mm(d.w), h: mm(d.h)},
-    screen: sm.tex, canvas: sm.canvas, refresh: sm.refresh, displayMesh: disp, setLid, setOn: (on) => { disp.visible = !!on; }};
+    screen: sm.tex, canvas: sm.canvas, refresh: sm.refresh, displayMesh: disp, glass: sm.glass, setLid, setOn: (on) => { disp.visible = !!on; }};
   return group;
 }
 

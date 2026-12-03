@@ -1,0 +1,130 @@
+.site{--ink: #24272c; --paper: #f7f8fa; --mute: #646b75; --accent: #b13a24; --accent-deep: #8e2e1c; --line: #dde1e6; --card: #fff; --tint: #f6eeeb;}
+*{box-sizing: border-box;}
+.site{scroll-behavior: smooth;}
+.site{margin: 0px; background: var(--paper); color: var(--ink); font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", sans-serif; -webkit-font-smoothing: antialiased;}
+a{color: var(--accent);}
+button, input{font-family: inherit;}
+a:focus-visible, button:focus-visible, input:focus-visible{outline: 2px solid var(--accent); outline-offset: 4px;}
+.wrap{max-width: 1280px; margin: 0px auto; padding: 0px 32px;}
+.hero{padding: 28px 0px 0px;}
+.brand{display: flex; align-items: center; gap: 12px; padding-bottom: 26px; border-bottom: 1px solid var(--line);}
+.brand img{width: 32px; height: 32px; border-radius: 6px;}
+.brand-title{display: flex; align-items: baseline; gap: 12px; min-width: 0px;}
+.brand .name{font-size: 18px; font-weight: 500; letter-spacing: -0.025em;}
+.brand .by{color: var(--mute); font-size: 12px;}
+.brand .by a{color: inherit; text-decoration: none;}
+.brand .langpill{margin-left: auto; border: 0px; padding: 8px; background: transparent; color: var(--mute); font-size: 13px; cursor: pointer;}
+.brand .btn{padding: 8px 13px; font-size: 13px; white-space: nowrap;}
+.brand .vlib .short{display: none;}
+.hero-copy{padding: 44px 0px 32px;}
+h1{max-width: 1100px; margin: 0px 0px 16px; font-size: 52px; line-height: 1.2; letter-spacing: -0.035em; font-weight: 650; text-wrap: balance;}
+.lede{max-width: 760px; margin: 0px; font-size: 16px; line-height: 1.8; color: var(--mute);}
+.btn{display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; font-weight: 650; font-size: 14px; padding: 10px 16px; border-radius: 7px; cursor: pointer; transition: background 0.15s, border-color 0.15s;}
+.btn.primary{background: var(--ink); color: rgb(255, 255, 255); border: 1px solid var(--ink);}
+.btn.primary:hover{background: var(--accent); border-color: var(--accent);}
+.btn.ghost{border: 1px solid var(--line); color: var(--ink); background: var(--card);}
+.btn.ghost:hover{border-color: var(--ink);}
+.vid{scroll-margin-top: 24px;}
+.vidcard{display: grid; grid-template-columns: 240px minmax(0px, 1fr); gap: 36px; align-items: center; padding: 26px; border: 1px solid var(--line); border-radius: 12px; background: var(--card);}
+.vidhead h2{margin: 0px 0px 12px; font-size: 24px; font-weight: 650; line-height: 1.4; letter-spacing: -0.02em;}
+.vidhead p{margin: 0px 0px 22px; color: var(--mute); font-size: 14px; line-height: 1.75;}
+.vidhead a{font-size: 13px; text-underline-offset: 4px;}
+.vidcard video{width: 100%; display: block; aspect-ratio: 16 / 9; border-radius: 6px; background: rgb(23, 24, 26);}
+footer{margin-top: 56px; border-top: 1px solid var(--line);}
+footer .inner{display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding-top: 24px; padding-bottom: 32px; color: var(--mute); font-size: 13px;}
+footer img{width: 22px; height: 22px; border-radius: 4px;}
+footer a{color: var(--mute); text-decoration: none;}
+footer a:hover{color: var(--accent);}
+footer .sp{flex: 1 1 0%;}
+.ex{padding-top: 56px; scroll-margin-top: 0px;}
+.ex-head h2{font-size: 32px; line-height: 1.3; margin: 0px 0px 12px; font-weight: 650; letter-spacing: -0.015em;}
+.ex-head p{color: var(--mute); font-size: 15px; line-height: 1.8; max-width: 820px; margin: 0px 0px 24px;}
+.ex-grid{display: grid; grid-template-columns: repeat(4, minmax(0px, 1fr)); gap: 20px;}
+.ex-card{background: var(--card); border: 1px solid var(--line); border-radius: 9px; overflow: hidden; display: flex; flex-direction: column; min-width: 0px; transition: border-color 0.15s;}
+.ex-card:hover, .ex-card:focus-within{border-color: rgb(163, 170, 179);}
+.ex-cover{display: block; line-height: 0; background: rgb(231, 233, 237);}
+.ex-cover img{width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block;}
+.ex-card.portrait .ex-cover img{object-fit: contain;}
+.ex-meta{padding: 13px 16px 16px; display: flex; flex-direction: column; gap: 5px; flex: 1 1 0%;}
+.ex-name{font-weight: 650; font-size: 15px; letter-spacing: -0.01em;}
+.ex-use{color: var(--mute); font-size: 12.5px; line-height: 1.6; flex: 1 1 0%;}
+.ex-links{display: flex; gap: 8px; margin-top: 10px;}
+.ex-links a{text-align: center; text-decoration: none; font-weight: 650; font-size: 12.5px; padding: 7px 12px; white-space: nowrap; border-radius: 7px; border: 1px solid var(--line); color: var(--ink);}
+.ex-links a.flip{background: var(--ink); border-color: var(--ink); color: rgb(255, 255, 255);}
+.ex-links a:hover{border-color: var(--accent);}
+.ex-links a.flip:hover{background: var(--accent); border-color: var(--accent);}
+#languages{padding-top: 52px; scroll-margin-top: 0px;}
+#languages .vl-head h2{font-size: 32px; line-height: 1.3; margin: 0px 0px 12px; font-weight: 650; letter-spacing: -0.015em; max-width: 860px;}
+#languages .vl-lede{color: var(--mute); font-size: 15px; line-height: 1.8; max-width: 760px; margin: 0px;}
+#languages .sr{position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap;}
+#languages code{font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;}
+#languages .btn{font-size: 13.5px; padding: 9px 16px; cursor: pointer; font-family: inherit;}
+#languages .vl-bar{position: sticky; top: 4px; z-index: 20; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 22px 0px; padding: 12px 0px; background: rgba(247, 248, 250, 0.97); backdrop-filter: blur(6px);}
+#languages .vl-search{position: relative; flex: 1 1 260px; max-width: 420px;}
+#languages .vl-search svg{position: absolute; left: 12px; top: 50%; width: 17px; height: 17px; transform: translateY(-50%); fill: none; stroke: var(--mute); stroke-width: 1.8; stroke-linecap: round;}
+#languages .vl-search input{width: 100%; font-style: inherit; font-variant: inherit; font-weight: inherit; font-stretch: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; font-size: 14px; padding: 10px 12px 10px 38px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--ink);}
+#languages .vl-search input:focus{outline: none; border-color: var(--accent);}
+#languages .vl-toggle{display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--card);}
+#languages .vl-toggle button{border: 0px; background: transparent; color: var(--mute); padding: 9px 16px; font-size: 13.5px; cursor: pointer; font-weight: 700; font-family: inherit;}
+#languages .vl-toggle button[aria-pressed="true"]{background: var(--ink); color: rgb(255, 255, 255);}
+#languages .vl-toggle button:focus-visible{outline: 2px solid var(--accent); outline-offset: -2px;}
+#languages .vl-count{color: var(--mute); font-size: 13px; margin-left: auto;}
+#languages .vl-grid{display: grid; grid-template-columns: repeat(4, minmax(0px, 1fr)); gap: 20px; padding-bottom: 20px;}
+#languages .vl-card{position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 9px; overflow: hidden; display: flex; flex-direction: column; min-width: 0px; transition: border-color 0.15s;}
+#languages .vl-card:hover, #languages .vl-card:focus-within{border-color: rgb(163, 170, 179);}
+#languages .vl-sheet{display: block; position: relative; padding: 0px; border: 0px; background: rgb(231, 233, 237); cursor: zoom-in; line-height: 0; width: 100%;}
+#languages .vl-sheet img{width: 100%; height: auto; aspect-ratio: 7 / 4; object-fit: cover; display: block;}
+#languages .vl-sheet:focus-visible{outline: 3px solid var(--accent); outline-offset: -3px;}
+#languages .vl-crow{display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 16px 0px;}
+#languages .vl-grounds{display: flex; gap: 6px; flex-wrap: wrap;}
+#languages .vl-grounds button{display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: transparent; border-radius: 5px; padding: 4px 8px 4px 6px; font-style: inherit; font-variant: inherit; font-weight: inherit; font-stretch: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; font-size: 12px; color: var(--mute); cursor: pointer;}
+#languages .vl-grounds button i{width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.18); flex: 0 0 auto;}
+#languages .vl-grounds button[aria-pressed="true"]{border-color: var(--ink); color: var(--ink); font-weight: 700;}
+#languages .vl-grounds button:focus-visible{outline: 2px solid var(--accent); outline-offset: 1px;}
+#languages .vl-cbody{padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1 1 0%;}
+#languages .vl-cname{display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;}
+#languages .vl-cname h3{margin: 0px; font-size: 18px; font-weight: 650; letter-spacing: -0.01em;}
+#languages .vl-cname h3 button{color-scheme: unset; forced-color-adjust: unset; math-depth: unset; position: unset; position-anchor: unset; text-size-adjust: unset; appearance: unset; color: unset; font: unset; font-palette: unset; font-synthesis: unset; position-area: unset; text-orientation: unset; text-rendering: unset; text-spacing-trim: unset; -webkit-font-smoothing: unset; -webkit-locale: unset; -webkit-text-orientation: unset; -webkit-writing-mode: unset; writing-mode: unset; zoom: unset; accent-color: unset; place-content: unset; place-items: unset; place-self: unset; alignment-baseline: unset; anchor-name: unset; anchor-scope: unset; animation-composition: unset; animation: unset; animation-trigger: unset; app-region: unset; aspect-ratio: unset; backdrop-filter: unset; backface-visibility: unset; background: unset; background-blend-mode: unset; baseline-shift: unset; baseline-source: unset; block-size: unset; border-block: unset; border: unset; border-radius: unset; border-collapse: unset; border-end-end-radius: unset; border-end-start-radius: unset; border-inline: unset; border-shape: unset; border-start-end-radius: unset; border-start-start-radius: unset; inset: unset; box-decoration-break: unset; box-shadow: unset; box-sizing: unset; break-after: unset; break-before: unset; break-inside: unset; buffered-rendering: unset; caption-side: unset; caret-animation: unset; caret-color: unset; caret-shape: unset; clear: unset; clip: unset; clip-path: unset; clip-rule: unset; color-interpolation: unset; color-interpolation-filters: unset; color-rendering: unset; columns: unset; column-fill: unset; gap: unset; rule-break: unset; rule: unset; rule-inset: unset; rule-visibility-items: unset; column-span: unset; contain: unset; contain-intrinsic-block-size: unset; contain-intrinsic-size: unset; contain-intrinsic-inline-size: unset; container: unset; content: unset; content-visibility: unset; corner-shape: unset; corner-block-end-shape: unset; corner-block-start-shape: unset; counter-increment: unset; counter-reset: unset; counter-set: unset; cx: unset; cy: unset; d: unset; display: unset; dominant-baseline: unset; dynamic-range-limit: unset; empty-cells: unset; field-sizing: unset; fill: unset; fill-opacity: unset; fill-rule: unset; filter: unset; flex: unset; flex-flow: unset; flex-line-count: unset; float: unset; flood-color: unset; flood-opacity: unset; frame-sizing: unset; grid: unset; grid-area: unset; height: unset; hyphenate-character: unset; hyphenate-limit-chars: unset; hyphens: unset; image-orientation: unset; image-rendering: unset; initial-letter: unset; inline-size: unset; inset-block: unset; inset-inline: unset; interactivity: unset; interest-delay: unset; interpolate-size: unset; isolation: unset; letter-spacing: unset; lighting-color: unset; line-break: unset; list-style: unset; margin-block: unset; margin: unset; margin-inline: unset; margin-trim: unset; marker: unset; mask: unset; mask-type: unset; math-shift: unset; math-style: unset; max-block-size: unset; max-height: unset; max-inline-size: unset; max-width: unset; min-block-size: unset; min-height: unset; min-inline-size: unset; min-width: unset; mix-blend-mode: unset; object-fit: unset; object-position: unset; object-view-box: unset; offset: unset; opacity: unset; order: unset; orphans: unset; outline: unset; outline-offset: unset; overflow-anchor: unset; overflow-block: unset; overflow-clip-margin: unset; overflow-inline: unset; overflow-wrap: unset; overflow: unset; overlay: unset; overscroll-behavior-block: unset; overscroll-behavior-inline: unset; overscroll-behavior: unset; padding-block: unset; padding: unset; padding-inline: unset; page: unset; page-margin-safety: unset; page-orientation: unset; paint-order: unset; perspective: unset; perspective-origin: unset; pointer-events: unset; position-try: unset; position-visibility: unset; print-color-adjust: unset; quotes: unset; r: unset; reading-flow: unset; reading-order: unset; resize: unset; rotate: unset; ruby-align: unset; ruby-overhang: unset; ruby-position: unset; rule-overlap: unset; rx: unset; ry: unset; scale: unset; scroll-axis-lock: unset; scroll-behavior: unset; scroll-initial-target: unset; scroll-margin-block: unset; scroll-margin: unset; scroll-margin-inline: unset; scroll-marker-group: unset; scroll-padding-block: unset; scroll-padding: unset; scroll-padding-inline: unset; scroll-snap-align: unset; scroll-snap-stop: unset; scroll-snap-type: unset; scroll-target-group: unset; scroll-timeline: unset; scrollbar-color: unset; scrollbar-gutter: unset; scrollbar-width: unset; shape-image-threshold: unset; shape-margin: unset; shape-outside: unset; shape-rendering: unset; size: unset; speak: unset; stop-color: unset; stop-opacity: unset; stroke: unset; stroke-dasharray: unset; stroke-dashoffset: unset; stroke-linecap: unset; stroke-linejoin: unset; stroke-miterlimit: unset; stroke-opacity: unset; stroke-width: unset; tab-size: unset; table-layout: unset; text-align: unset; text-align-last: unset; text-anchor: unset; text-autospace: unset; text-box: unset; text-combine-upright: unset; text-decoration: unset; text-decoration-inset: unset; text-decoration-skip-ink: unset; text-emphasis: unset; text-emphasis-position: unset; text-fit: unset; text-indent: unset; text-justify: unset; text-overflow: unset; text-shadow: unset; text-transform: unset; text-underline-offset: unset; text-underline-position: unset; text-wrap: unset; timeline-scope: unset; timeline-trigger: unset; touch-action: unset; transform: unset; transform-box: unset; transform-origin: unset; transform-style: unset; transition: unset; translate: unset; trigger-scope: unset; user-select: unset; vector-effect: unset; vertical-align: unset; view-timeline: unset; view-transition-class: unset; view-transition-group: unset; view-transition-name: unset; view-transition-scope: unset; visibility: unset; border-spacing: unset; -webkit-box-align: unset; -webkit-box-decoration-break: unset; -webkit-box-direction: unset; -webkit-box-flex: unset; -webkit-box-ordinal-group: unset; -webkit-box-orient: unset; -webkit-box-pack: unset; -webkit-box-reflect: unset; -webkit-line-break: unset; -webkit-line-clamp: unset; -webkit-mask-box-image: unset; -webkit-rtl-ordering: unset; -webkit-ruby-position: unset; -webkit-tap-highlight-color: unset; -webkit-text-combine: unset; -webkit-text-decorations-in-effect: unset; -webkit-text-fill-color: unset; -webkit-text-security: unset; -webkit-text-stroke: unset; -webkit-user-drag: unset; white-space-collapse: unset; widows: unset; width: unset; will-change: unset; window-drag: unset; word-break: unset; word-spacing: unset; x: unset; y: unset; z-index: unset; cursor: pointer;}
+#languages .vl-cname h3 button:hover{color: var(--accent);}
+#languages .vl-cname h3 button:focus-visible{outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px;}
+#languages .vl-blurb{margin: 0px; color: var(--mute); font-size: 14px; line-height: 1.8;}
+#languages .vl-tags{display: flex; flex-wrap: wrap; gap: 6px 12px; min-height: 20px;}
+#languages .vl-tags button{border: 0px; background: transparent; color: var(--mute); font-style: inherit; font-variant: inherit; font-weight: inherit; font-stretch: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; font-size: 12px; padding: 0px; cursor: pointer;}
+#languages .vl-tags button:hover{color: var(--accent); text-decoration: underline; text-underline-offset: 3px;}
+#languages .vl-tags button:focus-visible{outline: 2px solid var(--accent); outline-offset: 2px;}
+#languages .vl-cfoot{display: flex; gap: 8px; margin-top: auto; padding-top: 4px; flex-wrap: wrap;}
+#languages .vl-cfoot .btn{padding: 7px 10px; font-size: 12px;}
+#languages .vl-cfoot .btn.primary{background: var(--ink); color: rgb(255, 255, 255); border: 1px solid var(--ink);}
+#languages .vl-cfoot .btn.primary:hover, #languages .vl-cfoot .btn.primary:focus-visible{background: var(--accent); border-color: var(--accent);}
+#languages .vl-empty{text-align: center; color: var(--mute); padding: 40px 0px 60px;}
+#languages .vl-status{color: var(--mute); padding: 30px 0px;}
+#languages dialog{width: min(1120px, -32px + 1512px); max-height: calc(-40px + 100vh); padding: 0px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); color: var(--ink); box-shadow: rgba(29, 27, 22, 0.35) 0px 30px 80px;}
+#languages dialog::backdrop{background: rgba(29, 27, 22, 0.55);}
+#languages .vl-dhead{position: sticky; top: 0px; z-index: 2; display: flex; gap: 16px; align-items: flex-start; padding: 20px 24px 14px; background: rgba(247, 248, 250, 0.97); border-bottom: 1px solid var(--line);}
+#languages .vl-dhead h2{margin: 0px; font-size: 24px; letter-spacing: -0.01em;}
+#languages .vl-close{margin-left: auto; border: 1px solid var(--line); background: var(--card); width: 38px; height: 38px; border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; color: var(--ink); flex: 0 0 auto;}
+#languages .vl-close:hover, #languages .vl-close:focus-visible{border-color: var(--accent); color: var(--accent); outline: none;}
+#languages .vl-dbody{padding: 18px 24px 28px;}
+#languages .vl-dbody h4{margin: 28px 0px 12px; font-size: 16px; font-weight: 650; color: var(--ink);}
+#languages .vl-dbody h4:first-child{margin-top: 4px;}
+#languages .vl-dbody .vl-blurb{font-size: 15px; max-width: 760px;}
+#languages .vl-note{color: var(--mute); font-size: 12.5px; margin: 8px 0px 0px;}
+#languages .vl-pages{display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px;}
+#languages .vl-pages figure, #languages .vl-sheets figure{margin: 0px;}
+#languages .vl-pages img, #languages .vl-sheets img{width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid var(--line); background: rgb(231, 233, 237);}
+#languages .vl-pages img{aspect-ratio: 16 / 9;}
+#languages .vl-sheets img{aspect-ratio: 7 / 4;}
+#languages .vl-preview{display: block; width: 100%; padding: 0px; border: 0px; background: transparent; cursor: zoom-in;}
+#languages .vl-preview:focus-visible{outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px;}
+#languages .vl-zoom{width: min(1440px, -32px + 1512px); background: var(--card);}
+#languages .vl-zoom .vl-dhead{align-items: center;}
+#languages .vl-zoom .vl-dhead h2{font-size: 18px; font-weight: 650;}
+#languages .vl-original{margin-left: auto; font-size: 13px; color: var(--mute); white-space: nowrap; text-underline-offset: 3px;}
+#languages .vl-zoom .vl-close{margin-left: 0px;}
+#languages .vl-zoom-image{display: block; width: 100%; height: auto;}
+#languages figcaption{font-size: 12.5px; color: var(--mute); margin-top: 6px;}
+#languages .vl-sheets{display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 16px;}
+#languages .vl-copyrow{display: flex; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;}
+#languages .vl-copyrow span{flex: 1 1 0%; min-width: 0px; font-size: 13.5px; overflow-wrap: anywhere; line-height: 1.5;}
+#languages .vl-copyrow .btn{padding: 5px 11px; font-size: 12.5px; flex: 0 0 auto;}
+.vidcard img.vid-poster{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#17181a}

@@ -344,6 +344,36 @@ picture going back, as on a Memphis film's label pops).
   world matrices they read: a page's own `obj.matrixWorld` read before the first `render()` is the identity, and its
   first frame is wrong in every render page (probe_creative B, 2026-12-03; film_frames' probe now catches it).
 
+**Screen <-> world transitions** (`assets/html/stage3d/portal.js`; `examples/portal_demo.html` runs all four on the real
+slide-maker home page, strip: `assets/html/examples/portal_strip.jpg`). For a film that goes INTO a product's screen
+and back, or brings something out of it. The device's page is HTML (the real page, rebuilt or snapshotted, never a
+drawn OS); every frame a pure function of t:
+
+    const P = await Stage3D.portal(st, laptop, {html, css, size: [1512, 982], fonts});  // the page the device shows
+    const cam = P.track([{t: 0, pose: wide}, {t: 2.4, region: {x, y, w, h}}, {t: 4, region: r2}, {t: 5.2, pose: med}]);
+    const card = await P.emerge('#card-ink', {leave: 5.4, land: 7.5, lift: 0.55, path: (t) => ({pos, quat | rot, scale})});
+    P.cross(bot); P.ripple(9.0, x, y);                     // a character that passes the glass; the glass moment
+    const pose = P.inside(bot, x, y, {height: 74});        // standing at layout (x, y) inside the page
+    const back = Stage3D.reveal(filmEl, outerEl, {size: [1920, 1080], slot, view});   // back(k), k 0..1
+    window.seek = (t) => { back(k(t)); return P.render(t, cam(t), {scroll: y(t)}); };  // instead of st.render
+- DIVE: `track` keys are world poses or page `region`s (layout px, the frame's aspect). Between the first and last
+  region of a run the camera is inside: the live page is a DOM layer placed by the display's exact projection
+  (registered to the device's picture at the hand-off, then sharp at any depth, scrollable); near the hand-off the
+  display brightens to 1 and the glass reflection fades so both agree. Hand off where the device canvas meets the
+  frame ~1:1 (a 2x laptop canvas: a region ~1000 layout px wide). A pose between regions that tilts the display off
+  the frame throws.
+- EMERGE: the element is cut at its DOM rect (screen and layer redraw without it while it is out: never shown twice);
+  the card is `st.card` of its own pixels drawn alone at `scale` (4x), flat and unlit in its slot (identical to the
+  screen), lifting off the glass, lit, onto your `path(t)`; it lands back before `land` and the page shows it again.
+- CROSS: the body stays lit 3D. In front of the glass it renders as usual, clipped at the glass; behind it, the same
+  camera and lights render it into a texture the display composites over the page (refracted with the glass, a soft
+  drop shadow). Move the character yourself (an arc from the room to `P.inside(...)`); `P.ripple(at, x, y)` is a dent
+  as it presses through, then one ring that dies in ~0.6 s — once per crossing, never as decoration.
+- REVEAL: the film's frame (an element holding the canvas and layers) zooms back into `slot` of a larger page,
+  geometric about the point that stays still (one camera pulling straight back).
+- Limits: while inside, the DOM layer covers the canvas (a card or a character in that frame is hidden); a fogged
+  stage fogs the display but not the inside composite. Use one or two of these as the film's seam, not all four.
+
 **Moments.** `assets/html/moments.js` (`examples/moments.html` runs every one), each a pure function of the film's t:
 the small exact motions where ONE element keeps its identity while it changes what it means. `choose` (one-frame
 press, solid flip, the rest dim to 18 % IN PLACE), `become` (a thing turns into another on one hard frame, holds,

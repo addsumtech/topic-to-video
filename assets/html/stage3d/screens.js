@@ -295,4 +295,4 @@ function brackets(g, quad, o) {
   g.restore();
 }
 
-export {screen, lintScreens, screenTexts, brackets, caret, terminal, layoutSize, registry as screenRegistry};
+export {screen, lintScreens, screenTexts, brackets, caret, terminal, layoutSize, fontFaces, registry as screenRegistry};

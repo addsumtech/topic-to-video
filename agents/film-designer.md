@@ -28,7 +28,10 @@ yourself and try your best." What that means in practice:
   - photographs that move in depth;
   - kinetic type and morphs, typeset maths, maps and data that animate;
   - light, particles and the lens finish;
-  - real screens and recordings, generated atmosphere, sound cut to the picture.
+  - real screens and recordings, generated atmosphere, sound cut to the picture;
+  - moves between a device's screen and the room (`Stage3D.portal`): dive into the live page and pull back out, an
+    element lifting off the screen as a lit card, a character passing through the glass, the frame revealed as a slot
+    of a larger page.
 
   Each sequence can earn its own technique under the one look. A film told in one technique throughout is a
   slideshow with a filter. Every one of these is built and tested; `references/director-toolbox.md` has the commands,
