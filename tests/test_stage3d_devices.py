@@ -271,3 +271,38 @@ def test_a_terminals_cursor_is_found_before_its_block_art(tmp_path):
       const first = d.querySelector('[data-overlap-ok]'), cur = d.querySelector('[data-cursor]'), art = d.querySelector('[data-term-art]');
       return {first: first === cur, art: !!art, curZ: +getComputedStyle(cur).zIndex, artZ: +getComputedStyle(art).zIndex};""" % json.dumps(frame))
     assert res == {"first": True, "art": True, "curZ": 1, "artZ": 0}, res
+
+
+def test_the_laptops_lower_bezel_is_clean_glass_at_low_camera_angles(tmp_path):
+    """The lid's inner glass, the display and the cover glass are layers a few hundredths of a millimetre apart; seen
+    low and from the side the lid's own face fought through them in blocks (shadow acne on aluminium showing through
+    the black bezel, the portal demo 2026-12-03). Every layer must win over the one under it at any angle."""
+    res = _run(tmp_path, """
+      const st = Stage3D.create({canvas: document.getElementById('c'), background: '#e6e0d6', pixelRatio: 2, toneMapping: 'neutral'});
+      st.studio({key: 2.0, rim: 1.0, fill: 0.6, env: 0.55}); st.floor({color: '#d8d0c2', roughness: 0.85, metalness: 0});
+      const cv = document.createElement('canvas'); cv.width = 3024; cv.height = 1964;
+      const g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 3024, 1964);
+      const lp = st.laptop(cv, {width: 3.13, open: 1.9, finish: 'silver'}); await st.ready(); lp.userData.refresh(); lp.userData.layout = [1512, 982];
+      const poses = [{pos: [3.1, 1.75, 5.2], look: [0.85, 0.7, 0.2], fov: 30}, {pos: [-2.8, 1.4, 4.6], look: [-0.4, 0.8, 0], fov: 30},
+                     {pos: [0.6, 1.1, 5.5], look: [0.2, 0.9, 0], fov: 26}];
+      const out = [];
+      for (const pose of poses) {
+        st.render(pose);
+        const px = new Uint8Array(4), gl = st.renderer.getContext(), rows = [];
+        for (const y of [1010, 1025, 1040]) {
+          const row = [];
+          for (let x = 120; x <= 1390; x += 5) {
+            const s = st.toScreen(st.screenPoint(lp, x, y).pos);
+            gl.readPixels(Math.round(s[0] * 2), Math.round((540 - s[1]) * 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            row.push(0.2126 * px[0] + 0.7152 * px[1] + 0.0722 * px[2]);
+          }
+          rows.push(row);
+        }
+        out.push(rows);
+      }
+      return out;""")
+    # the glass may reflect the room (a smooth sheen at a grazing angle); what must not appear is the face beneath it
+    # in blocks: a jump between neighbouring samples 5 layout px apart
+    for i, rows in enumerate(res):
+        jumps = sum(1 for r in rows for a, b in zip(r, r[1:]) if abs(a - b) > 40)
+        assert jumps == 0, "pose %d: the lower bezel breaks into blocks (%d jumps between neighbouring samples)" % (i, jumps)

@@ -1,0 +1,133 @@
+<!doctype html>
+<!-- portal_demo.html — the four screen <-> world moves of assets/html/stage3d/portal.js on one 12 s shot list, on a REAL
+     product page: the slide-maker home page (slides_maker-site/index.html as its own JS renders it at 1512 px, snapshot
+     into portal/site.html + site.css; images re-encoded at 800 px). The regression reel for the module
+     (tests/test_stage3d_portal.py renders it) and a page to copy from. Serve over http (fetch); every frame is seek(t).
+     The orange blob is a PLACEHOLDER character (portal/placeholder_character.png, from probe_creative B), not a default
+     mascot: a film's character is the product's own, or designed for the film's subject and content.
+       0.0-1.0   the laptop on a desk, the page on its screen, the placeholder character beside it
+       1.0-5.5   DIVE: into the screen, hand-off to the live page, it scrolls to the templates, pull back out
+       3.9-7.1   EMERGE: the "Ink wash" template card lifts off the LIVE page (3D drawn over it while inside), flies
+                 out with the pull-back and lands back in its slot
+       7.6-10.8  CROSS: the character hops onto the laptop, dives through the glass and lands ON the card's
+                 "Copy prompt" button (P.anchor: a surface with room above it)
+      10.5-12.0  REVEAL: the frame pulls back: it is the intro video on the same page -->
+<html><head><meta charset="utf-8"><title>portal demo</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #e6e0d6; }
+  #outer { position: absolute; left: 0; top: 0; width: 1512px; height: 1200px; visibility: hidden; }
+  #film { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; background: #e6e0d6; }
+  canvas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+</style></head>
+<body>
+<div id="outer"></div>
+<div id="film"><canvas id="c" width="1920" height="1080"></canvas></div>
+<script src="../stage3d.js"></script>
+<script>
+const W = 1920, H = 1080, LW = 1512, LH = 982;
+const E = Stage3D.ease, EO = Stage3D.easeOut, cl = Stage3D.clamp01, L = Stage3D.lerp;
+const SCROLL = [2.5, 3.85, 1000];                   // inside: the page scrolls from the top to the template grid
+const HOP = [7.7, 8.3], TURN = [8.25, 8.6], LEAP = [8.55, 9.2], FACE = [9.45, 9.9], REVEAL = [10.5, 11.8];
+let st, T, lp, P, cam, bot, card, back, leap, palmY;
+// smootherstep: its acceleration has no corner mid-scroll (a cubic ease flips it at the middle: the page stepped)
+const sm = (x) => { x = cl(x); return x * x * x * (x * (6 * x - 15) + 10); };
+const scrollAt = (t) => SCROLL[2] * sm((t - SCROLL[0]) / (SCROLL[1] - SCROLL[0]));
+
+window.filmReady = (async () => {
+  const [page, css] = await Promise.all(['portal/site.html', 'portal/site.css'].map((u) => fetch(u).then((r) => r.text())));
+  const html = '<div class="site">' + page.replaceAll('src="img/', 'src="portal/img/') + '</div>';
+  // transparent: while the camera is inside the live page, the stage draws what stands over it (the card, the character)
+  st = Stage3D.create({canvas: document.getElementById('c'), transparent: true, pixelRatio: 2, toneMapping: 'neutral'});
+  T = st.THREE;
+  st.studio({key: 2.0, rim: 1.0, fill: 0.6, env: 0.55});
+  st.floor({color: '#d8d0c2', roughness: 0.85, metalness: 0});
+  const scr = document.createElement('canvas'); scr.width = 3024; scr.height = 1964;
+  lp = st.laptop(scr, {width: 3.13, open: 1.9, finish: 'silver'});
+  bot = st.inflate('portal/placeholder_character.png', {width: 0.6, front: 0.42, back: 0.34, roughness: 0.3, name: 'placeholder character'});
+  await st.ready();
+  P = await Stage3D.portal(st, lp, {html, css, size: [LW, LH], name: 'slide-maker home'});
+  // the outer page of the reveal: the same page, laid out at its own px behind the film
+  const outer = document.getElementById('outer'), sh = outer.attachShadow({mode: 'open'});
+  sh.innerHTML = '<style>' + css + '</style>' + html;
+  await Promise.all([...P.layer.shadowRoot.querySelectorAll('img'), ...sh.querySelectorAll('img')].map((i) => i.decode()));
+  const sr = sh.querySelector('.vid-poster').getBoundingClientRect();
+  back = Stage3D.reveal(document.getElementById('film'), outer, {size: [W, H], slot: {x: sr.left, y: sr.top, w: sr.width, h: sr.height, radius: 6},
+    view: {x: 0, y: 0, w: LW, h: LW * H / W}});
+
+  // the camera: wide, into the page, through it, back out to the laptop, across to the character, onto the screen
+  const ink = P.rect('#card-ink'), spot = P.anchor('#card-ink .vl-cfoot .btn.primary', {room: 84, scroll: SCROLL[2]});
+  cam = P.track([
+    {t: 0, pose: {pos: [2.9, 1.45, 4.7], look: [0.75, 0.78, 0], fov: 30}},
+    {t: 0.9, pose: {pos: [2.55, 1.42, 4.25], look: [0.55, 0.82, 0], fov: 30}},
+    {t: 2.4, region: {x: 206, y: 120, w: 1100, h: 618.75}},
+    {t: 4.3, region: {x: 150, y: 110, w: 900, h: 506.25}},
+    {t: 5.5, pose: st.frameRegion(lp, {x: 200, y: 0, w: 1312, h: 738}, {fill: 0.85, from: [0.42, 0.22, 1]}), stop: true},
+    {t: 7.4, pose: st.frameRegion(lp, {x: 200, y: 0, w: 1312, h: 738}, {fill: 0.85, from: [0.42, 0.22, 1]}), stop: true},   // a held frame: the card is the motion
+    {t: 8.4, pose: {pos: [3.0, 2.3, 5.0], look: [0.8, 0.75, 0.2], fov: 30}, stop: true},
+    {t: 10.8, pose: st.frameRegion(lp, {x: spot.x - 450, y: spot.y - 300, w: 900, h: 506.25}, {fill: 1, from: [0.25, 0.16, 1]}), stop: true},
+    {t: 12, pose: st.frameRegion(lp, {x: spot.x - 440, y: spot.y - 294, w: 880, h: 495}, {fill: 1, from: [0.21, 0.15, 1]})},
+  ]);
+
+  // EMERGE: the Ink wash card lifts off the live page while the camera is inside, rides out with the pull-back toward
+  // the camera, turns in the light, and lands back
+  const c0 = st.screenPoint(lp, ink.x + ink.w / 2, ink.y + ink.h / 2 - SCROLL[2]), n = c0.normal;
+  const slotQ = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(c0.right, c0.up, n));
+  // the card rides between its slot and the camera: a fixed share of the way to wherever the camera is, so it stays in
+  // view inside the page and travels out with the pull-back
+  card = await P.emerge('#card-ink', {leave: 3.9, land: 7.1, lift: 0.55, path: (t) => {
+    const k = Math.sin(Math.PI * cl((t - 3.9) / 3.2)), c = cam(t), eye = new T.Vector3(...c.pos);
+    const pos = c0.pos.clone().addScaledVector(n, 0.2).lerp(eye, 0.4 * k).addScaledVector(c0.right, 0.12 * k).addScaledVector(c0.up, -0.05 * k);
+    const faceCam = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(eye, pos, c0.up));
+    return {pos: [pos.x, pos.y, pos.z], quat: slotQ.clone().slerp(faceCam, 0.7 * k).multiply(new T.Quaternion().setFromEuler(new T.Euler(0.06 * k, -0.42 * k, 0.04 * k)))};
+  }});
+
+  // CROSS: the character's leap from the palm rest into the page, feet landing ON the Ink wash card's Copy prompt
+  P.cross(bot);
+  palmY = lp.userData.baseTop;
+  const inside = P.inside(bot, spot.x, spot.y, {height: 74});
+  const faceIn = inside.quat.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI));
+  const P0 = new T.Vector3(1.05, palmY, 0.62), Q0 = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI - 0.1);
+  leap = (u) => {
+    const f = Math.pow(cl((u - 0.18) / 0.82), 1.25), pos = P0.clone().lerp(inside.pos, f);
+    pos.y += 0.5 * 4 * f * (1 - f);
+    return {pos, quat: Q0.clone().slerp(faceIn, f), scale: L(1, inside.scale, Math.pow(f, 1.4))};
+  };
+  bot.userData.inside = inside;
+  // the glass moment where the body's middle passes the glass (found on the path, once)
+  const O = st.screenPoint(lp, 0, 0), mid = (u) => leap(u).pos.clone().add(new T.Vector3(0, 0.28 * leap(u).scale, 0));
+  let a = 0.2, b = 1;
+  for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (mid(m).clone().sub(O.pos).dot(n) > 0) a = m; else b = m; }
+  const hit = mid(a), hx = hit.clone().sub(O.pos).dot(O.right) / O.px, hy = -hit.clone().sub(O.pos).dot(O.up) / O.px;
+  P.ripple(L(LEAP[0], LEAP[1], a), hx, hy);
+  return 'ok';
+})().catch((e) => 'ERR ' + (e && e.stack || e));
+
+function poseBot(t) {
+  const body = bot.userData.body, desk = new T.Vector3(2.05, 0, 0.75), palm = new T.Vector3(1.05, palmY, 0.62), ins = bot.userData.inside;
+  let pos = desk.clone(), q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), -0.35), sc = 1, h = {y: 0, sx: 1, sy: 1};
+  if (t >= HOP[0]) { const u = cl((t - HOP[0]) / (HOP[1] - HOP[0])); h = Stage3D.hop(u, {height: 0.42}); pos = desk.clone().lerp(palm, E(u));
+    q.setFromAxisAngle(new T.Vector3(0, 1, 0), L(-0.35, -0.6, E(u))); }
+  if (t >= TURN[0]) q.setFromAxisAngle(new T.Vector3(0, 1, 0), L(-0.6, -Math.PI + 0.1, E((t - TURN[0]) / (TURN[1] - TURN[0]))));
+  if (t >= LEAP[0]) {
+    const u = cl((t - LEAP[0]) / (LEAP[1] - LEAP[0])), l = leap(u), hh = Stage3D.hop(Math.min(u, 0.85), {height: 0, antic: 0.2, land: 0.01, squash: 0.2, stretch: 0.16});
+    pos = l.pos; q = l.quat; sc = l.scale; h = {y: 0, sx: hh.sx, sy: hh.sy};
+  }
+  if (t >= LEAP[1]) {   // landed inside: a small squash, then it turns round to face out of the screen
+    const v = cl((t - LEAP[1]) / 0.16), s = Math.sin(Math.PI * v) * 0.22;
+    h = {y: 0, sx: 1 / Math.sqrt(1 - s), sy: 1 - s};
+    const turn = E((t - FACE[0]) / (FACE[1] - FACE[0]));
+    q = ins.quat.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI * (1 - turn)));
+    pos = ins.pos; sc = ins.scale;
+  }
+  bot.position.copy(pos); bot.quaternion.copy(q); bot.scale.setScalar(sc);
+  body.position.y = h.y; body.scale.set(h.sx, h.sy, h.sx);
+  Stage3D.blink(bot, Math.max(0, 1 - Math.abs(t - 0.55) / 0.08, 1 - Math.abs(t - 10.6) / 0.08));
+  Stage3D.look(bot, t < 7 ? -0.8 * E((t - 0.75) / 0.3) : t < 9.5 ? 0 : 0.3 * E((t - 10) / 0.4), t < 7 ? 0.3 * E((t - 0.75) / 0.3) : -0.2 * E((t - 10) / 0.4));
+}
+
+window.seek = (t) => {
+  poseBot(t);
+  back(E((t - REVEAL[0]) / (REVEAL[1] - REVEAL[0])));
+  return P.render(t, cam(t), {scroll: scrollAt(t)});
+};
+</script></body></html>

@@ -30,7 +30,10 @@ yourself and try your best." What that means in practice:
   - light, particles and the lens finish;
   - swarms (`Stage3D.emit`) only where the swarm IS the point (overload to calm, many to one, a count that IS the
     content, and a true number), one swarm moment a film unless it is about scale;
-  - real screens and recordings, generated atmosphere, sound cut to the picture.
+  - real screens and recordings, generated atmosphere, sound cut to the picture;
+  - moves between a device's screen and the room (`Stage3D.portal`): DIVE when the film goes from the device to
+    what's in it, EMERGE when one element is the point the line names, CROSS only for a character whose action
+    matters (its own design, never a default), REVEAL once as a payoff — each the star once, never a film-wide staging.
 
   Each sequence can earn its own technique under the one look. A film told in one technique throughout is a
   slideshow with a filter. Every one of these is built and tested; `references/director-toolbox.md` has the commands,

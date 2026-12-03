@@ -37,6 +37,7 @@ import {makeFinish} from './finish.js';
 import * as DEV from './devices.js';
 import * as SCR from './screens.js';
 import * as emit from './emit.js';
+import {portal, reveal} from './portal.js';
 
 // the three a page sees (Stage3D.THREE): the stage's own, with r169's ExtrudeGeometry (extrude_r169.js), so a film's
 // extruded shapes keep their look on the newer three
@@ -613,7 +614,7 @@ function create(o) {
       const depth = p.sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3()));
       return [(q.x + 1) / 2 * W, (1 - q.y) / 2 * H, depth];
     },
-    cameraPath: (keys) => cameraPath(keys),
+    cameraPath: (keys, o) => cameraPath(keys, o),
     // the panels and cards the camera shows now, each as its front face's corners in PAGE pixels: what
     // picture_legibility_qa crops off the rendered frame to ask whether the picture on it can be seen at all
     // (userData.blankOk: a face meant to be empty)
@@ -833,11 +834,14 @@ function create(o) {
 // giving {pos, look, fov, up, focus?} for render(). Between keys a cubic in time with Catmull-Rom velocities (the
 // velocity runs on through each key; no corner), at rest at the first and last key and at a key with `stop: true`
 // (it settles there and leaves again); held before the first key and after the last. `up` defaults to [0, 1, 0];
-// focus is followed when every key has one. Keys spaced very unevenly may overshoot between them: add a key or a stop.
+// focus is followed when every key has one. Keys spaced very unevenly may overshoot between them: add a key or a stop,
+// or pass {monotone: true}: each channel (pos, look, fov, ...) then moves one way between two keys, never past a key and
+// back (Fritsch-Carlson: a channel that turns at a key is at rest there in that channel; a velocity is capped at 3x the
+// neighbouring slopes). Portal dives use it: a camera that dives past its region and pulls back reads as a rewind.
 //   const path = st.cameraPath([{t: 0, pos: [3, 1.4, 4.6], look: [0.8, 0.6, 0], fov: 30},
 //                               {t: 3.2, ...st.frameRegion(lp, {x: 600, y: 300, w: 300, h: 200}), stop: true}]);
 //   window.seek = (t) => st.render(path(t));
-function cameraPath(keys) {
+function cameraPath(keys, o) {
   if (!Array.isArray(keys) || keys.length < 1) throw new Error('cameraPath: give at least one key {t, pos, look, fov}');
   keys.forEach((k, i) => {
     if (!(typeof k.t === 'number' && k.pos && k.look && k.fov)) throw new Error('cameraPath: key ' + i + ' needs t, pos, look and fov');
@@ -846,8 +850,14 @@ function cameraPath(keys) {
   const focus = keys.every((k) => typeof k.focus === 'number');
   const vec = (k) => [...k.pos, ...k.look, k.fov, ...(k.up || [0, 1, 0]), focus ? k.focus : 0];
   const V = keys.map(vec), T = keys.map((k) => k.t), n = keys.length;
+  const mono = !!(o && o.monotone);
   const vel = V.map((v, i) => (i === 0 || i === n - 1 || keys[i].stop ? v.map(() => 0)
-    : v.map((_, j) => (V[i + 1][j] - V[i - 1][j]) / (T[i + 1] - T[i - 1]))));
+    : v.map((_, j) => {
+      const c = (V[i + 1][j] - V[i - 1][j]) / (T[i + 1] - T[i - 1]);
+      if (!mono) return c;
+      const d0 = (V[i][j] - V[i - 1][j]) / (T[i] - T[i - 1]), d1 = (V[i + 1][j] - V[i][j]) / (T[i + 1] - T[i]);
+      return d0 * d1 <= 0 ? 0 : Math.sign(c) * Math.min(Math.abs(c), 3 * Math.min(Math.abs(d0), Math.abs(d1)));
+    })));
   const out = (v) => { const u = new THREE.Vector3(v[7], v[8], v[9]).normalize(), r = {pos: v.slice(0, 3), look: v.slice(3, 6), fov: v[6], up: [u.x, u.y, u.z]};
     if (focus) r.focus = v[10]; return r; };
   return (t) => {
@@ -927,4 +937,4 @@ const lintScreens = () => SCR.lintScreens(stages), screenTexts = () => SCR.scree
 const DEVICES = DEV.SPEC;
 
 // a swarm out of a screen or a region into a designed end state (emit.js)
-export {emit, screen, lintScreens, screenTexts, brackets, caret, terminal, DEVICES, create, stages, ease, easeOut, lerp, lerp3, clamp01, hop, carry, blink, look, rng, THREE_PAGE as THREE};
+export {emit, screen, lintScreens, screenTexts, brackets, caret, terminal, DEVICES, create, stages, ease, easeOut, lerp, lerp3, clamp01, hop, carry, blink, look, rng, portal, reveal, THREE_PAGE as THREE};
