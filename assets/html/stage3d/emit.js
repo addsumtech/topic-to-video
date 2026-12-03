@@ -289,18 +289,20 @@ function frameBox(st, obj, cam) {
 // unit by weight, then put back into the world at depth[1]..depth[0] (heavier = nearer: the layers part as the camera
 // moves), facing the camera with a small seeded tilt (`tilt` rad), never below `floor` (world y).
 // READ OR TEXTURE, nothing in between (promo-shotcraft 9): an item with words and weight >= read.weight is sized so its
-// words are at least read.px (32) frame px; the rest are held at read.texture (0.55) of that or less and dimmed to
-// read.dim (0.42) at the end (their pose's `dim`; the swarm fades it in): background, visibly so. read: false = off.
+// words are at least read.px (32) frame px; the rest are held at read.texture (0.55) of that or less, set back behind
+// them (read.back) and dimmed to read.dim (0.72: still their own white or blue, lower in contrast) at the end (their
+// pose's `dim`; the swarm fades it in): background, visibly so. read: false = off.
 // -> {ends, rects, cam}.
 function constellation(st, items, o) {
   o = o || {}; const cf = camFrame(st, o.cam), H = st.renderer.domElement.clientHeight || st.renderer.domElement.height;
   const W = st.renderer.domElement.clientWidth || st.renderer.domElement.width;
   const px = o.px || [600, 1000], dep = o.depth || [4, 5], r = rng(o.seed == null ? 9 : o.seed), tilt = o.tilt == null ? 0.12 : o.tilt;
-  const rd = o.read === false ? null : {px: 32, weight: 0.5, texture: 0.55, dim: 0.42, ...(o.read || {})};
+  const rd = o.read === false ? null : {px: 32, weight: 0.5, texture: 0.55, dim: 0.72, back: 0.15, ...(o.read || {})};
   const reads = items.map((it) => !rd || !(it.text > 0) ? null : (it.weight || 0) >= rd.weight);
   const k = items.map((it, i) => { const k0 = px[0] + (px[1] - px[0]) * clamp01(it.weight || 0);
     return reads[i] === true ? Math.max(k0, rd.px * 1.03 / it.text) : reads[i] === false ? Math.min(k0, rd.texture * rd.px / it.text) : k0; });
-  const d = items.map((it) => dep[1] + (dep[0] - dep[1]) * clamp01(it.weight || 0));
+  // texture items stand behind the farthest read one (read.back, a share of the far depth): a layer of their own
+  const d = items.map((it, i) => (reads[i] === false ? dep[1] * (1 + rd.back) : dep[1] + (dep[0] - dep[1]) * clamp01(it.weight || 0)));
   const keepOut = (o.keepOut || []).concat((o.avoid || []).map((ob) => frameBox(st, ob, o.cam)));
   const floor = o.floor == null ? -Infinity : o.floor;
   const rects = compose(items.map((it, i) => ({w: it.w * k[i], h: it.h * k[i], weight: it.weight})), {...o, width: W, height: H, keepOut, pad: o.pad == null ? 16 : o.pad,
@@ -485,7 +487,8 @@ function swarm(o) {
       const land = 1 - easeInOut((u - 0.85) / 0.15);
       p = b.pos.clone().addScaledVector(x, u >= 1 ? 0 : land);
     } else {
-      const P1 = a.pos.clone().addScaledVector(n0, lift * v.lift).addScaledVector(bowDir[i], v.bow), P2 = b.pos.clone().addScaledVector(n1, arrive).addScaledVector(bowDir[i], v.bow * 0.6);
+      // it leaves straight out along its face's normal; the bow bends only the approach, into its place
+      const P1 = a.pos.clone().addScaledVector(n0, lift * v.lift), P2 = b.pos.clone().addScaledVector(n1, arrive).addScaledVector(bowDir[i], v.bow);
       const s = k, s1 = 1 - s;
       p = a.pos.clone().multiplyScalar(s1 * s1 * s1).addScaledVector(P1, 3 * s1 * s1 * s).addScaledVector(P2, 3 * s1 * s * s).addScaledVector(b.pos, s * s * s);
     }
@@ -522,6 +525,8 @@ function swarm(o) {
     // routes first; a later start only when no route clears (c.delays: the waits it may add, s)
     for (const dl of delays) for (const dr of [1, 0.8, 1.25]) for (const l of [1, 0.5, 1.6])
       for (const bw of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2]) VARS.push({lift: l, bow: bw, dur: dr, delay: dl});
+    // the plainest route that clears wins: the smallest bow first, then lift and duration nearest the plain ones
+    VARS.sort((x, y) => x.delay - y.delay || Math.abs(x.bow) - Math.abs(y.bow) || Math.abs(x.lift - 1) - Math.abs(y.lift - 1) || Math.abs(x.dur - 1) - Math.abs(y.dur - 1));
     const order = [...Array(n).keys()].sort((x, y) => T[x] - T[y] || x - y), dmax = Math.max(0, ...delays);
     const times = (i) => { const ts = [], e = T[i] + dmax + D[i] * 1.25; for (let t = T[i]; t <= e + 1e-9; t += 1 / fps) ts.push(t); return ts; };
     // what card i overlaps with route v, against the others' boxes `fr` (fixed while it chooses); stops past `stop`

@@ -234,7 +234,7 @@ def test_every_card_is_read_or_texture_nothing_in_between():
             if c["text"] >= READ_PX:
                 assert c["dim"] in (None, 1), c
             else:
-                assert c["text"] <= 0.62 * READ_PX and c["dim"] <= 0.5, "%s: %.1f px words, neither read nor texture" % (c["name"], c["text"])
+                assert c["text"] <= 0.62 * READ_PX and c["dim"] <= 0.8, "%s: %.1f px words, neither read nor texture" % (c["name"], c["text"])
     finally:
         p.close(); srv.shutdown()
 
