@@ -3,10 +3,14 @@
      product page: the slide-maker home page (slides_maker-site/index.html as its own JS renders it at 1512 px, snapshot
      into portal/site.html + site.css; images re-encoded at 800 px). The regression reel for the module
      (tests/test_stage3d_portal.py renders it) and a page to copy from. Serve over http (fetch); every frame is seek(t).
-       0.0-1.0   the laptop on a desk, the page on its screen, the mascot beside it
-       1.0-5.2   DIVE: into the screen, hand-off to the live page, it scrolls to the templates, pull back out
-       5.2-7.6   EMERGE: the "Ink wash" template card leaves the screen as a lit card and lands back in its slot
-       7.6-10.5  CROSS: the mascot hops onto the laptop and dives through the glass into the page
+     The orange blob is a PLACEHOLDER character (portal/placeholder_character.png, from probe_creative B), not a default
+     mascot: a film's character is the product's own, or designed for the film's subject and content.
+       0.0-1.0   the laptop on a desk, the page on its screen, the placeholder character beside it
+       1.0-5.5   DIVE: into the screen, hand-off to the live page, it scrolls to the templates, pull back out
+       3.9-7.1   EMERGE: the "Ink wash" template card lifts off the LIVE page (3D drawn over it while inside), flies
+                 out with the pull-back and lands back in its slot
+       7.6-10.8  CROSS: the character hops onto the laptop, dives through the glass and lands ON the card's
+                 "Copy prompt" button (P.anchor: a surface with room above it)
       10.5-12.0  REVEAL: the frame pulls back: it is the intro video on the same page -->
 <html><head><meta charset="utf-8"><title>portal demo</title>
 <style>
@@ -22,21 +26,24 @@
 <script>
 const W = 1920, H = 1080, LW = 1512, LH = 982;
 const E = Stage3D.ease, EO = Stage3D.easeOut, cl = Stage3D.clamp01, L = Stage3D.lerp;
-const SCROLL = [2.55, 3.95, 1000];                 // inside: the page scrolls from the top to the template grid
+const SCROLL = [2.5, 3.85, 1000];                   // inside: the page scrolls from the top to the template grid
 const HOP = [7.7, 8.3], TURN = [8.25, 8.6], LEAP = [8.55, 9.2], FACE = [9.45, 9.9], REVEAL = [10.5, 11.8];
 let st, T, lp, P, cam, bot, card, back, leap, palmY;
-const scrollAt = (t) => SCROLL[2] * E((t - SCROLL[0]) / (SCROLL[1] - SCROLL[0]));
+// smootherstep: its acceleration has no corner mid-scroll (a cubic ease flips it at the middle: the page stepped)
+const sm = (x) => { x = cl(x); return x * x * x * (x * (6 * x - 15) + 10); };
+const scrollAt = (t) => SCROLL[2] * sm((t - SCROLL[0]) / (SCROLL[1] - SCROLL[0]));
 
 window.filmReady = (async () => {
   const [page, css] = await Promise.all(['portal/site.html', 'portal/site.css'].map((u) => fetch(u).then((r) => r.text())));
   const html = '<div class="site">' + page.replaceAll('src="img/', 'src="portal/img/') + '</div>';
-  st = Stage3D.create({canvas: document.getElementById('c'), background: '#e6e0d6', pixelRatio: 2, toneMapping: 'neutral'});
+  // transparent: while the camera is inside the live page, the stage draws what stands over it (the card, the character)
+  st = Stage3D.create({canvas: document.getElementById('c'), transparent: true, pixelRatio: 2, toneMapping: 'neutral'});
   T = st.THREE;
   st.studio({key: 2.0, rim: 1.0, fill: 0.6, env: 0.55});
   st.floor({color: '#d8d0c2', roughness: 0.85, metalness: 0});
   const scr = document.createElement('canvas'); scr.width = 3024; scr.height = 1964;
   lp = st.laptop(scr, {width: 3.13, open: 1.9, finish: 'silver'});
-  bot = st.inflate('portal/mascot.png', {width: 0.6, front: 0.42, back: 0.34, roughness: 0.3, name: 'mascot'});
+  bot = st.inflate('portal/placeholder_character.png', {width: 0.6, front: 0.42, back: 0.34, roughness: 0.3, name: 'placeholder character'});
   await st.ready();
   P = await Stage3D.portal(st, lp, {html, css, size: [LW, LH], name: 'slide-maker home'});
   // the outer page of the reveal: the same page, laid out at its own px behind the film
@@ -47,34 +54,37 @@ window.filmReady = (async () => {
   back = Stage3D.reveal(document.getElementById('film'), outer, {size: [W, H], slot: {x: sr.left, y: sr.top, w: sr.width, h: sr.height, radius: 6},
     view: {x: 0, y: 0, w: LW, h: LW * H / W}});
 
-  // the camera: wide, into the page, through it, back out to the laptop, across to the mascot, onto the screen
-  const ink = P.rect('#card-ink'), sb = P.rect('#card-storybook');
+  // the camera: wide, into the page, through it, back out to the laptop, across to the character, onto the screen
+  const ink = P.rect('#card-ink'), spot = P.anchor('#card-ink .vl-cfoot .btn.primary', {room: 84, scroll: SCROLL[2]});
   cam = P.track([
     {t: 0, pose: {pos: [2.9, 1.45, 4.7], look: [0.75, 0.78, 0], fov: 30}},
     {t: 0.9, pose: {pos: [2.55, 1.42, 4.25], look: [0.55, 0.82, 0], fov: 30}},
     {t: 2.4, region: {x: 206, y: 120, w: 1100, h: 618.75}},
-    {t: 3.95, region: {x: 150, y: 110, w: 900, h: 506.25}},
-    {t: 5.2, pose: st.frameRegion(lp, {x: 200, y: 0, w: 1312, h: 738}, {fill: 0.85, from: [0.42, 0.22, 1]}), stop: true},
-    {t: 7.4, pose: st.frameRegion(lp, {x: 160, y: 0, w: 1352, h: 760.5}, {fill: 0.8, from: [0.32, 0.24, 1]})},
+    {t: 4.3, region: {x: 150, y: 110, w: 900, h: 506.25}},
+    {t: 5.5, pose: st.frameRegion(lp, {x: 200, y: 0, w: 1312, h: 738}, {fill: 0.85, from: [0.42, 0.22, 1]}), stop: true},
+    {t: 7.4, pose: st.frameRegion(lp, {x: 200, y: 0, w: 1312, h: 738}, {fill: 0.85, from: [0.42, 0.22, 1]}), stop: true},   // a held frame: the card is the motion
     {t: 8.4, pose: {pos: [3.0, 2.3, 5.0], look: [0.8, 0.75, 0.2], fov: 30}, stop: true},
-    {t: 10.8, pose: st.frameRegion(lp, {x: sb.x - 300, y: 330, w: 900, h: 506.25}, {fill: 1, from: [0.25, 0.16, 1]}), stop: true},
-    {t: 12, pose: st.frameRegion(lp, {x: sb.x - 290, y: 336, w: 880, h: 495}, {fill: 1, from: [0.21, 0.15, 1]})},
+    {t: 10.8, pose: st.frameRegion(lp, {x: spot.x - 450, y: spot.y - 300, w: 900, h: 506.25}, {fill: 1, from: [0.25, 0.16, 1]}), stop: true},
+    {t: 12, pose: st.frameRegion(lp, {x: spot.x - 440, y: spot.y - 294, w: 880, h: 495}, {fill: 1, from: [0.21, 0.15, 1]})},
   ]);
 
-  // EMERGE: the Ink wash card leaves the page toward the camera, turns in the light, and lands back
+  // EMERGE: the Ink wash card lifts off the live page while the camera is inside, rides out with the pull-back toward
+  // the camera, turns in the light, and lands back
   const c0 = st.screenPoint(lp, ink.x + ink.w / 2, ink.y + ink.h / 2 - SCROLL[2]), n = c0.normal;
   const slotQ = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(c0.right, c0.up, n));
-  const toCam = new T.Vector3(...cam(6.5).pos), faceCam = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(toCam, c0.pos, c0.up));
-  card = await P.emerge('#card-ink', {leave: 5.45, land: 7.55, lift: 0.55, path: (t) => {
-    const k = Math.sin(Math.PI * cl((t - 5.45) / 2.1));
-    const pos = c0.pos.clone().addScaledVector(n, 0.2).lerp(toCam, 0.42 * k).addScaledVector(c0.right, 0.3 * k).addScaledVector(c0.up, -0.12 * k);
-    return {pos: [pos.x, pos.y, pos.z], quat: slotQ.clone().slerp(faceCam, 0.75 * k).multiply(new T.Quaternion().setFromEuler(new T.Euler(0.06 * k, -0.42 * k, 0.04 * k)))};
+  // the card rides between its slot and the camera: a fixed share of the way to wherever the camera is, so it stays in
+  // view inside the page and travels out with the pull-back
+  card = await P.emerge('#card-ink', {leave: 3.9, land: 7.1, lift: 0.55, path: (t) => {
+    const k = Math.sin(Math.PI * cl((t - 3.9) / 3.2)), c = cam(t), eye = new T.Vector3(...c.pos);
+    const pos = c0.pos.clone().addScaledVector(n, 0.2).lerp(eye, 0.4 * k).addScaledVector(c0.right, 0.12 * k).addScaledVector(c0.up, -0.05 * k);
+    const faceCam = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(eye, pos, c0.up));
+    return {pos: [pos.x, pos.y, pos.z], quat: slotQ.clone().slerp(faceCam, 0.7 * k).multiply(new T.Quaternion().setFromEuler(new T.Euler(0.06 * k, -0.42 * k, 0.04 * k)))};
   }});
 
-  // CROSS: the mascot's leap from the palm rest into the page, feet landing on the top edge of the Ink wash card
+  // CROSS: the character's leap from the palm rest into the page, feet landing ON the Ink wash card's Copy prompt
   P.cross(bot);
   palmY = lp.userData.baseTop;
-  const inside = P.inside(bot, sb.x + sb.w / 2, sb.y - SCROLL[2], {height: 74});
+  const inside = P.inside(bot, spot.x, spot.y, {height: 74});
   const faceIn = inside.quat.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI));
   const P0 = new T.Vector3(1.05, palmY, 0.62), Q0 = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI - 0.1);
   leap = (u) => {

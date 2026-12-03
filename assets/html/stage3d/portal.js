@@ -6,30 +6,34 @@
 // gradient twin (the material broke), the portal was two drawn rings, and the device's texture was the only picture of
 // the page, so a deep dive could only magnify pixels.
 //
+//   const st = Stage3D.create({canvas, transparent: true});   // transparent: 3D can stand over the live page
 //   const P = await Stage3D.portal(st, laptop, {html, css, size: [1512, 982], fonts});   // the page the device shows
 //   const cam = P.track([{t: 0, pose: wide}, {t: 2, region: {x, y, w, h}}, {t: 4, region: r2}, {t: 6, pose: wide}]);
 //   const card = await P.emerge('#card-ink', {leave: 7, land: 9.5, path: (t) => ({pos: [..], rot: [..]})});
 //   P.cross(bot); P.ripple(3.1, 700, 320);            // a character that may pass through the glass; the glass moment
+//   const spot = P.anchor('#cta', {room: 84});        // a surface to stand on: an element's top edge, room above it
 //   window.seek = (t) => P.render(t, cam(t), {scroll: y(t)});   // instead of st.render(pose)
 //   const back = Stage3D.reveal(filmEl, outerEl, {slot, view, size: [1920, 1080]});   // back(k), k 0..1
 //
 // DIVE. track(keys): keys are world poses {t, pose: {pos, look, fov}} or page regions {t, region: {x, y, w, h}, fov?}
 // (layout px, the frame's aspect: that region fills the frame square on). One camera path runs through all of them
-// (st.cameraPath); from the first to the last key of a run of regions the camera is INSIDE: the real page is shown as a
-// DOM layer over the canvas, placed by the exact projection of the display (a homography, so it is pixel-registered to
+// (st.cameraPath, monotone: one way between keys); from the first to the last key of a run of regions the camera is INSIDE: the real page is shown as a
+// DOM layer under the canvas, placed by the exact projection of the display (a homography, so it is pixel-registered to
 // the device's picture at every pose) — sharp at any depth, live (scroll it). Near the hand-off the display's brightness
 // rises to 1 and the glass reflection fades, so the texture and the layer agree; hand off where the device's canvas
-// meets the frame about 1:1 (a laptop canvas at 2x: a region ~960 layout px wide).
+// meets the frame about 1:1 (a laptop canvas at 2x: a region ~960 layout px wide). While inside, a transparent stage
+// draws what stands over the page (cards out, characters, P.over(obj)) with the same camera; fog veils both alike.
 // EMERGE. The element is cut at its DOM rect: the screen redraws without it (and the layer too) while the card is out,
 // so it is never shown twice; the card is a st.card of the element's own pixels (drawn alone at `scale`x), starts
-// unlit and flat in its slot (pixel-identical to the screen), comes off the glass, turns lit, and joins the caller's
+// unlit and flat in its slot (pixel-identical to the screen), comes off the glass, turns lit (shaded, never tinted), joins the caller's
 // path(t); before `land` it returns to the slot the same way and the element is back in the page.
 // CROSS. The character keeps its lit body. The part in front of the glass renders as usual (clipped at the glass); the
 // part behind it is rendered with the same camera and lights into a texture the display composites over the page
 // (with the glass's refraction and a soft drop shadow), so it reads as inside the screen. P.inside(char, x, y,
-// {height}) gives the pose of a character standing at layout (x, y) inside, `height` layout px tall.
-// Limits: the DOM layer covers the canvas, so a card or character inside the frame of a dive is hidden while inside;
-// a fogged stage fogs the display but not the inside layer.
+// {height}) gives the pose of a character standing at layout (x, y) inside, `height` layout px tall; P.anchor finds the
+// (x, y) of a surface. A character is the film's own design, never a default (the demo's blob is a placeholder).
+// Limits: an opaque stage is hidden while inside (no 3D over the page); a character inside the page has no shadow on
+// the DOM layer while the camera is inside.
 import * as THREE from 'three';
 import * as SCR from './screens.js';
 
@@ -37,13 +41,31 @@ const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const ease = (x) => { x = clamp01(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
 const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
 const LAYER = 7;   // the camera layer the inside render sees: the characters and the lights
+const UNLOCK = 'matrix(1,0.0009765625,0,1,0,0)';   // a skewY of 1/1024: text off the whole-pixel grid (base.css)
+const OVER = 8;    // what stands over the live page while the camera is inside: cards out, characters, P.over(obj)
+// a UI card is a picture: the light may shade it, but not tint it. Its lit diffuse keeps the light's luminance and
+// drops its colour (white stays white under a warm key; the demo's white template card came off the screen cream,
+// rgb 249/246/242); the specular sheen is kept as grey.
+const neutralLight = (sh) => {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{
+    const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+    float gain = dot(totalDiffuse, LUMA) / max(dot(diffuseColor.rgb, LUMA), 1e-4);
+    outgoingLight = diffuseColor.rgb * gain + vec3(dot(totalSpecular, LUMA)) + totalEmissiveRadiance;
+  }
+  #include <opaque_fragment>`);
+};
 
-const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+const VERT = `#include <fog_pars_vertex>
+varying vec2 vUv;
+void main() { vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`;
 // the display while something passes through it: the page (refracted by the glass), the inside render over it
 const FRAG = `
 uniform sampler2D map; uniform vec3 tint; uniform sampler2D inside; uniform float useInside; uniform vec2 res;
 uniform vec4 rip; uniform float aspect; uniform vec2 shadowOff; uniform vec2 toFrame;
 varying vec2 vUv;
+#include <fog_pars_fragment>
 // the glass's height around the contact: a dent while the body presses through, then one ring that runs out and dies
 float hgt(vec2 p) {
   float r = length(p), s = rip.z;
@@ -73,6 +95,7 @@ void main() {
   col += vec3(dot(g, normalize(vec2(-0.5, 0.8)))) * 0.55;   // the key light catching the slopes
   gl_FragColor = vec4(max(col, 0.0), 1.0);
   #include <colorspace_fragment>
+  #include <fog_fragment>
 }`;
 
 async function portal(st, dev, o) {
@@ -87,15 +110,18 @@ async function portal(st, dev, o) {
   if (fontsCss && !document.getElementById('__portal_fonts')) {
     const s = document.createElement('style'); s.id = '__portal_fonts'; s.textContent = fontsCss; document.head.appendChild(s);
   }
-  // the DOM layer: the same page, over the canvas, placed by the display's projection while the camera is inside
-  const cv = R.domElement, host = document.createElement('div');
+  // the DOM layer: the same page, placed by the display's projection while the camera is inside. It sits UNDER the
+  // canvas: a transparent stage (Stage3D.create({transparent: true})) then draws what stands over the page (cards that
+  // are out, characters, P.over(obj)) above it with the same camera; an opaque stage is hidden while inside.
+  const cv = R.domElement, host = document.createElement('div'), alpha = R.getContext().getContextAttributes().alpha;
   host.style.cssText = 'position:absolute;left:' + cv.offsetLeft + 'px;top:' + cv.offsetTop + 'px;width:' + W + 'px;height:' + H
     + 'px;overflow:hidden;pointer-events:none;visibility:hidden';
-  cv.after(host);
+  cv.before(host);
   const root = host.attachShadow({mode: 'open'});
   root.innerHTML = '<style>' + css + '</style><style id="hide"></style><div id="v" style="position:absolute;left:0;top:0;width:' + LW
-    + 'px;height:' + LH + 'px;overflow:hidden;transform-origin:0 0"><div id="s" class="__ps">' + o.html + '</div></div>';
-  const view = root.getElementById('v'), scroller = root.getElementById('s'), hideStyle = root.getElementById('hide');
+    + 'px;transform-origin:0 0"><div id="s" class="__ps" style="transform-origin:0 0;transform:' + UNLOCK + '">' + o.html + '</div></div>'
+    + '<div id="fog" style="position:absolute;inset:0;opacity:0"></div>';
+  const view = root.getElementById('v'), scroller = root.getElementById('s'), hideStyle = root.getElementById('hide'), veil = root.getElementById('fog');
   const hideCss = (sels) => sels.map((s) => s + '{visibility:hidden!important}').join('');
   const markup = (scroll) => '<div class="__ps" style="transform:translateY(' + (-scroll) + 'px)">' + o.html + '</div>';
 
@@ -103,19 +129,23 @@ async function portal(st, dev, o) {
   const rect = (sel) => {
     const el = scroller.querySelector(sel);
     if (!el) throw new Error('Stage3D.portal: no element ' + sel + ' in the page');
-    const tf = view.style.transform, sc = scroller.style.transform; view.style.transform = 'none'; scroller.style.transform = 'none';
+    const tf = view.style.transform; view.style.transform = 'none'; scroller.style.transform = 'none';
     const a = el.getBoundingClientRect(), b = scroller.getBoundingClientRect();
-    view.style.transform = tf; scroller.style.transform = sc;
+    view.style.transform = tf; scroller.style.transform = UNLOCK;
     return {x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height, el};
   };
 
-  // the display's projection: layout (x, y) -> frame px, as a CSS matrix3d (column-major), for the camera now
-  const homography = () => {
+  // the display's projection: layout (x, y) -> frame px, as a CSS matrix3d (column-major), for the camera now. The
+  // scroll is folded INTO the matrix (content y - scroll is display y) and the display's window is a clip-path: a
+  // translate inside the 3D-transformed layer was rastered at whole pixels and the scrolled page stepped (film_qc glide).
+  // The page itself carries the 1/1024 skew that keeps Skia from snapping text to whole pixels (base.css, "THE BASELINE
+  // UNLOCK"); the matrix takes it back out, so the page lands exactly where the device showed it.
+  const homography = (scroll) => {
     const sp = (x, y) => st.screenPoint(dev, x, y).pos, O = sp(0, 0), ex = sp(1, 0).sub(O), ey = sp(0, 1).sub(O);
     cam.updateMatrixWorld(); const M = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     const f = (v, w) => { const c = new T.Vector4(v.x, v.y, v.z, w).applyMatrix4(M); return [(c.x + c.w) * W / 2, (c.w - c.y) * H / 2, c.w]; };
-    const ax = f(ex, 0), ay = f(ey, 0), a0 = f(O, 1);
-    return {A: [ax, ay, a0], css: 'matrix3d(' + [ax[0], ax[1], 0, ax[2], ay[0], ay[1], 0, ay[2], 0, 0, 1, 0, a0[0], a0[1], 0, a0[2]].map((v) => v / a0[2]).join(',') + ')'};
+    const ax = f(ex, 0), ay = f(ey, 0), a0 = f(O, 1), t0 = a0.map((v, i) => v - scroll * ay[i]), sx = ax.map((v, i) => v - ay[i] / 1024);
+    return {A: [ax, ay, a0], css: 'matrix3d(' + [sx[0], sx[1], 0, sx[2], ay[0], ay[1], 0, ay[2], 0, 0, 1, 0, t0[0], t0[1], 0, t0[2]].map((v) => v / a0[2]).join(',') + ')'};
   };
   // which layout point a frame pixel shows (the inverse of the homography): the layer must cover the whole frame
   const covers = (A) => {
@@ -144,7 +174,7 @@ async function portal(st, dev, o) {
       if (i && keys[i - 1].region) runs[runs.length - 1][1] = k.t; else runs.push([k.t, k.t]);
       return {t: k.t, ...st.frameRegion(dev, r, {fill: 1, fov: k.fov || 30}), stop: k.stop};
     });
-    const path = st.cameraPath(poses);
+    const path = st.cameraPath(poses, {monotone: true});   // one way between keys: no dive past a region and back
     return (t) => {
       const p = path(t); let near = 0;
       for (const [a, b] of runs) near = Math.max(near, t >= a && t <= b ? 1 : 1 - Math.min(Math.abs(t - a), Math.abs(t - b)) / ramp);
@@ -169,8 +199,11 @@ async function portal(st, dev, o) {
     await st.ready();
     card.userData.contactOk = true;   // it rests IN the display while it is in its slot
     const face = card.children[1], depth = card.userData.depth;
-    const flat = new T.Mesh(face.geometry, new T.MeshBasicMaterial({map: face.material.map, transparent: true, toneMapped: false, depthWrite: false}));
-    flat.position.z = face.position.z + 1e-5; flat.renderOrder = 2; card.add(flat);
+    for (const m of card.children) { m.material.onBeforeCompile = neutralLight; m.material.needsUpdate = true; m.layers.enable(OVER); }
+    // the unlit twin wins over the lit face it lies on (without the offset the face's shadow acne showed in blocks at the cut)
+    const flat = new T.Mesh(face.geometry, new T.MeshBasicMaterial({map: face.material.map, transparent: true, toneMapped: false, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}));
+    flat.position.z = face.position.z + 1e-5; flat.renderOrder = 2; flat.layers.enable(OVER); card.add(flat);
     const em = {sel, card, rect: {x: X, y: Y, w: rw, h: rh}, picture: pic, out: (t) => t >= e.leave && t < land};
     const qOf = (p) => (p.quat ? p.quat.clone() : new T.Quaternion().setFromEuler(new T.Euler(...(p.rot || [0, 0, 0]))));
     em.pose = (t, scroll) => {
@@ -202,11 +235,36 @@ async function portal(st, dev, o) {
     const box = new T.Box3().setFromObject(ch);
     ch.position.copy(keep[0]); ch.quaternion.copy(keep[1]); ch.scale.copy(keep[2]); ch.updateMatrixWorld(true);
     const back = Math.max(-box.min.z, box.max.z), height = ch.userData.size[1];
-    const mats = []; ch.traverse((m) => { if (m.isMesh) { m.layers.enable(LAYER); for (const x of [].concat(m.material)) mats.push(x); } });
+    const mats = []; ch.traverse((m) => { if (m.isMesh) { m.layers.enable(LAYER); m.layers.enable(OVER); for (const x of [].concat(m.material)) mats.push(x); } });
     for (const m of mats) { m.clipShadows = true; m.needsUpdate = true; }
     const c = {ch, mats, back, height};
     crosses.push(c);
     return c;
+  };
+  // a surface to stand on: the top edge of a page element, measured from the DOM (layout px of the view at `scroll`),
+  // `u` of the way along it; with `room` (layout px) the space above it, room wide x room high, must hold no other
+  // ink (text, a picture, a filled or bordered box) or it throws: a character set down there would stand in a gap or
+  // on top of other words. The minimal anchor; the uikit branch's element anchors replace it when they land.
+  P.anchor = (sel, q) => {
+    q = q || {}; const r = rect(sel), x = r.x + r.w * (q.u == null ? 0.5 : q.u), y = r.y, room = q.room || 0;
+    if (room) {
+      const tf = view.style.transform; view.style.transform = 'none'; scroller.style.transform = 'none';
+      const b = scroller.getBoundingClientRect(), hits = [];
+      const box = {l: x - room * 0.4, r: x + room * 0.4, t: y - room, b: y - 0.5};
+      for (const el of scroller.querySelectorAll('*')) {
+        if (el === r.el || el.contains(r.el) || r.el.contains(el)) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || +cs.opacity < 0.05) continue;   // (the layer itself is hidden while outside: not a test)
+        const ink = /^(IMG|svg|SVG|INPUT|BUTTON|VIDEO|CANVAS)$/.test(el.tagName) || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+          || !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor) || cs.backgroundImage !== 'none' || parseFloat(cs.borderTopWidth) > 0;
+        if (!ink) continue;
+        const e = el.getBoundingClientRect(), l = e.left - b.left, t = e.top - b.top;
+        if (l < box.r && l + e.width > box.l && t < box.b && t + e.height > box.t) hits.push(el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : ''));
+      }
+      view.style.transform = tf; scroller.style.transform = UNLOCK;
+      if (hits.length) throw new Error('portal.anchor: no room above ' + sel + ' (' + room + ' px): ' + hits.slice(0, 4).join(', '));
+    }
+    return {x, y: y - (q.scroll || 0)};
   };
   // where a character stands INSIDE the page: feet at layout (x, y), `height` layout px tall, behind the glass, facing out
   P.inside = (ch, x, y, q) => {
@@ -215,6 +273,8 @@ async function portal(st, dev, o) {
     const s = st.screenPoint(dev, x, y), scale = (q.height || 80) * s.px / c.height;
     return {pos: s.pos.clone().addScaledVector(s.normal, -(c.back * scale + s.px)), quat: new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(s.right, s.up, s.normal)), scale};
   };
+  // anything else the page wants drawn over the live page while the camera is inside (a prop, a pointer)
+  P.over = (obj) => { obj.traverse((m) => m.layers.enable(OVER)); return obj; };
   // the glass moment: a dent as something presses through at layout (x, y) around time `at`, then one ring running out
   P.ripple = (at, x, y, q) => { ripples.push({at, x, y, amp: (q && q.amp) == null ? 1 : q.amp}); return P; };
 
@@ -237,8 +297,9 @@ async function portal(st, dev, o) {
     for (const [m, v] of recv) m.receiveShadow = v;
   };
   const glassMaterial = () => {
-    if (!pmat) pmat = new T.ShaderMaterial({vertexShader: VERT, fragmentShader: FRAG, toneMapped: true,
-      uniforms: {map: {value: null}, tint: {value: new T.Color()}, inside: {value: null}, useInside: {value: 0}, res: {value: new T.Vector2()},
+    if (!pmat) pmat = new T.ShaderMaterial({vertexShader: VERT, fragmentShader: FRAG, toneMapped: true, fog: true,
+      polygonOffset: base.polygonOffset, polygonOffsetFactor: base.polygonOffsetFactor, polygonOffsetUnits: base.polygonOffsetUnits,
+      uniforms: {...T.UniformsUtils.clone(T.UniformsLib.fog), map: {value: null}, tint: {value: new T.Color()}, inside: {value: null}, useInside: {value: 0}, res: {value: new T.Vector2()},
         rip: {value: new T.Vector4(0, 0, -9, 0)}, aspect: {value: 1}, shadowOff: {value: new T.Vector2()}, toFrame: {value: new T.Vector2(1, 1)}}});
     return pmat;
   };
@@ -251,15 +312,26 @@ async function portal(st, dev, o) {
     const hidden = emerges.filter((e) => e.out(t)).map((e) => e.sel);
     base.color.setScalar(b0 + (1 - b0) * nearNow); glass.reflectivity = g0 * (1 - nearNow);
     st.toScreen([0, 0, 0], pose);        // aims the camera at the pose (nothing drawn)
-    scroller.style.transform = 'translateY(' + (-scroll) + 'px)';
     for (const e of emerges) e.place(t, scroll);
     if (inside) {
-      const h = homography();
+      const h = homography(scroll);
       if (!covers(h.A)) throw new Error('portal: at ' + t.toFixed(3) + ' s the camera is inside but the display does not cover the frame (a region key near the page edge, or a pose between regions that tilts off it)');
       hideStyle.textContent = hideCss(hidden); view.style.transform = h.css; host.style.visibility = 'visible';
-      return;                             // the page covers the frame: the stage is not drawn
+      view.style.clipPath = 'polygon(0 ' + scroll + 'px, ' + LW + 'px ' + scroll + 'px, ' + LW + 'px ' + (scroll + LH) + 'px, 0 ' + (scroll + LH) + 'px)';
+      // the stage's fog on the page as on the display: three mixes it over the output colour by the view depth
+      const f = st.scene.fog, dep = st.toScreen(st.screenPoint(dev, LW / 2, LH / 2).pos)[2];
+      veil.style.opacity = !f ? 0 : f.isFogExp2 ? 1 - Math.exp(-f.density * f.density * dep * dep)
+        : Math.min(1, Math.max(0, (dep - f.near) / (f.far - f.near))) ** 2 * (3 - 2 * Math.min(1, Math.max(0, (dep - f.near) / (f.far - f.near))));
+      if (f) veil.style.background = '#' + f.color.getHexString();
+      if (!alpha) { cv.style.visibility = 'hidden'; return; }   // an opaque stage cannot draw over the page
+      cv.style.visibility = '';
+      for (const c of crosses) for (const m of c.mats) m.clippingPlanes = null;
+      st.scene.traverse((m) => { if (m.isLight) m.layers.enable(OVER); });
+      const keepBg = st.scene.background, keepMask = cam.layers.mask, ca = R.getClearAlpha();
+      st.scene.background = null; cam.layers.set(OVER); R.setClearAlpha(0);
+      try { return st.render(pose); } finally { cam.layers.mask = keepMask; st.scene.background = keepBg; R.setClearAlpha(ca); }
     }
-    host.style.visibility = 'hidden';
+    host.style.visibility = 'hidden'; cv.style.visibility = '';
     await SCR.screen(scr, markup(scroll), {size: [LW, LH], css: css + hideCss(hidden), fonts: o.fonts, name: o.name || 'portal'});
     ud.refresh();
     // the glass plane and the characters at it

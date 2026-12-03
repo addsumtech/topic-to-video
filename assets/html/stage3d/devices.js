@@ -55,6 +55,11 @@ function slab(w, h, d, r, b) {
   g.translate(0, 0, -(d - 2 * b) / 2); g.computeVertexNormals(); return g;
 }
 
+// a surface layered a few hundredths of a millimetre over another (the lid's inner glass, the display, the notch, the
+// cover glass): drawn as if `level` steps nearer, so it wins the depth test at any angle. Without it the lid's own face
+// fought through the black bezel in blocks when seen low and from the side (the portal demo, 2026-12-03).
+function layer(m, level) { m.polygonOffset = true; m.polygonOffsetFactor = -level; m.polygonOffsetUnits = -level; return m; }
+
 // one room environment per renderer, for devices on a stage that has none (metal with nothing to reflect renders black)
 const envs = new WeakMap();
 function envFor(renderer) {
@@ -89,7 +94,8 @@ function screenMaterials(renderer, kind, src, o) {
   // from the scene's lights: an anti-reflective display does not bloom white (a lit MeshPhysical glass washed the
   // picture out where the key light reflected)
   const glass = new THREE.MeshBasicMaterial({color: '#000000', envMap: envFor(renderer), combine: THREE.AddOperation,
-    reflectivity: o.glare == null ? 0.06 : o.glare, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false});
+    reflectivity: o.glare == null ? 0.06 : o.glare, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    fog: false});   // additive: fogging its black would ADD the fog colour over the display a second time
   const refresh = () => { draw(); tex.needsUpdate = true; };
   return {display, glass, tex, refresh, canvas};
 }
@@ -112,11 +118,11 @@ function handheld(st, kind, src, o) {
   const body = new THREE.Mesh(slab(W, H, D, R, b), [glassMat, band]);   // caps: glass front/back; sides + bevel: the band
   body.castShadow = true; body.receiveShadow = true; group.add(body);
   const sm = screenMaterials(st.renderer, kind, src, o), d = S.disp;
-  const disp = new THREE.Mesh(rrPlane(mm(d.w), mm(d.h), mm(d.r)), sm.display); disp.position.z = D / 2 + mm(0.02); disp.visible = !o.off;
-  const cover = new THREE.Mesh(rrPlane(W - 2 * b, H - 2 * b, R - b), sm.glass); cover.position.z = D / 2 + mm(0.05);
+  const disp = new THREE.Mesh(rrPlane(mm(d.w), mm(d.h), mm(d.r)), layer(sm.display, 1)); disp.position.z = D / 2 + mm(0.02); disp.visible = !o.off;
+  const cover = new THREE.Mesh(rrPlane(W - 2 * b, H - 2 * b, R - b), layer(sm.glass, 3)); cover.position.z = D / 2 + mm(0.05);
   group.add(disp, cover);
   if (kind === 'phone' && o.island !== false) {   // the Dynamic Island: a black pill 11 mm below the top of the display
-    const isl = new THREE.Mesh(rrPlane(mm(19.5), mm(5.6), mm(2.8)), new THREE.MeshBasicMaterial({color: '#000000'}));
+    const isl = new THREE.Mesh(rrPlane(mm(19.5), mm(5.6), mm(2.8)), layer(new THREE.MeshBasicMaterial({color: '#000000'}), 2));
     isl.position.set(0, mm(d.h / 2 - 11 / 2 - 0.3) - mm(2.2), D / 2 + mm(0.03)); group.add(isl);
   }
   // buttons on the band (phone: action + volume on the left, side button on the right; tablet: top button + volume)
@@ -185,11 +191,11 @@ function laptop(st, src, o) {
   lid.castShadow = true; lid.receiveShadow = true; pivot.add(lid);
   // the inner side: one black glass panel edge to edge, the display under it, the notch at its top
   const sm = screenMaterials(st.renderer, 'laptop', src, o), d = S.disp, inner = (m, zOff, y) => { m.rotation.x = Math.PI / 2; m.position.set(0, -mm(y), DP / 2 - mm(3.5) + zOff); pivot.add(m); return m; };
-  inner(new THREE.Mesh(rrPlane(W - mm(3), DP - mm(3), R - mm(1.5)), darkGlass(st)), 0, 0.01);
+  inner(new THREE.Mesh(rrPlane(W - mm(3), DP - mm(3), R - mm(1.5)), layer(darkGlass(st), 1)), 0, 0.01);
   const dz = DP / 2 - mm(d.top) - mm(d.h) / 2;   // display centre from the lid centre, toward the free edge (its top)
-  const disp = inner(new THREE.Mesh(rrPlane(mm(d.w), mm(d.h), mm(d.r)), sm.display), dz, 0.03); disp.visible = !o.off;
-  const notch = inner(new THREE.Mesh(rrPlane(mm(30), mm(6.2), mm(1.6)), new THREE.MeshBasicMaterial({color: '#000000'})), DP / 2 - mm(d.top) - mm(2.6), 0.05);
-  inner(new THREE.Mesh(rrPlane(W - mm(3), DP - mm(3), R - mm(1.5)), sm.glass), 0, 0.07);
+  const disp = inner(new THREE.Mesh(rrPlane(mm(d.w), mm(d.h), mm(d.r)), layer(sm.display, 2)), dz, 0.03); disp.visible = !o.off;
+  const notch = inner(new THREE.Mesh(rrPlane(mm(30), mm(6.2), mm(1.6)), layer(new THREE.MeshBasicMaterial({color: '#000000'}), 3)), DP / 2 - mm(d.top) - mm(2.6), 0.05);
+  inner(new THREE.Mesh(rrPlane(W - mm(3), DP - mm(3), R - mm(1.5)), layer(sm.glass, 4)), 0, 0.07);
   notch.renderOrder = 1;
   const setLid = (a) => { pivot.rotation.x = -a; };
   setLid(o.open == null ? 1.9 : o.open);
