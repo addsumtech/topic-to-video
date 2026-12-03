@@ -111,7 +111,8 @@ Screens EMIT their picture (unlit, exact colours, rounded) inside a lit slab bod
 Use CLEAN screens (crop out any documentation annotations first). `create({pixelRatio: 2})` supersamples: small screen
 text and characters' edges stay crisp in the capture (the default 1 read as "low resolution", Grok Bot 2026-11-18).
 `dof` blurs with a few taps: anything far from the focus distance turns into offset ghost copies (icons, text), so
-keep it off when near objects carry marks or words, or set `focus` on them. Two objects never end in the same place
+keep it off when near objects carry marks or words, or set `focus` on them; new films use `st.finish({dof})` (below),
+which never blurs a word or a real picture (`create({dof})` stays as it was for the films made with it). Two objects never end in the same place
 (coplanar cards flicker through each other): send what has done its job out of frame and hide it.
 **Built fine, not only rendered fine** (Titanic 2026-11-27; pixelRatio 2 was on, and the user still saw both faults):
 - a line that follows a curve (a deck, a sheer, a waterline on a hull, a cable) is ONE geometry along the curve
@@ -167,6 +168,55 @@ change it per shot, `st.finish(null)` turns it off):
   saturation), on the tone-mapped picture; it shifts screens and photos with everything else, as a camera's grade
   does. At zero strength the finish is the stage without one (only 1-px edges between tone-mapped and unlit surfaces
   move). Cost: one extra flat render (the protect mask) and a few small passes a frame.
+
+**Motion blur and text-safe depth of field** (`assets/html/stage3d/blur.js`, `finish.js`; opt in, pure functions of t):
+
+    st.motion({shutter: 180, fps: 30, max: 31});      // a shutter: sub-frames averaged in linear light
+    st.finish({dof: {lens: 0.05, max: 12}});          // lens: aperture radius (m), max: widest blur (px); focus: render's
+    function pose(t) { /* set every moving thing for time t */ return {pos, look, fov: 38, focus: 6.4}; }
+    window.seek = (t) => st.shoot(t, pose);           // st.motion() reads the last frame: {subframes, fastest, held}
+
+- **Use motion blur when** something crosses the frame FAST — a launch, a flight, a whip, a burst: drawn sharp at
+  60+ px a frame it strobes, a streak reads as speed. **Don't** for slow pushes and creeps: it does not fix their
+  shimmer (8 sub-frames measured 15.2 % -> 14.6 % at 11x the time, open-work.md) and a fast stretch costs ~6x a frame.
+- **Use depth of field when** the staging is layered in depth and depth is the point (a subject in front of a room, a
+  constellation of objects): the room goes soft behind a sharp subject. **Don't** use it to soften a real picture or a
+  UI the viewer must read: it cannot (every readable thing stays sharp by construction), and pushing one back is done
+  by size, dimming or overlap. A sharp card in a blurred room still reads as "in focus": set `focus` on the subject.
+- **How motion blur adapts**: the sub-frame count follows the fastest thing that MATTERS on screen (copies at most 2 px
+  apart, up to `max`); a frame where nothing fast matters is ONE sub-frame and exactly the stage without blur. A small
+  accent that spins all the time (`userData.noBlurDrive = true`) or anything shorter than 2 % of the frame's height (a
+  speck, a spark) never sets the count and never streaks by its own motion (a whip still streaks it with the room), so
+  it looks the same throughout. `pose(t)` is
+  called between frames: everything in it a pure function of t, nothing awaited (re-lay a screen in `seek` before
+  `st.shoot`). Not with `passes`, `create({dof})` or a splat (it says so).
+- **Pictures and text stay sharp**: an object carrying a picture or text (a textured face, `userData.crisp`) that moves
+  slower than 6 px a frame rides with the camera through the shutter — its pixels are IDENTICAL with blur on or off
+  (tested), and where nothing moves the frame keeps the stage's own pixels; from 6 to 12 px a frame its streak grows
+  from none to full, so a card braking into its slot softens into focus instead of snapping. `userData.sharp = true`
+  holds an object always, `false` never (then a slow one is blurred, and blur_qa says so).
+- **Depth of field** blurs by the scene's depth (a ~40-tap gather at half size, no ghost copies) and never a readable
+  thing — a screenshot, a display, a card, a label, `userData.crisp`, and the whole panel, card or device that carries
+  one, rim included (a sharp face on a blurred rim haloed) — at any depth. A real picture blurs only when it is a far
+  background that says why: `userData.blurOk = '<why>'` AND behind the focus (blur_qa lists it as declared).
+- **Cost** (1920x1080, the demo `assets/html/examples/finish_demo.html`, Apple GPU, per frame including the capture
+  step, 90 frames, pixelRatio 1 / 2): the stage alone 32 / 35 ms; with `dof` 34 / 115 ms (two flat renders: the keep
+  mask and, under fog, the fog share); with `motion` a frame where nothing fast matters 36 / 38 ms (one sub-frame), a
+  fast frame (~19 sub-frames, about 8 ms each; sub-frames render at the frame's size) 183 / 236 ms, both on 220 / 341
+  ms. The demo averages 75 ms a frame with motion blur (its spinning ring is `noBlurDrive`; 207 ms when it drove every
+  frame). Budget the fast stretches only.
+- **blur_qa** reads each stage's own report (`st.blurs()`: every picture on screen, its blur and its speed): a picture
+  blurred while it moves fast is MOTION (listed, never red), one blurred while slow is red as before. A stage picture
+  is measured over the part of its own face that is in the frame and not hidden behind something opaque (a group's box
+  centre and hidden sets read in-focus pictures as 9-19 px blurred). Corpus check (2026-12-03, 44 delivered films):
+  no verdict changes under the films' own libs (they report nothing; the DOM speed only reclassified fast pans in one
+  film, every red picture stays red); with the new stage, the two QR films that use `create({dof})` turn red: it
+  softens a phone's viewfinder (~2 px) and the QR overlays (3-11 px), seen on their frames. picture_glide_qa
+  on the demo (frames 0-100): the held panel's half reads the same (shimmer 3.0 % off, 2.9 % with motion blur); the
+  whole frame 3.7 % off, 3.1 % dof, 4.3 % motion blur (its braking cards' streaks shorten frame by frame), 3.5 % both.
+- The finish (bloom, rays, grade, dof) now fogs a plain stage as the canvas does (three mixes fog after the sRGB
+  encoding on the canvas, in linear light in a target): a fogged screen through the finish had come out ~50 levels
+  brighter. Films made with a finish over fog take their plain-stage look when their lib is refreshed.
 
 **A 3D scan of a real place or object** (a Gaussian splat: `.spz`, `.ply`, `.splat`, `.ksplat`, `.sog`) through Spark
 (@sparkjsdev/spark 2.4.0, MIT, World Labs), only where a scan you may use exists (CC0 / CC BY / CC BY-SA with its

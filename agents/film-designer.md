@@ -27,7 +27,7 @@ yourself and try your best." What that means in practice:
   - real 3D (the stage, Blender) and scans of real places;
   - photographs that move in depth;
   - kinetic type and morphs, typeset maths, maps and data that animate;
-  - light, particles and the lens finish;
+  - light, particles and the lens finish (motion blur only for fast flights, whips, launches, never a slow push; depth of field only where layered depth is the point, never to soften a real picture or a UI to be read);
   - swarms (`Stage3D.emit`) only where the swarm IS the point (overload to calm, many to one, a count that IS the
     content, and a true number), one swarm moment a film unless it is about scale;
   - real screens and recordings, generated atmosphere, sound cut to the picture;
