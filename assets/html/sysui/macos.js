@@ -258,7 +258,7 @@
     const D = M.drop, items = o.items || [];
     const split = (k) => { k = k || ''; let i = 0; while (i < k.length && MODS.includes(k[i])) i++; return [k.slice(0, i), k.slice(i)]; };
     const nm = Math.max(0, ...items.map((it) => split(it.keys)[0].length));
-    let h = '<div class="mac-drop" style="top:calc(50% + ' + r2(o.barH / 2 + D.dy) + 'px)">';
+    let h = '<div class="mac-drop" data-overlap-ok style="top:calc(50% + ' + r2(o.barH / 2 + D.dy) + 'px)">';
     items.forEach((it, i) => {
       if (it.sep) { h += '<div class="mac-msep"></div>'; return; }
       const [mods, key] = split(it.keys);
@@ -281,12 +281,13 @@
       launchAt: o.launch && o.launch.app === a.id ? o.launch.at : null, bounces: o.launch && o.launch.bounces}));
     const L = dockLayout({size: o.size, items, t: o.t || 0, tile: o.tile, hover: o.hover, large: o.large});
     const p = L.panel;
-    let h = '<div class="mac-dock" style="left:' + r2(p.x) + 'px;top:' + r2(p.y) + 'px;width:' + r2(p.w) + 'px;height:' + r2(p.h) + 'px;border-radius:' + r2(p.r) + 'px"></div>';
+    let h = '<div class="mac-dock" data-overlap-ok style="left:' + r2(p.x) + 'px;top:' + r2(p.y) + 'px;width:' + r2(p.w) + 'px;height:' + r2(p.h) + 'px;border-radius:' + r2(p.r) + 'px"></div>';
     L.items.forEach((it, i) => {
       if (it.sep) { h += '<div class="mac-sep" style="left:' + r2(it.x - 0.5) + 'px;top:' + r2(it.y0) + 'px;height:' + r2(it.y1 - it.y0) + 'px"></div>'; return; }
       const app = apps[i];
       h += '<div class="mac-tile' + (o.pressed === app.id ? ' mac-pressed' : '') + '" data-app="' + esc(app.id) + '" style="left:' + r2(it.x) + 'px;top:' + r2(it.y) + 'px;width:' + r2(it.size) + 'px;height:' + r2(it.size) + 'px">' + icon(app, it.size) + '</div>';
-      // the name label: shown for `label: id`, and by the CSS while the pointer is over the tile (uikit's hover)
+      // the name label: shown for `label: id`, and by the CSS while the pointer is over the tile (uikit's hover); hidden
+      // ones are transparent, not visibility:hidden, so the screen lint (it skips opacity 0) does not read them as ink
       h += '<div class="mac-label' + (o.label === app.id ? ' mac-on' : '') + '" style="left:' + r2(it.cx) + 'px;top:' + r2(it.labelY) + 'px"><span>' + esc(app.name || app.id) + '</span>' + TAIL + '</div>';
       if (it.running) h += '<div class="mac-dot" style="left:' + r2(it.dot.cx - it.dot.d / 2) + 'px;top:' + r2(it.dot.cy - it.dot.d / 2) + 'px;width:' + r2(it.dot.d) + 'px;height:' + r2(it.dot.d) + 'px"></div>';
     });
@@ -360,9 +361,10 @@
   function wallpaper(o) {
     o = o || {};
     const [W, H] = o.size || M.screen;
-    if (o.src) return '<div class="mac-wall" style="background:url(' + esc(o.src) + ') center/cover"></div>';
-    if (o.css) return '<div class="mac-wall" style="background:' + o.css + '"></div>';
-    return '<svg class="mac-wall" width="' + W + '" height="' + H + '" viewBox="0 0 1512 982" preserveAspectRatio="xMidYMid slice"><defs>'
+    // the desktop's ground: under everything by construction (data-overlap-ok: the screen lint's overlap check skips it)
+    if (o.src) return '<div class="mac-wall" data-overlap-ok style="background:url(' + esc(o.src) + ') center/cover"></div>';
+    if (o.css) return '<div class="mac-wall" data-overlap-ok style="background:' + o.css + '"></div>';
+    return '<svg class="mac-wall" data-overlap-ok width="' + W + '" height="' + H + '" viewBox="0 0 1512 982" preserveAspectRatio="xMidYMid slice"><defs>'
       + '<linearGradient id="wg0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6e6259"/><stop offset=".55" stop-color="#4a4049"/><stop offset="1" stop-color="#2c2a36"/></linearGradient>'
       + '<linearGradient id="wg1" x1="0" y1="0" x2="1" y2=".4"><stop offset="0" stop-color="#e9ddd0"/><stop offset=".5" stop-color="#b9a898"/><stop offset="1" stop-color="#5f5560"/></linearGradient>'
       + '<linearGradient id="wg2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6eee4"/><stop offset=".6" stop-color="#cdbfb1"/><stop offset="1" stop-color="#7b6f74"/></linearGradient>'
@@ -413,10 +415,10 @@
 .mac-sep{position:absolute;width:1px;background:rgba(0,0,0,0.22)}
 .mac-tile{position:absolute}.mac-icon{display:block;width:100%;height:100%}
 .mac-tile:active .mac-icon,.mac-pressed .mac-icon{filter:brightness(${M.dock.pressed})}
-.mac-label{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;visibility:hidden;pointer-events:none}
+.mac-label{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;opacity:0;pointer-events:none}
 .mac-label span{height:${M.label.h}px;line-height:${M.label.h}px;padding:0 ${M.label.pad}px;border-radius:${M.label.h / 2}px;font-size:${M.label.font}px;letter-spacing:-0.15px;white-space:nowrap;background:rgba(255,255,255,${M.label.glass});color:rgba(0,0,0,0.85);box-shadow:inset 0 0.5px 0 rgba(255,255,255,0.45)}
 .mac-tail{display:block;fill:rgba(255,255,255,${M.label.glass});margin-bottom:-${r2(8 - M.label.tail)}px}
-.mac-label.mac-on,.mac-tile:hover+.mac-label{visibility:visible}
+.mac-label.mac-on,.mac-tile:hover+.mac-label{opacity:1}
 .mac-dot{position:absolute;border-radius:50%;background:rgba(0,0,0,0.78)}
 .mac-notch{position:absolute;top:0;background:#000;border-radius:0 0 8px 8px}
 .mac-window{position:absolute;border-radius:${W.radius}px;background:#fff;box-shadow:${W.shadow};overflow:hidden}

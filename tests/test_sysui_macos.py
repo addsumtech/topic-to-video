@@ -194,11 +194,11 @@ window.filmReady = (async () => {
     MacOS.window({x: 700, y: 100, w: 520, h: 372, title: 'Untitled', toolbar: false, lights: 'hover'})]});
   await document.fonts.ready;
   const R = (e) => e.getBoundingClientRect(), Q = (q) => document.querySelector(q), QA = (q) => [...document.querySelectorAll(q)];
-  const vis = (e) => getComputedStyle(e).visibility;
+  const vis = (e) => getComputedStyle(e).visibility, op = (e) => getComputedStyle(e).opacity;
   const tile = R(Q('.mac-tile[data-app=mail]')), pill = R(Q('.mac-label.mac-on span')), tail = R(Q('.mac-label.mac-on .mac-tail')), panel = R(Q('.mac-dock'));
   const labels = QA('.mac-label'), firstTile = Q('.mac-tile');
-  const hidden0 = vis(labels[0]);
-  firstTile.setAttribute('data-hover', ''); const hovered = vis(labels[0]); firstTile.removeAttribute('data-hover');
+  const hidden0 = op(labels[0]);
+  firstTile.setAttribute('data-hover', ''); const hovered = op(labels[0]); firstTile.removeAttribute('data-hover');
   firstTile.setAttribute('data-active', ''); const activeF = getComputedStyle(firstTile.querySelector('.mac-icon')).filter; firstTile.removeAttribute('data-active');
   const restF = getComputedStyle(firstTile.querySelector('.mac-icon')).filter;
   const ws = QA('.mac-window'), g0 = vis(ws[0].querySelector('.mac-tl svg')), g1 = vis(ws[1].querySelector('.mac-tl svg'));
@@ -207,7 +207,8 @@ window.filmReady = (async () => {
   const title = QA('.mac-menus > span').find((e) => e.firstChild.textContent === 'File'), rg = document.createRange(); rg.selectNodeContents(title.firstChild);
   const hl = Q('.mac-mi.mac-hl');
   window.__r = {pillH: pill.height, pillCx: pill.left + pill.width / 2, tileCx: tile.left + tile.width / 2, tip: tail.bottom, panelTop: panel.top,
-    tailTop: tail.top, pillBottom: pill.bottom, hidden0, hovered, onVis: vis(Q('.mac-label.mac-on')), activeF, restF, g0, g1, g0h,
+    tailTop: tail.top, pillBottom: pill.bottom, hidden0, hovered, onVis: op(Q('.mac-label.mac-on')),
+    overlapOk: ['.mac-wall', '.mac-dock', '.mac-drop'].map((q) => Q(q).hasAttribute('data-overlap-ok')), activeF, restF, g0, g1, g0h,
     dropTop: drop.top, barBottom: bar.bottom, dropLeft: drop.left, titleLeft: rg.getBoundingClientRect().left, dropW: drop.width, dropH: drop.height,
     rowTop0: rows[0].top - drop.top, pitch: rows[1].top - rows[0].top, rowH: rows[0].height, inset: rows[0].left - drop.left, rightInset: drop.right - rows[0].right,
     sepH: sep.height, afterSep: rows[3].top - sep.bottom, hlBg: getComputedStyle(hl).backgroundColor, hlR: getComputedStyle(hl).borderRadius,
@@ -228,7 +229,9 @@ window.seek = () => {};</script></body></html>""")
     # the label: a 26-pt capsule centred over its icon, the tail's tip 2 pt above the Dock's glass, hidden until hovered
     assert near(r["pillH"], 26) and near(r["pillCx"], r["tileCx"], 0.5) and near(r["tailTop"], r["pillBottom"], 0.6), r
     assert near(r["panelTop"] - r["tip"], 2 - (8 - 7.45), 0.05), r
-    assert r["hidden0"] == "hidden" and r["hovered"] == "visible" and r["onVis"] == "visible", r
+    assert r["hidden0"] == "0" and r["hovered"] == "1" and r["onVis"] == "1", r
+    # the ground, the Dock's glass and a dropped menu lie under / over other ink by construction: the screen lint skips them
+    assert r["overlapOk"] == [True, True, True], r
     assert r["activeF"] == "brightness(0.47)" and r["restF"] == "none", r
     # the lights' glyphs: hidden, shown for lights: 'hover' and under the pointer
     assert (r["g0"], r["g1"], r["g0h"]) == ("hidden", "visible", "visible"), r
