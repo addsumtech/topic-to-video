@@ -64,6 +64,21 @@ def test_probe_fails_a_frame_that_depends_on_the_page(tmp_path):
 
 
 @pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+@pytest.mark.parametrize("k", ["1", "2"])
+def test_probe_fails_a_frame_that_depends_on_the_frame_drawn_before_it(tmp_path, k):
+    # probe_creative B (2026-12-03): a helper read world matrices that only a first render updates, so each render
+    # page's FIRST frame put the camera elsewhere; two fresh pages made the same error at the same t and agreed
+    d = _film(tmp_path, seconds=0.4)
+    html = (d / "film.html").read_text().replace("window.seek = (t) => {", "let drawn = false;\nwindow.seek = (t) => {", 1)
+    html = html.replace("g.fillRect(200 + t * 600, 300, 400, 300);", "g.fillRect(drawn ? 200 + t * 600 : 1400, 300, 400, 300); drawn = true;")
+    assert "drawn = true" in html
+    (d / "film.html").write_text(html)
+    r = _run(d, "--probe", k)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "PAGE-DEPENDENT" in r.stdout and "drew other moments first" in r.stdout, r.stdout
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
 def test_a_failed_film_ready_stops_loudly(tmp_path):
     d = _film(tmp_path, ready="'ERR the cast did not load'")
     r = _run(d, "--probe", "0")

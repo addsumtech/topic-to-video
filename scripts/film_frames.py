@@ -13,10 +13,14 @@ Workers take CONTIGUOUS blocks, each its own page (scripts/_filmpage.py: ready =
 moments of a blocking or a build. On the v4.0.0 bench (2026-12-01) a designer rendered the whole 900-frame film twice
 before the animatic only to tile 28 stills of it.
 
-THE PROBE. A frame must be a pure function of t, the same in any page. After rendering, `--probe` K moments spread over
-the range are drawn in two FRESH pages as PNG and compared; any visible difference fails (exit 1) and both pictures
-are kept in <out>/_probe/. It catches what alternating render pages turn into flicker: canvas text drawn before its
-font loaded (a fallback in one page, the real font in another), Math.random, timers, a texture still loading.
+THE PROBE. A frame must be a pure function of t, the same in any page and after any other frame. After rendering,
+`--probe` K moments spread over the range are drawn in two FRESH pages as PNG and compared; any visible difference
+fails (exit 1) and both pictures are kept in <out>/_probe/. The second page draws them in REVERSE order (after another
+moment first when K is 1), so each moment is compared as a page's first frame against the same moment drawn after
+others. It catches what alternating render pages turn into flicker: canvas text drawn before its font loaded (a
+fallback in one page, the real font in another), Math.random, timers, a texture still loading — and state the first
+frame finds missing (probe_creative B, 2026-12-03: a helper read world matrices only a render updates, so every
+worker's first frame put the camera elsewhere, and two fresh pages starting on the same t agreed on the error).
 `--probe 0` skips it (a draft render).
 
 Every run is counted in <film_dir>/_renders.jsonl (scripts/render_ledger.py) and the running total is printed against
@@ -77,8 +81,9 @@ _SMALL_JS = """[...document.querySelectorAll('img, video')].map(e => { const r =
 
 
 def probe(port, page, times, out):
-    """Draw `times` in two fresh pages as PNG; return [(t, share_of_pixels_that_differ, [[picture, its px width,
-    drawn scale], ...] drawn under SMALL_RASTER of their pixels at t)] for the ones that differ."""
+    """Draw `times` in two fresh pages as PNG, the second in reverse order (after another moment first when there is
+    one time); return [(t, share_of_pixels_that_differ, [[picture, its px width, drawn scale], ...] drawn under
+    SMALL_RASTER of their pixels at t)] for the ones that differ."""
     import numpy as np
     from PIL import Image
     d = os.path.join(out, "_probe")
@@ -87,7 +92,9 @@ def probe(port, page, times, out):
     for k in ("a", "b"):
         p = _fp.FilmPage(port, page)
         try:
-            for t in times:
+            if k == "b" and len(times) == 1:
+                p.seek(0.0 if times[0] > 0 else times[0] + 1.0)       # its one moment, drawn after another
+            for t in (times if k == "a" else times[::-1]):
                 path = os.path.join(d, "%s_%08.3f.png" % (k, t))
                 p.seek(t)
                 p.shot(path, "png")
@@ -187,14 +194,15 @@ def main(argv):
             bad = probe(port, page, times, out)
             if bad:
                 for t, share, small in bad:
-                    print("PAGE-DEPENDENT  t=%.3fs  %.3f%% of pixels differ between two fresh pages" % (t, share * 100))
+                    print("PAGE-DEPENDENT  t=%.3fs  %.3f%% of pixels differ between two pages (one drew other moments"
+                          " first)" % (t, share * 100))
                     for name, nw, k in small:
                         print("  %s (%d px wide) is drawn at %.2f of its pixels: Chrome may decode it at another scale in"
                               " each page; scale the file down to about its drawn size" % (name, nw, k))
                 print("[film_frames] RED  a frame is not a pure function of t (fonts loaded after drawing? random?"
-                      " timers?): compare %s" % os.path.relpath(os.path.join(out, "_probe"), d))
+                      " timers? state only an earlier frame sets?): compare %s" % os.path.relpath(os.path.join(out, "_probe"), d))
                 return 1
-            print("[film_frames] probe OK  %d moment(s) identical in two fresh pages" % k)
+            print("[film_frames] probe OK  %d moment(s) identical in two pages, drawn in opposite orders" % k)
         return 0
     except _fp.PageError as e:
         print("film_frames: %s" % e, file=sys.stderr)
