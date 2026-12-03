@@ -331,6 +331,18 @@ picture going back, as on a Memphis film's label pops).
   hand-built rounded face on a square backing.
 - `st.quad(obj)` -> the object's face corners on screen; `Stage3D.brackets(ctx2d, quad, {grow, arm, lineWidth})` draws a
   scanner's corners along them (grow 1.2 -> 1 to close in).
+- **Screen <-> world** (a push onto a button, a dive into a display, a 2D layer kept on a 3D point), never hand-written:
+  `st.screenPoint(dev, x, y)` -> `{pos, normal, right, up, px, size}` for layout px (x, y) of a device's display or a
+  panel's/card's picture (layout = the `Stage3D.screen` size; a canvas the page paints itself: set
+  `dev.userData.layout = [w, h]`, else its pixels; a letterboxed picture where it is drawn); `px` = world size of one
+  layout px. `st.frameRegion(dev, {x, y, w, h}, {fill: 0.8, fov: 30, from})` -> `{pos, look, fov, up}` framing that
+  region square on (or from the world direction `from`) with the screen's up. `st.cameraPath([{t, pos, look, fov, up?,
+  focus?, stop?}, ...])` -> `path(t)` for `st.render(path(t))`: smooth through every key (Catmull-Rom velocities in
+  time), at rest at the ends and at a `stop` key, held outside; a frameRegion pose is a key: `{t: 3.2, ...pose}`.
+  `st.toScreen(worldPos[, pose])` -> `[x, y, depth]` in the frame's CSS px (depth < 0: behind the camera).
+  `Stage3D.rng(seed)` -> a seeded `() => [0, 1)` for anything scattered; never `Math.random`. These helpers update the
+  world matrices they read: a page's own `obj.matrixWorld` read before the first `render()` is the identity, and its
+  first frame is wrong in every render page (probe_creative B, 2026-12-03; film_frames' probe now catches it).
 
 **Moments.** `assets/html/moments.js` (`examples/moments.html` runs every one), each a pure function of the film's t:
 the small exact motions where ONE element keeps its identity while it changes what it means. `choose` (one-frame
