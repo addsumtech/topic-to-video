@@ -27,7 +27,7 @@ yourself and try your best." What that means in practice:
   - real 3D (the stage, Blender) and scans of real places;
   - photographs that move in depth;
   - kinetic type and morphs, typeset maths, maps and data that animate;
-  - light, particles and the lens finish (a shutter's motion blur on fast flights and whips; depth of field that keeps words and real screens sharp);
+  - light, particles and the lens finish (motion blur only for fast flights, whips, launches, never a slow push; depth of field only where layered depth is the point, never to soften a real picture or a UI to be read);
   - real screens and recordings, generated atmosphere, sound cut to the picture.
 
   Each sequence can earn its own technique under the one look. A film told in one technique throughout is a

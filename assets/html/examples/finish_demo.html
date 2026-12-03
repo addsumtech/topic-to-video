@@ -38,6 +38,7 @@ for (let i = 0; i < 7; i++) { const m = new T.Mesh(new T.BoxGeometry(0.35, 3.2, 
   m.position.set(-4 + i * 1.6, 1.6, -3 - i * 1.6); st.scene.add(m); pillars.push(m); }
 const ring = new T.Mesh(new T.TorusGeometry(0.42, 0.09, 24, 64), new T.MeshStandardMaterial({color: '#e8a33a', roughness: 0.25, metalness: 0.8}));
 ring.position.set(1.7, 0.75, 1.0); st.scene.add(ring);
+ring.userData.noBlurDrive = true;   // a spinning accent: it never sets the sub-frame count (held sharp)
 // spokes on the ring so its spin shows
 for (let k = 0; k < 3; k++) { const s = new T.Mesh(new T.BoxGeometry(0.84, 0.05, 0.05), ring.material); s.rotation.z = k * Math.PI / 3; ring.add(s); }
 const words = [['+128 orders', '#2f6fed'], ['Paid', '#1f9d6b'], ['Shipped', '#e8a33a'], ['Refund 0', '#d6455d']];

@@ -742,19 +742,35 @@ function create(o) {
     // the real pictures on screen in the last frame and how blurred each is (for blur_qa): [{el, blur, speed, ok}],
     // blur in px of a 1080p frame (motion streak or depth of field), speed in px a frame (null without st.shoot)
     blurs() {
-      const k = 1080 / H, out = [], last = mo && mo.on ? mo.last : null, v = new THREE.Vector3();
-      camera.updateMatrixWorld();
+      const k = 1080 / H, out = [], last = mo && mo.on ? mo.last : null, v = new THREE.Vector3(), D = fin && fin.dof;
+      const fpx = (H / 2) / Math.tan(camera.fov * Math.PI / 360), ray = new THREE.Raycaster();
+      camera.updateMatrixWorld(); scene.updateMatrixWorld();
+      const shown = (o) => { for (let e = o; e; e = e.parent) if (!e.visible) return false; return true; };
+      // hidden behind something opaque (a set built far off, behind this one's wall) is not seen
+      const hidden = (w) => { ray.set(camera.position, w.clone().sub(camera.position).normalize()); ray.far = w.distanceTo(camera.position) * 0.98;
+        return ray.intersectObjects(scene.children, true).some((h) => h.object.isMesh && shown(h.object) && !h.object.material.transparent); };
       for (const O of scene.children) {
-        if (!O.visible || !picture(O)) continue;
-        const b = new THREE.Box3().setFromObject(O); if (b.isEmpty()) continue;
-        const c = b.getCenter(new THREE.Vector3()), q = c.clone().project(camera);
-        if (Math.abs(q.x) > 1 || Math.abs(q.y) > 1 || q.z > 1) continue;
-        const z = v.copy(c).applyMatrix4(camera.matrixWorldInverse).z * -1;
-        let ok = null; O.traverse((e) => { if (ok == null && typeof e.userData.blurOk === 'string') ok = e.userData.blurOk; });
-        let blur = 0;
-        const D = fin && fin.dof;
-        if (D && ok && ok.trim() && z > fin.focus) blur = Math.min(D.max, D.lens * (H / 2) / Math.tan(camera.fov * Math.PI / 360) * (1 / fin.focus - 1 / z)) * k;
-        if (bokeh) { const u = bokeh.uniforms; blur = Math.min(u.maxblur.value, Math.abs(u.focus.value - z) * u.aperture.value) * W * k; }
+        if (!O.visible) continue;
+        // each picture face that shows, at its OWN depth (a group's box can sit far from the face it holds), over the
+        // part of it in the frame
+        let blur = -1, ok = null;
+        O.traverse((e) => { if (ok == null && typeof e.userData.blurOk === 'string') ok = e.userData.blurOk; });
+        O.traverseVisible((m) => {
+          if (!m.isMesh) return; const ms = Array.isArray(m.material) ? m.material : [m.material];
+          if (!ms.some((x) => x && x.map && (x.toneMapped === false || O.userData.kind === 'panel'))) return;
+          // a 5x5 grid over the face; the median blur of the points that are in the frame (what the viewer sees of it)
+          if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+          const bb = m.geometry.boundingBox, bs = [];
+          for (let i = 0; i < 25; i++) {
+            const w = v.set(bb.min.x + (bb.max.x - bb.min.x) * (i % 5) / 4, bb.min.y + (bb.max.y - bb.min.y) * Math.floor(i / 5) / 4,
+              (bb.min.z + bb.max.z) / 2).applyMatrix4(m.matrixWorld), z = -w.clone().applyMatrix4(camera.matrixWorldInverse).z, q = w.clone().project(camera);
+            if (z <= camera.near || Math.abs(q.x) > 1 || Math.abs(q.y) > 1 || hidden(w)) continue;
+            let b = 0;
+            if (D && ok && ok.trim() && z > fin.focus) b = Math.min(D.max, D.lens * fpx * (1 / fin.focus - 1 / z)) * k;
+            if (bokeh) { const u = bokeh.uniforms; b = Math.min(u.maxblur.value, Math.abs(u.focus.value - z) * u.aperture.value) * W * k; }
+            bs.push(b); }
+          if (bs.length) blur = Math.max(blur, bs.sort((x, y) => x - y)[bs.length >> 1]); });
+        if (blur < 0) continue;
         const r = last && last.objs.find((x) => x.O === O);
         if (r && last.N > 1) blur = Math.max(blur, r.speed * last.frac * r.f);
         out.push({el: 'stage:' + (O.name || 'picture'), blur: +blur.toFixed(2), speed: r ? +r.speed.toFixed(1) : null, ok});

@@ -18,6 +18,7 @@ import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js';
 
 export const MOTION = {shutter: 180, fps: 30, max: 31};
 export const STEP = 2;    // px (at 1080p): the most two sub-frame copies of one edge may lie apart
+export const TINY = 0.02;    // of the frame's height: an object whose longest side is shorter (a speck, a spark) never sets the count
 export const HOLD = 12;   // px a frame (at 1080p): a picture or text moving slower is held, fully under HOLD / 2
 
 const VS = 'precision highp float; attribute vec3 position; attribute vec2 uv; varying vec2 vUv;'
@@ -107,9 +108,10 @@ export function makeMotion(renderer, scene, camera, W, H) {
       // how far each object travels on screen over the shutter (open -> middle -> close)
       const travel = new Map();
       for (const [m, [O, p]] of pts[2]) {
-        const a = pts[0].get(m), b = pts[1].get(m), r = travel.get(O) || {d: 0, seen: false};
+        const a = pts[0].get(m), b = pts[1].get(m), r = travel.get(O) || {d: 0, seen: false, box: [Infinity, Infinity, -Infinity, -Infinity]};
         for (let i = 0; i < 8; i++) { const q = [p[2 * i], p[2 * i + 1]];
           r.seen = r.seen || inside(q);
+          if (q[0] === q[0]) { r.box[0] = Math.min(r.box[0], q[0]); r.box[1] = Math.min(r.box[1], q[1]); r.box[2] = Math.max(r.box[2], q[0]); r.box[3] = Math.max(r.box[3], q[1]); }
           r.d = Math.max(r.d, (a ? seg([a[1][2 * i], a[1][2 * i + 1]], q) : 0) + (b ? seg(q, [b[1][2 * i], b[1][2 * i + 1]]) : 0)); }
         travel.set(O, r);
       }
@@ -120,13 +122,20 @@ export function makeMotion(renderer, scene, camera, W, H) {
       const objs = [], held = [];
       let fast = 0;
       // held: still (under half a pixel over the shutter), or a picture or text slower than HOLD. An object with no corner
-      // in the frame (a floor around the camera) moves as the camera does.
+      // in the frame (a floor around the camera) moves as the camera does. What does not set the count (userData.noBlurDrive,
+      // a spinning accent, or smaller than TINY on screen) never streaks by its own motion, so it looks the same in every frame.
+      const cut = (x, h) => Math.max(-h / 2, Math.min(h / 2, x));
       for (const [O, r] of travel) {
         // f: the share of its own motion an object shows through the shutter (0 held, 1 free)
         const d = r.seen ? r.d : cam, s = O.userData.sharp, v = per(d);
-        const f = s === true || (s !== false && d < 0.5) ? 0 : s === false || !readable(O) ? 1 : Math.min(1, Math.max(0, (v - HOLD / 2) / (HOLD / 2)));
+        const size = r.seen ? Math.max(cut(r.box[2], W) - cut(r.box[0], W), cut(r.box[3], H) - cut(r.box[1], H)) : H;
+        const drives = !O.userData.noBlurDrive && size >= TINY * H;
+        // one that does not drive keeps its middle-of-the-shutter place in the WORLD: its own spin is frozen, the camera's
+        // move still streaks it with the room (a whip); the rest that is held keeps its place ON SCREEN
+        const world = s !== true && s !== false && d >= 0.5 && !drives;
+        const f = s === true || world || (s !== false && d < 0.5) ? 0 : s === false || !readable(O) ? 1 : Math.min(1, Math.max(0, (v - HOLD / 2) / (HOLD / 2)));
         objs.push({O, speed: v, held: f === 0, f});
-        if (f < 1) held.push({O, mat: O.matrixWorld.clone(), visible: O.visible, f});
+        if (f < 1) held.push({O, mat: O.matrixWorld.clone(), visible: O.visible, f, world});
         fast = Math.max(fast, d * f);
       }
       let N = Math.min(P.max, Math.max(1, Math.ceil(fast / STEP)));
@@ -152,7 +161,7 @@ export function makeMotion(renderer, scene, camera, W, H) {
         const ck = pose(t - S / 2 + S * (k + 0.5) / N); look(ck);
         // a held object keeps its middle-of-the-shutter place relative to the camera: the same pixels in every sub-frame
         for (const h of held) {
-          M.multiplyMatrices(camera.matrixWorld, camCi).multiply(h.mat);
+          if (h.world) M.copy(h.mat); else M.multiplyMatrices(camera.matrixWorld, camCi).multiply(h.mat);
           if (h.O.parent) M.premultiply(new THREE.Matrix4().copy(h.O.parent.matrixWorld).invert());
           if (h.f > 0) {   // part of its own motion: between the held place and where pose(t) put it
             A.compose(h.O.position, h.O.quaternion, h.O.scale); M.decompose(p0, q0, s0); A.decompose(p1, q1, s1);

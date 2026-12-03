@@ -11,11 +11,13 @@
 //
 // DEPTH OF FIELD that never ghosts words (dof): a dense gather (a golden-angle spiral, ~40 taps at half the frame's
 // size) by the scene's own depth, each pixel's blur the thin lens's circle at its distance from `focus`. The same
-// protect mask keeps every readable face (a textured face, userData.crisp) at its own sharp pixels at ANY depth, and
-// what is in focus is the frame itself, untouched. A real picture is blurred only when it says so (userData.blurOk =
+// readable things stay at their own sharp pixels at ANY depth — a textured face or userData.crisp, and the whole of a
+// panel, card or device that carries one (its rim too: a sharp face on a blurred rim haloed), and what is in focus
+// is the frame itself, untouched. A real picture is blurred only when it says so (userData.blurOk =
 // '<why>' on it or a parent, the stage's data-blur-ok) AND it stands behind the focus: a far background screen.
 import * as THREE from 'three';
 import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js';
+import {readable} from './blur.js';
 
 const VS = 'precision highp float; uniform mat4 modelViewMatrix; uniform mat4 projectionMatrix; attribute vec3 position;'
   + ' attribute vec2 uv; varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
@@ -38,6 +40,8 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
   const RW = Math.round(W * PR), RH = Math.round(H * PR);
   const hdr = tgt(RW, RH, 4), mask = tgt(RW, RH, 4), bright = tgt(RW, RH);
   mask.depthTexture = new THREE.DepthTexture(RW, RH);   // the scene's depth, for depth of field
+  // keep: depth of field's own mask (R 1 keep sharp, 0.5 a blur-ok picture, 0 the room); fogT: each pixel's share of fog
+  const keep = tgt(RW, RH, 4), fogT = tgt(RW, RH, 4);
   // the bloom chain: halve from the render size, then FIVE levels at W/2, W/4 ... W/32 of the frame (CSS pixels), so the
   // glow has the same size in the frame at pixelRatio 1 or 2
   const extra = Math.max(0, Math.round(Math.log2(PR))), chain = [];
@@ -79,7 +83,7 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
     float coc(vec2 uv) { float d = texture2D(tDepth, uv).x; float z = (near * far) / (far - (far - near) * d);
       float s = clamp(lensPx * (1.0 / focus - 1.0 / z), -maxPx, maxPx), r = texture2D(tMask, uv).r;
       return (r > 0.75 || (r > 0.25 && s < 0.0)) ? 0.0 : s; }`;   // readable: never; a blur-ok picture: only behind the focus
-  const dofU = () => ({tDepth: {value: mask.depthTexture}, tMask: {value: mask.texture}, focus: {value: 5}, lensPx: {value: 1},
+  const dofU = () => ({tDepth: {value: mask.depthTexture}, tMask: {value: keep.texture}, focus: {value: 5}, lensPx: {value: 1},
     maxPx: {value: 6}, near: {value: 0.05}, far: {value: 200}});
   // (a readable face's pixels are left out of the half-size colour, so a sharp screen does not halo the blur around it)
   const cocM = raw(COC + ` uniform sampler2D tSrc; uniform vec2 texel; void main() { vec2 o = texel * 0.5; vec3 c = vec3(0.0), a = vec3(0.0); float n = 0.0;
@@ -111,10 +115,13 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
   // a display on a plain stage, as the renderer draws it), sRGB, then lift / gamma / gain and saturation on the picture
   const outM = raw(`uniform sampler2D tSrc, tMask, b0, b1, b2, b3, b4, tRays; uniform float bloom, rays;
     uniform float f0, f1, f2, f3, f4; uniform vec3 lift, gamma, gain; uniform float saturation; uniform bool keepUntoned;
+    uniform bool fogOn; uniform vec3 fogLin, fogOut; uniform sampler2D tFog;
     #include <tonemapping_pars_fragment>
     #include <colorspace_pars_fragment>
     void main() {
       vec4 c = texture2D(tSrc, vUv); vec4 m = texture2D(tMask, vUv);
+      float fq = fogOn ? texture2D(tFog, vUv).r : 0.0;   // the fog taken out (the frame came fogged in linear light)
+      if (fogOn) c.rgb = max((c.rgb - fq * fogLin) / max(1.0 - fq, 1e-3), 0.0);
       vec3 g = f0 * texture2D(b0, vUv).rgb + f1 * texture2D(b1, vUv).rgb + f2 * texture2D(b2, vUv).rgb + f3 * texture2D(b3, vUv).rgb + f4 * texture2D(b4, vUv).rgb;
       vec3 add = (bloom * g + rays * texture2D(tRays, vUv).rgb) * (1.0 - m.r);
       vec3 x = c.rgb + add, t = x;
@@ -136,6 +143,7 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
       #ifdef SRGB_TRANSFER
         o = sRGBTransferOETF(o);
       #endif
+      if (fogOn) o.rgb = mix(o.rgb, fogOut, fq);   // and back in, after the encoding, as three does on the canvas
       vec3 y = gain * (o.rgb + lift * (1.0 - o.rgb));
       if (gamma != vec3(1.0)) y = pow(max(y, vec3(0.0)), 1.0 / gamma);
       float l = dot(y, vec3(0.2126, 0.7152, 0.0722));
@@ -143,7 +151,8 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
       gl_FragColor = o; }`, {tSrc: {value: null}, tMask: {value: mask.texture}, tRays: {value: raysT.texture},
     b0: {value: levels[0].a.texture}, b1: {value: levels[1].a.texture}, b2: {value: levels[2].a.texture}, b3: {value: levels[3].a.texture}, b4: {value: levels[4].a.texture},
     f0: {value: 0}, f1: {value: 0}, f2: {value: 0}, f3: {value: 0}, f4: {value: 0}, toneMappingExposure: {value: 1}, bloom: {value: 0}, rays: {value: 0},
-    lift: {value: new THREE.Vector3()}, gamma: {value: new THREE.Vector3(1, 1, 1)}, gain: {value: new THREE.Vector3(1, 1, 1)}, saturation: {value: 1}, keepUntoned: {value: false}});
+    lift: {value: new THREE.Vector3()}, gamma: {value: new THREE.Vector3(1, 1, 1)}, gain: {value: new THREE.Vector3(1, 1, 1)}, saturation: {value: 1}, keepUntoned: {value: false},
+    fogOn: {value: false}, fogLin: {value: new THREE.Color()}, fogOut: {value: new THREE.Color()}, tFog: {value: null}});
   outM.premultipliedAlpha = false;
   let outKey = null;
 
@@ -159,24 +168,42 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
     return maskMats.get(k); };
   const isEmitter = (m) => !!(m.isMeshBasicMaterial || (m.emissive && m.emissiveIntensity > 0 && (m.emissive.r + m.emissive.g + m.emissive.b) > 0));
   const isCrisp = (o, m) => { for (let e = o; e; e = e.parent) if (e.userData && e.userData.crisp != null) return !!e.userData.crisp; return !!m.map; };
-  // a face whose blur IS the point (userData.blurOk, a reason): R 0.5, which depth of field may blur behind the focus
+  // a face whose blur IS the point (userData.blurOk, a reason): depth of field may blur it behind the focus
   const blurOk = (o) => { for (let e = o; e; e = e.parent) if (e.userData && typeof e.userData.blurOk === 'string' && e.userData.blurOk.trim()) return true; return false; };
   const isPicture = (o, m) => { if (!m.map) return false; if (m.toneMapped === false) return true;
     for (let e = o.parent; e; e = e.parent) if (e.userData && e.userData.kind === 'panel') return true; return false; };
-  const renderMask = () => {
-    const swapped = [], hidden = [];
+  // depth of field keeps a whole panel, card or device that carries a readable face (rim and body with it)
+  const unitKeep = new Map();
+  const keepOf = (o, m) => { if (blurOk(o)) return 0.5; if (isCrisp(o, m)) return 1;
+    for (let e = o.parent; e; e = e.parent) if (e.userData && (e.userData.kind === 'panel' || e.userData.kind === 'laptop')) {
+      if (!unitKeep.has(e)) unitKeep.set(e, readable(e)); return unitKeep.get(e) ? 1 : 0; }
+    return 0; };
+  const keepMats = new Map();
+  const keepMat = (v, side, skip, clear) => { const k = [v, side, skip, clear].join();
+    if (!keepMats.has(k)) keepMats.set(k, new THREE.MeshBasicMaterial({color: new THREE.Color(v, 0, 0), blending: THREE.NoBlending, side,
+      fog: false, toneMapped: false, colorWrite: !skip, depthWrite: !clear}));
+    return keepMats.get(k); };
+  const maskFor = (o, m, skip, clear) => maskMat(isCrisp(o, m) ? 1 : 0, m.toneMapped === false ? 1 : 0, isPicture(o, m) ? 1 : 0, isEmitter(m) ? 1 : 0, m.side, skip, clear);
+  const keepFor = (o, m, skip, clear) => keepMat(keepOf(o, m), m.side, skip, clear);
+  const fogMats = new Map();   // black fogged toward white: the fog's share
+  const fogFor = (o, m, skip, clear) => { const k = [m.side, skip, clear].join();
+    if (!fogMats.has(k)) fogMats.set(k, new THREE.MeshBasicMaterial({color: 0x000000, blending: THREE.NoBlending, side: m.side, fog: true,
+      toneMapped: false, colorWrite: !skip, depthWrite: !clear}));
+    return fogMats.get(k); };
+  const renderMask = (target, pick) => {
+    const swapped = [], hidden = []; unitKeep.clear();
     scene.traverseVisible((o) => {
       if (!o.isMesh) { if (o.isPoints || o.isLine || o.isSprite) { o.visible = false; hidden.push(o); } return; }
       // a see-through overlay is left out (additive glass, a highlight), unless it carries a texture: a label or a key
       // legend printed on a clear sheet is text, crisp like any face
       const one = (m) => { const clear = m.colorWrite === false || (m.transparent && (m.depthWrite === false || m.blending !== THREE.NormalBlending));
         const skip = clear && !(m.map && m.colorWrite !== false);
-        return maskMat(isCrisp(o, m) ? (blurOk(o) ? 0.5 : 1) : 0, m.toneMapped === false ? 1 : 0, isPicture(o, m) ? 1 : 0, isEmitter(m) ? 1 : 0, m.side, skip, clear); };
+        return pick(o, m, skip, clear); };
       swapped.push([o, o.material]); o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
     const bg = scene.background, au = renderer.shadowMap.autoUpdate, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
     scene.background = null; renderer.shadowMap.autoUpdate = false;
-    renderer.setRenderTarget(mask); // the background is not a picture; a flat colour (or the clear colour) is not tone-mapped by the renderer, a texture is
-    renderer.setClearColor(bg && !bg.isColor ? 0x000000 : 0x00ff00, 1);   // alpha 1: the clear colour is premultiplied
+    renderer.setRenderTarget(target); // the background is not a picture; a flat colour (or the clear colour) is not tone-mapped by the renderer, a texture is
+    renderer.setClearColor(target === mask && !(bg && !bg.isColor) ? 0x00ff00 : 0x000000, 1);   // alpha 1: the clear colour is premultiplied
     renderer.clear(); renderer.render(scene, camera);
     scene.background = bg; renderer.shadowMap.autoUpdate = au; renderer.setClearColor(cc, ca);
     for (const [o, m] of swapped) o.material = m; for (const o of hidden) o.visible = true;
@@ -203,7 +230,10 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
       const P0 = P; P = P || ZERO;
       const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), ac = renderer.autoClear;
       renderer.autoClear = true;
-      renderMask();
+      renderMask(mask, maskFor);
+      if (P.dof) renderMask(keep, keepFor);
+      if (untoned && scene.fog) { const f = scene.fog; scene.fog = f.isFogExp2 ? new THREE.FogExp2(0xffffff, f.density) : new THREE.Fog(0xffffff, f.near, f.far);
+        try { renderMask(fogT, fogFor); } finally { scene.fog = f; } }
       renderer.setClearColor(0x000000, 0);
       if (P.dof) src = runDof(src, P.dof);
       const needBright = P.bloom || P.rays;
@@ -236,6 +266,14 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
       outM.uniforms.rays.value = raysOn;
       const G = P.grade; outM.uniforms.lift.value.set(...rgb(G.lift, 0)); outM.uniforms.gamma.value.set(...rgb(G.gamma, 1));
       outM.uniforms.gain.value.set(...rgb(G.gain, 1)); outM.uniforms.saturation.value = G.saturation;
+      // FOG on the plain stage (untoned): three mixes it in linear light into a target but AFTER the sRGB encoding on
+      // the canvas (a fogged screen came out ~50 levels brighter through the finish). Each pixel's fog share (a flat
+      // render, antialiased as the frame is) takes it out of the linear frame and puts it back after the encoding.
+      const fog = untoned ? scene.fog : null, U = outM.uniforms;
+      U.fogOn.value = !!fog;
+      if (fog) {
+        const k = {}; fog.color.getRGB(k, renderer.outputColorSpace); U.fogOut.value.setRGB(k.r, k.g, k.b, THREE.LinearSRGBColorSpace);
+        U.fogLin.value.copy(fog.color); U.tFog.value = fogT.texture; }
       outM.uniforms.tSrc.value = src; outM.uniforms.keepUntoned.value = !!untoned; outM.uniforms.toneMappingExposure.value = renderer.toneMappingExposure;
       const key = renderer.toneMapping + '|' + renderer.outputColorSpace;
       if (key !== outKey) { outKey = key; const d = {}, tm = renderer.toneMapping;
