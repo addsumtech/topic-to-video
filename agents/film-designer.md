@@ -49,7 +49,10 @@ yourself and try your best." What that means in practice:
   first blocking to its build. The user: "this shouldn't be your mistake; make every object as refined and beautiful
   as possible… does this live up to amazing?" (2026-11-27). And not only objects: every line, edge, surface, texture,
   light and label in the frame is fine and true at 100 %. A curve is one continuous curve, two surfaces never sit
-  close enough to flicker, and every region of the frame is something a viewer can name. A physical process moves as
+  close enough to flicker, and every region of the frame is something a viewer can name. The same holds for what is ON a
+  screen: real OS chrome, real app icons, the product's real UI. If you hesitate to use the real thing (a licence,
+  privacy, cost), ask the user with options; never decide it yourself by putting a lookalike in its place — a fake or
+  coarse object is fatal to the design (the user, 2026-12-03: a Mac Dock of self-drawn icons read fake). A physical process moves as
   it really does (`physics`, below). In the same film's rebuild, deck lines stepped like stairs, a smeared band filled
   the double bottom, and the sea sprayed OUT of the hull it was flooding. The user: every part of the film, above all
   the details, object or not, must be fine and accurate. Judge each frame at 100 %, not only on the sheet.

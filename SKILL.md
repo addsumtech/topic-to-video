@@ -70,7 +70,9 @@ collection stages to let user decide"). Non-interactive: take the recommended op
 `NOTES.md`, and do the checkpoint's own check yourself (listen, look) before going on.
 
 **Design is judgement, not a menu** (the user, 2026-11-17: "design has to be flexible: components, vibe, all of it"). Only a few things
-in this file BIND every film: the facts are sourced, every drawn thing is correct, everything is readable,
+in this file BIND every film: the facts are sourced, every drawn thing is correct and looks real at 100 % (a doubt
+about licence, privacy or cost is put to the user as options, never settled by drawing a fake or coarse stand-in;
+the user, 2026-12-03), everything is readable,
 captions sit on the picture's own ground and cover nothing, rasters stay within their pixels, real brands stay real, and `film_qc` is clean
 (or a red is proved wrong). Everything else (the looks and their palettes, components and kit pieces, accents, the
 launch grammar, sequence counts, the craft principles, every example here) is a VOCABULARY: use it, combine it,
