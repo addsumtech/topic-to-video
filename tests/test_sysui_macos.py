@@ -137,3 +137,104 @@ window.seek = () => {};</script></body></html>""")
     assert [round(v, 2) for v in r["toolbarLight"]] == [26, 26] and [round(v, 2) for v in r["titleLight"]] == [16, 16], r
     assert near(r["toolbarH"], 52) and near(r["titleH"], 32) and near(r["sidebarW"], 180), r
     assert r["winR"] == "16px" and r["dockR"] == "24px", r
+
+
+# ---- the gaps closed 2026-12-03: the Dock's name label, the lights' hover glyphs, dropped menus, the pressed icon ----
+# References (kept out of git, Apple's pixels): ~/code_project/film_work/cr_probe_refs — a macOS 27 screen recording
+# (the Dock label over "Mail", a click on Mail's icon) and window captures of this Mac's own NSMenu and hovered lights.
+
+@needs_node
+def test_the_new_measured_constants_are_the_measured_ones():
+    m = _node("console.log(JSON.stringify(M.M))")
+    assert m["dock"]["pressed"] == 0.47
+    lb = m["label"]
+    assert (lb["font"], lb["h"], lb["pad"], lb["tail"], lb["gap"], lb["glass"]) == (14, 26, 13.5, 7.45, 2, 0.53)
+    d = m["drop"]
+    assert (d["dx"], d["dy"], d["pad"], d["row"], d["inset"], d["hlRadius"], d["textX"], d["font"]) == (-15, 1, 5, 24, 5, 6, 16, 13)
+    assert (d["sep"], d["sepLine"], d["sepInset"], d["keyC"], d["modsEnd"], d["modW"], d["gap"], d["radius"]) == (11, 5, 16, 23.7, 30.1, 13.75, 22.3, 12)
+    assert m["lightGlyph"] == {"close": "#951d12", "min": "#b34d1f", "zoom": "#4d8625"}
+    assert m["open"] == {"dur": 0.22, "scale0": 0.94}, "the window's open is APPROXIMATE (not measured): changing it is not a measurement"
+
+
+@needs_node
+def test_label_lights_menu_and_press_markup():
+    r = _node("""
+const d0 = M.dock({}), d1 = M.dock({label: 'mail', pressed: 'mail'});
+const w0 = M.window({title: 'a', toolbar: false}), w1 = M.window({title: 'a', toolbar: false, lights: 'hover'});
+const items = [{label: 'New Window', keys: '⌘N'}, {sep: true}, {label: 'Close Window', keys: '⇧⌘W'}, {label: 'Open Recent', sub: true}, {label: 'Print…', keys: '⌘P', disabled: true}];
+const mb = M.menuBar({menus: ['File', 'Edit'], open: {title: 'File', items, highlight: 2}});
+let err = ''; try { M.menuBar({menus: ['File'], open: {title: 'Nope', items}}); } catch (e) { err = String(e.message); }
+const css = M.css(), o = [0, 0.08, 0.16, 5].map((t) => M.opening(t, 0));
+console.log(JSON.stringify({labels: (d0.match(/mac-label/g) || []).length, on0: d0.includes('mac-label mac-on'), on1: (d1.match(/mac-label mac-on/g) || []).length,
+  mailLabel: /mac-label mac-on[^>]*><span>Mail<\\/span>/.test(d1), pressed: d1.includes('mac-tile mac-pressed" data-app="mail"'),
+  glyphs: (w0.match(/<svg/g) || []).length, lightsOn: w1.includes('mac-lights mac-on'), drop: (mb.match(/mac-drop/g) || []).length,
+  rows: (mb.match(/class="mac-mi/g) || []).length, hl: /mac-mi mac-hl" data-i="2"/.test(mb), dis: mb.includes('mac-mi mac-dis'), err,
+  hoverCss: css.includes('.mac-tile:hover+.mac-label') && css.includes('.mac-lights:hover svg') && css.includes('.mac-mi:not(.mac-dis):hover'),
+  activeCss: css.includes('.mac-tile:active .mac-icon,.mac-pressed .mac-icon{filter:brightness(0.47)}'), o}));""")
+    assert r["labels"] == 12 and not r["on0"] and r["on1"] == 1 and r["mailLabel"] and r["pressed"], r
+    assert r["glyphs"] == 3 and r["lightsOn"], r
+    assert r["drop"] == 1 and r["rows"] == 4 and r["hl"] and r["dis"] and "not a menu title" in r["err"], r
+    assert r["hoverCss"] and r["activeCss"], "uikit's pointer (:hover / :active rewritten to its attributes) drives them"
+    o = r["o"]
+    assert o[0] == {"opacity": 0, "scale": 0.94} and o[-1] == {"opacity": 1, "scale": 1} and o[1]["opacity"] < o[2]["opacity"] < 1
+
+
+@needs_chrome
+def test_the_browser_lays_the_label_menu_and_glyphs_out_at_the_measured_numbers(tmp_path):
+    shutil.copy(JS, tmp_path)
+    (tmp_path / "p.html").write_text("""<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0">
+<script src="macos.js"></script><script>
+window.filmReady = (async () => {
+  // as uikit does: its pointer sets data-hover / data-active and the screen's CSS is rewritten to them
+  const st = document.createElement('style'); st.textContent = MacOS.css().replace(/:hover\\b/g, '[data-hover]').replace(/:active\\b/g, '[data-active]'); document.head.appendChild(st);
+  const items = [{label: 'New Window', keys: '⌘N'}, {label: 'New Tab', keys: '⌘T'}, {label: 'Open…', keys: '⌘O'}, {sep: true},
+    {label: 'Close Window', keys: '⇧⌘W'}, {label: 'Open Recent', sub: true}, {label: 'Print…', keys: '⌘P', disabled: true}];
+  document.body.innerHTML = MacOS.desktop({size: [1512, 982], menu: {app: 'Notes', menus: ['File', 'Edit'], open: {title: 'File', items, highlight: 1}},
+    dock: {label: 'mail', running: ['files']}, windows: [MacOS.window({x: 100, y: 100, w: 520, h: 372, title: 'Untitled', toolbar: false}),
+    MacOS.window({x: 700, y: 100, w: 520, h: 372, title: 'Untitled', toolbar: false, lights: 'hover'})]});
+  await document.fonts.ready;
+  const R = (e) => e.getBoundingClientRect(), Q = (q) => document.querySelector(q), QA = (q) => [...document.querySelectorAll(q)];
+  const vis = (e) => getComputedStyle(e).visibility;
+  const tile = R(Q('.mac-tile[data-app=mail]')), pill = R(Q('.mac-label.mac-on span')), tail = R(Q('.mac-label.mac-on .mac-tail')), panel = R(Q('.mac-dock'));
+  const labels = QA('.mac-label'), firstTile = Q('.mac-tile');
+  const hidden0 = vis(labels[0]);
+  firstTile.setAttribute('data-hover', ''); const hovered = vis(labels[0]); firstTile.removeAttribute('data-hover');
+  firstTile.setAttribute('data-active', ''); const activeF = getComputedStyle(firstTile.querySelector('.mac-icon')).filter; firstTile.removeAttribute('data-active');
+  const restF = getComputedStyle(firstTile.querySelector('.mac-icon')).filter;
+  const ws = QA('.mac-window'), g0 = vis(ws[0].querySelector('.mac-tl svg')), g1 = vis(ws[1].querySelector('.mac-tl svg'));
+  ws[0].querySelector('.mac-lights').setAttribute('data-hover', ''); const g0h = vis(ws[0].querySelector('.mac-tl svg'));
+  const drop = R(Q('.mac-drop')), rows = QA('.mac-mi').map(R), sep = R(Q('.mac-msep')), bar = R(Q('.mac-menubar'));
+  const title = QA('.mac-menus > span').find((e) => e.firstChild.textContent === 'File'), rg = document.createRange(); rg.selectNodeContents(title.firstChild);
+  const hl = Q('.mac-mi.mac-hl');
+  window.__r = {pillH: pill.height, pillCx: pill.left + pill.width / 2, tileCx: tile.left + tile.width / 2, tip: tail.bottom, panelTop: panel.top,
+    tailTop: tail.top, pillBottom: pill.bottom, hidden0, hovered, onVis: vis(Q('.mac-label.mac-on')), activeF, restF, g0, g1, g0h,
+    dropTop: drop.top, barBottom: bar.bottom, dropLeft: drop.left, titleLeft: rg.getBoundingClientRect().left, dropW: drop.width, dropH: drop.height,
+    rowTop0: rows[0].top - drop.top, pitch: rows[1].top - rows[0].top, rowH: rows[0].height, inset: rows[0].left - drop.left, rightInset: drop.right - rows[0].right,
+    sepH: sep.height, afterSep: rows[3].top - sep.bottom, hlBg: getComputedStyle(hl).backgroundColor, hlR: getComputedStyle(hl).borderRadius,
+    textX: (() => { const r = document.createRange(); r.selectNodeContents(Q('.mac-mt')); return r.getBoundingClientRect().left - drop.left; })(),
+    keyC: (() => { const k = R(QA('.mac-key')[0]); return drop.right - (k.left + k.width / 2); })(), dropR: getComputedStyle(Q('.mac-drop')).borderRadius};
+  return 'ok'; })();
+window.seek = () => {};</script></body></html>""")
+    port, srv = _fp.serve(str(tmp_path))
+    try:
+        p = _fp.FilmPage(port, "p.html", 1512, 982)
+        try:
+            r = p.ev("window.__r")
+        finally:
+            p.close()
+    finally:
+        srv.shutdown()
+    near = lambda a, b, e=0.01: abs(a - b) < e  # noqa: E731
+    # the label: a 26-pt capsule centred over its icon, the tail's tip 2 pt above the Dock's glass, hidden until hovered
+    assert near(r["pillH"], 26) and near(r["pillCx"], r["tileCx"], 0.5) and near(r["tailTop"], r["pillBottom"], 0.6), r
+    assert near(r["panelTop"] - r["tip"], 2 - (8 - 7.45), 0.05), r
+    assert r["hidden0"] == "hidden" and r["hovered"] == "visible" and r["onVis"] == "visible", r
+    assert r["activeF"] == "brightness(0.47)" and r["restF"] == "none", r
+    # the lights' glyphs: hidden, shown for lights: 'hover' and under the pointer
+    assert (r["g0"], r["g1"], r["g0h"]) == ("hidden", "visible", "visible"), r
+    # the dropped menu: under its title, the capture's geometry
+    assert near(r["dropTop"], r["barBottom"] + 1) and near(r["dropLeft"], r["titleLeft"] - 15), r
+    assert near(r["dropH"], 165) and abs(r["dropW"] - 182) <= 2, r          # AppKit's 182 x 165; Chrome's SF widths differ ~1 pt
+    assert near(r["rowTop0"], 5) and near(r["pitch"], 24) and near(r["rowH"], 24) and near(r["inset"], 5) and near(r["rightInset"], 5), r
+    assert near(r["sepH"], 11) and near(r["afterSep"], 0) and near(r["textX"], 16, 0.05) and near(r["keyC"], 23.7, 0.05), r
+    assert r["hlBg"] == "rgb(52, 120, 246)" and r["hlR"] == "6px" and r["dropR"] == "12px", r

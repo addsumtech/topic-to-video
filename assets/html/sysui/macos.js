@@ -62,7 +62,36 @@
                                     // screen recording: (s-1)/(smax-1) = 1, 0.87, 0.48, 0.04 at 0, 1, 2, 3 pitches)
       bounceH: 1 / 3, bounceT: 0.70,   // launch bounce: height x tile, period s; a gravity parabola (tracked frame by frame
                                        // on a screen recording of a launching app: 20 px of a 57 px icon, 21 frames at 30 fps)
+      pressed: 0.47,                // a held icon's darkening: sRGB x 0.47 (a macOS 27 screen recording, 25 fps, a click on
+                                    // Mail: 4 frames at 0.44 / 0.47 / 0.51 of R / G / B, on and off in one frame, no fade)
     },
+    // the Dock's app-name label (pt, fixed: it does not scale with the tile). Measured on a macOS 27 screen recording
+    // (sysui_refs/motion, "Mail" over the Dock), its scale read from its own menu bar (1.24 px/pt): a capsule 26 tall,
+    // SF 14 (ink width and cap height both fit 14), 13.5 each side of the text, a 45-degree tail 7.4 deep with rounded
+    // tip and fillets, its tip 2 above the panel; glass = white at 0.53 over what is behind (0.49-0.57 per channel).
+    label: {font: 14, h: 26, pad: 13.5, tail: 7.45, gap: 2, glass: 0.53},
+    // a menu dropped from the menu bar: an NSMenu of generic items captured on this Mac (screencapture -l of its own
+    // window, macOS 27.0.1, 2x) under a status item of its own
+    drop: {
+      dx: -15, dy: 1,               // menu left = the title's text left - 15 (the item text then sits under the title's);
+                                    // menu top = the bar's bottom + 1 (window bounds vs the status button's frame)
+      pad: 5, row: 24,              // first row 5 below the top; rows 24 apart (highlight 24 tall)
+      inset: 5, hlRadius: 6,        // highlight 5 in from either side, corners 6
+      textX: 16, font: 13,          // item text box 16 from the menu's left edge (ink at 17); NSFont.menuFont = 13; the
+                                    // capture's item text is black (vibrancy), shortcuts and disabled items tertiaryLabel 0.26
+      sep: 11, sepLine: 5, sepInset: 16,   // separator row 11 tall, a 1-pt line 5 down it, 16 in from either side
+      keyC: 23.7, modsEnd: 30.1, modW: 13.75, gap: 22.3,   // shortcut: the key's column centred 23.7 from the right
+                                    // edge, modifiers in 13.75-pt cells ending 30.1 from it; 22.3 after the longest title
+      radius: 12,                   // corner (alpha profile of the capture: continuous, ~12)
+      glass: 0.53,                  // the material white at 0.53 (the capture, flattened over black, reads 136/255)
+      shadow: '0 0 0 0.5px rgba(0,0,0,0.2), 0 3.9px 15.8px rgba(0,0,0,0.255)',   // fitted to the capture's shadow (rms 0.002)
+    },
+    // the traffic lights' glyphs, shown while the pointer is over the three (hover capture of an AppKit window on this
+    // Mac: NSThemeFrame's _mouseInGroup: answered yes, nothing moved). Fills do not change; glyphs in pt of the 14 light.
+    lightGlyph: {close: '#951d12', min: '#b34d1f', zoom: '#4d8625'},
+    // the window's open on launch is NOT measured (APPROXIMATE): WindowServer animates it outside the window's own pixels,
+    // so a window capture cannot see it, and screen capture is not used here; no screen recording of a launch was found.
+    open: {dur: 0.22, scale0: 0.94},
   };
 
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -118,6 +147,8 @@
       const s = tile * scaleOf.get(i);
       const lift = it.launchAt == null ? 0 : bounce(t, it.launchAt, {tile, count: it.bounces});
       return {id: it.id, cx, size: s, x: cx - s / 2, y: base - s - lift, lift, running: !!it.running,
+        // the label's tip: 2 above the panel (above a magnified icon by as much: that case is not measured)
+        labelY: base - s - D.padY * tile - M.label.gap,
         dot: {cx, cy: panelY + panelH - D.dotY * tile, d: Math.max(2.5, D.dot * tile)}};
     });
     return {tile, panel: {x: panelX, y: panelY, w: panelW, h: panelH, r: D.radius * tile}, items: out};
@@ -205,8 +236,11 @@
     const menus = o.menus || ['File', 'Edit', 'View', 'Window', 'Help'];
     const status = o.status || ['battery', 'wifi', 'control', 'search'];
     const clock = o.clock == null ? 'Wed Apr 1  9:41 AM' : o.clock;
-    let left = '<span class="mac-apple">\uF8FF</span><b>' + esc(o.app || 'Finder') + '</b>';
-    for (const m of menus) left += '<span>' + esc(m) + '</span>';
+    // `open: {title, items, highlight}` drops that title's menu (`dropdown`), attached to the title as the real one is
+    const op = o.open, drop = (name) => (op && op.title === name ? dropdown(Object.assign({barH: h}, op)) : '');
+    let left = '<span class="mac-apple">\uF8FF</span><b>' + esc(o.app || 'Finder') + drop(o.app || 'Finder') + '</b>';
+    for (const m of menus) left += '<span>' + esc(m) + drop(m) + '</span>';
+    if (op && op.title !== (o.app || 'Finder') && !menus.includes(op.title)) throw new Error('MacOS.menuBar: open.title "' + op.title + '" is not a menu title (' + menus.join(', ') + ')');
     let right = '';
     for (const s of status) {
       if (!STATUS[s]) throw new Error('MacOS.menuBar: no status item "' + s + '" (' + Object.keys(STATUS).join(', ') + ')');
@@ -215,6 +249,29 @@
     right += '<span class="mac-clock">' + esc(clock).replace(/ {2}/g, '&#160;&#160;') + '</span>';
     return '<div class="mac-menubar mac-' + tone + '" style="width:' + W + 'px;height:' + h + 'px">'
       + '<div class="mac-menus">' + left + '</div><div class="mac-status">' + right + '</div></div>';
+  }
+
+  // a dropped menu: items [{label, keys: '⇧⌘W', sub: true, disabled: true} | {sep: true}]; `highlight` = the index lit
+  // (as under the pointer; the CSS also lights the item under uikit's pointer). Placed under its title by menuBar.
+  const MODS = '⌃⌥⇧⌘';
+  function dropdown(o) {
+    const D = M.drop, items = o.items || [];
+    const split = (k) => { k = k || ''; let i = 0; while (i < k.length && MODS.includes(k[i])) i++; return [k.slice(0, i), k.slice(i)]; };
+    const nm = Math.max(0, ...items.map((it) => split(it.keys)[0].length));
+    let h = '<div class="mac-drop" style="top:calc(50% + ' + r2(o.barH / 2 + D.dy) + 'px)">';
+    items.forEach((it, i) => {
+      if (it.sep) { h += '<div class="mac-msep"></div>'; return; }
+      const [mods, key] = split(it.keys);
+      h += '<div class="mac-mi' + (it.disabled ? ' mac-dis' : '') + (o.highlight === i ? ' mac-hl' : '') + '" data-i="' + i + '"><span class="mac-mt">' + esc(it.label) + '</span>'
+        + '<span class="mac-mods" style="width:' + r2(nm * D.modW) + 'px">' + [...mods].map((c) => '<i>' + c + '</i>').join('') + '</span>'
+        + '<span class="mac-key">' + (it.sub ? '<svg width="6" height="10" viewBox="0 0 6 10"><path d="M1 0.8L5 5L1 9.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' : esc(key)) + '</span></div>';
+    });
+    return h + '</div>';
+  }
+  // APPROXIMATE (not measured, see M.open): a window appearing as its app finishes launching, {opacity, scale} at t
+  function opening(t, t0) {
+    const k = Math.min(1, Math.max(0, (t - t0) / M.open.dur)), e = 1 - Math.pow(1 - k, 3);
+    return {opacity: e, scale: M.open.scale0 + (1 - M.open.scale0) * e};
   }
 
   function dock(o) {
@@ -228,12 +285,23 @@
     L.items.forEach((it, i) => {
       if (it.sep) { h += '<div class="mac-sep" style="left:' + r2(it.x - 0.5) + 'px;top:' + r2(it.y0) + 'px;height:' + r2(it.y1 - it.y0) + 'px"></div>'; return; }
       const app = apps[i];
-      h += '<div class="mac-tile" data-app="' + esc(app.id) + '" style="left:' + r2(it.x) + 'px;top:' + r2(it.y) + 'px;width:' + r2(it.size) + 'px;height:' + r2(it.size) + 'px">' + icon(app, it.size) + '</div>';
+      h += '<div class="mac-tile' + (o.pressed === app.id ? ' mac-pressed' : '') + '" data-app="' + esc(app.id) + '" style="left:' + r2(it.x) + 'px;top:' + r2(it.y) + 'px;width:' + r2(it.size) + 'px;height:' + r2(it.size) + 'px">' + icon(app, it.size) + '</div>';
+      // the name label: shown for `label: id`, and by the CSS while the pointer is over the tile (uikit's hover)
+      h += '<div class="mac-label' + (o.label === app.id ? ' mac-on' : '') + '" style="left:' + r2(it.cx) + 'px;top:' + r2(it.labelY) + 'px"><span>' + esc(app.name || app.id) + '</span>' + TAIL + '</div>';
       if (it.running) h += '<div class="mac-dot" style="left:' + r2(it.dot.cx - it.dot.d / 2) + 'px;top:' + r2(it.dot.cy - it.dot.d / 2) + 'px;width:' + r2(it.dot.d) + 'px;height:' + r2(it.dot.d) + 'px"></div>';
     });
     return h;
   }
 
+  // the label's tail (pt): 45-degree flanks to a tip rounded ~1, fillets ~3 where they meet the capsule
+  const TAIL = '<svg class="mac-tail" width="20" height="8" viewBox="0 0 20 8"><path d="M0 0H0.96Q2.2 0 3.08 0.88L9.29 7.09Q10 7.8 10.71 7.09L16.92 0.88Q17.8 0 19.04 0H20Z"/></svg>';
+  // the lights' hover glyphs in the 14-pt light (measured on the 2x hover capture): x 7 across at 1.6, a bar 8 x 1.5 with
+  // round ends, the zoom (full-screen) pair of right triangles with 4.5-pt legs
+  const LGLYPH = {
+    close: '<svg viewBox="0 0 14 14"><path d="M4 4L10 10M10 4L4 10" stroke="' + M.lightGlyph.close + '" stroke-width="1.6"/></svg>',
+    min: '<svg viewBox="0 0 14 14"><path d="M3.75 7H10.25" stroke="' + M.lightGlyph.min + '" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    zoom: '<svg viewBox="0 0 14 14"><path d="M4.1 4.1H8.6L4.1 8.6ZM9.9 9.9V5.4L5.4 9.9Z" fill="' + M.lightGlyph.zoom + '" stroke="' + M.lightGlyph.zoom + '" stroke-width="0.4" stroke-linejoin="round"/></svg>',
+  };
   const GLYPH = {
     sidebar: '<svg width="20" height="16" viewBox="0 0 20 16"><rect x="1" y="1" width="18" height="14" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 1.5v13" stroke="currentColor" stroke-width="1.5"/><path d="M3.3 4.5h2.4M3.3 7h2.4M3.3 9.5h2.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
     back: '<svg width="10" height="17" viewBox="0 0 10 17"><path d="M8.5 1.2L1.6 8.5l6.9 7.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -253,10 +321,12 @@
     o = o || {};
     const W = M.win, tb = o.toolbar !== false && (o.toolbar || o.sidebar || o.buttons), barH = tb ? W.toolbarH : W.titleH;
     const inset = tb ? W.lightInsetToolbar : W.lightInsetTitle, active = o.active !== false;
-    let lights = '';
+    // the three lights in one group: the glyphs show while the pointer is over the group (`lights: 'hover'` shows them)
+    let lights = '<div class="mac-lights' + (o.lights === 'hover' ? ' mac-on' : '') + '" style="left:' + r2(inset - W.light / 2) + 'px;top:' + r2(barH / 2 - W.light / 2) + 'px;width:' + r2(2 * W.lightPitch + W.light) + 'px;height:' + W.light + 'px">';
     ['close', 'min', 'zoom'].forEach((k, i) => {
-      lights += '<i class="mac-tl mac-tl-' + k + '" style="left:' + r2(inset - W.light / 2 + i * W.lightPitch) + 'px;top:' + r2(barH / 2 - W.light / 2) + 'px"></i>';
+      lights += '<i class="mac-tl mac-tl-' + k + '" style="left:' + r2(i * W.lightPitch) + 'px;top:0">' + LGLYPH[k] + '</i>';
     });
+    lights += '</div>';
     const sbW = o.sidebar ? (o.sidebar.width || W.sidebarW) : 0;
     let side = '';
     if (o.sidebar) {
@@ -342,6 +412,11 @@
 .mac-dock{position:absolute;background:linear-gradient(180deg,rgba(255,255,255,0.16),rgba(255,255,255,0.08) 55%,rgba(255,255,255,0.05));box-shadow:inset 0 0 0 1.5px rgba(255,255,255,0.5),inset 0 0 10px 2px rgba(255,255,255,0.16),0 8px 24px rgba(0,0,0,0.08)}
 .mac-sep{position:absolute;width:1px;background:rgba(0,0,0,0.22)}
 .mac-tile{position:absolute}.mac-icon{display:block;width:100%;height:100%}
+.mac-tile:active .mac-icon,.mac-pressed .mac-icon{filter:brightness(${M.dock.pressed})}
+.mac-label{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;visibility:hidden;pointer-events:none}
+.mac-label span{height:${M.label.h}px;line-height:${M.label.h}px;padding:0 ${M.label.pad}px;border-radius:${M.label.h / 2}px;font-size:${M.label.font}px;letter-spacing:-0.15px;white-space:nowrap;background:rgba(255,255,255,${M.label.glass});color:rgba(0,0,0,0.85);box-shadow:inset 0 0.5px 0 rgba(255,255,255,0.45)}
+.mac-tail{display:block;fill:rgba(255,255,255,${M.label.glass});margin-bottom:-${r2(8 - M.label.tail)}px}
+.mac-label.mac-on,.mac-tile:hover+.mac-label{visibility:visible}
 .mac-dot{position:absolute;border-radius:50%;background:rgba(0,0,0,0.78)}
 .mac-notch{position:absolute;top:0;background:#000;border-radius:0 0 8px 8px}
 .mac-window{position:absolute;border-radius:${W.radius}px;background:#fff;box-shadow:${W.shadow};overflow:hidden}
@@ -359,12 +434,24 @@
 .mac-row{display:flex;align-items:center;height:${W.rowH}px;margin:0 10px;padding-left:8px;border-radius:8px;gap:9px;color:#000}
 .mac-row-g{width:20px;display:flex;justify-content:center;color:#0575fa}
 .mac-sel{background:#2f6eed;color:#fff;font-weight:600}.mac-sel .mac-row-g{color:#fff}
+.mac-lights{position:absolute}
 .mac-tl{position:absolute;width:${W.light}px;height:${W.light}px;border-radius:50%}
+.mac-tl svg{position:absolute;left:0;top:0;width:100%;height:100%;visibility:hidden}.mac-lights:hover svg,.mac-lights.mac-on svg{visibility:visible}
 .mac-tl-close{background:radial-gradient(circle at 50% 80%,#e99a90,#eb7a6c 62%,#ec7668);box-shadow:inset 0 0 0 0.5px rgba(180,20,15,0.3),inset 0.7px 0 0.5px rgba(170,10,10,0.6),inset -0.7px 0 0.5px rgba(170,10,10,0.6),inset 0 -0.5px 0.5px rgba(170,10,10,0.35),0 0.5px 1px rgba(0,0,0,0.12)}
 .mac-tl-min{background:radial-gradient(circle at 50% 80%,#f8d86a,#f2c052 62%,#f1bb4c);box-shadow:inset 0 0 0 0.5px rgba(170,100,10,0.3),inset 0.7px 0 0.5px rgba(150,60,5,0.6),inset -0.7px 0 0.5px rgba(150,60,5,0.6),inset 0 -0.5px 0.5px rgba(150,60,5,0.35),0 0.5px 1px rgba(0,0,0,0.12)}
 .mac-tl-zoom{background:radial-gradient(circle at 50% 80%,#aedb8c,#84cc55 62%,#7cc94b);box-shadow:inset 0 0 0 0.5px rgba(20,110,20,0.3),inset 0.7px 0 0.5px rgba(10,80,10,0.6),inset -0.7px 0 0.5px rgba(10,80,10,0.6),inset 0 -0.5px 0.5px rgba(10,80,10,0.35),0 0.5px 1px rgba(0,0,0,0.12)}
-.mac-inactive .mac-tl{background:#dcdcdc;box-shadow:inset 0 0 0 0.5px rgba(0,0,0,0.12)}`;
+.mac-inactive .mac-lights:not(:hover):not(.mac-on) .mac-tl{background:#dcdcdc;box-shadow:inset 0 0 0 0.5px rgba(0,0,0,0.12)}
+.mac-menus>span,.mac-menus>b{position:relative}
+.mac-drop{position:absolute;left:${M.drop.dx}px;padding:${M.drop.pad}px 0;border-radius:${M.drop.radius}px;background:rgba(255,255,255,${M.drop.glass});box-shadow:${M.drop.shadow},inset 0 0 0 0.5px rgba(255,255,255,0.9);font-size:${M.drop.font}px;font-weight:400;letter-spacing:-0.08px;color:#000;text-shadow:none;white-space:nowrap;width:max-content}
+.mac-mi{display:flex;align-items:center;height:${M.drop.row}px;margin:0 ${M.drop.inset}px;padding-left:${M.drop.textX - M.drop.inset}px;border-radius:${M.drop.hlRadius}px}
+.mac-mt{flex:1;padding-right:${M.drop.gap}px}
+.mac-mods{display:flex;justify-content:flex-end;color:rgba(0,0,0,0.26)}.mac-mods i{font-style:normal;width:${M.drop.modW}px;text-align:center}
+.mac-key{width:12px;margin:0 ${r2(M.drop.keyC - 6 - M.drop.inset)}px 0 ${r2(M.drop.modsEnd - M.drop.keyC - 6)}px;text-align:center;color:rgba(0,0,0,0.26);display:flex;justify-content:center}
+.mac-mi .mac-key svg{color:#000}
+.mac-dis{color:rgba(0,0,0,0.26)}
+.mac-mi.mac-hl,.mac-mi:not(.mac-dis):hover{background:#3478f6;color:#fff}.mac-mi.mac-hl span,.mac-mi:not(.mac-dis):hover span,.mac-mi.mac-hl .mac-key svg,.mac-mi:not(.mac-dis):hover .mac-key svg{color:#fff}
+.mac-msep{height:${M.drop.sep}px;margin:0 ${M.drop.sepInset}px;background:linear-gradient(rgba(0,0,0,0.098),rgba(0,0,0,0.098)) 0 ${M.drop.sepLine}px/100% 1px no-repeat}`;
   }
 
-  return {M, APPS, magnify, bounce, dockLayout, icon, menuBar, dock, window: win, wallpaper, desktop, css};
+  return {M, APPS, magnify, bounce, dockLayout, icon, menuBar, dock, window: win, wallpaper, desktop, css, opening};
 }));

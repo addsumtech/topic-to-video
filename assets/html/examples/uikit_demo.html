@@ -58,14 +58,14 @@ window.filmReady = (async () => {
   // the Dock at t (the measured launch bounce); the window appears as the app finishes launching
   uiL.hook((t) => {
     uiL.html('#dockbox', MacOS.dock(Object.assign({size: [1512, 982], t, launch: {app: 'browser', at: LAUNCH}}, DOCK)));
-    const k = Math.min(1, Math.max(0, (t - OPEN) / 0.22)), e = 1 - Math.pow(1 - k, 3);
-    uiL.style('.mac-window', 'opacity', String(e)); uiL.style('.mac-window', 'scale', String(0.94 + 0.06 * e));
+    const o = MacOS.opening(t, OPEN);   // APPROXIMATE (not measured: see MacOS.M.open)
+    uiL.style('.mac-window', 'opacity', String(o.opacity)); uiL.style('.mac-window', 'scale', String(o.scale));
   });
   const tile = (id) => '.mac-tile[data-app=' + id + ']', drawn = '#vlKinds [data-kind=drawn]', night = '#card-ink [data-ground=night]';
   const f = uiL.character(fig, {width: 40});
   f.stand(tile('files'), 0);
   f.hopTo(tile('browser'), HOP[0], HOP[1]);
-  f.press(tile('browser'), STOMP, {down: {filter: 'brightness(0.55)'}});       // a pressed Dock icon darkens until release
+  f.press(tile('browser'), STOMP);       // a pressed Dock icon darkens until release (macos.js's measured :active)
   uiL.move(drawn, 4.05, 4.75).click(drawn, CLICK, {then: () => {
     uiL.attr('#vlKinds [data-kind=all]', 'aria-pressed', 'false'); uiL.attr(drawn, 'aria-pressed', 'true');
     uiL.html('#vlGrid', gridOf(SITE.laptop.drawn)); uiL.text('#vlCount', countOf(SITE.laptop.drawn)); }});

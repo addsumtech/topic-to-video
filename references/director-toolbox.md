@@ -604,6 +604,13 @@ window read at once as "nothing like a Mac", 2026-12-03). The module is markup f
 - Parts: `menuBar`, `dock`, `window` (titled 32 / toolbar 52, traffic lights, optional sidebar, glass toolbar buttons),
   `wallpaper` (`{src}` / `{css}` / the default lookalike), `icon`, `desktop` (`notch: true` only full frame: st.laptop has its own); `dockLayout(o)` gives every tile's box at
   t (to put a character on the Dock, a cursor on an icon); `magnify(n, px)`, `bounce(t, t0)` are the motions.
+- States the real one shows, each measured: the Dock's name label (`dock: {label: 'terminal'}`, or uikit's pointer over a
+  tile), a held icon darkening (`dock: {pressed: id}`, or uikit's press: the CSS `:active`), the lights' hover glyphs
+  (`window({lights: 'hover'})`, or the pointer over them), a dropped menu (`menu: {open: {title: 'File', items: [{label,
+  keys: '⇧⌘N', sub, disabled} | {sep: true}], highlight: i}}`; the item under uikit's pointer lights, `.mac-mi[data-i=i]`
+  is the click target). `MacOS.opening(t, at)` (a window appearing as its app launches) is APPROXIMATE, and says so: the
+  WindowServer animates it outside the window's own pixels, so no window capture sees it. Not drawn: the menu title's
+  highlight while its menu is open and the click's blink (not measured), the glass's backdrop blur.
 - Your product's icon goes in the Dock as `{id, name, src}` at its real artwork. The neutral apps in `MacOS.APPS`
   (Files, Browser, Mail, Chat, Calendar, Notes, Photos, Music, Terminal, Settings, Downloads, Trash) are on Apple's icon
   grid and light; Apple's own app icons, wallpapers and UI-kit artwork are not used: the Apple Design Resources licence
@@ -621,6 +628,10 @@ window read at once as "nothing like a Mac", 2026-12-03). The module is markup f
   - motion: magnification `1 + (large/tile - 1) cos(pi/2 d/3)` for d pitches from the pointer, measured frame by frame on a
     macOS 26 screen recording (1, 0.87, 0.48, 0.04 at 0-3 pitches); launch bounce a gravity hop of tile/3 every 0.70 s,
     tracked on a recording of a launching app. Magnification is OFF on a default Mac: use it only when the shot is about it.
+  - label, press, menus, glyphs (2026-12-03): the Dock label and the press on a macOS 27 screen recording, its scale read
+    from its own menu bar (capsule 26 pt, SF 14, tail tip 2 pt above the glass; a held icon x 0.47 in sRGB, on and off in
+    one frame); a dropped NSMenu and the hovered lights captured from windows of the capture tool's own (rows 24, 5 in,
+    text at 16, highlight #3478F6 r 6, separator 11, shortcut columns, shadow fitted; glyph colours and shapes).
 - Lookalike, and said so: the wallpaper (silk folds in the default's warm grey; Apple's picture is not licensed), the
   neutral icons, the status glyphs and toolbar glyphs (drawn here, not SF Symbols). Light appearance only. The Apple
   menu is the system font's own glyph (U+F8FF): it draws only where SF is installed (macOS).
