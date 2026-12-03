@@ -250,7 +250,7 @@
     const s = r2(size), id = 'i' + (app.id || 'x').replace(/[^a-z0-9]/gi, '');
     if (app.src && app.id === 'calendar' && REAL && REAL.face) {   // the Dock draws the day and the date on the tile
       const C = M.cal, d = date || {dow: 'Wed', day: 1};
-      return '<span class="mac-icon mac-cal" style="width:' + s + 'px;height:' + s + 'px"><img src="' + esc(REAL.face) + '" alt="Calendar"/>'
+      return '<span class="mac-icon mac-cal" data-overlap-ok style="width:' + s + 'px;height:' + s + 'px"><img src="' + esc(REAL.face) + '" alt="Calendar"/>'
         + '<svg viewBox="0 0 1024 1024"><text x="512" y="' + C.dow.y + '" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,system-ui" font-size="' + C.dow.size + '" font-weight="' + C.dow.weight + '" fill="' + C.dow.color + '">' + esc(d.dow) + '</text>'
         + '<text x="512" y="' + C.day.y + '" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,system-ui" font-size="' + C.day.size + '" font-weight="' + C.day.weight + '" fill="#000">' + esc(d.day) + '</text></svg></span>';
     }
@@ -338,8 +338,9 @@
       const app = apps[i];
       h += '<div class="mac-tile' + (o.pressed === app.id ? ' mac-pressed' : '') + '" data-app="' + esc(app.id) + '" style="left:' + r2(it.x) + 'px;top:' + r2(it.y) + 'px;width:' + r2(it.size) + 'px;height:' + r2(it.size) + 'px">' + icon(app, it.size, date) + '</div>';
       // the name label: shown for `label: id`, and by the CSS while the pointer is over the tile (uikit's hover); hidden
-      // ones are display:none, so the screen lint does not read their words as ink (visibility/opacity did not stop it)
-      h += '<div class="mac-label' + (o.label === app.id ? ' mac-on' : '') + '" style="left:' + r2(it.cx) + 'px;top:' + r2(it.labelY) + 'px"><span>' + esc(app.name || app.id) + '</span>' + TAIL + '</div>';
+      // ones are display:none, so the screen lint does not read their words as ink (visibility/opacity did not stop it);
+      // a shown one floats over the Dock by design (a bouncing icon rises under it): data-overlap-ok
+      h += '<div class="mac-label' + (o.label === app.id ? ' mac-on' : '') + '" data-overlap-ok style="left:' + r2(it.cx) + 'px;top:' + r2(it.labelY) + 'px"><span>' + esc(app.name || app.id) + '</span>' + TAIL + '</div>';
       if (it.running) h += '<div class="mac-dot" style="left:' + r2(it.dot.cx - it.dot.d / 2) + 'px;top:' + r2(it.dot.cy - it.dot.d / 2) + 'px;width:' + r2(it.dot.d) + 'px;height:' + r2(it.dot.d) + 'px"></div>';
     });
     return h;
