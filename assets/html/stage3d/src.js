@@ -34,6 +34,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js';
 import {ExtrudeGeometry} from './extrude_r169.js';
 import {makeFinish} from './finish.js';
+import {makeMotion, picture} from './blur.js';
 import * as DEV from './devices.js';
 import * as SCR from './screens.js';
 
@@ -99,7 +100,7 @@ function create(o) {
   const camera = new THREE.PerspectiveCamera(o.fov || 35, W / H, 0.05, 200);
   camera.position.set(0, 2, 10);
 
-  let composer = null, bokeh = null, dofOut = null, fin = null, spark = null;
+  let composer = null, bokeh = null, dofOut = null, fin = null, spark = null, mo = null;
   if (o.dof) {
     // the composer renders into its own target: give it 4x MSAA, or depth of field silently drops the renderer's
     // antialiasing and every edge stairs (Grok Bot 2026-11-18: jagged, 'low resolution' Bots)
@@ -709,10 +710,56 @@ function create(o) {
     //              rays: {at: [x, y, z], strength: 0.5, decay: 0.965, length: 0.75, radius: 0.3},
     //              grade: {lift: [0.01, 0.0, -0.01], gamma: 1, gain: [1.02, 1, 0.97], saturation: 0.95}})
     // Call it once, or again from seek(t) to change it per shot (pure function of t); st.finish(null) turns it off.
+    // st.finish({dof: {lens: 0.03, max: 12}}): depth of field that never blurs a readable face (finish.js); focus is
+    // render()'s `focus`. It supersedes create({dof}), whose few taps ghost words (kept as it was for old films).
     finish(f) {
+      if (f != null && bokeh && f.dof) throw new Error('Stage3D.finish: dof here and create({dof}) together; drop create({dof})');
       if (f != null && !fin) fin = makeFinish(renderer, scene, camera, W, H, PR);
       if (fin) fin.set(f);
       return st;
+    },
+    // MOTION BLUR, opt in (blur.js): a shutter over sub-frames in linear light, as many as the fastest thing on screen
+    // needs (none when nothing moves fast); pictures and text that move slower than a whip stay sharp.
+    //   st.motion({shutter: 180, fps: 30, max: 31});  window.seek = (t) => st.shoot(t, pose);
+    // pose(t) sets every moving thing for time t (any t: the shutter samples between frames) and returns render()'s
+    // camera {pos, look, fov, focus}. st.motion(null) turns it off; st.shoot is then st.render(pose(t)). st.motion() reads
+    // the last frame: {subframes, fastest (px a frame at 1080p, what is not held), held: [names held sharp]}.
+    motion(m) {
+      if (m === undefined) { const L = mo && mo.on && mo.last; if (!L) return null;
+        return {subframes: L.N, fastest: Math.max(0, ...L.objs.filter((x) => !x.held).map((x) => +x.speed.toFixed(1))), held: L.objs.filter((x) => x.held).map((x) => x.O.name)}; }
+      if (m != null && (acc || bokeh || spark)) throw new Error('Stage3D.motion: not with ' + (acc ? 'passes' : bokeh ? 'create({dof}) (use st.finish({dof}))' : 'a splat'));
+      if (m != null && !mo) mo = makeMotion(renderer, scene, camera, W, H);
+      if (mo) mo.set(m);
+      return st;
+    },
+    shoot(t, pose) {
+      if (!mo || !mo.on) return st.render(pose(t));
+      keepR169Blending(scene);
+      mo.shoot(t, pose, aim, draw, (src, target) => {
+        if (!fin) fin = makeFinish(renderer, scene, camera, W, H, PR);
+        fin.run(src, true, target); });
+    },
+    // the real pictures on screen in the last frame and how blurred each is (for blur_qa): [{el, blur, speed, ok}],
+    // blur in px of a 1080p frame (motion streak or depth of field), speed in px a frame (null without st.shoot)
+    blurs() {
+      const k = 1080 / H, out = [], last = mo && mo.on ? mo.last : null, v = new THREE.Vector3();
+      camera.updateMatrixWorld();
+      for (const O of scene.children) {
+        if (!O.visible || !picture(O)) continue;
+        const b = new THREE.Box3().setFromObject(O); if (b.isEmpty()) continue;
+        const c = b.getCenter(new THREE.Vector3()), q = c.clone().project(camera);
+        if (Math.abs(q.x) > 1 || Math.abs(q.y) > 1 || q.z > 1) continue;
+        const z = v.copy(c).applyMatrix4(camera.matrixWorldInverse).z * -1;
+        let ok = null; O.traverse((e) => { if (ok == null && typeof e.userData.blurOk === 'string') ok = e.userData.blurOk; });
+        let blur = 0;
+        const D = fin && fin.dof;
+        if (D && ok && ok.trim() && z > fin.focus) blur = Math.min(D.max, D.lens * (H / 2) / Math.tan(camera.fov * Math.PI / 360) * (1 / fin.focus - 1 / z)) * k;
+        if (bokeh) { const u = bokeh.uniforms; blur = Math.min(u.maxblur.value, Math.abs(u.focus.value - z) * u.aperture.value) * W * k; }
+        const r = last && last.objs.find((x) => x.O === O);
+        if (r && last.N > 1) blur = Math.max(blur, r.speed * last.frac * r.f);
+        out.push({el: 'stage:' + (O.name || 'picture'), blur: +blur.toFixed(2), speed: r ? +r.speed.toFixed(1) : null, ok});
+      }
+      return out;
     },
     // a 3D SCAN of a real place or object (a Gaussian splat: .spz, .ply, .splat, .ksplat, .sog) through Spark; load
     // assets/html/stage3d_splat.js after stage3d.js. Placed like glb() (x, y, z, rotX/Y/Z, scale); depth-sorted with the
@@ -775,6 +822,7 @@ function create(o) {
     return {mesh, size: [size[0], size[1]], local};
   };
   const draw = (c) => {
+      if (fin) fin.focus = c.focus == null ? camera.position.distanceTo(new THREE.Vector3(...(c.look || [0, 2, 0]))) : c.focus;
       if (acc) {
         // K passes, averaged. Pass k (Halton, so any K covers the square, the pixel and the lens evenly): the area
         // lights at a point of their squares, the camera a sub-pixel off, and with `lens` (aperture radius, metres)

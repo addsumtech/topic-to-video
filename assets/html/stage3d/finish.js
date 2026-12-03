@@ -8,6 +8,12 @@
 // display's digits FEED the glow, which falls on what is around it (its bezel, the console, the air), not over its
 // own text. Real pictures (displays, cards) do not feed it at all. userData.crisp = false on a drawn display lets its
 // glow fall over its own face (big digits, no small text); userData.crisp = true keeps any untextured surface clear.
+//
+// DEPTH OF FIELD that never ghosts words (dof): a dense gather (a golden-angle spiral, ~40 taps at half the frame's
+// size) by the scene's own depth, each pixel's blur the thin lens's circle at its distance from `focus`. The same
+// protect mask keeps every readable face (a textured face, userData.crisp) at its own sharp pixels at ANY depth, and
+// what is in focus is the frame itself, untouched. A real picture is blurred only when it says so (userData.blurOk =
+// '<why>' on it or a parent, the stage's data-blur-ok) AND it stands behind the focus: a far background screen.
 import * as THREE from 'three';
 import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js';
 
@@ -22,6 +28,7 @@ const rgb = (v, d) => (v == null ? [d, d, d] : typeof v === 'number' ? [v, v, v]
 const BLOOM = {strength: 0.6, threshold: 1.0, knee: 0.5, radius: 0.5};
 const RAYS = {at: null, strength: 0.5, decay: 0.965, length: 0.75, radius: 0.3};   // fed by the bloom's bright pass (its threshold)
 const GRADE = {lift: 0, gamma: 1, gain: 1, saturation: 1};
+const DOF = {lens: 0.03, max: 12};   // lens: aperture radius (m), as render({lens}); max: the widest blur radius, px of the frame
 
 function check(name, given, known) {
   for (const k of Object.keys(given || {})) if (!(k in known)) throw new Error('Stage3D.finish: ' + (name ? name + '.' : '') + k + ' is not an option (' + Object.keys(known).join(', ') + ')');
@@ -30,6 +37,7 @@ function check(name, given, known) {
 export function makeFinish(renderer, scene, camera, W, H, PR) {
   const RW = Math.round(W * PR), RH = Math.round(H * PR);
   const hdr = tgt(RW, RH, 4), mask = tgt(RW, RH, 4), bright = tgt(RW, RH);
+  mask.depthTexture = new THREE.DepthTexture(RW, RH);   // the scene's depth, for depth of field
   // the bloom chain: halve from the render size, then FIVE levels at W/2, W/4 ... W/32 of the frame (CSS pixels), so the
   // glow has the same size in the frame at pixelRatio 1 or 2
   const extra = Math.max(0, Math.round(Math.log2(PR))), chain = [];
@@ -63,6 +71,42 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
       s += texture2D(tSrc, p).rgb * f * (1.0 - smoothstep(radius * 0.5, radius, length(q))); f *= decay; }
     gl_FragColor = vec4(s / 16.0, 1.0); }`,
   {tSrc: {value: null}, light: {value: new THREE.Vector2()}, aspect: {value: W / H}, decay: {value: 0.96}, len: {value: 0.75}, radius: {value: 0.3}});
+  // depth of field: each pixel's signed blur radius (thin lens; - before the focus, + behind) and the frame at half
+  // size; then a gather over a golden-angle spiral (Gustafsson's single-pass bokeh) that never lets what is behind a
+  // pixel spread over it; then the frame keeps its own pixels where the blur is under a pixel or the face is readable
+  const GW = Math.max(1, Math.round(W / 2)), GH = Math.max(1, Math.round(H / 2)), cocT = tgt(GW, GH), gatherT = tgt(GW, GH), dofT = tgt(RW, RH);
+  const COC = `uniform sampler2D tDepth, tMask; uniform float focus, lensPx, maxPx, near, far;
+    float coc(vec2 uv) { float d = texture2D(tDepth, uv).x; float z = (near * far) / (far - (far - near) * d);
+      float s = clamp(lensPx * (1.0 / focus - 1.0 / z), -maxPx, maxPx), r = texture2D(tMask, uv).r;
+      return (r > 0.75 || (r > 0.25 && s < 0.0)) ? 0.0 : s; }`;   // readable: never; a blur-ok picture: only behind the focus
+  const dofU = () => ({tDepth: {value: mask.depthTexture}, tMask: {value: mask.texture}, focus: {value: 5}, lensPx: {value: 1},
+    maxPx: {value: 6}, near: {value: 0.05}, far: {value: 200}});
+  // (a readable face's pixels are left out of the half-size colour, so a sharp screen does not halo the blur around it)
+  const cocM = raw(COC + ` uniform sampler2D tSrc; uniform vec2 texel; void main() { vec2 o = texel * 0.5; vec3 c = vec3(0.0), a = vec3(0.0); float n = 0.0;
+    for (int i = 0; i < 4; i++) { vec2 uv = vUv + vec2(i == 0 || i == 2 ? -o.x : o.x, i < 2 ? -o.y : o.y);
+      vec3 x = texture2D(tSrc, uv).rgb; float w = 1.0 - smoothstep(0.5, 0.9, texture2D(tMask, uv).r); c += x * w; n += w; a += x; }
+    gl_FragColor = vec4(n > 0.01 ? c / n : a * 0.25, coc(vUv)); }`, {...dofU(), tSrc: {value: null}, texel: {value: new THREE.Vector2()}});
+  const gatherM = raw(`uniform sampler2D tC; uniform vec2 texel; uniform float maxR; void main() {
+    vec4 c0 = texture2D(tC, vUv); float cs = abs(c0.a), tot = 1.0, nr = 0.0, ang = 0.0, radius = 0.5; vec3 col = c0.rgb;
+    for (int i = 0; i < 160; i++) { radius += 0.5 / radius; if (radius > maxR) break; ang += 2.39996323;
+      vec4 s = texture2D(tC, vUv + vec2(cos(ang), sin(ang)) * texel * radius);
+      float ss = abs(s.a); if (s.a > c0.a) ss = min(ss, cs * 2.0);
+      float m = smoothstep(radius - 0.5, radius + 0.5, ss);
+      col += mix(col / tot, s.rgb, m); tot += 1.0; if (s.a < c0.a) nr += m; }
+    gl_FragColor = vec4(col / tot, clamp(2.0 * nr / tot, 0.0, 1.0)); }`, {tC: {value: cocT.texture}, texel: {value: new THREE.Vector2(1 / GW, 1 / GH)}, maxR: {value: 6}});
+  const dofM = raw(COC + ` uniform sampler2D tSrc, tG; void main() { vec4 g = texture2D(tG, vUv), c = texture2D(tSrc, vUv);
+    float a = texture2D(tMask, vUv).r > 0.75 ? 0.0 : max(smoothstep(0.5, 1.5, abs(coc(vUv))), g.a);
+    gl_FragColor = vec4(mix(c.rgb, g.rgb, a), c.a); }`, {...dofU(), tSrc: {value: null}, tG: {value: gatherT.texture}});
+  const runDof = (src, D) => {
+    const fpx = (H / 2) / Math.tan(camera.fov * Math.PI / 360);   // the focal length in px of the frame
+    for (const [m, k] of [[cocM, 0.5], [dofM, 1]]) { const u = m.uniforms;
+      u.focus.value = Math.max(1e-3, api.focus); u.lensPx.value = D.lens * fpx * k; u.maxPx.value = D.max * k; u.near.value = camera.near; u.far.value = camera.far; }
+    cocM.uniforms.tSrc.value = src; cocM.uniforms.texel.value.set(1 / RW, 1 / RH).multiplyScalar(RW / GW / 2); pass(cocM, cocT);
+    gatherM.uniforms.maxR.value = D.max * 0.5 + 0.5; pass(gatherM, gatherT);
+    dofM.uniforms.tSrc.value = src; pass(dofM, dofT);
+    return dofT.texture;
+  };
+
   // the frame: glow and shafts added off the mask, tone mapped (not where the mask says the surface is not tone-mapped:
   // a display on a plain stage, as the renderer draws it), sRGB, then lift / gamma / gain and saturation on the picture
   const outM = raw(`uniform sampler2D tSrc, tMask, b0, b1, b2, b3, b4, tRays; uniform float bloom, rays;
@@ -115,6 +159,8 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
     return maskMats.get(k); };
   const isEmitter = (m) => !!(m.isMeshBasicMaterial || (m.emissive && m.emissiveIntensity > 0 && (m.emissive.r + m.emissive.g + m.emissive.b) > 0));
   const isCrisp = (o, m) => { for (let e = o; e; e = e.parent) if (e.userData && e.userData.crisp != null) return !!e.userData.crisp; return !!m.map; };
+  // a face whose blur IS the point (userData.blurOk, a reason): R 0.5, which depth of field may blur behind the focus
+  const blurOk = (o) => { for (let e = o; e; e = e.parent) if (e.userData && typeof e.userData.blurOk === 'string' && e.userData.blurOk.trim()) return true; return false; };
   const isPicture = (o, m) => { if (!m.map) return false; if (m.toneMapped === false) return true;
     for (let e = o.parent; e; e = e.parent) if (e.userData && e.userData.kind === 'panel') return true; return false; };
   const renderMask = () => {
@@ -125,7 +171,7 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
       // legend printed on a clear sheet is text, crisp like any face
       const one = (m) => { const clear = m.colorWrite === false || (m.transparent && (m.depthWrite === false || m.blending !== THREE.NormalBlending));
         const skip = clear && !(m.map && m.colorWrite !== false);
-        return maskMat(isCrisp(o, m) ? 1 : 0, m.toneMapped === false ? 1 : 0, isPicture(o, m) ? 1 : 0, isEmitter(m) ? 1 : 0, m.side, skip, clear); };
+        return maskMat(isCrisp(o, m) ? (blurOk(o) ? 0.5 : 1) : 0, m.toneMapped === false ? 1 : 0, isPicture(o, m) ? 1 : 0, isEmitter(m) ? 1 : 0, m.side, skip, clear); };
       swapped.push([o, o.material]); o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
     const bg = scene.background, au = renderer.shadowMap.autoUpdate, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
     scene.background = null; renderer.shadowMap.autoUpdate = false;
@@ -137,22 +183,29 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
   };
 
   let P = null;
+  const ZERO = {bloom: null, rays: null, grade: GRADE, dof: null};   // the finish at no strength: tone mapping only
   const api = {
     hdr,
+    focus: 5,   // the focus distance (m), from render({focus}) or the distance to `look`
     // set (or change, frame by frame) the options; null turns the finish off
     set(f) {
       if (f == null) { P = null; return; }
-      check('', f, {bloom: 1, rays: 1, grade: 1}); check('bloom', f.bloom, BLOOM); check('rays', f.rays, RAYS); check('grade', f.grade, GRADE);
+      check('', f, {bloom: 1, rays: 1, grade: 1, dof: 1}); check('bloom', f.bloom, BLOOM); check('rays', f.rays, RAYS); check('grade', f.grade, GRADE); check('dof', f.dof, DOF);
       if (f.rays && !f.rays.at) throw new Error('Stage3D.finish: rays need `at`, the light\'s point [x, y, z] in the scene');
-      P = {bloom: f.bloom ? {...BLOOM, ...f.bloom} : null, rays: f.rays ? {...RAYS, ...f.rays} : null, grade: {...GRADE, ...(f.grade || {})}};
+      P = {bloom: f.bloom ? {...BLOOM, ...f.bloom} : null, rays: f.rays ? {...RAYS, ...f.rays} : null, grade: {...GRADE, ...(f.grade || {})},
+        dof: f.dof ? {...DOF, ...f.dof} : null};
     },
     get on() { return !!P; },
-    // src: the frame in linear light (render-size texture); untoned: the plain stage, whose unlit displays skip tone mapping
-    run(src, untoned) {
+    get dof() { return P && P.dof; },
+    // src: the frame in linear light (render-size texture); untoned: the plain stage, whose unlit displays skip tone mapping;
+    // target: where the frame goes (the canvas when null). With the finish off it only tone maps (motion blur's exposure).
+    run(src, untoned, target) {
+      const P0 = P; P = P || ZERO;
       const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), ac = renderer.autoClear;
       renderer.autoClear = true;
       renderMask();
       renderer.setClearColor(0x000000, 0);
+      if (P.dof) src = runDof(src, P.dof);
       const needBright = P.bloom || P.rays;
       if (needBright) {
         const th = (P.bloom || BLOOM).threshold;
@@ -191,8 +244,8 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
         else if (tm === THREE.CineonToneMapping) d.CINEON_TONE_MAPPING = ''; else if (tm === THREE.ACESFilmicToneMapping) d.ACES_FILMIC_TONE_MAPPING = '';
         else if (tm === THREE.AgXToneMapping) d.AGX_TONE_MAPPING = ''; else if (tm === THREE.NeutralToneMapping) d.NEUTRAL_TONE_MAPPING = '';
         outM.defines = d; outM.needsUpdate = true; }
-      pass(outM, null);
-      renderer.setClearColor(cc, ca); renderer.autoClear = ac;
+      pass(outM, target || null);
+      renderer.setClearColor(cc, ca); renderer.autoClear = ac; P = P0;
     },
   };
   return api;

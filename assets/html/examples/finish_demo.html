@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- finish_demo.html — the 3D stage's motion blur (st.motion + st.shoot) and text-safe depth of field (st.finish({dof})),
+     on one 6 s shot: a held screenshot, cards launched fast across the frame, a spinning ring, a whip pan, pillars far
+     behind the focus. ?mb=0 / ?dof=0 turn either off (the side-by-side in tests/test_stage3d_blur.py and the strip
+     finish_demo.jpg). Copy stage3d.js next to it, or serve from assets/html/examples/ (it loads ../stage3d.js).
+     Demo content only: every word on the screens is placeholder. -->
+<html><head><meta charset="utf-8"><meta name="film-size" content="1920x1080"><title>finish demo</title>
+<style>html,body{margin:0;background:#0b0d12;overflow:hidden} canvas{position:absolute;left:0;top:0;width:1920px;height:1080px}</style></head>
+<body><canvas id="c" width="1920" height="1080"></canvas>
+<script src="../stage3d.js"></script>
+<script>
+const q = new URLSearchParams(location.search), T = Stage3D.THREE;
+const MB = q.get('mb') !== '0', DOF = q.get('dof') !== '0', PR = +(q.get('pr') || 1);
+const st = Stage3D.create({canvas: document.getElementById('c'), background: '#0b0d12', toneMapping: 'neutral', pixelRatio: PR,
+  fog: {color: '#0b0d12', near: 10, far: 30}});
+st.studio({key: 1.4, rim: 1.2, fill: 0.35, env: 0.35});
+st.floor({color: '#11141a'});
+if (MB) st.motion({shutter: 180, fps: 30});
+if (DOF) st.finish({dof: {lens: 0.05, max: 12}});
+
+// a "screenshot" with small text, drawn here so the page needs no files
+const shot = (w, h, title, rows, accent) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  g.fillStyle = '#f6f7f9'; g.fillRect(0, 0, w, h); g.fillStyle = accent; g.fillRect(0, 0, w, 70);
+  g.fillStyle = '#fff'; g.font = '600 34px Helvetica, Arial'; g.fillText(title, 32, 47);
+  g.font = '22px Helvetica, Arial';
+  for (let i = 0; i < rows; i++) { g.fillStyle = i % 2 ? '#eef0f4' : '#f6f7f9'; g.fillRect(0, 90 + i * 34, w, 34);
+    g.fillStyle = '#2a2e38'; g.fillText('Row ' + String(i + 1).padStart(2, '0') + '   orders 1,2' + i + '   region North ' + (i % 4), 32, 114 + i * 34); }
+  return c; };
+const chip = (text, accent) => { const c = document.createElement('canvas'); c.width = 520; c.height = 160; const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(0, 0, 520, 160, 40); g.fill();
+  g.fillStyle = accent; g.beginPath(); g.arc(80, 80, 44, 0, 7); g.fill();
+  g.fillStyle = '#1b1e26'; g.font = '600 56px Helvetica, Arial'; g.fillText(text, 148, 100); return c; };
+
+const held = st.panel(shot(1280, 800, 'Weekly orders', 20, '#2f6fed'), {width: 2.6, x: -1.5, y: 1.35, z: 0, rotY: 0.22, name: 'held'});
+const far = st.panel(shot(1280, 800, 'Far screen', 20, '#1f9d6b'), {width: 3.2, x: 3.2, y: 1.9, z: -9, rotY: -0.2, name: 'far'});
+const pillars = [];
+for (let i = 0; i < 7; i++) { const m = new T.Mesh(new T.BoxGeometry(0.35, 3.2, 0.35), new T.MeshStandardMaterial({color: '#3a4152', roughness: 0.5, metalness: 0.3}));
+  m.position.set(-4 + i * 1.6, 1.6, -3 - i * 1.6); st.scene.add(m); pillars.push(m); }
+const ring = new T.Mesh(new T.TorusGeometry(0.42, 0.09, 24, 64), new T.MeshStandardMaterial({color: '#e8a33a', roughness: 0.25, metalness: 0.8}));
+ring.position.set(1.7, 0.75, 1.0); st.scene.add(ring);
+// spokes on the ring so its spin shows
+for (let k = 0; k < 3; k++) { const s = new T.Mesh(new T.BoxGeometry(0.84, 0.05, 0.05), ring.material); s.rotation.z = k * Math.PI / 3; ring.add(s); }
+const words = [['+128 orders', '#2f6fed'], ['Paid', '#1f9d6b'], ['Shipped', '#e8a33a'], ['Refund 0', '#d6455d']];
+const cards = words.map(([w, a], i) => st.card(chip(w, a), {width: 0.9, depth: 0.02, glow: 0.5, name: 'card' + i}));
+window.filmReady = st.ready().then(() => 'ok', (e) => 'ERR ' + e.message);
+
+const cl = (x) => Math.max(0, Math.min(1, x)), eo = (x) => 1 - Math.pow(1 - cl(x), 3), ease = Stage3D.ease;
+// every moving thing at time t; returns the camera (st.shoot samples it between frames for the shutter)
+function pose(t) {
+  ring.rotation.set(0.35, 0.5, t * 9);                        // a fast spin
+  cards.forEach((c, i) => {                                     // launched from the right, across the frame, into slots
+    const u = eo((t - 1.0 - 0.12 * i) / 1.1), s0 = [3.6, 0.5, 1.6], s1 = [0.35 + 1.0 * (i % 2), 3.0 - 0.34 * i, 0.9];
+    c.visible = t >= 1.0 + 0.12 * i;
+    c.position.set(s0[0] + (s1[0] - s0[0]) * u, s0[1] + (s1[1] - s0[1]) * u + 0.6 * Math.sin(Math.PI * u), s0[2] + (s1[2] - s0[2]) * u);
+    c.rotation.set(0, -0.25 * u, (1 - u) * 1.4); });
+  const w = ease((t - 3.4) / 0.6);                               // a whip pan to the right
+  return {pos: [0.2 + 0.05 * t + 1.6 * w, 1.75, 6.2], look: [-0.2 + 4.2 * w, 1.45, 0], fov: 38, focus: 6.4};
+}
+window.seek = (t) => st.shoot(t, pose);
+</script></body></html>

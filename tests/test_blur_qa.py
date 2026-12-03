@@ -53,3 +53,40 @@ def test_on_a_page(tmp_path):
     assert r.returncode == 1, r.stdout + r.stderr
     j = json.loads(r.stdout)
     assert [x["el"] for x in j["red"]] == ["#held"], j      # the whip and the blurred glow (no picture) pass
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_motion_blur_on_a_fast_move_is_measured_not_red_and_a_slow_blurred_picture_still_is(tmp_path):
+    (tmp_path / "p.png").write_bytes(PNG)
+    (tmp_path / "timeline.json").write_text('{"duration": 2.0}')
+    (tmp_path / "film.html").write_text("""<!doctype html><html><body style="margin:0;background:#fff">
+<img id="fly" src="p.png" style="position:absolute;top:0;width:300px;height:200px">
+<img id="creep" src="p.png" style="position:absolute;top:400px;width:300px;height:200px">
+<script>window.seek = (t) => {
+  const f = document.getElementById('fly'), c = document.getElementById('creep');
+  f.style.left = (t * 900) + 'px'; f.style.filter = 'blur(10px)';     // 30 px a frame for 2 s, blurred 10 px: motion
+  c.style.left = (t * 60) + 'px'; c.style.filter = 'blur(4px)';        // 2 px a frame, blurred 4 px: a held blur
+};</script></body></html>""")
+    r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--json"], capture_output=True, text=True, timeout=300)
+    j = json.loads(r.stdout)
+    assert [x["el"] for x in j["red"]] == ["#creep"] and [x["el"] for x in j["motion"]] == ["#fly"], j
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_a_3d_stage_reports_its_own_blurred_pictures(tmp_path):
+    from test_stage3d_blur import _page
+    _page(tmp_path)
+    (tmp_path / "timeline.json").write_text('{"duration": 2.2}')
+    html = tmp_path / "film.html"
+    # the near panel opts out of being held and creeps while the card flies (1-2 s): it is blurred, slowly: red
+    html.write_text(html.read_text().replace("const q = new URLSearchParams(location.search)",
+                                             "const q = new URLSearchParams('mb=1&sharp=0&move=0.3')"))
+    r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--json"], capture_output=True, text=True, timeout=300)
+    j = json.loads(r.stdout)
+    assert r.returncode == 1 and [x["el"] for x in j["red"]] == ["stage:near"], j
+    assert "stage:card" in [x["el"] for x in j["motion"]], j
+    # held (the default), the same creep stays sharp and nothing is red; the flying card is still motion
+    html.write_text(html.read_text().replace("mb=1&sharp=0&move=0.3", "mb=1&move=0.3"))
+    r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--json"], capture_output=True, text=True, timeout=300)
+    j = json.loads(r.stdout)
+    assert r.returncode == 0 and not j["red"] and "stage:card" in [x["el"] for x in j["motion"]], j
