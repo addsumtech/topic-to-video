@@ -111,6 +111,8 @@ own UI makes: that is the protagonist, and it should ACT (enter, carry the work,
 character's motion (anticipation, arc, squash that keeps volume, follow-through: `Stage3D.hop` on a page,
 `remotion/src/runtime/character.ts` in Remotion), and stay ALIVE between moves: it blinks now and then, looks at what
 it is about to act on, and what it holds rides on it (`Stage3D.blink`, `Stage3D.look`, `Stage3D.carry`).
+When it works the product's UI (hops onto a card, stomps a button, rides a message being sent) or a cursor drives it,
+the move is `assets/html/uikit.js` on the REAL screen, whose state really changes (director-toolbox "Acting on a real screen").
 A concept whose metaphor pushes the product's own protagonist to the margins (a crop on a sill, a row of stickers) is
 the wrong concept, however bold (Grok Bot, 2026-11-17: an abstract tower beat the Bots' own 3D characters to the lead,
 and the user preferred the older film where the characters acted: "那些小人的动态很不错，但是你却没有想到").

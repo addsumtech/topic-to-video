@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- uikit_demo.html — assets/html/uikit.js on a REAL product screen: the slide-maker site's template library, captured
+     from the site itself (uikit_site/capture.py), never redrawn. Two shots, every frame window.seek(t):
+     1. (0-6.6 s) the library on a lit laptop. The Mac's own pointer glides to "No images needed", turns into the hand
+        over it, presses it; the grid re-sorts (Moments.morph between the site's two captured states) and the mascot,
+        a lit 3D body standing on the Ink wash card's palette chip, rides the card to its new place, hops to "ink
+        night" and stomps it: the card shows its night palette, as the site does.
+     2. (6.6-11 s) the same site full frame, an agent's cursor leading the camera: it clicks the search field (the
+        site's own :focus border), types "chalk" with a real caret while the grid filters keystroke by keystroke (the
+        site's captured states), and presses "Copy prompt" (the site's "Copied").
+     Run: python3 scripts/macos_cursors.py assets/html/examples/uikit_site   (the Mac's pointers, kept out of git)
+          python3 scripts/film_frames.py assets/html --page examples/uikit_demo.html --fps 30 --from 0 --to 330 -->
+<html><head><meta charset="utf-8"><meta name="film-size" content="1920x1080"><title>uikit demo</title>
+<style>html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#e7e4df}
+canvas{position:absolute;left:0;top:0;width:1920px;height:1080px}</style></head>
+<body>
+<canvas id="c3" width="1920" height="1080"></canvas>
+<canvas id="c2" width="1920" height="1080"></canvas>
+<script src="../stage3d.js"></script><script src="../moments.js"></script><script src="../uikit.js"></script>
+<script src="uikit_site/states.js"></script>
+<script>
+const SITE = window.UIKIT_SITE, CUT = 6.6;
+const page = (html, h) => '<div class="site" style="height:' + h + 'px">' + html + '</div>';
+const gridOf = (html) => { const d = document.createElement('template'); d.innerHTML = html; return d.content.querySelector('#vlGrid').innerHTML; };
+let st, lp, bot, L, W, uiL, uiW, plan, view, path, now = 0;
+
+window.filmReady = (async () => {
+  const cur = await UIKit.cursors('uikit_site/cursors/');
+  // ---- shot 1: the library on a laptop ------------------------------------------------------------------------
+  L = await UIKit.surface({html: page(SITE.laptop.all, 982), css: SITE.css, size: [1512, 982], scale: 3, name: 'library-laptop'});
+  // the two states of the grid, laid out off screen; the visible grid becomes the morph's clones
+  L.scratch.innerHTML = '<div class="site" id="sa" style="position:absolute;inset:0">' + SITE.laptop.all + '</div>'
+    + '<div class="site" id="sb" style="position:absolute;inset:0">' + SITE.laptop.drawn + '</div>';
+  await L.settle();
+  const A = Moments.morph.snapshot(L.scratch.querySelector('#sa'), 'data-id'), B = Moments.morph.snapshot(L.scratch.querySelector('#sb'), 'data-id');
+  L.q('#vlGrid').replaceChildren();
+  const stage = document.createElement('div'); stage.style.cssText = 'position:absolute;left:0;top:0'; L.q('#languages').appendChild(stage);
+  plan = Moments.morph.stage(stage, Moments.morph.plan(A, B, {at: 2.5}));
+  const ink = plan.items.find((i) => i.key === 'ink');
+  const inkCard = () => (now >= plan.at + 4 / 30 ? ink.cb : ink.ca);           // the clone on screen now
+  const chip = (g) => () => inkCard().querySelector('[data-ground=' + g + ']');
+
+  st = Stage3D.create({canvas: document.getElementById('c3'), background: '#e7e4df', pixelRatio: 2, toneMapping: 'neutral',
+    fog: {color: '#e7e4df', near: 10, far: 22}});
+  st.studio({key: 1.9, rim: 0.9, fill: 0.7, env: 0.6});
+  st.floor({color: '#d9d4cc', roughness: 0.8, metalness: 0});
+  lp = st.laptop(L.canvas, {width: 3.13, open: 1.9, finish: 'silver'});
+  bot = st.inflate('uikit_site/mascot.png', {width: 1, front: 0.42, back: 0.3, roughness: 0.3, name: 'mascot'});
+  await st.ready();
+
+  uiL = UIKit.timeline(L, {cursors: cur, start: [1236, 700]}).attach(st, lp);
+  uiL.hook((t) => Moments.morph.draw(t, plan));
+  const drawn = '#vlKinds [data-kind=drawn]';
+  uiL.move(drawn, 1.35, 2.15).click(drawn, 2.45, {then: () => {
+    uiL.attr('#vlKinds [data-kind=all]', 'aria-pressed', 'false'); uiL.attr(drawn, 'aria-pressed', 'true');
+    uiL.text('#vlCount', '26 of 30'); }});
+  uiL.move([1310, 880], 3.0, 3.7);
+  const m = uiL.character(bot, {width: 54});
+  m.stand(chip('light'), 0);
+  m.hopTo(chip('night'), 4.3, 4.8);
+  m.press(chip('night'), 5.45, {then: () => {
+    uiL.attr(chip('light'), 'aria-pressed', 'false'); uiL.attr(chip('night'), 'aria-pressed', 'true');
+    uiL.attr(inkCard().querySelector('img'), 'src', 'uikit_site/ink-night.jpg'); }});
+
+  // the camera: a 3/4 view of the desk, square onto the library as the pointer acts, in to the card for the stomp
+  const bInk = B.ink, P = (r, fill) => st.frameRegion(lp, r, {fill, fov: 30});
+  path = st.cameraPath([
+    {t: 0, pos: [-2.5, 1.55, 4.3], look: [0.05, 0.95, 0], fov: 30},
+    {t: 1.6, ...P({x: 110, y: 30, w: 1290, h: 720}, 0.92)},
+    {t: 2.9, ...P({x: 130, y: 60, w: 1250, h: 700}, 0.92), stop: true},
+    {t: 4.1, ...P({x: bInk.x - 40, y: bInk.y + 30, w: bInk.w + 80, h: 330}, 0.95), stop: true},
+    {t: 6.6, ...P({x: bInk.x - 30, y: bInk.y + 40, w: bInk.w + 60, h: 310}, 0.95)}]);
+
+  // ---- shot 2: the site full frame, an agent's cursor -----------------------------------------------------------
+  W = await UIKit.surface({html: page(SITE.wide.all, 1080), css: SITE.css, size: [1920, 1080], scale: 2, name: 'library-wide'});
+  uiW = UIKit.timeline(W, {cursors: cur, start: [1060, 600], agent: {color: '#2f6bff', label: 'slide-maker'}});
+  view = uiW.view2d({width: 1920, height: 1080});
+  const keys = ['all', 'q_c', 'q_ch', 'q_cha', 'q_chal', 'q_chalk'], counts = {};
+  for (const k of keys) counts[k] = SITE.wide[k].match(/id="vlCount"[^>]*>([^<]*)</)[1];
+  const o = CUT;
+  uiW.move('#vlQ', o + 0.15, o + 0.95, {at: [0.3, 0.5]}).click('#vlQ', o + 1.1);
+  uiW.type('#vlQ', 'chalk', o + 1.45, 7, {then: (n) => { uiW.html('#vlGrid', gridOf(SITE.wide[keys[n]])); uiW.text('#vlCount', counts[keys[n]]); }});
+  const copyBtn = () => W.q('#card-chalkboard .btn.primary');
+  uiW.move(copyBtn, o + 2.75, o + 3.45).click(copyBtn, o + 3.65, {then: () => uiW.text(copyBtn, 'Copied')});
+  return 'ok';
+})().catch((e) => 'ERR ' + (e && e.stack || e));
+
+window.seek = async (t) => {
+  now = t;
+  const shot1 = t < CUT;
+  document.getElementById('c3').style.display = shot1 ? 'block' : 'none';
+  document.getElementById('c2').style.display = shot1 ? 'none' : 'block';
+  if (shot1) { await uiL.seek(t); st.render(path(t)); return; }
+  await uiW.seek(t);
+  const f = uiW.follow(t, {lag: 0.3, window: 1.3});
+  view.set({cx: f[0], cy: f[1] - 110, zoom: 1.45});   // framed a little above the pointer: what it acts on and what answers
+  view.draw(document.getElementById('c2').getContext('2d'));
+};
+</script></body></html>
