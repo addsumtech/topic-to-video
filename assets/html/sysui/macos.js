@@ -4,17 +4,17 @@
 // built to its real reference. Every number below carries where it was measured (references/director-toolbox.md,
 // "macOS system UI: real, measured").
 //
-//   const html = MacOS.desktop({t, menu: {app: 'Notes'}, dock: {apps: MacOS.APPS, running: ['files'], launch: {app: 'notes', at: 1.2}},
+//   await MacOS.load('macos/');                                 // this Mac's icons + wallpaper (scripts/macos_icons.py)
+//   const html = MacOS.desktop({t, menu: {app: 'Notes'}, dock: {running: ['finder'], launch: {app: 'notes', at: 1.2}},
 //                               windows: [MacOS.window({x: 300, y: 120, w: 760, h: 460, title: 'Weekend plan', body})]});
 //   await Stage3D.screen(canvas, html, {size: [1512, 982], css: MacOS.css(), name: 'mac'});   // st.laptop's screen
 //   // full frame: <style>${MacOS.css()}</style> + the same markup in a 1512x982 box scaled to the frame
 //
-// Real vs lookalike (and why): window chrome, menu bar, Dock geometry, magnification curve and launch bounce are
-// measured; the type is the system font (SF Pro through -apple-system, on macOS). App icons and the wallpaper are
-// LOOKALIKES drawn here: Apple's icons, wallpapers and UI-kit artwork are licensed only for mock-ups of apps for
-// Apple platforms and may not be extracted or redistributed (Apple Design Resources licence, sections 2A-2C), so the
-// icons are neutral apps on Apple's icon grid and light, and the wallpaper is a silk-fold lookalike of the default.
-// A product's OWN icon (`{id, name, src}`) is drawn as given. Animation is a pure function of t (seek).
+// Real vs lookalike: window chrome, menu bar, Dock geometry and glass, magnification and launch bounce are measured; the
+// type is the system font (SF Pro through -apple-system, on macOS). The app icons and the wallpaper are THIS Mac's own,
+// read at film time by scripts/macos_icons.py into the film's folder and loaded with `await MacOS.load('macos/')`
+// (Apple's artwork: never committed or shipped). Without them the drawn LOOKALIKES below stand in, loudly (a console
+// error and data-lookalike in the markup, which the screen lint reports as red). Animation is a pure function of t.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.MacOS = factory();
@@ -62,7 +62,46 @@
                                     // screen recording: (s-1)/(smax-1) = 1, 0.87, 0.48, 0.04 at 0, 1, 2, 3 pitches)
       bounceH: 1 / 3, bounceT: 0.70,   // launch bounce: height x tile, period s; a gravity parabola (tracked frame by frame
                                        // on a screen recording of a launching app: 20 px of a 57 px icon, 21 frames at 30 fps)
+      pressed: 0.47,                // a held icon's darkening: sRGB x 0.47 (a macOS 27 screen recording, 25 fps, a click on
+                                    // Mail: 4 frames at 0.44 / 0.47 / 0.51 of R / G / B, on and off in one frame, no fade)
     },
+    // the Dock's app-name label (pt, fixed: it does not scale with the tile). Measured on a macOS 27 screen recording
+    // (sysui_refs/motion, "Mail" over the Dock), its scale read from its own menu bar (1.24 px/pt): a capsule 26 tall,
+    // SF 14 (ink width and cap height both fit 14), 13.5 each side of the text, a 45-degree tail 7.4 deep with rounded
+    // tip and fillets, its tip 2 above the panel; glass = white at 0.53 over what is behind (0.49-0.57 per channel).
+    label: {font: 14, h: 26, pad: 13.5, tail: 7.45, gap: 2, glass: 0.53},
+    // LIQUID GLASS (Dock, label, menu): what is behind, saturated x1.3 (fitted on BOTH references, the newsroom iMac image
+    // over a light blue wallpaper and the macOS 27 recording over a dark one: rms 6), plus a white veil: the Dock's 0 over
+    // the light ground and 0.09 over the dark one (0.06 used), the label's and the menu's 0.53. Rims on the Dock: a bright
+    // line 1.3 pt along the top (+0.34 white at its peak, a glow fading over 3 pt under it), a fainter one along the
+    // bottom, a hair of dark outside (-8 levels); no drop shadow is visible under either reference. NOT measured: the blur
+    // radius (both wallpapers are smooth behind the glass) and the lensing at the edges.
+    glass: {sat: 1.3, blur: 6, dock: 0.06,
+      rim: 'inset 0 1.3px 0 rgba(255,255,255,0.34),inset 0 3px 5px -2px rgba(255,255,255,0.12),inset 0 -1px 0 rgba(255,255,255,0.15),0 0 0 0.5px rgba(0,0,0,0.07)'},
+    // the Calendar tile's day and date, drawn by the Dock on the icon (newsroom iMac image: "Wed" / "1", in the 1024 box)
+    cal: {dow: {y: 333, size: 160, weight: 600, color: 'rgb(255,58,63)'}, day: {y: 782, size: 529, weight: 400}},
+    // a menu dropped from the menu bar: an NSMenu of generic items captured on this Mac (screencapture -l of its own
+    // window, macOS 27.0.1, 2x) under a status item of its own
+    drop: {
+      dx: -15, dy: 1,               // menu left = the title's text left - 15 (the item text then sits under the title's);
+                                    // menu top = the bar's bottom + 1 (window bounds vs the status button's frame)
+      pad: 5, row: 24,              // first row 5 below the top; rows 24 apart (highlight 24 tall)
+      inset: 5, hlRadius: 6,        // highlight 5 in from either side, corners 6
+      textX: 16, font: 13,          // item text box 16 from the menu's left edge (ink at 17); NSFont.menuFont = 13; the
+                                    // capture's item text is black (vibrancy), shortcuts and disabled items tertiaryLabel 0.26
+      sep: 11, sepLine: 5, sepInset: 16,   // separator row 11 tall, a 1-pt line 5 down it, 16 in from either side
+      keyC: 23.7, modsEnd: 30.1, modW: 13.75, gap: 22.3,   // shortcut: the key's column centred 23.7 from the right
+                                    // edge, modifiers in 13.75-pt cells ending 30.1 from it; 22.3 after the longest title
+      radius: 12,                   // corner (alpha profile of the capture: continuous, ~12)
+      glass: 0.53,                  // the material white at 0.53 (the capture, flattened over black, reads 136/255)
+      shadow: '0 0 0 0.5px rgba(0,0,0,0.2), 0 3.9px 15.8px rgba(0,0,0,0.255)',   // fitted to the capture's shadow (rms 0.002)
+    },
+    // the traffic lights' glyphs, shown while the pointer is over the three (hover capture of an AppKit window on this
+    // Mac: NSThemeFrame's _mouseInGroup: answered yes, nothing moved). Fills do not change; glyphs in pt of the 14 light.
+    lightGlyph: {close: '#951d12', min: '#b34d1f', zoom: '#4d8625'},
+    // the window's open on launch is NOT measured (APPROXIMATE): WindowServer animates it outside the window's own pixels,
+    // so a window capture cannot see it, and screen capture is not used here; no screen recording of a launch was found.
+    open: {dur: 0.22, scale0: 0.94},
   };
 
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -118,6 +157,8 @@
       const s = tile * scaleOf.get(i);
       const lift = it.launchAt == null ? 0 : bounce(t, it.launchAt, {tile, count: it.bounces});
       return {id: it.id, cx, size: s, x: cx - s / 2, y: base - s - lift, lift, running: !!it.running,
+        // the label's tip: 2 above the panel (above a magnified icon by as much: that case is not measured)
+        labelY: base - s - D.padY * tile - M.label.gap,
         dot: {cx, cy: panelY + panelH - D.dotY * tile, d: Math.max(2.5, D.dot * tile)}};
     });
     return {tile, panel: {x: panelX, y: panelY, w: panelW, h: panelH, r: D.radius * tile}, items: out};
@@ -165,6 +206,39 @@
       + '<rect x="160" y="150" width="704" height="54" rx="27" fill="#000" fill-opacity=".06"/>',
   };
 
+  // ---- THIS Mac's own icons and wallpaper (scripts/macos_icons.py writes them into the film's folder at film time; they
+  // are Apple's artwork, never committed or shipped). The default: `await MacOS.load('macos/')` once, then the Dock is
+  // macOS 27's default Dock with the real icons and the desktop the real default wallpaper. Without them every part
+  // falls back to the drawn LOOKALIKES below, says so on the console and marks the markup data-lookalike, which the
+  // screen lint (stage_contacts_qa) reports as red: a lookalike is never a silent default.
+  let REAL = null, warned = false;
+  function lookalike(why) {
+    if (!warned && typeof console !== 'undefined') console.error('[MacOS] LOOKALIKES on screen: ' + why + '. Run python3 scripts/macos_icons.py <film_dir> and await MacOS.load()');
+    warned = true;
+    return ' data-lookalike';
+  }
+  async function load(dir) {
+    dir = dir || 'macos/'; if (!/\/$/.test(dir)) dir += '/';
+    try {
+      const r = await fetch(dir + 'macos.json'); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const m = await r.json();
+      REAL = {apps: m.apps.map((a) => Object.assign({}, a, {src: dir + a.src})), wallpaper: m.wallpaper ? dir + m.wallpaper : null,
+        face: m.calendarFace ? dir + m.calendarFace : null, missing: m.missing || []};
+    } catch (e) { REAL = null; lookalike('no ' + dir + 'macos.json (' + e.message + ')'); }
+    return !!REAL;
+  }
+  // a real app by id (the Dock's own, or one the extraction was asked for); throws when this Mac's icons are not loaded
+  function app(id) {
+    const a = REAL && REAL.apps.find((x) => x.id === id);
+    if (!a) throw new Error('MacOS.app: no real icon "' + id + '"' + (REAL ? ' (have: ' + REAL.apps.map((x) => x.id).join(', ') + ')' : ' (await MacOS.load() first)'));
+    return a;
+  }
+  // the default Dock of macOS 27 (the newsroom iMac image: 22 apps, a separator, Downloads, Trash), real icons; `add` =
+  // ids a film puts in the Dock too (after the defaults, as a user's own); without real icons: the lookalike set
+  function dockApps(add) {
+    if (!REAL) return APPS;
+    return REAL.apps.filter((a) => a.dock).concat((add || []).map(app), [{sep: true}], REAL.apps.filter((a) => a.end));
+  }
   const APPS = [
     {id: 'files', name: 'Files'}, {id: 'browser', name: 'Browser'}, {id: 'mail', name: 'Mail'}, {id: 'chat', name: 'Chat'},
     {id: 'calendar', name: 'Calendar'}, {id: 'notes', name: 'Notes'}, {id: 'photos', name: 'Photos'}, {id: 'music', name: 'Music'},
@@ -172,13 +246,19 @@
     {sep: true}, {id: 'downloads', name: 'Downloads'}, {id: 'trash', name: 'Trash'},
   ];
   // one icon as an SVG string (1024 box drawn at `size` pt); `src` = the product's own icon picture
-  function icon(app, size) {
+  function icon(app, size, date) {
     const s = r2(size), id = 'i' + (app.id || 'x').replace(/[^a-z0-9]/gi, '');
+    if (app.src && app.id === 'calendar' && REAL && REAL.face) {   // the Dock draws the day and the date on the tile
+      const C = M.cal, d = date || {dow: 'Wed', day: 1};
+      return '<span class="mac-icon mac-cal" data-overlap-ok style="width:' + s + 'px;height:' + s + 'px"><img src="' + esc(REAL.face) + '" alt="Calendar"/>'
+        + '<svg viewBox="0 0 1024 1024"><text x="512" y="' + C.dow.y + '" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,system-ui" font-size="' + C.dow.size + '" font-weight="' + C.dow.weight + '" fill="' + C.dow.color + '">' + esc(d.dow) + '</text>'
+        + '<text x="512" y="' + C.day.y + '" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,system-ui" font-size="' + C.day.size + '" font-weight="' + C.day.weight + '" fill="#000">' + esc(d.day) + '</text></svg></span>';
+    }
     if (app.src) return '<img class="mac-icon" src="' + esc(app.src) + '" style="width:' + s + 'px;height:' + s + 'px" alt="' + esc(app.name || '') + '"/>';
-    if (SHAPED[app.id]) return '<svg class="mac-icon" width="' + s + '" height="' + s + '" viewBox="0 0 1024 1024">' + SHAPED[app.id](id) + '</svg>';
+    if (SHAPED[app.id]) return '<svg class="mac-icon"' + lookalike('drawn ' + app.id + ' icon') + ' width="' + s + '" height="' + s + '" viewBox="0 0 1024 1024">' + SHAPED[app.id](id) + '</svg>';
     const g = G[app.id];
     if (!g) throw new Error('MacOS.icon: no icon "' + app.id + '" (give {id, name, src} for your own, or one of ' + Object.keys(G).join(', ') + ')');
-    return '<svg class="mac-icon" width="' + s + '" height="' + s + '" viewBox="0 0 1024 1024"><defs>'
+    return '<svg class="mac-icon"' + lookalike('drawn ' + app.id + ' icon') + ' width="' + s + '" height="' + s + '" viewBox="0 0 1024 1024"><defs>'
       + '<linearGradient id="' + id + 'b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + g[0] + '"/><stop offset="1" stop-color="' + g[1] + '"/></linearGradient>'
       + '<linearGradient id="' + id + 'r" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".45" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity=".45"/></linearGradient>'
       + '<radialGradient id="' + id + 'g" cx=".3" cy=".08" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>'
@@ -205,8 +285,11 @@
     const menus = o.menus || ['File', 'Edit', 'View', 'Window', 'Help'];
     const status = o.status || ['battery', 'wifi', 'control', 'search'];
     const clock = o.clock == null ? 'Wed Apr 1  9:41 AM' : o.clock;
-    let left = '<span class="mac-apple">\uF8FF</span><b>' + esc(o.app || 'Finder') + '</b>';
-    for (const m of menus) left += '<span>' + esc(m) + '</span>';
+    // `open: {title, items, highlight}` drops that title's menu (`dropdown`), attached to the title as the real one is
+    const op = o.open, drop = (name) => (op && op.title === name ? dropdown(Object.assign({barH: h}, op)) : '');
+    let left = '<span class="mac-apple">\uF8FF</span><b>' + esc(o.app || 'Finder') + drop(o.app || 'Finder') + '</b>';
+    for (const m of menus) left += '<span>' + esc(m) + drop(m) + '</span>';
+    if (op && op.title !== (o.app || 'Finder') && !menus.includes(op.title)) throw new Error('MacOS.menuBar: open.title "' + op.title + '" is not a menu title (' + menus.join(', ') + ')');
     let right = '';
     for (const s of status) {
       if (!STATUS[s]) throw new Error('MacOS.menuBar: no status item "' + s + '" (' + Object.keys(STATUS).join(', ') + ')');
@@ -217,23 +300,63 @@
       + '<div class="mac-menus">' + left + '</div><div class="mac-status">' + right + '</div></div>';
   }
 
+  // a dropped menu: items [{label, keys: '⇧⌘W', sub: true, disabled: true} | {sep: true}]; `highlight` = the index lit
+  // (as under the pointer; the CSS also lights the item under uikit's pointer). Placed under its title by menuBar.
+  const MODS = '⌃⌥⇧⌘';
+  function dropdown(o) {
+    const D = M.drop, items = o.items || [];
+    const split = (k) => { k = k || ''; let i = 0; while (i < k.length && MODS.includes(k[i])) i++; return [k.slice(0, i), k.slice(i)]; };
+    const nm = Math.max(0, ...items.map((it) => split(it.keys)[0].length));
+    let h = '<div class="mac-drop" data-overlap-ok style="top:calc(50% + ' + r2(o.barH / 2 + D.dy) + 'px)">';
+    items.forEach((it, i) => {
+      if (it.sep) { h += '<div class="mac-msep"></div>'; return; }
+      const [mods, key] = split(it.keys);
+      h += '<div class="mac-mi' + (it.disabled ? ' mac-dis' : '') + (o.highlight === i ? ' mac-hl' : '') + '" data-i="' + i + '"><span class="mac-mt">' + esc(it.label) + '</span>'
+        + '<span class="mac-mods" style="width:' + r2(nm * D.modW) + 'px">' + [...mods].map((c) => '<i>' + c + '</i>').join('') + '</span>'
+        + '<span class="mac-key">' + (it.sub ? '<svg width="6" height="10" viewBox="0 0 6 10"><path d="M1 0.8L5 5L1 9.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' : esc(key)) + '</span></div>';
+    });
+    return h + '</div>';
+  }
+  // APPROXIMATE (not measured, see M.open): a window appearing as its app finishes launching, {opacity, scale} at t
+  function opening(t, t0) {
+    const k = Math.min(1, Math.max(0, (t - t0) / M.open.dur)), e = 1 - Math.pow(1 - k, 3);
+    return {opacity: e, scale: M.open.scale0 + (1 - M.open.scale0) * e};
+  }
+
   function dock(o) {
     o = o || {};
-    const apps = o.apps || APPS, running = new Set(o.running || []);
+    const apps = o.apps || dockApps(o.add), running = new Set(o.running || []);
+    // the Calendar tile's day and date: `date: {dow: 'Wed', day: 1}`, else the menu bar clock's default (Wed Apr 1)
+    const date = o.date || {dow: 'Wed', day: 1};
     const items = apps.map((a) => (a.sep ? {sep: true} : {id: a.id, running: running.has(a.id) || (o.launch && o.launch.app === a.id && o.t >= o.launch.at),
       launchAt: o.launch && o.launch.app === a.id ? o.launch.at : null, bounces: o.launch && o.launch.bounces}));
     const L = dockLayout({size: o.size, items, t: o.t || 0, tile: o.tile, hover: o.hover, large: o.large});
     const p = L.panel;
-    let h = '<div class="mac-dock" style="left:' + r2(p.x) + 'px;top:' + r2(p.y) + 'px;width:' + r2(p.w) + 'px;height:' + r2(p.h) + 'px;border-radius:' + r2(p.r) + 'px"></div>';
+    let h = '<div class="mac-dock" data-overlap-ok style="left:' + r2(p.x) + 'px;top:' + r2(p.y) + 'px;width:' + r2(p.w) + 'px;height:' + r2(p.h) + 'px;border-radius:' + r2(p.r) + 'px"></div>';
     L.items.forEach((it, i) => {
       if (it.sep) { h += '<div class="mac-sep" style="left:' + r2(it.x - 0.5) + 'px;top:' + r2(it.y0) + 'px;height:' + r2(it.y1 - it.y0) + 'px"></div>'; return; }
       const app = apps[i];
-      h += '<div class="mac-tile" data-app="' + esc(app.id) + '" style="left:' + r2(it.x) + 'px;top:' + r2(it.y) + 'px;width:' + r2(it.size) + 'px;height:' + r2(it.size) + 'px">' + icon(app, it.size) + '</div>';
+      h += '<div class="mac-tile' + (o.pressed === app.id ? ' mac-pressed' : '') + '" data-app="' + esc(app.id) + '" style="left:' + r2(it.x) + 'px;top:' + r2(it.y) + 'px;width:' + r2(it.size) + 'px;height:' + r2(it.size) + 'px">' + icon(app, it.size, date) + '</div>';
+      // the name label: shown for `label: id`, and by the CSS while the pointer is over the tile (uikit's hover); hidden
+      // ones are display:none, so the screen lint does not read their words as ink (visibility/opacity did not stop it);
+      // a shown one floats over the Dock by design (a bouncing icon rises under it): data-overlap-ok
+      h += '<div class="mac-label' + (o.label === app.id ? ' mac-on' : '') + '" data-overlap-ok style="left:' + r2(it.cx) + 'px;top:' + r2(it.labelY) + 'px"><span>' + esc(app.name || app.id) + '</span>' + TAIL + '</div>';
       if (it.running) h += '<div class="mac-dot" style="left:' + r2(it.dot.cx - it.dot.d / 2) + 'px;top:' + r2(it.dot.cy - it.dot.d / 2) + 'px;width:' + r2(it.dot.d) + 'px;height:' + r2(it.dot.d) + 'px"></div>';
     });
     return h;
   }
 
+  // the label's tail (pt): 45-degree flanks to a tip rounded ~1, fillets ~3 where they meet the capsule
+  // (a box clipped to that path, so the glass behind it is the same material as the capsule's)
+  const TAIL_PATH = 'M0 0H0.96Q2.2 0 3.08 0.88L9.29 7.09Q10 7.8 10.71 7.09L16.92 0.88Q17.8 0 19.04 0H20Z';
+  const TAIL = '<i class="mac-tail"></i>';
+  // the lights' hover glyphs in the 14-pt light (measured on the 2x hover capture): x 7 across at 1.6, a bar 8 x 1.5 with
+  // round ends, the zoom (full-screen) pair of right triangles with 4.5-pt legs
+  const LGLYPH = {
+    close: '<svg viewBox="0 0 14 14"><path d="M4 4L10 10M10 4L4 10" stroke="' + M.lightGlyph.close + '" stroke-width="1.6"/></svg>',
+    min: '<svg viewBox="0 0 14 14"><path d="M3.75 7H10.25" stroke="' + M.lightGlyph.min + '" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    zoom: '<svg viewBox="0 0 14 14"><path d="M4.1 4.1H8.6L4.1 8.6ZM9.9 9.9V5.4L5.4 9.9Z" fill="' + M.lightGlyph.zoom + '" stroke="' + M.lightGlyph.zoom + '" stroke-width="0.4" stroke-linejoin="round"/></svg>',
+  };
   const GLYPH = {
     sidebar: '<svg width="20" height="16" viewBox="0 0 20 16"><rect x="1" y="1" width="18" height="14" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 1.5v13" stroke="currentColor" stroke-width="1.5"/><path d="M3.3 4.5h2.4M3.3 7h2.4M3.3 9.5h2.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
     back: '<svg width="10" height="17" viewBox="0 0 10 17"><path d="M8.5 1.2L1.6 8.5l6.9 7.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -253,10 +376,12 @@
     o = o || {};
     const W = M.win, tb = o.toolbar !== false && (o.toolbar || o.sidebar || o.buttons), barH = tb ? W.toolbarH : W.titleH;
     const inset = tb ? W.lightInsetToolbar : W.lightInsetTitle, active = o.active !== false;
-    let lights = '';
+    // the three lights in one group: the glyphs show while the pointer is over the group (`lights: 'hover'` shows them)
+    let lights = '<div class="mac-lights' + (o.lights === 'hover' ? ' mac-on' : '') + '" style="left:' + r2(inset - W.light / 2) + 'px;top:' + r2(barH / 2 - W.light / 2) + 'px;width:' + r2(2 * W.lightPitch + W.light) + 'px;height:' + W.light + 'px">';
     ['close', 'min', 'zoom'].forEach((k, i) => {
-      lights += '<i class="mac-tl mac-tl-' + k + '" style="left:' + r2(inset - W.light / 2 + i * W.lightPitch) + 'px;top:' + r2(barH / 2 - W.light / 2) + 'px"></i>';
+      lights += '<i class="mac-tl mac-tl-' + k + '" style="left:' + r2(i * W.lightPitch) + 'px;top:0">' + LGLYPH[k] + '</i>';
     });
+    lights += '</div>';
     const sbW = o.sidebar ? (o.sidebar.width || W.sidebarW) : 0;
     let side = '';
     if (o.sidebar) {
@@ -290,9 +415,12 @@
   function wallpaper(o) {
     o = o || {};
     const [W, H] = o.size || M.screen;
-    if (o.src) return '<div class="mac-wall" style="background:url(' + esc(o.src) + ') center/cover"></div>';
-    if (o.css) return '<div class="mac-wall" style="background:' + o.css + '"></div>';
-    return '<svg class="mac-wall" width="' + W + '" height="' + H + '" viewBox="0 0 1512 982" preserveAspectRatio="xMidYMid slice"><defs>'
+    // the desktop's ground: under everything by construction (data-overlap-ok: the screen lint's overlap check skips it).
+    // A picture is an <img> (a url() inside an inline style broke Stage3D.screen's inlining: its quotes ended the attribute)
+    const src = o.src || (!o.css && REAL && REAL.wallpaper);
+    if (src) return '<img class="mac-wall" data-overlap-ok src="' + esc(src) + '" alt=""/>';
+    if (o.css) return '<div class="mac-wall" data-overlap-ok style="background:' + o.css + '"></div>';
+    return '<svg class="mac-wall" data-overlap-ok' + lookalike('drawn wallpaper') + ' width="' + W + '" height="' + H + '" viewBox="0 0 1512 982" preserveAspectRatio="xMidYMid slice"><defs>'
       + '<linearGradient id="wg0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6e6259"/><stop offset=".55" stop-color="#4a4049"/><stop offset="1" stop-color="#2c2a36"/></linearGradient>'
       + '<linearGradient id="wg1" x1="0" y1="0" x2="1" y2=".4"><stop offset="0" stop-color="#e9ddd0"/><stop offset=".5" stop-color="#b9a898"/><stop offset="1" stop-color="#5f5560"/></linearGradient>'
       + '<linearGradient id="wg2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6eee4"/><stop offset=".6" stop-color="#cdbfb1"/><stop offset="1" stop-color="#7b6f74"/></linearGradient>'
@@ -330,18 +458,24 @@
   }
 
   function css() {
-    const W = M.win;
+    const W = M.win, glassF = 'blur(' + M.glass.blur + 'px) saturate(' + M.glass.sat + ')';
     return `.mac-root{position:relative;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 0;color:#000}
 .mac-root *{box-sizing:border-box;margin:0;padding:0}
-.mac-wall{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+.mac-wall{position:absolute;left:0;top:0;width:100%;height:100%;display:block;object-fit:cover}
 .mac-menubar{position:absolute;left:0;top:0;display:flex;align-items:center;justify-content:space-between;font-size:${M.menu.font}px;letter-spacing:-0.08px;padding:0 ${M.menu.inset}px;white-space:nowrap}
 .mac-menubar.mac-dark{color:rgba(0,0,0,0.88)}.mac-menubar.mac-light{color:#fff;text-shadow:0 0 6px rgba(0,0,0,0.18)}
 .mac-menus{display:flex;align-items:center;gap:${M.menu.gap}px}.mac-menus b{font-weight:700;margin-left:${r2(M.menu.appX - M.menu.inset - M.menu.logoW - M.menu.gap)}px}
 .mac-apple{font-size:16px;width:${M.menu.logoW}px;display:inline-block;text-align:center;line-height:1;transform:translateY(-0.5px)}
 .mac-status{display:flex;align-items:center;gap:${M.menu.statusGap}px}.mac-st{display:flex;align-items:center;font-style:normal}.mac-clock{margin-left:-${M.menu.statusGap - 17}px}
-.mac-dock{position:absolute;background:linear-gradient(180deg,rgba(255,255,255,0.16),rgba(255,255,255,0.08) 55%,rgba(255,255,255,0.05));box-shadow:inset 0 0 0 1.5px rgba(255,255,255,0.5),inset 0 0 10px 2px rgba(255,255,255,0.16),0 8px 24px rgba(0,0,0,0.08)}
+.mac-dock{position:absolute;background:rgba(255,255,255,${M.glass.dock});-webkit-backdrop-filter:${glassF};backdrop-filter:${glassF};box-shadow:${M.glass.rim}}
 .mac-sep{position:absolute;width:1px;background:rgba(0,0,0,0.22)}
 .mac-tile{position:absolute}.mac-icon{display:block;width:100%;height:100%}
+.mac-tile:active .mac-icon,.mac-pressed .mac-icon{filter:brightness(${M.dock.pressed})}
+.mac-label{position:absolute;transform:translate(-50%,-100%);display:none;flex-direction:column;align-items:center;pointer-events:none}
+.mac-label span{height:${M.label.h}px;line-height:${M.label.h}px;padding:0 ${M.label.pad}px;border-radius:${M.label.h / 2}px;font-size:${M.label.font}px;letter-spacing:-0.15px;white-space:nowrap;background:rgba(255,255,255,${M.label.glass});-webkit-backdrop-filter:${glassF};backdrop-filter:${glassF};color:rgba(0,0,0,0.85);box-shadow:inset 0 0.5px 0 rgba(255,255,255,0.45)}
+.mac-tail{display:block;width:20px;height:8px;clip-path:path('${TAIL_PATH}');background:rgba(255,255,255,${M.label.glass});-webkit-backdrop-filter:${glassF};backdrop-filter:${glassF};margin-bottom:-${r2(8 - M.label.tail)}px}
+.mac-cal{position:relative;display:block}.mac-cal img,.mac-cal svg{position:absolute;left:0;top:0;width:100%;height:100%}
+.mac-label.mac-on,.mac-tile:hover+.mac-label{display:flex}
 .mac-dot{position:absolute;border-radius:50%;background:rgba(0,0,0,0.78)}
 .mac-notch{position:absolute;top:0;background:#000;border-radius:0 0 8px 8px}
 .mac-window{position:absolute;border-radius:${W.radius}px;background:#fff;box-shadow:${W.shadow};overflow:hidden}
@@ -359,12 +493,25 @@
 .mac-row{display:flex;align-items:center;height:${W.rowH}px;margin:0 10px;padding-left:8px;border-radius:8px;gap:9px;color:#000}
 .mac-row-g{width:20px;display:flex;justify-content:center;color:#0575fa}
 .mac-sel{background:#2f6eed;color:#fff;font-weight:600}.mac-sel .mac-row-g{color:#fff}
+.mac-lights{position:absolute}
 .mac-tl{position:absolute;width:${W.light}px;height:${W.light}px;border-radius:50%}
+.mac-tl svg{position:absolute;left:0;top:0;width:100%;height:100%;visibility:hidden}.mac-lights:hover svg,.mac-lights.mac-on svg{visibility:visible}
 .mac-tl-close{background:radial-gradient(circle at 50% 80%,#e99a90,#eb7a6c 62%,#ec7668);box-shadow:inset 0 0 0 0.5px rgba(180,20,15,0.3),inset 0.7px 0 0.5px rgba(170,10,10,0.6),inset -0.7px 0 0.5px rgba(170,10,10,0.6),inset 0 -0.5px 0.5px rgba(170,10,10,0.35),0 0.5px 1px rgba(0,0,0,0.12)}
 .mac-tl-min{background:radial-gradient(circle at 50% 80%,#f8d86a,#f2c052 62%,#f1bb4c);box-shadow:inset 0 0 0 0.5px rgba(170,100,10,0.3),inset 0.7px 0 0.5px rgba(150,60,5,0.6),inset -0.7px 0 0.5px rgba(150,60,5,0.6),inset 0 -0.5px 0.5px rgba(150,60,5,0.35),0 0.5px 1px rgba(0,0,0,0.12)}
 .mac-tl-zoom{background:radial-gradient(circle at 50% 80%,#aedb8c,#84cc55 62%,#7cc94b);box-shadow:inset 0 0 0 0.5px rgba(20,110,20,0.3),inset 0.7px 0 0.5px rgba(10,80,10,0.6),inset -0.7px 0 0.5px rgba(10,80,10,0.6),inset 0 -0.5px 0.5px rgba(10,80,10,0.35),0 0.5px 1px rgba(0,0,0,0.12)}
-.mac-inactive .mac-tl{background:#dcdcdc;box-shadow:inset 0 0 0 0.5px rgba(0,0,0,0.12)}`;
+.mac-inactive .mac-lights:not(:hover):not(.mac-on) .mac-tl{background:#dcdcdc;box-shadow:inset 0 0 0 0.5px rgba(0,0,0,0.12)}
+.mac-menus>span,.mac-menus>b{position:relative}
+.mac-drop{position:absolute;left:${M.drop.dx}px;padding:${M.drop.pad}px 0;border-radius:${M.drop.radius}px;background:rgba(255,255,255,${M.drop.glass});-webkit-backdrop-filter:${glassF};backdrop-filter:${glassF};box-shadow:${M.drop.shadow},inset 0 0 0 0.5px rgba(255,255,255,0.9);font-size:${M.drop.font}px;font-weight:400;letter-spacing:-0.08px;color:#000;text-shadow:none;white-space:nowrap;width:max-content}
+.mac-mi{display:flex;align-items:center;height:${M.drop.row}px;margin:0 ${M.drop.inset}px;padding-left:${M.drop.textX - M.drop.inset}px;border-radius:${M.drop.hlRadius}px}
+.mac-mt{flex:1;padding-right:${M.drop.gap}px}
+.mac-mods{display:flex;justify-content:flex-end;color:rgba(0,0,0,0.26)}.mac-mods i{font-style:normal;width:${M.drop.modW}px;text-align:center}
+.mac-key{width:12px;margin:0 ${r2(M.drop.keyC - 6 - M.drop.inset)}px 0 ${r2(M.drop.modsEnd - M.drop.keyC - 6)}px;text-align:center;color:rgba(0,0,0,0.26);display:flex;justify-content:center}
+.mac-mi .mac-key svg{color:#000}
+.mac-dis{color:rgba(0,0,0,0.26)}
+.mac-mi.mac-hl,.mac-mi:not(.mac-dis):hover{background:#3478f6;color:#fff}.mac-mi.mac-hl span,.mac-mi:not(.mac-dis):hover span,.mac-mi.mac-hl .mac-key svg,.mac-mi:not(.mac-dis):hover .mac-key svg{color:#fff}
+.mac-msep{height:${M.drop.sep}px;margin:0 ${M.drop.sepInset}px;background:linear-gradient(rgba(0,0,0,0.098),rgba(0,0,0,0.098)) 0 ${M.drop.sepLine}px/100% 1px no-repeat}`;
   }
 
-  return {M, APPS, magnify, bounce, dockLayout, icon, menuBar, dock, window: win, wallpaper, desktop, css};
+  return {M, APPS, magnify, bounce, dockLayout, icon, menuBar, dock, window: win, wallpaper, desktop, css, opening, load, app, dockApps,
+    get real() { return !!REAL; }};
 }));

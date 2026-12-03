@@ -150,6 +150,10 @@ async function lintOne(rec) {
         issues.push({kind: 'imitated-terminal', a: label(el)}); break; }
     }
   }
+  // a drawn stand-in for a real system's own artwork (sysui/macos.js marks its lookalike icons and wallpaper): the real ones
+  // come from the Mac at film time (scripts/macos_icons.py); a lookalike on screen is never a silent default
+  const look = sh.querySelector('[data-lookalike]');
+  if (look) issues.push({kind: 'lookalike', a: label(look)});
   const area = (r) => Math.max(0, r.width) * Math.max(0, r.height);
   for (let i = 0; i < ink.length; i++) for (let j = i + 1; j < ink.length; j++) {
     const A = ink[i], B = ink[j];

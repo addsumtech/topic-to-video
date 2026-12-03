@@ -2,7 +2,7 @@
 <!-- uikit_demo.html — assets/html/uikit.js acting on REAL screens: the macOS desktop of assets/html/sysui/macos.js (its
      measured Dock and window chrome) with the slide-maker site's template library in a browser window, the site's
      markup captured from the site itself (uikit_site/capture.py), never redrawn. Every frame is window.seek(t):
-     1. (0-7.4 s) a lit laptop. The figure stands on the Files tile in the Dock, hops to the Browser tile and stomps it:
+     1. (0-7.4 s) a lit laptop. The figure stands on the Finder tile in the Dock, hops to the Safari tile and stomps it:
         the icon darkens while pressed, the app launches (the Dock's measured bounce, the figure riding it, the running
         dot) and its window opens on the library. The Mac's own pointer glides to "No images needed" (the site's hand
         and hover), presses it, and the grid re-renders as the site does (instantly). The figure leaps into the window
@@ -13,6 +13,7 @@
      THE FIGURE IS A PLACEHOLDER (uikit_site/placeholder_figure.png): a film uses its subject's own character, or one
      designed for that film; there is no default figure.
      Run: python3 scripts/macos_cursors.py assets/html/examples/uikit_site   (the Mac's pointers, kept out of git)
+          python3 scripts/macos_icons.py assets/html/examples/uikit_site     (the Mac's icons and wallpaper, kept out of git)
           python3 scripts/film_frames.py assets/html --page examples/uikit_demo.html --fps 30 --from 0 --to 354 -->
 <html><head><meta charset="utf-8"><meta name="film-size" content="1920x1080"><title>uikit demo</title>
 <style>html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#e7e4df}
@@ -31,14 +32,15 @@ let st, lp, fig, L, W, uiL, uiW, view, path;
 
 // shot 1's beats (s)
 const HOP = [1.55, 2.05], STOMP = 2.6, LAUNCH = 2.72, OPEN = 3.45, CLICK = 4.95, LEAP = [5.45, 6.15], STOMP2 = 6.75;
-const DOCK = {apps: MacOS.APPS, running: ['files']};
+const DOCK = {running: ['finder']};   // macOS 27's default Dock, this Mac's icons (MacOS.load below)
 
 window.filmReady = (async () => {
   const cur = await UIKit.cursors('uikit_site/cursors/');
+  await MacOS.load('uikit_site/macos/');   // without it: the drawn lookalikes, flagged red by stage_contacts_qa
   // ---- shot 1: the Mac --------------------------------------------------------------------------------------------
   const win = MacOS.window({x: 156, y: 50, w: 1200, h: 812, title: 'slide-maker — Template library', back: true,
     buttons: ['share'], body: page(SITE.laptop.all, 760)});
-  const html = MacOS.desktop({t: 0, menu: {app: 'Browser', menus: ['File', 'Edit', 'View', 'History', 'Window', 'Help']},
+  const html = MacOS.desktop({t: 0, menu: {app: 'Safari', menus: ['File', 'Edit', 'View', 'History', 'Window', 'Help']},
     dock: false, windows: [win]}).replace(/<\/div>$/, '<div id="dockbox"></div></div>');
   L = await UIKit.surface({html, css: MacOS.css() + SITE.css, size: [1512, 982], scale: 3, name: 'mac-library'});
   // where the Ink wash card will be once the filter has re-rendered the grid (for the camera)
@@ -57,15 +59,15 @@ window.filmReady = (async () => {
   uiL = UIKit.timeline(L, {cursors: cur, start: [1236, 700]}).attach(st, lp);
   // the Dock at t (the measured launch bounce); the window appears as the app finishes launching
   uiL.hook((t) => {
-    uiL.html('#dockbox', MacOS.dock(Object.assign({size: [1512, 982], t, launch: {app: 'browser', at: LAUNCH}}, DOCK)));
-    const k = Math.min(1, Math.max(0, (t - OPEN) / 0.22)), e = 1 - Math.pow(1 - k, 3);
-    uiL.style('.mac-window', 'opacity', String(e)); uiL.style('.mac-window', 'scale', String(0.94 + 0.06 * e));
+    uiL.html('#dockbox', MacOS.dock(Object.assign({size: [1512, 982], t, launch: {app: 'safari', at: LAUNCH}}, DOCK)));
+    const o = MacOS.opening(t, OPEN);   // APPROXIMATE (not measured: see MacOS.M.open)
+    uiL.style('.mac-window', 'opacity', String(o.opacity)); uiL.style('.mac-window', 'scale', String(o.scale));
   });
   const tile = (id) => '.mac-tile[data-app=' + id + ']', drawn = '#vlKinds [data-kind=drawn]', night = '#card-ink [data-ground=night]';
   const f = uiL.character(fig, {width: 40});
-  f.stand(tile('files'), 0);
-  f.hopTo(tile('browser'), HOP[0], HOP[1]);
-  f.press(tile('browser'), STOMP, {down: {filter: 'brightness(0.55)'}});       // a pressed Dock icon darkens until release
+  f.stand(tile('finder'), 0);
+  f.hopTo(tile('safari'), HOP[0], HOP[1]);
+  f.press(tile('safari'), STOMP);       // a pressed Dock icon darkens until release (macos.js's measured :active)
   uiL.move(drawn, 4.05, 4.75).click(drawn, CLICK, {then: () => {
     uiL.attr('#vlKinds [data-kind=all]', 'aria-pressed', 'false'); uiL.attr(drawn, 'aria-pressed', 'true');
     uiL.html('#vlGrid', gridOf(SITE.laptop.drawn)); uiL.text('#vlCount', countOf(SITE.laptop.drawn)); }});

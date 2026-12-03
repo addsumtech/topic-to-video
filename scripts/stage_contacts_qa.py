@@ -10,7 +10,8 @@ sunk into a head, a card swung through a Bot, two Bots merged), or two panels ST
 inside every app screen shown (Stage3D.screen, laid out as HTML): ink overlapping ink (SCREEN-OVERLAP: a bar drawn over
 its legend), text cut off (SCREEN-CLIPPED) or past the screen's edge (SCREEN-OFF-SCREEN), and a line that jumps back and forth with
 the same words over time (SCREEN-JITTER: a blinking caret re-flowing its line, job-hunt film 2026-11-19), and a
-terminal program's screen drawn by hand instead of captured (SCREEN-IMITATED-TERMINAL; scripts/term_capture.py).
+terminal program's screen drawn by hand instead of captured (SCREEN-IMITATED-TERMINAL; scripts/term_capture.py), and
+a system's drawn LOOKALIKE where this Mac's own icons / wallpaper belong (SCREEN-LOOKALIKE; scripts/macos_icons.py).
 The page's own words over the stage are followed the same way (PAGE-JITTER; `data-motion-ok` on a deliberate wobble). Exact bodies, not bounding boxes. A contact that lasts two samples or more is
 reported with both objects' names (`name:` in panel()/inflate(), else the image's file name) and the time span.
 
@@ -158,7 +159,8 @@ def main(argv):
     else:
         for k, a, b, s, e, sh in found:
             what = {"penetrates": "into", "stacked": "stacked on", "corners": "shows its square backing", "screen-overlap": "overlaps",
-                    "screen-jitter": "moves back and forth", "page-jitter": "moves back and forth", "screen-imitated-terminal": "is a terminal drawn by hand (capture it: scripts/term_capture.py)"}.get(k, "")
+                    "screen-jitter": "moves back and forth", "page-jitter": "moves back and forth", "screen-imitated-terminal": "is a terminal drawn by hand (capture it: scripts/term_capture.py)",
+                    "screen-lookalike": "is a drawn lookalike, not this Mac's own icons / wallpaper (scripts/macos_icons.py, then MacOS.load())"}.get(k, "")
             print("%-10s %6.2f-%6.2fs  %r %s %r  (%.0f%% of its points)" % (k.upper(), s, e, a, what, b, sh * 100))
         print("[stage_contacts_qa] %s  %d contact(s) over %.0f s sampled every %.3f s%s"
               % ("OK" if not found else "RED", len(found), n / 30.0, every, "" if staged else " (no stage3d stage at any moment: page text only)"))
