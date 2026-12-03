@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- emit_converge.html — Stage3D.emit at scale, worked example (and tests/test_stage3d_emit.py's page): 3,000 small
+     message pills (one InstancedMesh, one draw) burst out of the chat on a phone's screen and converge into the figure
+     "3,000", sampled evenly inside the glyphs (S.shape), each flying to the nearest free place (S.assign). The number
+     is the swarm's own count: no claim about anything outside this picture. Demo content only. -->
+<html><head><meta charset="utf-8"><title>emit converge</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0e1116; }
+  canvas#c { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+</style></head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script src="../stage3d.js"></script>
+<script>
+const S = Stage3D.emit, N = 3000;
+// the phone shows a plain conversation list in the light theme of emit_chat.html (Signal for iOS, measured)
+const CSS = `*{box-sizing:border-box;margin:0;padding:0}
+.app{position:absolute;inset:0;background:#fff;font-family:-apple-system,system-ui,sans-serif;color:#1B1B1D;-webkit-font-smoothing:antialiased}
+.sb{height:54px;display:flex;align-items:center;justify-content:space-between;padding:4px 30px 0 50px;font-weight:600;font-size:17px;letter-spacing:-0.43px}
+h1{font-size:34px;line-height:41px;font-weight:700;letter-spacing:0.37px;padding:6px 16px 10px}
+.c{display:flex;gap:12px;align-items:center;padding:10px 16px}
+.a{width:52px;height:52px;border-radius:26px;flex:none;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:600}
+.t{flex:1;min-width:0}.n{font-size:17px;line-height:22px;font-weight:600;letter-spacing:-0.43px;display:flex;justify-content:space-between}
+.n i{font-style:normal;font-weight:400;font-size:13px;color:#6B6B6B;letter-spacing:-0.08px}
+.p{font-size:15px;line-height:20px;color:#6B6B6B;letter-spacing:-0.23px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;
+const CHATS = [['Weekend crew', 'Maya: Leaving now — see you at the lake', '9:41 AM', '#DDE7FC', '#1251D3', 'W'],
+  ['Maya', 'Snacks on me', '9:18 AM', '#EAE0FD', '#661AFF', 'M'], ['Leo', 'Playlist is ready', '9:19 AM', '#CDE4CD', '#067906', 'L'],
+  ['Sam', 'See you there!', '9:20 AM', '#D8E8F0', '#086DA0', 'S'], ['Book club', 'Priya: Chapter 6 for next week', 'Tue', '#F5E3FE', '#9F00F0', 'B'],
+  ['Mum', 'Call me when you land', 'Mon', '#F6D8EC', '#B8057C', 'M'], ['Climbing', 'Jonas: Wall opens at 7', 'Sun', '#F5D7D7', '#BE0404', 'C'],
+  ['Ana', 'Thanks for the photos!', 'Sat', '#E3E3FE', '#3838F5', 'A'], ['Flat 3B', 'Tom: Bins go out tonight', 'Fri', '#D8E8F0', '#086DA0', 'F']];
+const HTML = '<div class="app"><div class="sb"><span>9:41</span><span></span></div><h1>Chats</h1>'
+  + CHATS.map(([n, p, t, bg, fg, ini]) => '<div class="c"><div class="a" style="background:' + bg + ';color:' + fg + '">' + ini + '</div><div class="t"><div class="n">'
+    + n + '<i>' + t + '</i></div><div class="p">' + p + '</div></div></div>').join('') + '</div>';
+
+let st, sw, path;
+window.filmReady = (async () => {
+  await document.fonts.load('800 200px system-ui');
+  st = Stage3D.create({canvas: document.getElementById('c'), background: '#0e1116', pixelRatio: 2, toneMapping: 'neutral',
+    fog: {color: '#0e1116', near: 7, far: 16}});
+  const T = st.THREE;
+  st.studio({key: 2.0, rim: 1.6, fill: 0.45, env: 0.5});
+  st.floor({color: '#12151b', roughness: 0.62, metalness: 0.2});
+  const cv = document.createElement('canvas'); cv.width = 1179; cv.height = 2556;
+  await Stage3D.screen(cv, HTML, {size: [393, 852], css: CSS, name: 'chats'});
+  const ph = st.phone(cv, {width: 0.71, finish: 'black', x: -2.05, y: 0.7425, rotY: 0.42});
+  await st.ready();
+  // the pills: Signal's two bubble colours, outgoing ultramarine and incoming grey, as small slabs
+  const mesh = S.instanced(st, N, {size: [0.03, 0.017, 0.006], colors: ['#2C6BED', '#2C6BED', '#E9E9E9'], seed: 5});
+  const END = {pos: [-0.3, 1.12, 5.7], look: [-0.15, 0.98, 0], fov: 30};
+  const cf = (() => { st.toScreen([0, 0, 0], END); return st.camera.quaternion.clone(); })();
+  const to = S.shape({text: '3,000', font: '800 300px system-ui'}, N, {center: [0.55, 1.18, 0.2], width: 3.0, quat: cf, res: 900, seed: 3});
+  const from = S.fromRegion(st, ph, {x: 0, y: 110, w: 393, h: 650}, N, {seed: 8});
+  const targets = S.assign(from, to);
+  sw = S.swarm({mesh, from, to: targets, start: 0.8, stagger: {each: 1.3 / N, order: 'random'}, dur: [1.5, 2.1],
+    path: 'bezier', lift: 0.9, arrive: 0.5, spin: 1.2, float: {amp: 0.003, period: 3.5, turn: 0.05}, seed: 2});
+  path = st.cameraPath([{t: 0, pos: [-1.1, 1.0, 3.3], look: [-1.4, 0.8, 0], fov: 30}, {t: 0.7, pos: [-1.1, 1.0, 3.3], look: [-1.4, 0.8, 0], fov: 30},
+                        {t: 3.6, ...END, stop: true}]);
+  window.__emit = {sw, mesh, targets, END};
+  return 'ok';
+})().catch((e) => 'ERR ' + (e && e.stack || e));
+
+window.seek = (t) => { sw.apply(t); st.render(path(t)); };
+</script></body></html>

@@ -1,0 +1,177 @@
+<!doctype html>
+<!-- emit_chat.html — Stage3D.emit, worked example (and tests/test_stage3d_emit.py's page): a group chat's messages
+     lift off the phone as real bubbles (each cut from the screen's own layout at its exact rect and corners), fly
+     to a composed constellation beside the phone, and the conversation on the screen carries on (older messages
+     scroll in as each bubble leaves; then someone types and a new message arrives). Demo content only.
+     The chat is drawn after Signal for iOS, light theme, measured from its open source (github.com/signalapp/Signal-iOS,
+     2026-12): body 17 pt (SF), bubble insets 7 / 12 pt, corners 18 pt with 4 pt on a cluster's joined side, sender name
+     13 pt semibold in the group's name colour inside the bubble, timestamp 12 pt, incoming #E9E9E9, outgoing ultramarine
+     #0552F0 -> #2C6BED top to bottom, 2 pt inside a cluster and 12 pt between senders, 28 pt avatars (pastel A1x0
+     colours) 8 pt from the bubble, 12 / 16 pt gutters, a 56 pt input bar with a 40 pt text box. -->
+<html><head><meta charset="utf-8"><title>emit chat</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0e1116; }
+  canvas#c { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+</style></head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script src="../stage3d.js"></script>
+<script>
+const S = Stage3D.emit, E = Stage3D.ease, cl = Stage3D.clamp01;
+const SIZE = [393, 852];
+// the conversation: [sender, text, time]; 'me' is the phone's owner. The last FLY messages lift off.
+const MSGS = [
+  ['Sam', 'Anyone checked the forecast?', '8:41 AM'], ['Leo', 'Sunny, 24°', '8:44 AM'], ['Sam', 'Then we’re swimming', '8:44 AM'],
+  ['me', 'Bring the paddleboard?', '8:50 AM'], ['Maya', 'Yes please', '8:52 AM'], ['Leo', 'I can fit it on my roof', '8:55 AM'],
+  ['Maya', 'Lake trip is on for Saturday', '9:02 AM'], ['Leo', 'Finally', '9:03 AM'], ['me', 'Who has the big tent?', '9:05 AM'],
+  ['Sam', 'Me. It sleeps four', '9:06 AM'], ['Maya', 'Perfect', '9:06 AM'],
+  ['Leo', 'What time do we leave?', '9:10 AM'], ['Maya', 'Who’s in for Saturday?', '9:12 AM'], ['me', 'Me!', '9:13 AM'],
+  ['Leo', 'Count me in', '9:13 AM'], ['Sam', 'Bringing the tent', '9:14 AM'], ['me', 'I’ll drive', '9:15 AM'],
+  ['Maya', 'Leaving at 8?', '9:15 AM'], ['Leo', '8 is brutal', '9:16 AM'], ['Sam', '9 then', '9:16 AM'], ['me', 'Deal', '9:17 AM'],
+  ['Maya', 'Snacks on me', '9:18 AM'], ['Leo', 'Playlist is ready', '9:19 AM'], ['Sam', 'See you there!', '9:20 AM']];
+const FLY = 12, FIRST = MSGS.length - FLY;
+const NEW = ['Maya', 'Leaving now — see you at the lake', '9:41 AM'];
+// Signal's avatar themes (AvatarModel A100-A190: background, initials) and group name colours (GroupNameColors, light)
+const PEOPLE = {Maya: {bg: '#EAE0FD', fg: '#661AFF', name: '#C13215'}, Leo: {bg: '#CDE4CD', fg: '#067906', name: '#067906'},
+                Sam: {bg: '#D8E8F0', fg: '#086DA0', name: '#006DA3'}};
+const CSS = `
+*{box-sizing:border-box;margin:0;padding:0}
+.app{position:absolute;inset:0;background:#fff;font-family:-apple-system,system-ui,sans-serif;color:#1B1B1D;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+.sb{height:54px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:4px 30px 0 50px}
+.sb .tm{font-weight:600;font-size:17px;letter-spacing:-0.43px}
+.sb .ic{display:flex;gap:6px;align-items:center}
+.nav{height:52px;flex:none;display:flex;align-items:center;padding:0 12px 0 8px;gap:8px;border-bottom:0.5px solid #DEDEDE;background:#fff;position:relative;z-index:1}
+.gav{width:36px;height:36px;border-radius:18px;background:#DDE7FC;display:flex;align-items:center;justify-content:center;flex:none}
+.ttl{flex:1;font-weight:600;font-size:17px;letter-spacing:-0.43px;white-space:nowrap}
+.navr{display:flex;gap:22px;align-items:center;padding-right:6px}
+.list{flex:1;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;padding:0 16px 10px 12px}
+.r{display:flex;align-items:flex-end;overflow:hidden;flex:none}
+.r.out{justify-content:flex-end;padding-left:60px}
+.r.in{padding-right:40px}
+.av{width:28px;height:28px;border-radius:14px;flex:none;margin-right:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.av.blank{visibility:hidden}
+.b{border-radius:18px;padding:7px 12px;font-size:17px;line-height:22px;letter-spacing:-0.43px;max-width:262px}
+.in .b{background:#E9E9E9;color:#1B1B1D}
+.out .b{background:linear-gradient(180deg,#0552F0,#2C6BED);color:#fff}
+.in .b.jt{border-top-left-radius:4px}.in .b.jb{border-bottom-left-radius:4px}
+.out .b.jt{border-top-right-radius:4px}.out .b.jb{border-bottom-right-radius:4px}
+.nm{display:block;font-size:13px;line-height:18px;font-weight:600;letter-spacing:-0.08px}
+.ft{display:flex;justify-content:flex-end;align-items:center;gap:4px;font-size:12px;line-height:16px;margin-top:1px;letter-spacing:0}
+.in .ft{color:#6B6B6B}.out .ft{color:rgba(255,255,255,0.8)}
+.gone{visibility:hidden}
+.dots{display:flex;gap:5px;padding:7px 2px}.dots i{width:8px;height:8px;border-radius:4px;background:#8F8F8F}
+.bar{height:56px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px 0 14px}
+.box{flex:1;height:40px;border-radius:20px;background:#F0F0F2;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 16px;color:#8F8F8F;font-size:17px;letter-spacing:-0.43px}
+.home{height:34px;flex:none;display:flex;justify-content:center}
+.home i{width:134px;height:5px;border-radius:3px;background:#000;margin-top:21px}
+`;
+const ICON = {
+  signal: '<svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#1B1B1D"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#1B1B1D"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#1B1B1D"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#1B1B1D"/></svg>',
+  wifi: '<svg width="17" height="12" viewBox="0 0 17 12"><path d="M8.5 2.3c2.4 0 4.6.9 6.3 2.5l1.2-1.2A10.6 10.6 0 0 0 8.5.6 10.6 10.6 0 0 0 1 3.6l1.2 1.2a8.9 8.9 0 0 1 6.3-2.5z" fill="#1B1B1D"/><path d="M8.5 5.6c1.5 0 2.9.6 3.9 1.5l1.2-1.2A7.3 7.3 0 0 0 8.5 3.9 7.3 7.3 0 0 0 3.4 5.9l1.2 1.2c1-.9 2.4-1.5 3.9-1.5z" fill="#1B1B1D"/><path d="M8.5 8.9c.7 0 1.3.3 1.7.7L8.5 11.4 6.8 9.6c.4-.4 1-.7 1.7-.7z" fill="#1B1B1D"/></svg>',
+  battery: '<svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="22" height="12" rx="3.6" fill="none" stroke="#1B1B1D" stroke-opacity="0.4"/><rect x="2" y="2" width="19" height="9" rx="2.2" fill="#1B1B1D"/><path d="M24 4.3v4.4c.9-.3 1.5-1.2 1.5-2.2s-.6-1.9-1.5-2.2z" fill="#1B1B1D" fill-opacity="0.4"/></svg>',
+  back: '<svg width="13" height="22" viewBox="0 0 13 22"><path d="M11 2 2 11l9 9" fill="none" stroke="#1B1B1D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  group: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1251D3" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.5" cy="9" r="2.5"/><path d="M16 14.2c2.4.1 4 1.7 4.5 4.3"/></svg>',
+  video: '<svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="#1B1B1D" stroke-width="1.8" stroke-linejoin="round"><rect x="1.5" y="3.5" width="16" height="13" rx="3.5"/><path d="M17.5 8.5l6-3.5v10l-6-3.5z"/></svg>',
+  phone: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1B1B1D" stroke-width="1.8" stroke-linejoin="round"><path d="M6.6 2.8l2.6 4.6-1.9 1.8a12.6 12.6 0 0 0 7.5 7.5l1.8-1.9 4.6 2.6-.6 2.9c-.2.9-1 1.5-1.9 1.4C10.4 21 3 13.6 2.3 5.3c-.1-.9.5-1.7 1.4-1.9z"/></svg>',
+  plus: '<svg width="24" height="24" viewBox="0 0 24 24" stroke="#1B1B1D" stroke-width="2" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>',
+  sticker: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5E5E5E" stroke-width="1.7"><path d="M20.5 12.5V7.5a4 4 0 0 0-4-4h-9a4 4 0 0 0-4 4v9a4 4 0 0 0 4 4h5z"/><path d="M12.5 20.5c0-4.4 3.6-8 8-8"/><circle cx="9" cy="10" r="1" fill="#5E5E5E" stroke="none"/><circle cx="15" cy="10" r="1" fill="#5E5E5E" stroke="none"/></svg>',
+  camera: '<svg width="24" height="22" viewBox="0 0 24 22" fill="none" stroke="#1B1B1D" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5h4l1.8-2.5h6.4L17 6.5h4v12H3z"/><circle cx="12" cy="12" r="3.6"/></svg>',
+  mic: '<svg width="18" height="24" viewBox="0 0 18 24" fill="none" stroke="#1B1B1D" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="2" width="8" height="13" rx="4"/><path d="M1.5 11a7.5 7.5 0 0 0 15 0M9 18.5V22"/></svg>',
+  ticks: '<svg width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="1.2"><circle cx="6" cy="6" r="5.2"/><path d="M3.6 6.1l1.6 1.6 3.2-3.3"/><circle cx="16" cy="6" r="5.2"/><path d="M13.6 6.1l1.6 1.6 3.2-3.3"/></svg>',
+};
+// one message row. A cluster = consecutive messages of one sender: the name on its first, the avatar and the footer on
+// its last, the joined corners 4 pt. `squash` 0..1 folds the row away (its height and the space above it).
+function row(list, i, s) {
+  const [who, text, time] = list[i], prev = list[i - 1], next = list[i + 1];
+  const first = !prev || prev[0] !== who, last = !next || next[0] !== who, me = who === 'me';
+  const cls = 'b' + (first ? '' : ' jt') + (last ? '' : ' jb') + (s.gone.has(i) ? ' gone' : '');
+  const space = first ? 12 : 2, h = s.heights ? s.heights[i] : null, k = 1 - (s.squash.get(i) || 0);
+  const style = h == null ? 'margin-top:' + space + 'px' : 'margin-top:' + (space * k).toFixed(3) + 'px;height:' + (h * k).toFixed(3) + 'px';
+  const footer = last ? '<span class="ft">' + time + (me ? ICON.ticks : '') + '</span>' : '';
+  const body = s.typing === i ? '<span class="dots"><i></i><i></i><i></i></span>' : (!me && first ? '<span class="nm" style="color:' + PEOPLE[who].name + '">' + who + '</span>' : '') + text + footer;
+  if (me) return '<div class="r out" data-row="' + i + '" style="' + style + '"><div class="' + cls + '" data-b="' + i + '">' + body + '</div></div>';
+  const p = PEOPLE[who];
+  return '<div class="r in" data-row="' + i + '" style="' + style + '"><div class="av' + (last ? '' : ' blank') + (s.gone.has(i) ? ' gone' : '') + '" data-a="' + i
+    + '" style="background:' + p.bg + ';color:' + p.fg + '">' + who[0] + '</div><div class="' + cls + '" data-b="' + i + '">' + body + '</div></div>';
+}
+function app(s) {
+  const list = s.extra ? MSGS.concat([NEW]) : MSGS;
+  return '<div class="app"><div class="sb"><span class="tm">9:41</span><span class="ic">' + ICON.signal + ICON.wifi + ICON.battery + '</span></div>'
+    + '<div class="nav">' + ICON.back + '<div class="gav">' + ICON.group + '</div><div class="ttl">Weekend crew</div><div class="navr">' + ICON.video + ICON.phone + '</div></div>'
+    + '<div class="list">' + list.map((m, i) => row(list, i, s)).join('') + '</div>'
+    + '<div class="bar">' + ICON.plus + '<div class="box"><span>Message</span>' + ICON.sticker + '</div>' + ICON.camera + ICON.mic + '</div>'
+    + '<div class="home"><i></i></div></div>';
+}
+
+// TIMING. The bubbles leave newest first, quicker and quicker (a deal), from 1.0 s; each row folds away over 0.32 s
+// after its bubble leaves, so the older messages scroll down into view.
+const ORDER = [...Array(FLY).keys()].map((k) => MSGS.length - 1 - k);
+const LAUNCH = {}; { let t = 1.0; ORDER.forEach((i, k) => { LAUNCH[i] = t; t += 0.16 * Math.pow(0.055 / 0.16, k / (FLY - 1)); }); }
+const FOLD = 0.32, TYPING = [4.3, 5.1], ARRIVE = 5.1;
+function state(t, heights) {
+  const gone = new Set(), squash = new Map();
+  for (const i of ORDER) if (t >= LAUNCH[i]) { gone.add(i); squash.set(i, E((t - LAUNCH[i]) / FOLD)); }
+  const typing = t >= TYPING[0] && t < TYPING[1];
+  return {gone, squash, heights, extra: typing || t >= ARRIVE, typing: typing ? MSGS.length : -1};
+}
+
+let st, ph, phCanvas, sw, cards, heights, path, END;
+window.filmReady = (async () => {
+  st = Stage3D.create({canvas: document.getElementById('c'), background: '#0e1116', pixelRatio: 2, toneMapping: 'neutral',
+    fog: {color: '#0e1116', near: 7, far: 16}});
+  const T = st.THREE;
+  const L = st.studio({key: 1.9, rim: 1.5, fill: 0.45, env: 0.5});
+  st.floor({color: '#12151b', roughness: 0.62, metalness: 0.2});
+  // the row heights, measured once in the untouched layout (a folding row shrinks from its own height)
+  const rows = await S.elements({html: app(state(0)), css: CSS, size: SIZE}, MSGS.map((m, i) => '[data-row="' + i + '"]'), {scale: 1});
+  heights = rows.map((e) => e.rect.h);
+  phCanvas = document.createElement('canvas'); phCanvas.width = 1179; phCanvas.height = 2556;
+  await Stage3D.screen(phCanvas, app(state(0, heights)), {size: SIZE, css: CSS, name: 'chat'});
+  ph = st.phone(phCanvas, {width: 0.71, finish: 'black', x: -0.95, y: 0.7425, z: 0, rotY: 0.32});
+  const spot = st.spot(ph, {from: [-2.2, 5.5, 4.5], intensity: 22, angle: 0.5});
+  await st.ready();
+  // each flying bubble cut from the screen AS IT IS when it leaves (rows below it have folded away by then)
+  const els = [], avs = [];
+  for (const i of ORDER) {
+    const spec = {html: app(state(LAUNCH[i] - 1e-4, heights)), css: CSS, size: SIZE}, inc = MSGS[i][0] !== 'me';
+    const got = await S.elements(spec, ['[data-b="' + i + '"]'].concat(inc ? ['[data-a="' + i + '"]'] : []));
+    els[i] = got[0]; avs[i] = got[1] || null;
+  }
+  const px = st.screenPoint(ph, 0, 0).px, idx = ORDER.slice().sort((a, b) => a - b);
+  cards = idx.map((i) => {
+    const c = S.card(st, els[i], {px, name: 'bubble' + i});
+    if (avs[i]) { const a = S.card(st, avs[i], {px, name: 'avatar' + i, depth: c.userData.depth}); st.scene.remove(a); c.add(a);
+      a.position.set((avs[i].rect.x + avs[i].rect.w / 2 - els[i].rect.x - els[i].rect.w / 2) * px, -(avs[i].rect.y + avs[i].rect.h / 2 - els[i].rect.y - els[i].rect.h / 2) * px, 0);
+      c.userData.avatar = a; }
+    return c;
+  });
+  // the END frame: the phone on the left third, the messages composed beside it
+  END = {pos: [-0.55, 1.0, 3.9], look: [-0.25, 0.78, 0], fov: 30};
+  // importance: the question, the answer that settles it, the driver, the sign-off (the story of the thread)
+  const WEIGHT = {'Who\u2019s in for Saturday?': 1, 'See you there!': 0.9, 'I\u2019ll drive': 0.8, '9 then': 0.75, 'Bringing the tent': 0.55,
+    'Leaving at 8?': 0.5, 'Deal': 0.45};
+  const items = cards.map((c, k) => { const i = idx[k], [w, h] = c.userData.size, a = c.userData.avatar;
+    if (!a) return {w, h, weight: WEIGHT[MSGS[i][1]] || 0.2};
+    const aw = a.userData.size[0], gap = (els[i].rect.x - avs[i].rect.x - avs[i].rect.w) * px;   // the avatar's side widens the box
+    return {w: w + aw + gap, h, weight: WEIGHT[MSGS[i][1]] || 0.2, off: [(aw + gap) / 2, 0]}; });
+  const lay = S.constellation(st, items, {cam: END, px: [500, 1080], depth: [2.9, 4.8], avoid: [ph], floor: 0.02,
+    focus: [1060, 400], gap: 30, air: 1.2, keepOut: [{x0: 0, y0: 900, x1: 1920, y1: 1080}], seed: 4});
+  const from = S.fromScreen(st, ph, idx.map((i) => els[i].rect), {depth: cards.map((c) => c.userData.depth)});
+  sw = S.swarm({objects: cards, from, to: lay.ends, stagger: idx.map((i) => LAUNCH[i]), dur: [1.25, 1.55], path: 'bezier',
+    lift: 0.55, arrive: 0.35, spin: 0.35, float: {amp: 0.012, period: 4.2}, seed: 7});
+  S.shadows(st, sw, {y: 0, fade: 0.9, opacity: 0.35});
+  // the camera: on the conversation, then back and round to the end frame as the bubbles leave
+  const near = st.frameRegion(ph, {x: 0, y: 0, w: 393, h: 852}, {fill: 0.9, fov: 30, from: [0.42, 0.1, 1]});
+  path = st.cameraPath([{t: 0, ...near}, {t: 0.9, ...near}, {t: 3.3, ...END, stop: true}]);
+  window.__emit = {sw, cards, lay, END};
+  return 'ok';
+})().catch((e) => 'ERR ' + (e && e.stack || e));
+
+let shown = '';
+window.seek = async (t) => {
+  const s = state(t, heights), key = app(s);
+  if (key !== shown) { await Stage3D.screen(phCanvas, key, {size: SIZE, css: CSS, name: 'chat'}); ph.userData.refresh(); shown = key; }
+  sw.apply(t);
+  st.render(path(t));
+};
+</script></body></html>

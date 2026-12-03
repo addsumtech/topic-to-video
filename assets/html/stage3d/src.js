@@ -36,6 +36,7 @@ import {ExtrudeGeometry} from './extrude_r169.js';
 import {makeFinish} from './finish.js';
 import * as DEV from './devices.js';
 import * as SCR from './screens.js';
+import * as emit from './emit.js';
 
 // the three a page sees (Stage3D.THREE): the stage's own, with r169's ExtrudeGeometry (extrude_r169.js), so a film's
 // extruded shapes keep their look on the newer three
@@ -923,4 +924,5 @@ const screen = SCR.screen, brackets = SCR.brackets, caret = SCR.caret, terminal 
 const lintScreens = () => SCR.lintScreens(stages), screenTexts = () => SCR.screenTexts(stages);
 const DEVICES = DEV.SPEC;
 
-export {screen, lintScreens, screenTexts, brackets, caret, terminal, DEVICES, create, stages, ease, easeOut, lerp, lerp3, clamp01, hop, carry, blink, look, rng, THREE_PAGE as THREE};
+// a swarm out of a screen or a region into a designed end state (emit.js)
+export {emit, screen, lintScreens, screenTexts, brackets, caret, terminal, DEVICES, create, stages, ease, easeOut, lerp, lerp3, clamp01, hop, carry, blink, look, rng, THREE_PAGE as THREE};

@@ -344,6 +344,46 @@ picture going back, as on a Memphis film's label pops).
   world matrices they read: a page's own `obj.matrixWorld` read before the first `render()` is the identity, and its
   first frame is wrong in every render page (probe_creative B, 2026-12-03; film_frames' probe now catches it).
 
+**Swarms: a burst, a constellation, a pile, a converge** (`Stage3D.emit`, `assets/html/stage3d/emit.js`; worked
+examples `examples/emit_chat.html` and `examples/emit_converge.html`). Every frame a pure function of t; every choice
+from a seed. Use it when MANY things leave one place and land in a designed arrangement: messages lifting off a phone,
+files out of a laptop, thousands of items forming a number or a mark. The end state is composed, never scattered:
+
+    const S = Stage3D.emit;
+    const els = await S.elements({html, css, size: [393, 852]}, ['[data-b="7"]', ...]);  // exact rects, 4 radii, pictures
+    const px = st.screenPoint(phone, 0, 0).px, cards = els.map((e) => S.card(st, e, {px})); // outline + thickness (9 % h)
+    const from = S.fromScreen(st, phone, els.map((e) => e.rect), {depth: cards.map((c) => c.userData.depth)});
+    const lay = S.constellation(st, items /* [{w, h, weight, off?}] */, {cam: END, px: [500, 1080], depth: [2.9, 4.8],
+                                avoid: [phone], floor: 0, focus: [1060, 400], keepOut: [captionBand]});
+    const sw = S.swarm({objects: cards, from, to: lay.ends, stagger: times, dur: [1.25, 1.55], path: 'bezier',
+                        lift: 0.55, arrive: 0.35, spin: 0.35, float: {amp: 0.012, period: 4.2}, seed: 7});
+    S.shadows(st, sw, {y: 0});                         // soft contact shadows, one draw
+    window.seek = async (t) => { /* the screen's own next state */ sw.apply(t); st.render(path(t)); };
+
+- Sources: `fromScreen` (rects of a device's display, start ON the glass in its orientation), `fromRegion(st, dev,
+  rect, n)`, `fromBox(min, max, n)`. When the objects ARE screen elements, cut them with `elements` from the screen's
+  markup AS IT IS at each one's launch (the rest of the screen hidden, layout kept) and keep the screen alive: the row
+  folds away, older messages scroll in, a new one arrives — never a blank screen behind the burst.
+- Ends: `constellation` composes in the END camera's frame (`compose`: inside the title-safe 90 % less `pad` for the
+  float, off `avoid`'s silhouettes and `keepOut` boxes, `gap` px of air growing outward, heaviest items first and
+  nearest `focus`, the rest kept close: a focal cluster; `mode: 'orbit'` rings `center` instead; it THROWS when items
+  cannot fit), sizes by weight (`px` per world unit), heavier nearer (`depth`), facing the camera with a seeded tilt;
+  `pile(n, {base, thick})` (pair with `stagger: {accel: [0.12, 0.03]}` and `path: 'ballistic'`: the pile-up quickens,
+  then rests); `shape({text, font} | canvas | image, n, {center, width, quat})` samples exactly n even points inside
+  a number, word or mark, `assign(from, to)` pairs neighbours with neighbours; `stream(n, {from, dir, clear})` is an
+  endless flow past the camera with its middle kept clear.
+- Paths: `'bezier'` (lift off the face, curve in), `'ballistic'` (lands exactly under `gravity`), `'spring'`
+  (`damping` 1 = no overshoot). `stagger`: seconds, `{each, accel, order}`, or the times themselves.
+- Scale: `S.instanced(st, n, {size, colors})` is one InstancedMesh: 3,000 items pose in 1.7 ms a frame, and the
+  converge demo renders at 1920x1080, pixelRatio 2, in ~0.25 s a frame per page (165 frames: 10 s on 4 pages).
+  `S.rects(st, objs, cam)` gives each card's frame box: check the hold, not only the landing.
+- Fidelity: the chat demo is Signal for iOS measured from its open source (the page's header lists every number);
+  a film's own app is measured from ITS real screens the same way.
+
+| `examples/emit_chat_strip.jpg` | `examples/emit_converge_strip.jpg` |
+|---|---|
+| ![chat burst](../assets/html/examples/emit_chat_strip.jpg) | ![converge](../assets/html/examples/emit_converge_strip.jpg) |
+
 **Moments.** `assets/html/moments.js` (`examples/moments.html` runs every one), each a pure function of the film's t:
 the small exact motions where ONE element keeps its identity while it changes what it means. `choose` (one-frame
 press, solid flip, the rest dim to 18 % IN PLACE), `become` (a thing turns into another on one hard frame, holds,
