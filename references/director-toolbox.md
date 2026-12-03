@@ -494,7 +494,8 @@ drawn OS); every frame a pure function of t:
   signature staging run over a whole film reads repetitive (a lit pass applied everywhere was reverted for exactly
   that), so a film uses one or two of these as its seams, not all four.
 **Acting on a real screen** (`assets/html/uikit.js`; `examples/uikit_demo.html` runs it on the macOS desktop of
-`sysui/macos.js` with the slide-maker site in a window, strip `references/uikit-strip.jpg`): a cursor, or the film's
+`sysui/macos.js` with the slide-maker site in a window, strip `references/uikit-strip.jpg`, which shows the drawn
+lookalike Dock because Apple's icons are not published with the skill; a film renders this Mac's own): a cursor, or the film's
 figure, DOES something on a real screen and the screen really answers (the Dock bounces and the app's window opens, the
 site re-renders its grid, a palette chip turns the card to night). Never a pointer, a press or a ring drawn by hand
 (probe_creative B: a hand-made stomp read as a pancake, the click had no pointer, its ring was cut by the frame).
@@ -595,6 +596,7 @@ window read at once as "nothing like a Mac", 2026-12-03). The module is markup f
 1512x982) or a full-frame page; every part is a pure function of t:
 
     python3 scripts/macos_icons.py <film_dir> [--app id=/path/To.app]   // THIS Mac's icons + default wallpaper -> <film_dir>/macos/
+                                    // (automatic: every frame tool extracts a page's MacOS.load / UIKit.cursors folder when missing)
     await MacOS.load('macos/');                                          // the real ones by default (false + loud if absent)
     const body = '<div class="note">...</div>';                          // the app's own content: demo content, your CSS
     const html = MacOS.desktop({t, menu: {app: 'Notes', menus: ['File', 'Edit', 'Format', 'View', 'Window', 'Help']},

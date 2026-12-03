@@ -29,8 +29,65 @@ class PageError(RuntimeError):
     """The page could not be made ready (it threw, its filmReady failed, a font failed, no window.seek)."""
 
 
+_MAC_LOAD = re.compile(r"""MacOS\.load\(\s*(?:['"]([^'"]*)['"])?\s*\)""")
+_MAC_CURSORS = re.compile(r"""UIKit\.cursors\(\s*['"]([^'"]*)['"]""")
+
+
+def ensure_mac_assets(root):
+    """A page under `root` (top level or one folder down) that loads this Mac's real icons and wallpaper
+    (`MacOS.load(dir)`, sysui) or pointers (`UIKit.cursors(dir)`) gets them extracted into the folder it names when they
+    are missing, before any tool loads it: a film never falls back to the drawn lookalikes because nobody ran the
+    extractor (the user, 2026-12-03: realism is done on the user's machine by default, never the old imitation).
+    Apple's artwork stays in the film folder (.gitignore: macos/, cursors/). Off a Mac it says so loudly; the page then
+    shows the lookalikes and stage_contacts_qa reports them red. Returns the list of folders written."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    pages = [os.path.join(root, f) for f in os.listdir(root) if f.endswith(".html")]
+    for sub in os.listdir(root):
+        p = os.path.join(root, sub)
+        if os.path.isdir(p) and not sub.startswith((".", "node_modules", "work")):
+            pages += [os.path.join(p, f) for f in os.listdir(p) if f.endswith(".html")]
+    need = {}
+    for page in pages:
+        try:
+            html = open(page, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        base = os.path.dirname(page)
+        for m in _MAC_LOAD.finditer(html):
+            dest = os.path.normpath(os.path.join(base, m.group(1) or "macos/"))
+            if not os.path.isfile(os.path.join(dest, "macos.json")):
+                need[dest] = ("macos_icons.py", "macos")
+        for m in _MAC_CURSORS.finditer(html):
+            dest = os.path.normpath(os.path.join(base, m.group(1)))
+            if not os.path.isfile(os.path.join(dest, "cursors.json")):
+                need[dest] = ("macos_cursors.py", "cursors")
+    written = []
+    for dest, (script, leaf) in sorted(need.items()):
+        if os.path.basename(dest) != leaf:
+            print("[mac assets] %s: the extractor writes <dir>/%s/, so load it from a folder named %s/" % (dest, leaf, leaf),
+                  file=sys.stderr)
+            continue
+        if sys.platform != "darwin":
+            print("[mac assets] NOT a Mac: %s has no real Apple %s; the page shows LOOKALIKES (red in stage_contacts_qa)."
+                  " Render on a Mac, or ask the user." % (dest, leaf), file=sys.stderr)
+            continue
+        r = subprocess.run([sys.executable, os.path.join(here, script), os.path.dirname(dest)],
+                           capture_output=True, text=True)
+        last = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-1:]
+        if r.returncode == 0:
+            written.append(dest)
+            print("[mac assets] %s" % (last[0] if last else dest), file=sys.stderr)
+        else:
+            print("[mac assets] FAILED for %s (exit %d): %s; the page shows LOOKALIKES (red in stage_contacts_qa)"
+                  % (dest, r.returncode, last[0] if last else "no output"), file=sys.stderr)
+    return written
+
+
 def serve(root):
-    """Serve `root` on a free local port in a daemon thread. Returns (port, server)."""
+    """Serve `root` on a free local port in a daemon thread. Returns (port, server). This Mac's real icons, wallpaper
+    and pointers are extracted first for any page that loads them (ensure_mac_assets)."""
+    ensure_mac_assets(root)
+
     class H(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *a, **k):
             super().__init__(*a, directory=root, **k)

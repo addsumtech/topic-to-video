@@ -316,3 +316,38 @@ def test_macos_icons_reads_this_macs_icons_and_wallpaper_into_an_ignored_folder(
     assert all((tmp_path / "macos" / a["src"]).is_file() for a in m["apps"]) and m["calendarFace"] and m["wallpaper"], m
     ign = subprocess.run(["git", "-C", ROOT, "check-ignore", "-q", "assets/html/examples/uikit_site/macos/finder.png"])
     assert ign.returncode == 0, "the extracted artwork is git-ignored wherever a film puts it"
+
+
+def test_a_page_that_loads_the_macs_real_assets_gets_them_before_any_tool_opens_it(tmp_path, monkeypatch):
+    # the user (2026-12-03): realism is made on the user's own Mac by default, never the committed lookalike; a film
+    # whose author forgot to run the extractors must still render the real icons, wallpaper and pointers
+    (tmp_path / "film.html").write_text("<script>await MacOS.load('macos/'); const c = await UIKit.cursors('ui/cursors/');</script>")
+    (tmp_path / "ui").mkdir()
+    (tmp_path / "ui" / "page.html").write_text("<script>await MacOS.load()</script>")   # default dir: macos/
+    calls = []
+
+    class R:
+        returncode, stdout, stderr = 0, "written", ""
+
+    monkeypatch.setattr(_fp.sys, "platform", "darwin")
+    monkeypatch.setattr(_fp.subprocess, "run", lambda cmd, **k: calls.append((os.path.basename(cmd[1]), cmd[2])) or R())
+    got = _fp.ensure_mac_assets(str(tmp_path))
+    assert sorted(calls) == sorted([("macos_icons.py", str(tmp_path)), ("macos_cursors.py", str(tmp_path / "ui")),
+                                    ("macos_icons.py", str(tmp_path / "ui"))]), calls
+    assert len(got) == 3
+    # already there: nothing runs again
+    for d in (tmp_path / "macos", tmp_path / "ui" / "macos"):
+        d.mkdir()
+        (d / "macos.json").write_text("{}")
+    (tmp_path / "ui" / "cursors").mkdir()
+    (tmp_path / "ui" / "cursors" / "cursors.json").write_text("{}")
+    calls.clear()
+    assert _fp.ensure_mac_assets(str(tmp_path)) == [] and calls == []
+
+
+def test_off_a_mac_the_missing_real_assets_are_said_loudly_not_faked_quietly(tmp_path, monkeypatch, capsys):
+    (tmp_path / "film.html").write_text("<script>await MacOS.load('macos/')</script>")
+    monkeypatch.setattr(_fp.sys, "platform", "linux")
+    monkeypatch.setattr(_fp.subprocess, "run", lambda *a, **k: pytest.fail("no extractor off a Mac"))
+    assert _fp.ensure_mac_assets(str(tmp_path)) == []
+    assert "LOOKALIKES" in capsys.readouterr().err
