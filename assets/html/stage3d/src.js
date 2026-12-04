@@ -39,6 +39,7 @@ import * as DEV from './devices.js';
 import * as SCR from './screens.js';
 import * as emit from './emit.js';
 import {portal, reveal} from './portal.js';
+import * as BOD from './bodies.js';
 
 // the three a page sees (Stage3D.THREE): the stage's own, with r169's ExtrudeGeometry (extrude_r169.js), so a film's
 // extruded shapes keep their look on the newer three
@@ -261,7 +262,7 @@ function create(o) {
       // default: a dark, slightly glossy floor that catches soft reflections of the screens (it grounds them)
       const m = new THREE.MeshStandardMaterial({color: f.color || '#0e1013', roughness: f.roughness == null ? 0.38 : f.roughness,
                                                 metalness: f.metalness == null ? 0.55 : f.metalness});
-      const mesh = new THREE.Mesh(g, m); mesh.rotation.x = -Math.PI / 2; mesh.position.y = f.y || 0;
+      const mesh = new THREE.Mesh(g, m); mesh.name = 'floor'; mesh.rotation.x = -Math.PI / 2; mesh.position.y = f.y || 0;
       mesh.receiveShadow = true; scene.add(mesh); return mesh;
     },
     // a real screen as a physical panel: rounded slab, the image on its front face, a darker body, shadows both ways
@@ -590,6 +591,20 @@ function create(o) {
       return {pos, normal: new THREE.Vector3(0, 0, 1).transformDirection(M), right: new THREE.Vector3(1, 0, 0).transformDirection(M),
         up: new THREE.Vector3(0, 1, 0).transformDirection(M), px: at(x + 1, y).distanceTo(pos), size: f.size};
     },
+    // ON A SURFACE (bodies.js). st.mount(obj, host, {at, face, lift, spin}): obj flush on host — its back on the
+    // surface, its face along the surface's normal, its up along the surface's up — and a child of host from then on,
+    // so it moves, turns and scales with it. at: [x, y] layout px of host's display (a panel, card, device), or with
+    // face ('+z' front, '-z', '+x', '-x', '+y' top, '-y') [u, v] 0..1 across that face of host's own box (a character, a
+    // model, any group). lift: metres off (0.002). spin: radians about the normal. A thing ON something is mounted,
+    // never placed by position alone: placed, it keeps its own angle while the host turns and sinks into it.
+    // st.mountPose(obj, host, o) -> {pos, quat} (world) without moving it: the end pose of a landing, blended into with
+    // pos.lerp / quat.slerp. st.unmount(obj): back to the scene where it is now.
+    mountPose(obj, host, o) { return BOD.mountPose(obj, host, o, st.screenPoint); },
+    mount(obj, host, o) {
+      const m = BOD.mountPose(obj, host, o, st.screenPoint);
+      host.attach(obj); BOD.setWorldPose(obj, m.pos, m.quat); return obj;
+    },
+    unmount(obj) { scene.attach(obj); return obj; },
     // a camera pose that frames the layout-px region {x, y, w, h} of a device's screen: its centre in the middle of the
     // frame, the region `fill` of the frame along its tighter side, seen square on (or from the world direction `from`,
     // [dx, dy, dz] toward the camera), the screen's own up as the camera's. -> {pos, look, fov, up}: pass it to render(),
@@ -633,8 +648,13 @@ function create(o) {
     ready() { return Promise.all(pending); },
     // what is physically wrong in the current pose, as [{a, b, kind, share}]: 'penetrates' — points of a panel's face
     // or of a character's surface lie INSIDE a character's body (a card sunk into a head, a card swung through a Bot);
-    // 'stacked' — two panels in one place and orientation (they flicker through each other). Hidden objects, and any
-    // with userData.contactOk, are not judged. Exact bodies, not bounding boxes: a card floating in front of a Bot is fine.
+    // 'stacked' — two panels in one place and orientation (they flicker through each other); 'crosses' — any two bodies
+    // in view, the floor and bodies the page builds itself included, cut through each other (share: the depth, metres);
+    // 'inside' — one wholly inside another; 'covers' — a body that shows no picture (a character, a prop) in front of a
+    // screen's words (share: the words' share hidden); 'label-on' — a word the page lays over the stage sits on such a
+    // body (captions and data-overlap-ok are not judged). A body under another (st.mount, a character's own parts) is one
+    // thing with it. Hidden objects, and any with userData.contactOk, are not judged. Exact bodies, not bounding boxes:
+    // a card floating in front of a Bot is fine.
     contacts() {
       scene.updateMatrixWorld(true);
       const shown = (ob) => { for (let e = ob; e; e = e.parent) if (!e.visible) return false; return true; };
@@ -674,6 +694,22 @@ function create(o) {
             if (ov > 0.1) res.push({a: A.name, b: B.name, kind: 'stacked', share: +Math.min(1, ov).toFixed(3)});
           }
         } }
+      // one fault, one report: a pair already in contact is not also crossing, nor covering (a card sunk half into a body
+      // also hides its own words behind that body)
+      const bod = BOD.bodies(scene, solids, fr), pair = (c) => [c.a, c.b].sort().join('|'), told = new Set(res.map(pair));
+      for (const c of BOD.crossings(bod)) if (!told.has(pair(c))) { res.push(c); told.add(pair(c)); }
+      for (const c of BOD.covers(bod, displayFace, camera, W, H)) if (!told.has(pair(c))) res.push(c);
+      // the page's own words over the stage (data-stage-label: not the captions), in frame px
+      const rc = renderer.domElement.getBoundingClientRect(), labels = [];
+      if (rc.width > 0) for (const el of document.querySelectorAll('body *')) {
+        if (/^(SCRIPT|STYLE|CANVAS)$/.test(el.tagName) || el.closest('[data-caption],[data-overlap-ok]')) continue;
+        let txt = ''; for (const n of el.childNodes) if (n.nodeType === 3) txt += n.textContent; txt = txt.trim(); if (!txt) continue;
+        const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+        let vis = true; for (let e = el; e && e.nodeType === 1; e = e.parentElement) { const c = getComputedStyle(e); if (c.display === 'none' || parseFloat(c.opacity) < 0.05) { vis = false; break; } }
+        const r = el.getBoundingClientRect(); if (!vis || r.width < 2 || r.right < rc.left || r.left > rc.right || r.bottom < rc.top || r.top > rc.bottom) continue;
+        const kx = W / rc.width, ky = H / rc.height;
+        labels.push({text: txt.slice(0, 40), x0: (r.left - rc.left) * kx, y0: (r.top - rc.top) * ky, x1: (r.right - rc.left) * kx, y1: (r.bottom - rc.top) * ky}); }
+      res.push(...BOD.labelsOn(bod, displayFace, camera, W, H, labels));
       // a picture with transparent (rounded) corners on a face, and an opaque mesh beside it in the same object that fills
       // those corners: the square backing shows past the rounded face as grey corners (hand-built cards; st.card avoids it)
       // the corner's clear run along the diagonal, in the picture's own pixels (0 = a square corner): the test point is

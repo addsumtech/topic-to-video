@@ -140,3 +140,14 @@ def test_a_key_that_names_its_screen_is_pressed_only_on_that_screen(tmp_path):
     (tmp_path / "other").mkdir()
     r, pressed = _prompt_cap(tmp_path / "other", "Something else entirely", [[0.8, "\r", "trust the files"]])
     assert r.returncode == 0 and not pressed and "skipped" in r.stderr, r.stderr
+
+
+def test_a_key_mode_set_is_not_read_as_underline():
+    """CSI > 4 ; 2 m (xterm modifyOtherKeys, sent by Claude Code at start) is not a style: pyte read it as SGR 4 and
+    underlined every cell after it (Claude film, 2026-12-04)."""
+    import pyte
+    import term_capture as tc
+    scr = pyte.Screen(20, 2)
+    pyte.Stream(scr).feed(tc._PRIVATE.sub(b"", b"\x1b[>4;2mabc").decode())
+    assert [scr.buffer[0][x].data for x in range(3)] == ["a", "b", "c"]
+    assert not any(scr.buffer[0][x].underscore for x in range(3))

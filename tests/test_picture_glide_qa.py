@@ -82,3 +82,20 @@ def test_a_whole_pixel_staircase_under_changing_light_still_steps(tmp_path):
         return tex[100:100 + H, 100 + x:100 + x + W] * (1 - 0.4 * i / N)
     assert _verdict(_clip(tmp_path, frame))
 
+
+
+
+def test_the_grain_on_a_held_picture_is_not_a_creep_but_a_real_creep_is():
+    """The delivery grain reads as a 0.05 px shift (the sub-pixel step) in a random direction on most tiles of a held
+    picture: their magnitudes' median is 0.05, their median shift ~0. A creep moves every tile one way. Read on the
+    Claude film's held composer (frames identical before the grain), the magnitudes called it a creep and its sharpness
+    flicker a 4-6 % shimmer (2026-12-04)."""
+    rng = np.random.default_rng(4)
+    tiles, pairs = 25, 48
+    grain = {t: [tuple(rng.choice([-0.05, 0.0, 0.05], 2, p=[0.35, 0.3, 0.35])) for _ in range(pairs)] for t in range(tiles)}
+    creep = {t: [(0.17 + rng.normal(0, 0.01), rng.normal(0, 0.01)) for _ in range(pairs)] for t in range(tiles)}
+    for shifts, want in ((grain, False), (creep, True)):
+        keys = list(shifts)
+        mags = np.array([[np.hypot(*shifts[t][i]) for t in keys] for i in range(pairs)])
+        assert np.median(mags) > 0.03 or not want                 # what the old rule read as a creep
+        assert pg.creeping(shifts, keys, pairs, mags).mean() == (1.0 if want else 0.0)

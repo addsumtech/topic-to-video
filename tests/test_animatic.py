@@ -232,3 +232,33 @@ def test_a_page_drawn_caption_on_busy_ground_is_reported_not_crashed(tmp_path):
     out = animatic.home_blocked({"s01": [str(shot)]}, [{"id": "s01", "start": 0, "end": 2}],
                                 [(0.0, 1.0, "A caption.", str(tmp_path / "cap.png"))])
     assert out == [("s01", 20, "A caption.")]
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_page_mode_shows_the_hero_moving_and_reads_the_stages_contacts(tmp_path):
+    """--page: the hero shot is the page's own (a hero keyframe is a still; the Claude film's reviewer judged its best
+    moments frozen), an own board still wins; and a card cutting through a turned screen at a capture is red, named by
+    shot and step (the error card at its own angle on the turned terminal, 2026-12-04)."""
+    import shutil
+    d = _film(tmp_path)
+    shutil.copy(os.path.join(ROOT, "assets", "html", "stage3d.js"), d)
+    (d / "film.html").write_text("""<!doctype html><html><body style="margin:0;background:#0f0"><canvas id="c" width="960" height="540"></canvas>
+<script src="stage3d.js"></script><script>
+const cv = (w, h, bg) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, w, h); return c; };
+const st = Stage3D.create({canvas: document.getElementById('c'), toneMapping: 'neutral', background: '#00c000'}); st.studio({});
+const term = st.panel(cv(600, 300, '#111'), {width: 2, depth: 0.06, bezel: 0, radius: 0.02, name: 'term', y: 0.9, rotY: -0.3});
+const card = st.panel(cv(300, 140, '#fee'), {width: 0.6, depth: 0.03, bezel: 0, radius: 0.02, name: 'card', y: -50});
+window.filmReady = st.ready().then(() => 'ok');
+window.seek = (t) => { if (t >= 1 && t < 2) { card.position.copy(st.screenPoint(term, 300, 150).pos); card.rotation.set(0, 0, 0); } else card.position.y = -50;
+  st.render({pos: [0, 1.2, 5], look: [0, 0.9, 0], fov: 40}); };
+</script></body></html>""")
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--width", "640", "--page", "film.html"], capture_output=True,
+                       text=True, timeout=300)
+    assert r.returncode == 1, r.stdout + r.stderr
+    import re
+    assert re.search(r"s02 at 50%: (card cuts through term|term cuts through card)", r.stdout), r.stdout
+    assert not re.search(r"s0[13] at \d+%:", r.stdout), r.stdout
+    out = d / "design" / "animatic.mp4"
+    assert _frame(out, 0.5).getpixel((320, 150))[2] > 150, "s01 shows its own board (blue)"
+    hero = _frame(out, 1.5).getpixel((20, 20))
+    assert hero[1] > 150 and hero[0] < 100, "the hero shot is the page (green), not the red keyframe: %s" % (hero,)

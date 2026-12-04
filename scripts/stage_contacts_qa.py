@@ -6,7 +6,11 @@
 For a film page built on assets/html/stage3d.js: steps window.seek(t) through the film and asks every visible stage
 (`Stage3D.stages`) for `contacts()` — a panel's face or a character's surface INSIDE a character's body (a carried card
 sunk into a head, a card swung through a Bot, two Bots merged), or two panels STACKED in one place and orientation
-(they flicker through each other), a rounded picture on a SQUARE backing (CORNERS: grey corners past a rounded card), and
+(they flicker through each other), any two bodies in view CROSSING (the floor and bodies the page builds itself included:
+a card landing on a turned terminal at its own angle, a badge on a character that does not turn with it, a screen sunk
+into the floor) or one wholly INSIDE another, a body standing in front of a screen's words for half a second or more
+(COVERS: a mascot over the last line of a terminal) or a page label sitting on such a body (LABEL-ON, 0.2 s or more: a
+station name drawn over the mascot crossing it; captions and data-overlap-ok are not judged), a rounded picture on a SQUARE backing (CORNERS: grey corners past a rounded card), and
 inside every app screen shown (Stage3D.screen, laid out as HTML): ink overlapping ink (SCREEN-OVERLAP: a bar drawn over
 its legend), text cut off (SCREEN-CLIPPED) or past the screen's edge (SCREEN-OFF-SCREEN), and a line that jumps back and forth with
 the same words over time (SCREEN-JITTER: a blinking caret re-flowing its line, job-hunt film 2026-11-19), and a
@@ -15,7 +19,10 @@ a system's drawn LOOKALIKE where this Mac's own icons / wallpaper belong (SCREEN
 The page's own words over the stage are followed the same way (PAGE-JITTER; `data-motion-ok` on a deliberate wobble). Exact bodies, not bounding boxes. A contact that lasts two samples or more is
 reported with both objects' names (`name:` in panel()/inflate(), else the image's file name) and the time span.
 
-WHY. The Grok Bot film (2026-11-18): a relay card sank into a Bot, the approval card swung through the Bot and its
+WHY. The Claude film (2026-12-04): the error card met the turned terminal at its own angle, the NEW badge stayed
+square to the camera while Clawd turned, screens sank 0.15 into the floor, Clawd covered a terminal's last line twice;
+none of it was a character's body, so no check saw it. Fix at the source: st.mount (a thing ON a surface takes the
+surface's pose and follows it). The Grok Bot film (2026-11-18): a relay card sank into a Bot, the approval card swung through the Bot and its
 email, three action cards parked in one place; the user saw each, no check did (page_overlap_qa sees only the DOM).
 EXEMPT: an object with userData.contactOk = true (a deliberate hug, a card held against a body).
 Exit 0 clean, 1 contacts found, 2 usage error or the page failed to load (a page with no stage3d stage is checked for its page text only).
@@ -51,6 +58,11 @@ _PAGE_LINES = r"""
     out.push({p: path, t: el.textContent.trim().replace(/\s+/g, ' ').slice(0, 40), x: +rs[0].left.toFixed(2), y: +rs[0].top.toFixed(2)}); }
   return out; })()
 """
+
+
+# s a body must stay in front of a screen's words to be reported (a fly-by is a move), and a page label on a body (any
+# longer than a blur: the Claude film's "act" sat on Clawd for the last 0.3 s of s22, the frame the cut leaves on)
+_HOLD = {"covers": 0.5, "label-on": 0.2}
 
 
 def spans(samples, every):
@@ -152,16 +164,21 @@ def main(argv):
         return 2
     finally:
         srv.shutdown()
-    found = sorted(spans(samples, every) + jitters(lines, every), key=lambda x: x[3])
+    # a body passing in front of words for a moment is a move, not a covering: it has to stay half a second
+    found = [c for c in spans(samples, every) if c[4] - c[3] >= _HOLD.get(c[0], 0)]
+    found = sorted(found + jitters(lines, every), key=lambda x: x[3])
     if "--json" in argv:
         print(json.dumps({"contacts": [{"kind": k, "a": a, "b": b, "start": round(s, 2), "end": round(e, 2), "share": sh}
                                        for k, a, b, s, e, sh in found]}))
     else:
         for k, a, b, s, e, sh in found:
-            what = {"penetrates": "into", "stacked": "stacked on", "corners": "shows its square backing", "screen-overlap": "overlaps",
+            what = {"crosses": "cuts through", "inside": "is wholly inside", "covers": "stands in front of the words of", "label-on": "sits on",
+                    "penetrates": "into", "stacked": "stacked on", "corners": "shows its square backing", "screen-overlap": "overlaps",
                     "screen-jitter": "moves back and forth", "page-jitter": "moves back and forth", "screen-imitated-terminal": "is a terminal drawn by hand (capture it: scripts/term_capture.py)",
                     "screen-lookalike": "is a drawn lookalike, not this Mac's own icons / wallpaper (scripts/macos_icons.py, then MacOS.load())"}.get(k, "")
-            print("%-10s %6.2f-%6.2fs  %r %s %r  (%.0f%% of its points)" % (k.upper(), s, e, a, what, b, sh * 100))
+            how = ("by %.0f mm (mount it: st.mount)" % (sh * 1000) if k == "crosses" else "(%.0f%% of its words)" % (sh * 100) if k == "covers" else "(%.0f%% of the label)" % (sh * 100) if k == "label-on"
+                   else "(%.0f%% of its points)" % (sh * 100))
+            print("%-10s %6.2f-%6.2fs  %r %s %r  %s" % (k.upper(), s, e, a, what, b, how))
         print("[stage_contacts_qa] %s  %d contact(s) over %.0f s sampled every %.3f s%s"
               % ("OK" if not found else "RED", len(found), n / 30.0, every, "" if staged else " (no stage3d stage at any moment: page text only)"))
     return 1 if found else 0

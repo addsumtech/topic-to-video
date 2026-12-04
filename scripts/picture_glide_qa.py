@@ -211,6 +211,25 @@ def judge_span(video, a, b, W, H, fps, film=None):
     return {"rms": float(np.median(per_tile)), "tiles": len(per_tile), "pop": worst_pop, "shimmer": sh}
 
 
+def creeping(shifts, keys, n_pairs, mags):
+    """Per frame pair: does the whole picture creep — its median shift vector, held over 9 pairs, over 0.03 px, and its
+    75th-percentile tile under 0.9 px? A creep is one sustained direction; the grain's median turns every pair (and
+    lands on the sub-pixel step, 0.05, by chance on a pair in ten). shifts: {tile: [(dx, dy) | (nan, nan)]}; mags:
+    [pair, tile] magnitudes."""
+    if not (keys and n_pairs) or not mags.size:
+        return np.zeros(n_pairs, bool)
+    p75 = np.nanpercentile(mags, 75, axis=1)
+    with np.errstate(all="ignore"):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)   # a pair no tile could read: its median is nan, not a creep
+            vec = np.array([[np.nanmedian([shifts[t][i][c] if i < len(shifts[t]) else np.nan for t in keys]) for c in (0, 1)]
+                            for i in range(n_pairs)])
+    vec = np.nan_to_num(vec)
+    held = np.stack([np.convolve(vec[:, c], np.ones(9) / 9, mode="same") for c in (0, 1)], 1)
+    return (np.hypot(held[:, 0], held[:, 1]) > 0.03) & (p75 < 0.9)
+
+
 def _analyse(shifts, across, sharp, tl, W, H, savgol_filter):
     """(per-tile step RMS, per-tile shimmer, worst pair) from the tiles' shift series."""
     # THE CAMERA IS COHERENT; AN ELEMENT IS LOCAL. Per pair, the tiles' shifts are fitted with one field — a translation
@@ -254,10 +273,12 @@ def _analyse(shifts, across, sharp, tl, W, H, savgol_filter):
     mags = np.array([[np.hypot(*shifts[t][i]) if i < len(shifts[t]) and not np.isnan(shifts[t][i][0]) else np.nan for t in keys]
                      for i in range(n_pairs)]) if keys and n_pairs else np.zeros((0, 0))
     # the CAMERA creeps when the typical tile moves (median > 0.03 px) and the fast ones stay under a pixel (p75 < 0.9):
-    # on a held page whose cards pop in one by one, the median is still — that is an act settling, not a creep
-    p75 = np.nanpercentile(mags, 75, axis=1) if mags.size else np.zeros(0)
-    p50 = np.nanpercentile(mags, 50, axis=1) if mags.size else np.zeros(0)
-    frame_creeps = (p50 > 0.03) & (p75 < 0.9) if p75.size else np.zeros(n_pairs, bool)
+    # on a held page whose cards pop in one by one, the median is still — that is an act settling, not a creep.
+    # The typical move is the MEDIAN SHIFT (a vector), not the median of the tiles' magnitudes: the delivery grain reads
+    # as a small shift in a random direction on every tile of a held picture, so its magnitudes sit near 0.05 px while
+    # their median vector is ~0; a creep moves every tile the same way. Judged on magnitudes, the Claude film's held
+    # composer (s13) and prompt (s29) "shimmered" 4-6 % on frames that were identical before the grain (2026-12-04).
+    frame_creeps = creeping(shifts, keys, n_pairs, mags)
     per_tile = []
     shimmer = []
     worst_pop = 0.0

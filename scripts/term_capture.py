@@ -41,8 +41,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
 
 _USAGE = __doc__.strip().splitlines()[2].strip()
-# kitty keyboard-protocol and other private queries pyte does not parse (it printed their final byte as text)
-_PRIVATE = re.compile(rb"\x1b\[[<>=?][0-9;]*[uqc]")
+# kitty keyboard-protocol and other private queries pyte does not parse (it printed their final byte as text), and
+# xterm's key-mode sets (CSI > 4 ; 2 m, modifyOtherKeys, sent by Claude Code at start): pyte reads them as SGR 4 and
+# underlined every cell after them (Claude film, 2026-12-04)
+_PRIVATE = re.compile(rb"\x1b\[[<>=?][0-9;]*[uqcm]")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
 
 

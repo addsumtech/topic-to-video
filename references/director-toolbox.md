@@ -381,6 +381,13 @@ picture going back, as on a Memphis film's label pops).
   hand-built rounded face on a square backing.
 - `st.quad(obj)` -> the object's face corners on screen; `Stage3D.brackets(ctx2d, quad, {grow, arm, lineWidth})` draws a
   scanner's corners along them (grow 1.2 -> 1 to close in).
+- **On a surface** (a card landing on a screen, a badge on a character, a note on a panel): `st.mount(obj, host, {at:
+  [x, y]})` (layout px of a display) or `{face: '+z', at: [u, v]}` (0..1 across a face of any body's own box), `lift`,
+  `spin`: flush on the surface and a child of it from then on, so it turns and moves with it; `st.mountPose(obj, host,
+  o)` -> `{pos, quat}` to land into (`pos.lerp`, `quat.slerp`), `st.unmount(obj)`. Never position-only: a card placed at
+  `screenPoint(...).pos` keeps its own angle and half of it sinks in. `st.contacts()` / `stage_contacts_qa` (and the
+  animatic, at every capture) report CROSSES (any two bodies cutting each other, the floor and page-built bodies
+  included), INSIDE, and COVERS (a body over a screen's words >= 0.5 s); a deliberate touch: `userData.contactOk`.
 - **Screen <-> world** (a push onto a button, a dive into a display, a 2D layer kept on a 3D point), never hand-written:
   `st.screenPoint(dev, x, y)` -> `{pos, normal, right, up, px, size}` for layout px (x, y) of a device's display or a
   panel's/card's picture (layout = the `Stage3D.screen` size; a canvas the page paints itself: set

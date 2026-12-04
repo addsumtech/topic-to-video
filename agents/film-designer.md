@@ -52,7 +52,12 @@ yourself and try your best." What that means in practice:
   close enough to flicker, and every region of the frame is something a viewer can name. The same holds for what is ON a
   screen: real OS chrome, real app icons, the product's real UI. If you hesitate to use the real thing (a licence,
   privacy, cost), ask the user with options; never decide it yourself by putting a lookalike in its place — a fake or
-  coarse object is fatal to the design (the user, 2026-12-03: a Mac Dock of self-drawn icons read fake). A physical process moves as
+  coarse object is fatal to the design (the user, 2026-12-03: a Mac Dock of self-drawn icons read fake). Things meet
+as solids do: a thing ON another (a card landing on a screen, a badge on a character) takes that surface's angle and
+moves with it (`st.mount` / `st.mountPose`), never placed by position alone; nothing cuts into anything, the floor
+included, and no body stands over a screen's words (the user, 2026-12-04: the error card met the turned terminal at its
+own angle, the NEW badge did not turn with Clawd; `st.contacts()` reports each). A morph between two real states lands
+on the second state WHOLE (every line, count and number) and holds it before the cut. A physical process moves as
   it really does (`physics`, below). In the same film's rebuild, deck lines stepped like stairs, a smeared band filled
   the double bottom, and the sea sprayed OUT of the hull it was flooding. The user: every part of the film, above all
   the details, object or not, must be fine and accurate. Judge each frame at 100 %, not only on the sheet.

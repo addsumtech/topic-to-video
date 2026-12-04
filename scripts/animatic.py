@@ -12,7 +12,9 @@ visible as such. Each frame carries the shot id and time (top left; it is a work
 caption. The voice: `audio/voice.wav` when the film has one, else every line's clip placed at its start.
 `--page film.html`: the BLOCKING cut — every shot without its own board is captured from the film's page itself at
 20 / 50 / 85 % of its span (scripts/_filmpage.py; the page's own captions hidden) and shown as three steps, so the
-animatic is the real composition on the real clock, rough as it is; boards and keyframes still win where they exist.
+animatic is the real composition on the real clock, rough as it is; an own board still wins, a hero keyframe does not
+(it is a still: pasted over a hero shot, the reviewer judged the film's best moments as frozen frames, Claude film
+2026-12-04).
 
 THE CAPTION AT ITS HOME. With --page, the captions are the page's own: its `[data-caption]` element read through the
 film (the cues film_deliver's .srt uses) and drawn by the page alone, so each shows in the film's colour, face, size
@@ -25,8 +27,11 @@ after approval cost a full re-render.
 
 THE LAYOUT CHECKS (with --page), before the user sees the cut: every capture's caption home must be one clear ground
 (caption_spots.ground), plus page_overlap_qa (words colliding, a readable line cut by the frame's edge; ~80 s for a
-2-minute film) on the blocking page. stage_contacts_qa is NOT run here: it took 29 min on Apollo's 2 minutes, longer
-than the whole animatic step. It, the placeholder check and the polish checks wait for the build's one film_qc: the
+2-minute film) on the blocking page, plus the 3D stage's contacts at every capture (st.contacts(): a thing cutting
+through another or sunk into the floor, one inside another, a body in front of a screen's words; ~0.1 s a capture).
+The Claude film's error card met its turned terminal at its own angle and the NEW badge did not turn with Clawd from
+the first blocking on; nobody saw it until the user did, after the build (2026-12-04). The full stage_contacts_qa sweep
+(every 1/15 s: 29 min on Apollo), the placeholder check and the polish checks wait for the build's one film_qc: the
 blocking is rough by design. On Apollo (2026-11-26) a bar ran out past its panel and lines
 were cut at the edge. Those were found only after the full build, and each fix cost a re-render. Found here, they
 cost an edit to the blocking.
@@ -103,10 +108,11 @@ def page_caption_layers(p, total, td):
 
 def page_boards(d, page, shots, have, td, total=None):
     """({shot id: [3 capture paths]} for shots not in `have`, drawn by the film's own page at 20/50/85 % of each,
-    page_caption_layers when `total` is given)."""
+    page_caption_layers when `total` is given, [(shot id, step %, contact)] the 3D stage's contacts at each capture)."""
     import _filmpage as _fp
+    from stage_contacts_qa import _PROBE
     port, srv = _fp.serve(d)
-    out, caps = {}, []
+    out, caps, touch = {}, [], []
     try:
         p = _fp.FilmPage(port, page)
         from film_deliver import CAPTION_SELECTORS
@@ -127,11 +133,12 @@ def page_boards(d, page, shots, have, td, total=None):
                     p.ev("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))", True)
                     p.shot(path, "jpeg", 92)
                     out[s["id"]].append(path)
+                    touch += [(s["id"], int(u * 100), c) for c in (p.ev(_PROBE) or [])]
         finally:
             p.close()
     finally:
         srv.shutdown()
-    return out, caps
+    return out, caps, touch
 
 
 def treatment_lines(path):
@@ -395,18 +402,21 @@ def main(argv):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     para = treatment_lines(os.path.join(d, "design", "treatment.md"))
     bd = boards(d, shots)
+    if vals["page"]:   # the page itself, moving, over a hero keyframe's still (an own board in design/boards still wins)
+        kf = os.path.join(d, "design", "keyframes")
+        bd = {k: (v if v and os.path.dirname(v) != kf else None) for k, v in bd.items()}
     chunks = caption_chunks(lines)
     from PIL import ImageDraw
     cache = {}
     with tempfile.TemporaryDirectory(prefix="animatic_") as td:
-        steps = {}
+        steps, touch = {}, []
         if vals["page"]:
             if not os.path.isfile(os.path.join(d, vals["page"])):
                 print("animatic: no page at %s" % os.path.join(d, vals["page"]), file=sys.stderr)
                 return 2
             import _filmpage as _fp
             try:
-                steps, layers = page_boards(d, vals["page"], shots, bd, td, total)
+                steps, layers, touch = page_boards(d, vals["page"], shots, bd, td, total)
                 chunks = layers or chunks          # the page's own captions, as the film draws them
             except _fp.PageError as e:
                 print("animatic: %s" % e, file=sys.stderr)
@@ -466,6 +476,11 @@ def main(argv):
                       "animatic: %d page capture(s) of %d shot(s), %d frames pasted at %g fps" % (caps, len(steps), n, fps),
                       composited=n)
     found = page_checks(d, vals["page"]) if vals["page"] else {}
+    if touch:
+        what = {"crosses": "cuts through", "inside": "is inside", "covers": "stands in front of the words of", "label-on": "sits on", "penetrates": "is sunk into",
+                "stacked": "is stacked on", "corners": "shows its square backing behind"}
+        found["contacts"] = "\n".join("%s at %d%%: %s %s %s (st.mount puts a thing ON a surface; userData.contactOk for a deliberate touch)"
+                                      % (sid, pct, c["a"], what.get(c["kind"], c["kind"]), c["b"]) for sid, pct, c in touch)
     obj_probs, obj_sheet = object_sheet(d, plan)
     ph_probs, ph = physics_list(plan, shots)
     missing = [s["id"] for s in shots if not bd[s["id"]] and not steps.get(s["id"])]
