@@ -1018,6 +1018,10 @@ if __name__ == "__main__":                          # CLI: preview the cue plan 
             json.dump(soundlib.sfx_credits(ids), open(os.path.splitext(out)[0] + ".credits.json", "w"), indent=1)
         ok = build_sfx_track([(float(c["t"]), c["cue"], float(c.get("gain", 0.6))) for c in spec],
                              float(_common.argflag(sys.argv[1:], "seconds", 0)), out, bank=bank)
+        # the cues the track was built from, beside it (<out>.cues.json): stage_contacts_qa holds every click heard
+        # against a press seen (CLICK-UNSEEN)
+        if ok:
+            json.dump(spec, open(os.path.splitext(out)[0] + ".cues.json", "w"), indent=1)
         print("[sfx] %d cue(s) -> %s" % (len(spec), out) if ok else "[sfx] needs numpy")
         sys.exit(0 if ok else 1)
     out_dir = sys.argv[1]

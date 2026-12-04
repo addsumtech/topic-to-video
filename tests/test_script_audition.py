@@ -318,3 +318,15 @@ def test_an_early_reveal_is_not_the_climax_and_the_close_is_the_tagline_not_the_
     assert 25 in picked and 26 not in picked, "the close is the tagline (25), not the disclaimer (26)"
     mids = [i for i in picked if 4 < i < 20]
     assert any(b - a == 1 for a, b in zip(mids, mids[1:])) and min(mids) > 8, "a consecutive pair from the middle"
+
+
+def test_a_director_script_is_auditioned_with_the_films_own_lexicon(tmp_path):
+    # the slide-maker intro (2026-12-02): the audition read script.json's voice and language only, so a word the film's
+    # lexicon respells ("Shift+Tab" -> "Shift Tab") was heard one way at the checkpoint and another in the film
+    (tmp_path / "script.json").write_text(json.dumps({"voice": "edge:en-US-EmmaMultilingualNeural", "language": "en",
+        "sequences": [{"name": "hook", "lines": [{"id": "l01", "text": "Press Shift+Tab for plan mode."}]}]}))
+    (tmp_path / "lexicon.json").write_text(json.dumps({"Shift+Tab": "Shift Tab"}))
+    meta, _ = sa.load(str(tmp_path))
+    assert meta["tts_lexicon"] == {"Shift+Tab": "Shift Tab"}
+    (tmp_path / "lexicon.json").unlink()
+    assert "tts_lexicon" not in sa.load(str(tmp_path))[0]

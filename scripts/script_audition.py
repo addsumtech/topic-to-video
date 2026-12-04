@@ -135,6 +135,13 @@ def load(out_dir):
         last_first, count = seqs[-1]
         (last_first if count > 1 else slides[-1])["hold"] = True
     meta = {"voice": sc.get("voice") or "auto", "language": sc.get("language") or "auto"}
+    # the film's pronunciation lexicon, as say.py --lexicon and voice_asr_qa read it: the audition the user signs off is
+    # read the way the film will be (the slide-maker intro's audition dropped it, 2026-12-02)
+    lex = sc.get("tts_lexicon")
+    if lex is None and os.path.isfile(os.path.join(out_dir, "lexicon.json")):
+        lex = json.load(open(os.path.join(out_dir, "lexicon.json"), encoding="utf-8"))
+    if lex:
+        meta["tts_lexicon"] = lex
     return meta, slides
 
 

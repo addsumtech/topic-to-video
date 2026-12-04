@@ -12,7 +12,8 @@ into the floor) or one wholly INSIDE another, a body standing in front of a scre
 (COVERS: a mascot over the last line of a terminal) or a page label sitting on such a body (LABEL-ON, 0.2 s or more: a
 station name drawn over the mascot crossing it; captions and data-overlap-ok are not judged), a pointer pressing on bare ground
 (CLICK-MISS: every UIKit.pointer press must land ON something in the picture under its hot spot; POINTER-UNCHECKED: a
-pointer drawn without UIKit.pointer, whose presses nothing can check), a rounded picture on a SQUARE backing (CORNERS: grey corners past a rounded card), and
+pointer drawn without UIKit.pointer, whose presses nothing can check; CLICK-UNSEEN: a click in the film's sound cues,
+audio/*.cues.json from sfx.py, with no press on screen within two frames of it), a rounded picture on a SQUARE backing (CORNERS: grey corners past a rounded card), and
 inside every app screen shown (Stage3D.screen, laid out as HTML): ink overlapping ink (SCREEN-OVERLAP: a bar drawn over
 its legend), text cut off (SCREEN-CLIPPED) or past the screen's edge (SCREEN-OFF-SCREEN), and a line that jumps back and forth with
 the same words over time (SCREEN-JITTER: a blinking caret re-flowing its line, job-hunt film 2026-11-19), and a
@@ -71,7 +72,21 @@ _PAGE_LINES = r"""
 # s a body must stay in front of a screen's words to be reported (a fly-by is a move), and a page label on a body (any
 # longer than a blur: the Claude film's "act" sat on Clawd for the last 0.3 s of s22, the frame the cut leaves on)
 _HOLD = {"covers": 0.5, "label-on": 0.2}
-_INSTANT = {"click-miss"}   # a press lasts a few frames: one sample is enough
+_INSTANT = {"click-miss", "click-unseen"}   # a press lasts a few frames: one sample is enough
+# a press seen: a pointer marked pressed, or the closed hand of a drag (its button is down all the way to the drop, the
+# moment its click is heard: the Claude film's tile landing at 25.5 s)
+_PRESSED = r"""[...document.querySelectorAll('[data-pointer][data-press], [data-pointer=closedhand]')].some((el) => { for (let e = el; e && e.nodeType === 1;
+  e = e.parentElement) { const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden' || parseFloat(c.opacity) < 0.05)
+  return false; } return true; })"""
+
+
+def clicks_heard(d):
+    """[seconds] of every click in the film's sound cues (audio/*.cues.json, written by sfx.py --cues beside its track)."""
+    import glob
+    out = []
+    for f in glob.glob(os.path.join(d, "audio", "*.cues.json")):
+        out += [float(c["t"]) for c in json.load(open(f, encoding="utf-8")) if c.get("cue") == "click"]
+    return sorted(out)
 
 
 def spans(samples, every):
@@ -142,7 +157,7 @@ def main(argv):
         print("stage_contacts_qa: no _plan.json \"frames\" or timeline.json \"duration\"", file=sys.stderr)
         return 2
     port, srv = _fp.serve(d)
-    samples, lines, staged = [], [], False
+    samples, lines, staged, pointers = [], [], False, False
     try:
         p = _fp.FilmPage(port, page)
         try:
@@ -152,6 +167,7 @@ def main(argv):
                 p.seek(t)
                 cs = p.ev(_PROBE)   # None: no stage at this moment (a stage can come later, or never: page lines are still checked)
                 staged = staged or cs is not None
+                pointers = pointers or bool(p.ev("document.querySelectorAll('[data-pointer]').length"))
                 cs = cs or []
                 # inside the app screens shown right now (Stage3D.screen): ink overlapping ink, text cut off or off the screen
                 where = {}
@@ -166,6 +182,14 @@ def main(argv):
                 lines.append((round(t, 4), where))
                 k += 1
                 t = t0 + k * every
+            # every click HEARD lands on a press SEEN (UIKit.pointer marks its presses): the Claude film's click at
+            # 36.2 s sounded while the pointer was a button's width away (2026-12-04). Only a page that draws its
+            # pointers with UIKit.pointer is held to it.
+            if pointers:
+                for tc in clicks_heard(d):
+                    if t0 <= tc < t_end and not any(p.seek(max(0.0, tc + k / 30.0)) or p.ev(_PRESSED) for k in (0, -1, 1, -2, 2)):
+                        samples.append((round(tc, 4), [{"kind": "click-unseen", "a": "click at %.2f s" % tc, "b": "no press on screen", "share": 1}]))
+                samples.sort(key=lambda x: x[0])
         finally:
             p.close()
     except _fp.PageError as e:
@@ -182,7 +206,7 @@ def main(argv):
     else:
         for k, a, b, s, e, sh in found:
             what = {"crosses": "cuts through", "inside": "is wholly inside", "covers": "stands in front of the words of", "label-on": "sits on",
-                    "click-miss": "lands on bare ground of (aim at a point measured in the picture)", "pointer-unchecked": "is drawn without",
+                    "click-miss": "lands on bare ground of (aim at a point measured in the picture)", "click-unseen": "has", "pointer-unchecked": "is drawn without",
                     "penetrates": "into", "stacked": "stacked on", "corners": "shows its square backing", "screen-overlap": "overlaps",
                     "screen-jitter": "moves back and forth", "page-jitter": "moves back and forth", "screen-imitated-terminal": "is a terminal drawn by hand (capture it: scripts/term_capture.py)",
                     "screen-lookalike": "is a drawn lookalike, not this Mac's own icons / wallpaper (scripts/macos_icons.py, then MacOS.load())"}.get(k, "")

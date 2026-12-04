@@ -11,9 +11,11 @@ a cover image, and the copy to the user's Desktop.
            Then the DELIVERED true peak is measured: over the mix's ceiling (its .mix.json `tp`, else -2 dBTP; the AAC
            encode overshoots on bright transients), the mix is limited again by the overshoot and the audio alone
            re-encoded, once (`hold_true_peak`); a film already under it is left as encoded.
-           Frames older than the page (film_status.PAGE_SRC: film.html, shots/, lib/, media/ ...) are refused, with
-           their ranges and the re-render command; `--stale-ok "<reason>"` encodes them anyway, the reason written
-           to NOTES.md and _renders.jsonl.
+           Frames older than the page (film_status.PAGE_SRC: film.html, shots/, lib/, media/ ...) are VERIFIED: one
+           in ten of them (and each range's last) is drawn again from the current page and compared (verify_stale).
+           All alike: the edit reached none of them, they are encoded and logged. Any different: refused, with the
+           frames that changed, their ranges and the re-render command; `--stale-ok "<reason>"` encodes them anyway,
+           the reason written to NOTES.md and _renders.jsonl.
            WHY THE GRAIN: an 8-bit dark gradient encodes as visible steps; the Grok Bot night sky measured CAMBI 8.0
            (visible past 5) on 9 of 26 shots; with grain 3 the worst was 4.1 and the median 0.13, UI text unchanged.
 Always:    `<video stem>.share.mp4`, the film small enough to send or host (CRF 23, under 95 MB; `share()`), delivered
@@ -130,6 +132,48 @@ def stale_frames(d, frames):
         else:
             ranges.append([n, n])
     return (newest if ranges else None), [tuple(r) for r in ranges]
+
+
+VERIFY_EVERY = 10   # one stale frame in ten (three a second), plus each range's last, is drawn again and compared
+VERIFY_BLOCK = 16   # px; a 16 x 16 block whose mean differs by more than VERIFY_TOL grey levels is a changed picture
+VERIFY_TOL = 3.0    # above the 1-px raster noise of two renders of one page, below any moved, recoloured or new word
+
+
+def verify_stale(d, frames, ranges, page="film.html", fps=30):
+    """Draw a sample of the stale frames from the CURRENT page and compare each with the frame on disk:
+    ([sampled frame numbers], [(frame, worst block difference)] where they differ). WHY: in the Claude intro
+    (2026-12-04) the page was edited eight times and the frames each edit touched were re-rendered by hand; every
+    encode then needed a human --stale-ok "the rest cannot differ". Measured instead of believed: an edit that reaches
+    a stale frame shows in its sample, and one that reaches none lets the old frames through as they are."""
+    import tempfile
+    import numpy as np
+    from PIL import Image
+    import _filmpage as _fp
+    picks = sorted({f for a, b in ranges for f in list(range(a, b + 1, VERIFY_EVERY)) + [b]})
+    changed = []
+    port, srv = _fp.serve(d)
+    try:
+        p = _fp.FilmPage(port, page)
+        try:
+            with tempfile.TemporaryDirectory(prefix="verify_") as td:
+                for f in picks:
+                    tmp = os.path.join(td, "v.jpg")
+                    p.seek(f / fps)
+                    p.shot(tmp, "jpeg", 95)
+                    a = np.asarray(Image.open(tmp).convert("L"), np.float32)
+                    b = np.asarray(Image.open(os.path.join(frames, "f_%05d.jpg" % f)).convert("L"), np.float32)
+                    if a.shape != b.shape:
+                        changed.append((f, 255.0))
+                        continue
+                    h, w = (a.shape[0] // VERIFY_BLOCK) * VERIFY_BLOCK, (a.shape[1] // VERIFY_BLOCK) * VERIFY_BLOCK
+                    dm = np.abs(a[:h, :w] - b[:h, :w]).reshape(h // VERIFY_BLOCK, VERIFY_BLOCK, w // VERIFY_BLOCK, VERIFY_BLOCK).mean((1, 3))
+                    if dm.max() > VERIFY_TOL:
+                        changed.append((f, float(dm.max())))
+        finally:
+            p.close()
+    finally:
+        srv.shutdown()
+    return picks, changed
 
 
 def encode(d, frames, audio, video, grain, start=0, count=None):
@@ -315,15 +359,33 @@ def main(argv):
                 print("film_deliver: no frames in %s (render them with scripts/film_frames.py)" % frames, file=sys.stderr)
                 return 2
             newest, old = stale_frames(d, frames)
+            changed = []
+            if old and os.path.isfile(os.path.join(d, "film.html")):
+                picks, changed = verify_stale(d, frames, old)
+                if not changed:
+                    # the edit reached none of them: they are the current picture, and say so on disk
+                    import render_ledger
+                    for a, b in old:
+                        for f in range(a, b + 1):
+                            os.utime(os.path.join(frames, "f_%05d.jpg" % f))
+                    why = ("verified %d stale frame range(s) (older than %s): %d sampled frames drawn again from the "
+                           "page match the frames on disk" % (len(old), newest, len(picks)))
+                    render_ledger.log(d, "film_deliver.py", len(picks), "-", why, stale=old)
+                    print("[film_deliver] %s" % why)
+                    old = []
             if old and not vals["stale-ok"]:
                 n = len(glob.glob(os.path.join(frames, "f_*.jpg")))
-                print("film_deliver: %d of %d frames are older than %s (edited after they were rendered): %s. Encoding "
-                      "them would ship the old picture. Re-render the whole film (about %d s), then encode again:\n"
+                fps = 30
+                where = (" The page now draws these differently: %s." % ", ".join(
+                    "f_%05d (%.2f s)" % (f, f / fps) for f, _ in changed[:10]) + (" …" if len(changed) > 10 else "")) if changed else ""
+                print("film_deliver: %d of %d frames are older than %s (edited after they were rendered): %s.%s Encoding "
+                      "them would ship the old picture. Re-render the whole film (about %d s), or the shots around the "
+                      "frames named, then encode again:\n"
                       "  python3 %s %s --workers 4\nEncode them anyway only with --stale-ok \"<why they cannot "
                       "differ>\" (written to NOTES.md and _renders.jsonl)." % (
                           sum(b - a + 1 for a, b in old), n, newest,
                           ", ".join("f_%05d-%05d" % r if r[0] != r[1] else "f_%05d" % r[0] for r in old[:8])
-                          + (", …" if len(old) > 8 else ""), max(10, round(n * 0.024)),
+                          + (", …" if len(old) > 8 else ""), where, max(10, round(n * 0.024)),
                           os.path.join(os.path.dirname(os.path.abspath(__file__)), "film_frames.py"), d), file=sys.stderr)
                 return 1
             if old:

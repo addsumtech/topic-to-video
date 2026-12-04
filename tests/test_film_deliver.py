@@ -162,3 +162,35 @@ def test_a_delivered_film_is_remembered_as_a_strip_for_the_next_designer(tmp_pat
     assert im.size == (1440, 540)
     tiles = {im.crop(((k % 3) * 480, (k // 3) * 270, (k % 3 + 1) * 480, (k // 3 + 1) * 270)).tobytes() for k in range(6)}
     assert len(tiles) == 6, "six different moments of the film"
+
+
+PAGE_T = """<!doctype html><html><body style="margin:0"><canvas id="c" width="640" height="360"></canvas><script>
+const g = document.getElementById('c').getContext('2d');
+window.seek = (t) => { g.fillStyle = '#204060'; g.fillRect(0, 0, 640, 360); g.fillStyle = '#ffffff';
+  g.fillRect(40 + 100 * t, 150, 60, 60); %s };</script></body></html>"""
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_stale_frames_are_verified_against_the_page_not_taken_on_trust(tmp_path):
+    """The Claude intro (2026-12-04): eight page edits, each encode needed a human --stale-ok. Now the stale frames are
+    sampled and drawn again: a page saved with no change to them passes; a change that reaches them is named."""
+    d = _film(tmp_path, page=False)
+    (d / "film.html").write_text(PAGE_T % "")
+    frames = os.path.join(ROOT, "scripts", "film_frames.py")
+    subprocess.run([sys.executable, frames, str(d), "--probe", "0"], check=True, capture_output=True, timeout=300)
+    old = os.path.getmtime(d / "film.html") - 60
+    for i in range(120):
+        os.utime(d / "work" / "frames" / ("f_%05d.jpg" % i), (old, old))
+    # saved again, nothing it draws changed: verified, encoded, no reason asked
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--encode", "--audio", "mix.wav", "--no-copy"],
+                       capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0 and "verified 1 stale frame range(s)" in r.stdout, r.stdout + r.stderr
+    # a word added from 1.5 s to 2.0 s: those frames now differ, and the encode is refused naming them
+    (d / "film.html").write_text(PAGE_T % "if (t >= 1.5 && t < 2.0) { g.fillStyle = '#ffcc00'; g.fillRect(400, 40, 180, 40); }")
+    for i in range(120):
+        os.utime(d / "work" / "frames" / ("f_%05d.jpg" % i), (old, old))
+    (d / "final.mp4").unlink()
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--encode", "--audio", "mix.wav", "--no-copy"],
+                       capture_output=True, text=True, timeout=300)
+    assert r.returncode == 1 and not (d / "final.mp4").exists(), r.stdout + r.stderr
+    assert "f_00050 (1.67 s)" in r.stderr and "f_00040" not in r.stderr.split("differently")[1], r.stderr

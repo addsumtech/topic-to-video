@@ -68,3 +68,30 @@ def test_a_press_lands_on_its_control(tmp_path, case):
     assert r.returncode in (0, 1), r.stdout + r.stderr
     got = {c["kind"] for c in json.loads(r.stdout)["contacts"]}
     assert got == want, r.stdout
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+@pytest.mark.parametrize("click,want,draw", [
+    (0.45, set(), "UIKit.pointer(ov, cur, 'pointinghand', p, {press: t >= 0.4 && t < 0.5})"),
+    (0.15, {"click-unseen"}, "UIKit.pointer(ov, cur, 'pointinghand', p, {press: t >= 0.4 && t < 0.5})"),
+    # a drag's drop: the closed hand is the button held down, its click heard as the tile lands
+    (0.45, set(), "UIKit.pointer(ov, cur, t < 0.5 ? 'closedhand' : 'openhand', p)")])
+def test_every_click_heard_lands_on_a_press_seen(tmp_path, click, want, draw):
+    """The Claude film's click at 36.2 s sounded while the pointer was a button's width from the send button: a click
+    in the sound cues (audio/*.cues.json, beside sfx.py's track) needs a press on screen within two frames."""
+    _film(tmp_path, "[1283, 455]", draw)
+    (tmp_path / "timeline.json").write_text('{"duration": 0.8}')
+    (tmp_path / "audio").mkdir()
+    (tmp_path / "audio" / "sfx.cues.json").write_text(json.dumps([{"t": click, "cue": "click", "gain": 0.6}]))
+    r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--json"], capture_output=True, text=True, timeout=300)
+    assert r.returncode in (0, 1), r.stdout + r.stderr
+    assert {c["kind"] for c in json.loads(r.stdout)["contacts"]} == want, r.stdout
+
+
+def test_sfx_keeps_the_cues_beside_its_track(tmp_path):
+    cues = tmp_path / "cues.json"
+    cues.write_text(json.dumps([{"t": 0.2, "cue": "click", "gain": 0.6}]))
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "sfx.py"), "--cues", str(cues), "--seconds", "1",
+                        "--out", str(tmp_path / "sfx.wav")], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert json.loads((tmp_path / "sfx.cues.json").read_text()) == [{"t": 0.2, "cue": "click", "gain": 0.6}]

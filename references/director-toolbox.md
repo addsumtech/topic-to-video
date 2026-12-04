@@ -392,7 +392,9 @@ picture going back, as on a Memphis film's label pops).
   Mac's pointer, its real hot spot on xy). Aim at a point MEASURED in the picture's pixels (the control's ink or fill),
   never a typed guess; `press: true` on the frames the button is down. stage_contacts_qa (and the animatic) report a
   press on bare ground (CLICK-MISS) and a pointer drawn any other way (POINTER-UNCHECKED). `st.pick(x, y)` -> the
-  picture and its layout px under a frame pixel.
+  picture and its layout px under a frame pixel. Every `click` in the sound cues (`sfx.py --cues` keeps them beside
+  its track, `audio/<track>.cues.json`) must fall within two frames of a press seen (a pressed pointer, or the closed
+  hand of a drag): else CLICK-UNSEEN.
 - **Screen <-> world** (a push onto a button, a dive into a display, a 2D layer kept on a 3D point), never hand-written:
   `st.screenPoint(dev, x, y)` -> `{pos, normal, right, up, px, size}` for layout px (x, y) of a device's display or a
   panel's/card's picture (layout = the `Stage3D.screen` size; a canvas the page paints itself: set
