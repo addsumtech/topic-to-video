@@ -738,7 +738,9 @@ function create(o) {
         let txt = ''; for (const n of el.childNodes) if (n.nodeType === 3) txt += n.textContent; txt = txt.trim(); if (!txt) continue;
         const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') continue;
         let vis = true; for (let e = el; e && e.nodeType === 1; e = e.parentElement) { const c = getComputedStyle(e); if (c.display === 'none' || parseFloat(c.opacity) < 0.05) { vis = false; break; } }
-        const r = el.getBoundingClientRect(); if (!vis || r.width < 2 || r.right < rc.left || r.left > rc.right || r.bottom < rc.top || r.top > rc.bottom) continue;
+        // the words' own box (the text nodes), not the element's padding
+        const rg = document.createRange(); rg.selectNodeContents(el); const r = rg.getBoundingClientRect();
+        if (!vis || r.width < 2 || r.right < rc.left || r.left > rc.right || r.bottom < rc.top || r.top > rc.bottom) continue;
         const kx = W / rc.width, ky = H / rc.height;
         labels.push({text: txt.slice(0, 40), x0: (r.left - rc.left) * kx, y0: (r.top - rc.top) * ky, x1: (r.right - rc.left) * kx, y1: (r.bottom - rc.top) * ky}); }
       res.push(...BOD.labelsOn(bod, displayFace, camera, W, H, labels));

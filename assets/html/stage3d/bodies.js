@@ -258,7 +258,9 @@ export function labelsOn(B, face, camera, W, H, rects) {
     let n = 0; const on = new Map();
     for (let y = gy0; y <= gy1; y++) for (let x = gx0; x <= gx1; x++) { n++; const q = zb.who[y * GW + x]; if (q >= 0 && prop[q]) on.set(q, (on.get(q) || 0) + 1); }
     if (!n) continue;
-    for (const [q, k] of on) if (k / n >= 0.25) res.push({a: r.text, b: nameOf(all[q]), kind: 'label-on', share: +(k / n).toFixed(3)});
+    // a thin body through the letters (a ring's tube across a label) is plain to see while it covers a small share of
+    // the box: anything past a sliver counts (the Claude film's end card, 2026-12-04: the tube ran through "Give it context.")
+    for (const [q, k] of on) if (k / n >= 0.04) res.push({a: r.text, b: nameOf(all[q]), kind: 'label-on', share: +(k / n).toFixed(3)});
   }
   return res;
 }
