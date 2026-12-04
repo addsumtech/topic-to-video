@@ -388,6 +388,11 @@ picture going back, as on a Memphis film's label pops).
   `screenPoint(...).pos` keeps its own angle and half of it sinks in. `st.contacts()` / `stage_contacts_qa` (and the
   animatic, at every capture) report CROSSES (any two bodies cutting each other, the floor and page-built bodies
   included), INSIDE, and COVERS (a body over a screen's words >= 0.5 s); a deliberate touch: `userData.contactOk`.
+- **A pointer over a screenshot** (no element to aim at): `UIKit.pointer(layer, cur, kind, xy, {scale, press})` (this
+  Mac's pointer, its real hot spot on xy). Aim at a point MEASURED in the picture's pixels (the control's ink or fill),
+  never a typed guess; `press: true` on the frames the button is down. stage_contacts_qa (and the animatic) report a
+  press on bare ground (CLICK-MISS) and a pointer drawn any other way (POINTER-UNCHECKED). `st.pick(x, y)` -> the
+  picture and its layout px under a frame pixel.
 - **Screen <-> world** (a push onto a button, a dive into a display, a 2D layer kept on a 3D point), never hand-written:
   `st.screenPoint(dev, x, y)` -> `{pos, normal, right, up, px, size}` for layout px (x, y) of a device's display or a
   panel's/card's picture (layout = the `Stage3D.screen` size; a canvas the page paints itself: set

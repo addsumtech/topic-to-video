@@ -18,6 +18,8 @@
  *   const fig = ui.character(figure, {width: 64});      // the film's own figure (st.inflate group or any Object3D)
  *   fig.stand('.mac-dock', 0); fig.hopTo('.mac-tile[data-app=browser]', 1.4, 1.9); fig.press('.mac-tile[data-app=browser]', 2.3, {then});
  *   window.seek = async (t) => { await ui.seek(t); st.render(path(t)); };
+ *   UIKit.pointer(layer, cur, 'pointinghand', xy, {scale, press})  // a pointer over a SCREENSHOT (no element to aim at):
+ *                                                         // aim at a point measured in its pixels; presses are checked
  *
  * The screen's own CSS states are real: `:hover`, `:active`, `:focus`, `:focus-within` are rewritten to attributes the
  * timeline sets (data-hover on the element under the pointer and its ancestors, data-active while pressed, data-focus on
@@ -532,5 +534,20 @@
     return ui;
   }
 
-  root.UIKit = {cursors: cursors, surface: surface, timeline: timeline, reach: reach};
+  // A POINTER OVER A PICTURE (a screenshot on the stage: no element to aim at): this Mac's pointer as a page element in
+  // `layer`, its hot spot on xy (layer px), at `scale` x its point size; `press: true` on the frames the button is down
+  // (the pressed look). stage_contacts_qa checks every press lands ON something in the picture under it (CLICK-MISS).
+  // Aim at a point MEASURED in the picture's pixels, never a typed guess: the Claude film's clicks were typed 63 px above
+  // the + and 180 px left of the send button, and pressed on bare white (2026-12-04).
+  function pointer(layer, cur, kind, xy, o) {
+    o = o || {}; var c = cur && cur[kind];
+    if (!c) throw new Error('UIKit.pointer: no "' + kind + '" in the cursors (UIKit.cursors)');
+    var k = o.scale || 1, im = document.createElement('img');
+    im.src = c.img.src; im.dataset.pointer = kind; im.dataset.hotX = xy[0]; im.dataset.hotY = xy[1]; if (o.press) im.dataset.press = '1';
+    im.style.cssText = 'position:absolute;pointer-events:none;left:' + (xy[0] - c.hot[0] * k) + 'px;top:' + (xy[1] - c.hot[1] * k) + 'px;width:'
+      + c.size[0] * k + 'px;height:' + c.size[1] * k + 'px' + (o.press ? ';filter:brightness(.55)' : '') + (o.opacity != null ? ';opacity:' + o.opacity : '');
+    layer.appendChild(im); return im;
+  }
+
+  root.UIKit = {cursors: cursors, surface: surface, timeline: timeline, reach: reach, pointer: pointer};
 })(this);

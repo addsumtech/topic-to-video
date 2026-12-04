@@ -263,6 +263,21 @@ export function labelsOn(B, face, camera, W, H, rects) {
   return res;
 }
 
+// is layout point `at` of a display face ON something: within ~1 % of the picture's width, a pixel that differs from the
+// picture's own ground (its median colour) — a glyph, an icon, a control's fill — rather than bare ground
+export function onSomething(f, at) {
+  const im = f.mesh.material.map.image, iw = im.width, ih = im.height, kx = iw / f.size[0], ky = ih / f.size[1];
+  const r = Math.max(4, Math.round(0.01 * iw)), cx = Math.round(at[0] * kx), cy = Math.round(at[1] * ky);
+  const c = document.createElement('canvas'), g = c.getContext('2d', {willReadFrequently: true});
+  // the ground: the median colour of the picture, small
+  c.width = 64; c.height = Math.max(8, Math.round(64 * ih / iw)); g.drawImage(im, 0, 0, c.width, c.height);
+  const all = g.getImageData(0, 0, c.width, c.height).data, med = [0, 1, 2].map((k) => { const v = []; for (let i = k; i < all.length; i += 4) v.push(all[i]); v.sort((a, b) => a - b); return v[v.length >> 1]; });
+  c.width = 2 * r + 1; c.height = 2 * r + 1; g.clearRect(0, 0, c.width, c.height); g.drawImage(im, cx - r, cy - r, c.width, c.height, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && Math.max(Math.abs(d[i] - med[0]), Math.abs(d[i + 1] - med[1]), Math.abs(d[i + 2] - med[2])) > 32) return true;
+  return false;
+}
+
 // 'covers': a body that shows no picture (a character, a prop, a ring) stands between the camera and a screen's words.
 // share = the share of the screen's ink samples hidden. face(obj) -> {mesh, size, local} or throws (no display).
 export function covers(B, face, camera, W, H) {

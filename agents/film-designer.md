@@ -56,7 +56,9 @@ yourself and try your best." What that means in practice:
 as solids do: a thing ON another (a card landing on a screen, a badge on a character) takes that surface's angle and
 moves with it (`st.mount` / `st.mountPose`), never placed by position alone; nothing cuts into anything, the floor
 included, and no body stands over a screen's words (the user, 2026-12-04: the error card met the turned terminal at its
-own angle, the NEW badge did not turn with Clawd; `st.contacts()` reports each). A morph between two real states lands
+own angle, the NEW badge did not turn with Clawd; `st.contacts()` reports each). A click lands ON its control: aim at
+the point measured in the picture, draw the pointer with `UIKit.pointer` (the Claude film's clicks hit bare white 63 px
+above the + and the send button, 2026-12-04). A morph between two real states lands
 on the second state WHOLE (every line, count and number) and holds it before the cut. A physical process moves as
   it really does (`physics`, below). In the same film's rebuild, deck lines stepped like stairs, a smeared band filled
   the double bottom, and the sea sprayed OUT of the hull it was flooding. The user: every part of the film, above all

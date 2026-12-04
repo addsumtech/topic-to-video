@@ -477,7 +477,7 @@ def main(argv):
                       composited=n)
     found = page_checks(d, vals["page"]) if vals["page"] else {}
     if touch:
-        what = {"crosses": "cuts through", "inside": "is inside", "covers": "stands in front of the words of", "label-on": "sits on", "penetrates": "is sunk into",
+        what = {"crosses": "cuts through", "inside": "is inside", "covers": "stands in front of the words of", "label-on": "sits on", "click-miss": "lands on bare ground of", "pointer-unchecked": "is drawn without", "penetrates": "is sunk into",
                 "stacked": "is stacked on", "corners": "shows its square backing behind"}
         found["contacts"] = "\n".join("%s at %d%%: %s %s %s (st.mount puts a thing ON a surface; userData.contactOk for a deliberate touch)"
                                       % (sid, pct, c["a"], what.get(c["kind"], c["kind"]), c["b"]) for sid, pct, c in touch)

@@ -643,6 +643,38 @@ function create(o) {
         && fr.containsPoint(new THREE.Vector3().setFromMatrixPosition(ob.matrixWorld)))
         .map((ob) => ({name: ob.name, quad: st.quad(ob).map(([x, y]) => [rc.left + x * rc.width / W, rc.top + y * rc.height / H])}));
     },
+    // the picture under frame pixel (x, y) (W x H): {obj, name, at: [layout x, layout y]} of the panel, card or device
+    // display seen there, or null (nothing there, or something else in front of it)
+    pick(x, y) {
+      scene.updateMatrixWorld(true); camera.updateMatrixWorld();
+      const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x / W * 2 - 1, 1 - y / H * 2), camera);
+      const shown = (o) => { for (let e = o; e; e = e.parent) if (!e.visible) return false; return true; };
+      const solid = (m) => { const ms = Array.isArray(m.material) ? m.material : [m.material];
+        return ms.some((q) => q && q.visible !== false && q.colorWrite !== false && !(q.transparent && q.opacity < 0.5)); };
+      const h = ray.intersectObjects(scene.children, true).find((i) => i.object.isMesh && shown(i.object) && solid(i.object));
+      if (!h) return null;
+      for (let e = h.object; e && e !== scene; e = e.parent) {
+        let f; try { f = displayFace(e); } catch (err) { continue; }
+        if (f.mesh !== h.object) return null;
+        return {obj: e, name: e.name, at: f.layout(h.object.worldToLocal(h.point.clone()))};
+      }
+      return null;
+    },
+    // every pointer pressed now (UIKit.pointer with press) over this stage's canvas: [{id, name, at, on}] — the picture
+    // under its hot spot and whether the hot spot is ON something there (ink or a control's colour within ~1 % of the
+    // picture's width, against the picture's own ground), or {id, name: null} when no picture is under it
+    clicks() {
+      const rc = renderer.domElement.getBoundingClientRect(), out = [];
+      document.querySelectorAll('[data-pointer][data-press]').forEach((el, id) => {
+        for (let e = el; e && e.nodeType === 1; e = e.parentElement) { const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden' || parseFloat(c.opacity) < 0.05) return; }
+        const pr = el.parentElement.getBoundingClientRect(), px = pr.left + +el.dataset.hotX, py = pr.top + +el.dataset.hotY;
+        if (px < rc.left || px > rc.right || py < rc.top || py > rc.bottom) return;
+        const hit = st.pick((px - rc.left) * W / rc.width, (py - rc.top) * H / rc.height);
+        if (!hit) { out.push({id, name: null}); return; }
+        out.push({id, name: hit.name, at: hit.at.map((v) => Math.round(v)), on: BOD.onSomething(displayFace(hit.obj), hit.at)});
+      });
+      return out;
+    },
     // an object built outside the stage (Stage3D.emit's cards) joins the checks: contacts(), pictures()
     adopt(g) { if (!solids.includes(g)) solids.push(g); return g; },
     ready() { return Promise.all(pending); },
@@ -875,7 +907,9 @@ function create(o) {
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     const bb = mesh.geometry.boundingBox, fw = bb.max.x - bb.min.x, fh = bb.max.y - bb.min.y;
     const local = (x, y) => new THREE.Vector3(bb.min.x + ((1 - dw) / 2 + x / size[0] * dw) * fw, bb.max.y - ((1 - dh) / 2 + y / size[1] * dh) * fh, bb.max.z);
-    return {mesh, size: [size[0], size[1]], local};
+    // and back: a point on the face (mesh-local) -> its layout px
+    const layout = (p) => [((p.x - bb.min.x) / fw - (1 - dw) / 2) / dw * size[0], ((bb.max.y - p.y) / fh - (1 - dh) / 2) / dh * size[1]];
+    return {mesh, size: [size[0], size[1]], local, layout};
   };
   const draw = (c) => {
       if (fin) fin.focus = c.focus == null ? camera.position.distanceTo(new THREE.Vector3(...(c.look || [0, 2, 0]))) : c.focus;

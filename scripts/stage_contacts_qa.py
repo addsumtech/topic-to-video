@@ -10,7 +10,9 @@ sunk into a head, a card swung through a Bot, two Bots merged), or two panels ST
 a card landing on a turned terminal at its own angle, a badge on a character that does not turn with it, a screen sunk
 into the floor) or one wholly INSIDE another, a body standing in front of a screen's words for half a second or more
 (COVERS: a mascot over the last line of a terminal) or a page label sitting on such a body (LABEL-ON, 0.2 s or more: a
-station name drawn over the mascot crossing it; captions and data-overlap-ok are not judged), a rounded picture on a SQUARE backing (CORNERS: grey corners past a rounded card), and
+station name drawn over the mascot crossing it; captions and data-overlap-ok are not judged), a pointer pressing on bare ground
+(CLICK-MISS: every UIKit.pointer press must land ON something in the picture under its hot spot; POINTER-UNCHECKED: a
+pointer drawn without UIKit.pointer, whose presses nothing can check), a rounded picture on a SQUARE backing (CORNERS: grey corners past a rounded card), and
 inside every app screen shown (Stage3D.screen, laid out as HTML): ink overlapping ink (SCREEN-OVERLAP: a bar drawn over
 its legend), text cut off (SCREEN-CLIPPED) or past the screen's edge (SCREEN-OFF-SCREEN), and a line that jumps back and forth with
 the same words over time (SCREEN-JITTER: a blinking caret re-flowing its line, job-hunt film 2026-11-19), and a
@@ -42,6 +44,12 @@ _PROBE = r"""
   const seen = (el) => { for (let e = el; e && e.nodeType === 1; e = e.parentElement) { const cs = getComputedStyle(e);
       if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return false; } return true; };
   S.forEach((st, k) => { if (!seen(st.renderer.domElement)) return; for (const c of st.contacts()) out.push(Object.assign({stage: k}, c)); });
+  // presses: a pointer is judged by the stage whose picture is under its hot spot; on no picture at all, it is a miss
+  const press = new Map();
+  S.forEach((st) => { if (!seen(st.renderer.domElement) || !st.clicks) return; for (const c of st.clicks()) { const p = press.get(c.id); if (!p || (!p.name && c.name)) press.set(c.id, c); } });
+  for (const c of press.values()) if (!c.on) out.push({kind: 'click-miss', a: c.name ? 'press at ' + c.at.join(',') : 'press', b: c.name || 'no picture under it', share: 1});
+  // a pointer the page draws itself (this Mac's pointer art without UIKit.pointer): its presses cannot be checked
+  for (const el of document.querySelectorAll('img[src*="cursors/"]:not([data-pointer])')) if (seen(el)) { out.push({kind: 'pointer-unchecked', a: el.getAttribute('src'), b: 'UIKit.pointer', share: 1}); break; }
   return out; })()
 """
 
@@ -63,6 +71,7 @@ _PAGE_LINES = r"""
 # s a body must stay in front of a screen's words to be reported (a fly-by is a move), and a page label on a body (any
 # longer than a blur: the Claude film's "act" sat on Clawd for the last 0.3 s of s22, the frame the cut leaves on)
 _HOLD = {"covers": 0.5, "label-on": 0.2}
+_INSTANT = {"click-miss"}   # a press lasts a few frames: one sample is enough
 
 
 def spans(samples, every):
@@ -75,11 +84,11 @@ def spans(samples, every):
             if r and t - r[1] <= every * 1.5:
                 r[1], r[2], r[3] = t, max(r[2], sh), r[3] + 1
             else:
-                if r and r[3] >= 2:
+                if r and (r[3] >= 2 or k[0] in _INSTANT):
                     out.append((k[0], k[1], k[2], r[0], r[1] + every, r[2]))
                 runs[k] = [t, t, sh, 1]
     for k, r in runs.items():
-        if r[3] >= 2:
+        if r[3] >= 2 or k[0] in _INSTANT:
             out.append((k[0], k[1], k[2], r[0], r[1] + every, r[2]))
     return sorted(out, key=lambda x: x[3])
 
@@ -173,6 +182,7 @@ def main(argv):
     else:
         for k, a, b, s, e, sh in found:
             what = {"crosses": "cuts through", "inside": "is wholly inside", "covers": "stands in front of the words of", "label-on": "sits on",
+                    "click-miss": "lands on bare ground of (aim at a point measured in the picture)", "pointer-unchecked": "is drawn without",
                     "penetrates": "into", "stacked": "stacked on", "corners": "shows its square backing", "screen-overlap": "overlaps",
                     "screen-jitter": "moves back and forth", "page-jitter": "moves back and forth", "screen-imitated-terminal": "is a terminal drawn by hand (capture it: scripts/term_capture.py)",
                     "screen-lookalike": "is a drawn lookalike, not this Mac's own icons / wallpaper (scripts/macos_icons.py, then MacOS.load())"}.get(k, "")
