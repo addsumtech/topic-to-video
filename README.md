@@ -21,23 +21,23 @@ A skill for Claude Code and Codex that turns your agent into a small film studio
 
 ## Made with it
 
-Each of these began as one sentence in a chat. Click one to watch it, or see all seventeen on **[video.addsum.top](https://video.addsum.top)**.
+Each of these began as one sentence in a chat. Click one to watch it, or see all eighteen on **[video.addsum.top](https://video.addsum.top)**.
 
 <table>
   <tr>
+    <td width="33%"><a href="https://video.addsum.top/#claude-getting-started"><img src="docs/assets/films/claude-getting-started.jpg" alt="Getting started with Claude and Claude Code"></a><br/><sub><strong>Getting started with Claude and Claude Code</strong> · English · 2:34<br/>The real apps and real Claude Code sessions, captured in a demo project</sub></td>
     <td width="33%"><a href="https://video.addsum.top/#titanic-sinking"><img src="docs/assets/films/titanic-sinking.jpg" alt="Why the Titanic took 2 h 40 min to sink"></a><br/><sub><strong>Why the Titanic took 2 h 40 min to sink</strong> · English · 1:49<br/>The ship in Blender from the 1911 plans; the flooding as the 1912 inquiry found it</sub></td>
+    <td width="33%"><a href="https://video.addsum.top/#sky-blue-sunset"><img src="docs/assets/films/sky-blue-sunset.jpg" alt="Why the sky is blue and sunsets are red"></a><br/><sub><strong>Why the sky is blue and sunsets are red</strong> · Chinese · 1:38<br/>Every sky computed from Rayleigh scattering, the physics the film explains</sub></td>
+  </tr>
+  <tr>
     <td width="33%"><a href="https://video.addsum.top/#diamond-sparkle-3d"><img src="docs/assets/films/diamond-sparkle-3d.jpg" alt="Why a diamond sparkles"></a><br/><sub><strong>Why a diamond sparkles</strong> · Chinese · 1:44<br/>Every stone rendered in Blender; the fire is real dispersion</sub></td>
     <td width="33%"><a href="https://video.addsum.top/#mri-explainer"><img src="docs/assets/films/mri-explainer.jpg" alt="How an MRI scanner makes a picture"></a><br/><sub><strong>How an MRI scanner makes a picture</strong> · English · 2:07<br/>A real brain slice rebuilt from its own chord; the scanner in Blender</sub></td>
-  </tr>
-  <tr>
     <td width="33%"><a href="https://video.addsum.top/#shenzhen-border-town"><img src="docs/assets/films/shenzhen-border-town.jpg" alt="How Shenzhen became a megacity"></a><br/><sub><strong>How Shenzhen became a megacity</strong> · Chinese · 2:10<br/>Told with real Landsat satellite images, 1979 to 2025</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/#falling-cat"><img src="docs/assets/films/falling-cat.jpg" alt="Why a falling cat lands on its feet"></a><br/><sub><strong>Why a falling cat lands on its feet</strong> · Chinese · 2:03<br/>The two-cylinder model, drawn as a risograph print</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/#qr-torn-corner"><img src="docs/assets/films/qr-torn-corner.jpg" alt="Why a torn QR code still scans"></a><br/><sub><strong>Why a torn QR code still scans</strong> · Chinese · 1:45<br/>One real code; every tear checked with a real decoder</sub></td>
   </tr>
   <tr>
+    <td width="33%"><a href="https://video.addsum.top/#qr-torn-corner"><img src="docs/assets/films/qr-torn-corner.jpg" alt="Why a torn QR code still scans"></a><br/><sub><strong>Why a torn QR code still scans</strong> · Chinese · 1:45<br/>One real code; every tear checked with a real decoder</sub></td>
     <td width="33%"><a href="https://video.addsum.top/#grok-bot-promo-38s"><img src="docs/assets/films/grok-bot-promo-38s.jpg" alt="Grok Bot in 38 seconds"></a><br/><sub><strong>Grok Bot in 38 seconds</strong> · English · 0:38<br/>Type and music, set in the app’s official screenshots</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/#camera-lens"><img src="docs/assets/films/camera-lens.jpg" alt="How a lens makes a sharp image"></a><br/><sub><strong>How a lens makes a sharp image</strong> · English · 2:01<br/>From one point of light to a cone of rays meeting again</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/#numbers-chart-tutorial"><img src="docs/assets/films/numbers-chart-tutorial.jpg" alt="Make a chart in Numbers"></a><br/><sub><strong>Make a chart in Numbers</strong> · English · 1:16<br/>A software tutorial: every click recorded from the real app</sub></td>
+    <td width="33%"><a href="https://video.addsum.top/#workbuddy-promo-30s"><img src="docs/assets/films/workbuddy-promo-30s.jpg" alt="WorkBuddy in 30 seconds"></a><br/><sub><strong>WorkBuddy in 30 seconds</strong> · English · 0:30<br/>Type and music inside the real app; its companion as a 3D model</sub></td>
   </tr>
 </table>
 
@@ -69,7 +69,7 @@ And every film gets a **signature idea** only its subject could have: a brain sl
 | **Designer** | Three concepts, a signature idea and finished hero keyframes; then the whole film as a rough cut on the real voice |
 | **Builders** | Blender and a lit 3D stage for objects, typed motion for text, real photos, maps and satellite images, apps and terminals recorded from the real programs |
 | **Sound** | Effects on real events; a score only for launch films, held under the voice |
-| **Checker** | Up to 15 automatic checks on the rendered film (flashes, steps in a camera move, banding, clipped or overlapping text, objects passing through each other), then every shot opened at full size |
+| **Checker** | Up to 22 automatic checks on the rendered film (flashes, steps in a camera move, banding, clipped or overlapping text, objects passing through each other, a click that misses its button), then every shot opened at full size |
 
 ## Two paths
 

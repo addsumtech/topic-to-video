@@ -21,23 +21,23 @@
 
 ## 用它做的片子
 
-下面每一部都起于聊天里的一句话。点击即可观看，全部十七部在 **[video.addsum.top](https://video.addsum.top/cn/)**。
+下面每一部都起于聊天里的一句话。点击即可观看，全部十八部在 **[video.addsum.top](https://video.addsum.top/cn/)**。
 
 <table>
   <tr>
+    <td width="33%"><a href="https://video.addsum.top/cn/#claude-getting-started"><img src="docs/assets/films/claude-getting-started.jpg" alt="Claude 与 Claude Code 上手讲解"></a><br/><sub><strong>Claude 与 Claude Code 上手讲解</strong> · 英文 · 2:34<br/>真实的 App 界面和真实的 Claude Code 会话，录自一个演示项目</sub></td>
     <td width="33%"><a href="https://video.addsum.top/cn/#titanic-sinking"><img src="docs/assets/films/titanic-sinking.jpg" alt="泰坦尼克号为什么用了 2 小时 40 分钟才沉没"></a><br/><sub><strong>泰坦尼克号为什么用了 2 小时 40 分钟才沉没</strong> · 英文 · 1:49<br/>船按 1911 年图纸在 Blender 里建模；进水过程依据 1912 年的调查报告</sub></td>
+    <td width="33%"><a href="https://video.addsum.top/cn/#sky-blue-sunset"><img src="docs/assets/films/sky-blue-sunset.jpg" alt="天空为什么是蓝的，晚霞为什么是红的"></a><br/><sub><strong>天空为什么是蓝的，晚霞为什么是红的</strong> · 中文 · 1:38<br/>每一片天空都按片中讲的瑞利散射算出来</sub></td>
+  </tr>
+  <tr>
     <td width="33%"><a href="https://video.addsum.top/cn/#diamond-sparkle-3d"><img src="docs/assets/films/diamond-sparkle-3d.jpg" alt="钻石为什么会闪闪发光"></a><br/><sub><strong>钻石为什么会闪闪发光</strong> · 中文 · 1:44<br/>每颗钻石都用 Blender 渲染，火彩是真实的色散</sub></td>
     <td width="33%"><a href="https://video.addsum.top/cn/#mri-explainer"><img src="docs/assets/films/mri-explainer.jpg" alt="MRI 是怎么拍出身体内部的"></a><br/><sub><strong>MRI 是怎么拍出身体内部的</strong> · 英文 · 2:07<br/>一张真实脑切片由它自己的和弦重建；扫描仪用 Blender 渲染</sub></td>
-  </tr>
-  <tr>
     <td width="33%"><a href="https://video.addsum.top/cn/#shenzhen-border-town"><img src="docs/assets/films/shenzhen-border-town.jpg" alt="深圳是怎么变成超大城市的"></a><br/><sub><strong>深圳是怎么变成超大城市的</strong> · 中文 · 2:10<br/>用 1979 到 2025 年真实的 Landsat 卫星影像讲述</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/cn/#falling-cat"><img src="docs/assets/films/falling-cat.jpg" alt="猫为什么总能四脚着地"></a><br/><sub><strong>猫为什么总能四脚着地</strong> · 中文 · 2:03<br/>两节圆柱模型，画成孔版印刷的样子</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/cn/#qr-torn-corner"><img src="docs/assets/films/qr-torn-corner.jpg" alt="二维码撕掉一角为什么还能扫"></a><br/><sub><strong>二维码撕掉一角为什么还能扫</strong> · 中文 · 1:45<br/>一张真实的二维码，每一种撕法都用真实解码器验证</sub></td>
   </tr>
   <tr>
+    <td width="33%"><a href="https://video.addsum.top/cn/#qr-torn-corner"><img src="docs/assets/films/qr-torn-corner.jpg" alt="二维码撕掉一角为什么还能扫"></a><br/><sub><strong>二维码撕掉一角为什么还能扫</strong> · 中文 · 1:45<br/>一张真实的二维码，每一种撕法都用真实解码器验证</sub></td>
     <td width="33%"><a href="https://video.addsum.top/cn/#grok-bot-promo-38s"><img src="docs/assets/films/grok-bot-promo-38s.jpg" alt="Grok Bot 38 秒宣传片"></a><br/><sub><strong>Grok Bot 38 秒宣传片</strong> · 英文 · 0:38<br/>只有文字和配乐，全程在应用的官方截图里</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/cn/#camera-lens"><img src="docs/assets/films/camera-lens.jpg" alt="镜头怎样拍出清晰的照片"></a><br/><sub><strong>镜头怎样拍出清晰的照片</strong> · 英文 · 2:01<br/>从一个光点讲到一锥光线重新会聚</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/cn/#numbers-chart-tutorial"><img src="docs/assets/films/numbers-chart-tutorial.jpg" alt="在 Numbers 里做一张图表"></a><br/><sub><strong>在 Numbers 里做一张图表</strong> · 英文 · 1:16<br/>软件操作教程：每一次点击都录自真实软件</sub></td>
+    <td width="33%"><a href="https://video.addsum.top/cn/#workbuddy-promo-30s"><img src="docs/assets/films/workbuddy-promo-30s.jpg" alt="WorkBuddy 30 秒宣传片"></a><br/><sub><strong>WorkBuddy 30 秒宣传片</strong> · 英文 · 0:30<br/>只有文字和配乐，全程在真实应用里；小助手做成 3D 模型</sub></td>
   </tr>
 </table>
 
@@ -69,7 +69,7 @@
 | **设计** | 三个方向、一个招牌创意和完成度很高的关键帧；再按真实配音把整部片做成粗剪 |
 | **制作** | 物件用 Blender 和带光影的 3D 舞台，文字用排版动效，真实的照片、地图和卫星影像，应用和终端录自真实程序 |
 | **声音** | 音效只配在真实发生的动作上；只有发布片才配乐，并压在人声之下 |
-| **质检** | 对渲染出来的成片跑最多 15 项自动检查（闪帧、运镜一顿一顿、色带、文字被截断或重叠、物体穿模），再把每个镜头放到原尺寸逐一查看 |
+| **质检** | 对渲染出来的成片跑最多 22 项自动检查（闪帧、运镜一顿一顿、色带、文字被截断或重叠、物体穿模、点击没落在按钮上），再把每个镜头放到原尺寸逐一查看 |
 
 ## 两条路径
 
