@@ -291,9 +291,9 @@ def home_blocked(steps, shots, chunks):
                     bb = Image.open(c[3]).getchannel("A").getbbox()
                     if not bb:
                         continue
-                    k = w / Image.open(c[3]).width
-                    x0, y0, x1, y1 = (max(0, int(bb[0] * k) - cs.MARGIN), max(0, int(bb[1] * k) - cs.MARGIN),
-                                      min(w, int(bb[2] * k) + cs.MARGIN), min(h, int(bb[3] * k) + cs.MARGIN))
+                    sc = w / Image.open(c[3]).width
+                    x0, y0, x1, y1 = (max(0, int(bb[0] * sc) - cs.MARGIN), max(0, int(bb[1] * sc) - cs.MARGIN),
+                                      min(w, int(bb[2] * sc) + cs.MARGIN), min(h, int(bb[3] * sc) + cs.MARGIN))
                 else:
                     x0, y0, x1, y1 = caption_box(text, w, h)[2]
                 if x0 < 0 or y0 < 0 or x1 > w or y1 > h or not cs.ground([a[y0:y1, x0:x1]]):

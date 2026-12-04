@@ -217,3 +217,18 @@ window.seek = (t) => { c.textContent = t >= 0.2 && t < 0.7 ? 'The first' : t >= 
     later = _frame(d / "design" / "animatic.mp4", 0.9)
     xs2 = [x for x in range(640) if any(later.getpixel((x, y))[1] > 180 > later.getpixel((x, y))[0] for y in range(325, 350))]
     assert xs and xs2 and (max(xs) - min(xs)) > (max(xs2) - min(xs2)), "'The first' then 'line.'"
+
+
+def test_a_page_drawn_caption_on_busy_ground_is_reported_not_crashed(tmp_path):
+    """A caption layer the page draws (a 4th chunk item) over a busy capture is a blocked home, named by shot and step;
+    the caption layer's scale must not overwrite the step index (it crashed with a TypeError, 2026-12-04)."""
+    import numpy as np
+    rng = np.random.default_rng(0)
+    shot = tmp_path / "s01_0.png"
+    Image.fromarray(rng.integers(0, 256, (360, 640, 3), dtype=np.uint8)).save(shot)
+    layer = Image.new("RGBA", (1280, 720), (0, 0, 0, 0))
+    layer.paste((255, 255, 255, 255), (400, 600, 880, 660))
+    layer.save(tmp_path / "cap.png")
+    out = animatic.home_blocked({"s01": [str(shot)]}, [{"id": "s01", "start": 0, "end": 2}],
+                                [(0.0, 1.0, "A caption.", str(tmp_path / "cap.png"))])
+    assert out == [("s01", 20, "A caption.")]
