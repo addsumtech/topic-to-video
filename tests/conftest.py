@@ -63,3 +63,7 @@ def _private_taste_ledger(tmp_path_factory, monkeypatch):
     fail by what this machine's user once taught. A test that needs entries sets TTV_TASTE_LEDGER itself."""
     if "TTV_TASTE_LEDGER" not in os.environ:
         monkeypatch.setenv("TTV_TASTE_LEDGER", str(tmp_path_factory.mktemp("taste") / "ledger.json"))
+    if "TTV_HOUSE_RULES" not in os.environ:               # the repo's house rules too (test_taste_ledger reads them)
+        monkeypatch.setenv("TTV_HOUSE_RULES", "off")
+    if "TTV_PROFILE" not in os.environ:                  # nor writes the user's profile on a test delivery
+        monkeypatch.setenv("TTV_PROFILE", str(tmp_path_factory.mktemp("profile") / "profile.json"))

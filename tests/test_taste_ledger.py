@@ -122,3 +122,32 @@ def test_brief_all_gives_the_director_every_active_rule_of_every_stage(ledger):
     assert tl.brief("all") == ["[design] environment per beat from its subject",
                                "[build] every drawn object is refined and accurate",
                                "[render] 3D renders supersampled"]
+
+
+def test_the_repo_house_rules_reach_a_user_with_no_ledger(ledger, monkeypatch):
+    """Split 2026-12-05: rules that hold for every film live in references/house-rules.json, so a new user's designer
+    is briefed with them; the private ledger keeps one user's own taste."""
+    monkeypatch.delenv("TTV_HOUSE_RULES")
+    rules = tl.house()
+    assert len(rules) >= 30 and all("said" not in e for e in rules)        # the public file quotes nobody
+    assert not ledger.exists()
+    assert len(tl.brief("all")) == sum(e["status"] == "active" for e in rules)
+    assert any("caption" in r for r in tl.brief("design"))
+
+
+def test_house_rules_join_the_check_and_the_users_entry_wins_its_id(ledger, tmp_path, monkeypatch):
+    h = tmp_path / "house.json"
+    h.write_text(json.dumps({"entries": [{"id": "a", "rule": "house a", "stage": "design", "status": "active"},
+                                         {"id": "b", "rule": "house b", "stage": "build", "status": "active"}]}))
+    monkeypatch.setenv("TTV_HOUSE_RULES", str(h))
+    ledger.parent.mkdir()
+    ledger.write_text(json.dumps({"version": 1, "entries": [
+        {"id": "b", "said": "x", "rule": "mine b", "stage": "build", "status": "retired", "gate": "g"},
+        {"id": "c", "said": "y", "rule": "mine c", "stage": "design", "status": "active"}]}))
+    assert tl.brief("all") == ["[design] house a", "[design] mine c"]
+    out = tmp_path / "film"
+    out.mkdir()
+    assert [p.split()[2] for p in tl.check(str(out))] == ["a", "c"]
+    h.write_text(json.dumps({"entries": [{"id": "a", "rule": "no stage", "status": "active"}]}))
+    with pytest.raises(tl.LedgerError):
+        tl.brief("all")

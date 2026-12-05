@@ -18,6 +18,9 @@ ledger only ever holds taste that is taught but not yet gated — the part a dir
 
 PRIVATE. The file quotes the user, so it lives at ~/.topic-to-video/taste-ledger.json (TTV_TASTE_LEDGER overrides),
 never in this repo, which is public. references/taste-ledger.example.json shows the shape.
+
+HOUSE RULES. What users taught that holds for EVERY film lives in the repo, references/house-rules.json (no quotes):
+briefed and checked with the user's own entries, so a new user's films get them too (split 2026-12-05).
 """
 import argparse
 import json
@@ -116,8 +119,35 @@ def retire(eid, gate, path=None):
     raise KeyError("no taste rule %r in %s" % (eid, path))
 
 
+def house_path():
+    """The house rules: what users taught that holds for EVERY user (every object real at 100 %, captions cover
+    nothing...), kept in the repo so a new user's films get them too; the private ledger keeps only one user's own
+    taste (split 2026-12-05). TTV_HOUSE_RULES overrides; "off" reads none (the suite, so a test sees only its own)."""
+    return os.environ.get("TTV_HOUSE_RULES") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
+        __file__))), "references", "house-rules.json")
+
+
+def house():
+    path = house_path()
+    if path == "off":
+        return []
+    try:
+        with open(path, encoding="utf-8") as fh:
+            entries = json.load(fh)["entries"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise LedgerError("the house rules %s cannot be read (%s)" % (path, e))
+    for i, e in enumerate(entries):
+        if not isinstance(e, dict) or e.get("stage") not in STAGES or e.get("status") not in STATUSES \
+                or not all(str(e.get(k) or "").strip() for k in ("id", "rule")):
+            raise LedgerError("the house rules %s: entry %d is not {id, rule, stage, status}" % (path, i + 1))
+    return entries
+
+
 def active(path=None, stage=None):
-    return [e for e in load(path)["entries"]
+    """House rules first, then this user's own; the user's entry wins where both carry one id."""
+    own = load(path)["entries"]
+    ids = {e["id"] for e in own}
+    return [e for e in [h for h in house() if h["id"] not in ids] + own
             if e.get("status") == "active" and (stage is None or e.get("stage") == stage)]
 
 
@@ -185,7 +215,7 @@ def check(out_dir, path=None):
         if not isinstance(a, dict) or not str(a.get("answer") or "").strip():
             probs.append("taste rule %s is unanswered for this film — %s (the user said: %s). Judge it on the "
                          "picture and record meta.taste_review[%r] = {answer, sha256 of the file you judged}"
-                         % (e["id"], e["rule"], e["said"], e["id"]))
+                         % (e["id"], e["rule"], e.get("said") or "a house rule, taught for every film", e["id"]))
             continue
         if shas is None:
             shas = _film_shas(out_dir)

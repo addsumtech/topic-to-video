@@ -1,0 +1,216 @@
+{
+ "version": 1,
+ "note": "Taste rules users taught that hold for every film, briefed to every designer and critic by scripts/taste_ledger.py beside the user's own ledger. Retire one (status retired, gate) when a gate enforces it.",
+ "entries": [
+  {
+   "id": "each-beat-s-environment-comes-from-its-own",
+   "rule": "each beat's environment comes from its own subject, never one decorative world for the film",
+   "stage": "design",
+   "date": "2026-11-06",
+   "status": "active"
+  },
+  {
+   "id": "no-wireframe-particle-tech-demo-3d-the-subject",
+   "rule": "no wireframe/particle tech-demo 3D: the subject is a designed, lit, tactile object",
+   "stage": "design",
+   "date": "2026-11-06",
+   "status": "active"
+  },
+  {
+   "id": "every-drawn-object-is-refined-and-accurate",
+   "rule": "every drawn object is refined and accurate: sourced proportions, parts and materials, crafted not sketched",
+   "stage": "build",
+   "date": "2026-11-06",
+   "status": "active"
+  },
+  {
+   "id": "every-film-names-1-3-showpiece-frames-and-holds",
+   "rule": "every film names 1-3 showpiece frames and holds them to references/craft-bar.md",
+   "stage": "design",
+   "date": "2026-11-06",
+   "status": "active"
+  },
+  {
+   "id": "an-object-the-voice-names-is-shown-as-that",
+   "rule": "an object the voice names is shown AS that object — recognisable by its own kind (a report reads as a report, a sheet as a sheet), never an anonymous blank stand-in; a list named twice in a film is the same list, shown the same way",
+   "stage": "design",
+   "date": "2026-11-08",
+   "status": "active"
+  },
+  {
+   "id": "a-device-drawn-twice-in-one-film-is-drawn-by-the",
+   "rule": "a device drawn twice in one film is drawn by the same refined model: no beat keeps the older, rougher one",
+   "stage": "build",
+   "date": "2026-11-08",
+   "status": "active"
+  },
+  {
+   "id": "each-product-film-is-designed-from-its-product-s",
+   "rule": "Each product film is designed from ITS product's own medium (a deck film is made of slides, a film-maker's film of films), never one staging system re-skinned across films; rings / boxes are not the default act — show the product doing it; every box, crop and focus region is measured off the asset's pixels, never estimated from a thumbnail.",
+   "stage": "design",
+   "date": "2026-11-14",
+   "status": "active"
+  },
+  {
+   "id": "no-running-corner-labels-a-section-name-a-brand",
+   "rule": "no running corner labels (a section name, a brand tag, a page count) on a film: picture and voice carry it",
+   "stage": "design",
+   "date": "2026-11-18",
+   "status": "active"
+  },
+  {
+   "id": "a-screen-that-carries-something-to-read-settles",
+   "rule": "a screen that carries something to read settles facing the viewer; tilt is for a moment of travel, never the resting state",
+   "stage": "design",
+   "date": "2026-11-18",
+   "status": "active"
+  },
+  {
+   "id": "the-product-s-own-characters-its-mascot-its-bots",
+   "rule": "the product's own characters (its mascot, its Bots) lead the film and ACT the steps out; a metaphor that sidelines them loses",
+   "stage": "design",
+   "date": "2026-11-18",
+   "status": "active"
+  },
+  {
+   "id": "every-element-earns-its-place-an-unreadable-line",
+   "rule": "every element earns its place: an unreadable line, a blank background or a decoration with nothing to say is removed",
+   "stage": "design",
+   "date": "2026-11-18",
+   "status": "active"
+  },
+  {
+   "id": "a-simulated-product-ui-keeps-the-real-product-s",
+   "rule": "a simulated product UI keeps the real product's layout (the closest official screenshot when the device shown has none): its sidebar, list, header, bubbles, composer; never an invented layout",
+   "stage": "build",
+   "date": "2026-11-18",
+   "status": "active"
+  },
+  {
+   "id": "cast-every-character-from-the-one-official-image",
+   "rule": "cast every character from the ONE official image that pairs it with its role, shape and colour together",
+   "stage": "build",
+   "date": "2026-11-18",
+   "status": "active"
+  },
+  {
+   "id": "3d-characters-render-smooth-and-crisp",
+   "rule": "3D characters render smooth and crisp: supersampled (pixelRatio 2), antialiased, no few-tap depth-of-field ghosting, raised white eyes",
+   "stage": "render",
+   "date": "2026-11-18",
+   "status": "active"
+  },
+  {
+   "id": "the-user-decides-at-intake-at-the-script-voice",
+   "rule": "the user decides at intake, at the script+voice audition (heard, not read; paid voices offered with samples), at the design checkpoint and at the animatic",
+   "stage": "plan",
+   "date": "2026-11-18",
+   "status": "active"
+  },
+  {
+   "id": "a-mark-that-frames-an-object-follows-its",
+   "rule": "A mark that frames an object follows its projected outline and tilts with it (st.quad + Stage3D.brackets), never an upright box round a tilted thing",
+   "stage": "build",
+   "date": "2026-11-18",
+   "status": "active"
+  },
+  {
+   "id": "phones-tablets-and-laptops-come-from-the-stage3d",
+   "rule": "Phones, tablets and laptops come from the stage3d device kit (st.phone/st.tablet/st.laptop) at real proportions; never a device built from boxes or a 2D outline",
+   "stage": "build",
+   "date": "2026-11-18",
+   "status": "active"
+  },
+  {
+   "id": "a-device-shows-the-layout-made-for-it-the-phone",
+   "rule": "A device shows the layout made for it (the phone app's screens on a phone); another screen only whole and letterboxed, never cropped into it",
+   "stage": "design",
+   "date": "2026-11-18",
+   "status": "active"
+  },
+  {
+   "id": "app-screens-are-laid-out-as-html-stage3d-screen",
+   "rule": "App screens are laid out as HTML (Stage3D.screen) and linted for overlapping ink and cut-off text; cards never overlap in one plane",
+   "stage": "build",
+   "date": "2026-11-18",
+   "status": "active"
+  },
+  {
+   "id": "a-rounded-card-s-body-has-the-picture-s-own",
+   "rule": "A rounded card's body has the picture's own outline (st.card); never a square backing behind a rounded face",
+   "stage": "build",
+   "date": "2026-11-18",
+   "status": "active"
+  },
+  {
+   "id": "decide-the-register-before-the-concept-a-real",
+   "rule": "Decide the register before the concept: a real place, person or history is told through its real photographs, maps, satellite imagery and records (documentary), an invisible mechanism is designed and simulated, a product acts through its own world; only then design boldly inside it. Nothing stands where it does not belong (a building over water).",
+   "stage": "design",
+   "date": "2026-11-20",
+   "status": "active"
+  },
+  {
+   "id": "no-caption-band-or-strip-under-the-picture-the",
+   "rule": "no caption band or strip under the picture: the picture fills the frame and each caption sits on its own empty ground (white sheet, dark ground) for its whole time, covering nothing (caption_spots.py)",
+   "stage": "design",
+   "date": "2026-11-25",
+   "status": "active"
+  },
+  {
+   "id": "screens-look-like-real-apps-every-one-of-them",
+   "rule": "Screens look like real apps, every one of them: the product's own words verbatim, the demo world as plausible generic demo content (declared demo), drawn on every screen at every size; never grey bars or empty blocks standing in for content (text too small to read is still drawn as text)",
+   "stage": "design",
+   "date": "2026-11-26",
+   "status": "active"
+  },
+  {
+   "id": "no-anchor-bias-design-each-film-from-its-own",
+   "rule": "No anchor bias: design each film from its own subject as the most remarkable it can be, every technique the content can use, every transition designed; ambition spent at design (concepts, keyframes, animatic), clarity first",
+   "stage": "design",
+   "date": "2026-11-26",
+   "status": "active"
+  },
+  {
+   "id": "every-object-the-film-s-hero-object-above-all-is",
+   "rule": "Every object, the film's hero object above all, is modelled to its real reference at full detail (Blender from real plans/photos, checked side by side against a real photo) before any shot uses it; never a box-built stand-in, not even in the animatic's final build",
+   "stage": "design",
+   "date": "2026-11-27",
+   "status": "active"
+  },
+  {
+   "id": "every-part-of-the-frame-object-or-not-lines",
+   "rule": "Every part of the frame, object or not (lines, edges, surfaces, water, light, labels), is fine and accurate at 100 %; every physical process moves as it really does, written in shot_plan physics with its source",
+   "stage": "design",
+   "date": "2026-11-27",
+   "status": "active"
+  },
+  {
+   "id": "no-context-free-glimpses-a-cold-open-flash",
+   "rule": "No context-free glimpses: a cold open / flash-forward shows only what a first-time viewer reads in under a second without context (the product's promise, a face, an action), held long enough to read; never a data table, a cropped screen or a payoff that only makes sense after the film.",
+   "stage": "design",
+   "date": "2026-12-02",
+   "status": "active"
+  },
+  {
+   "id": "kit-devices-and-system-ui-are-objects-too-a",
+   "rule": "Kit devices and system UI are objects too: a laptop, phone or tablet (and the macOS / iOS chrome on it: menu bar, Dock, windows) is modelled to its REAL reference — measured proportions, bezel, notch, keyboard, trackpad, hinge, finish — and checked beside a photo/screenshot of the real thing before any shot uses it; a generic box device or a hand-drawn Dock is a defect, not a stand-in.",
+   "stage": "design",
+   "date": "2026-12-03",
+   "status": "active"
+  },
+  {
+   "id": "a-character-is-never-a-stock-mascot-use-the",
+   "rule": "A character is never a stock mascot: use the product's/subject's OWN character when one exists (its mascot, its app's companion, its logo's figure); otherwise decide whether the film needs one at all, and if it does, design it FROM the subject (its shape, material, colour and behaviour come from the content and say why in NOTES.md) — never the kit's demo blob, never the same character across films.",
+   "stage": "design",
+   "date": "2026-12-03",
+   "status": "active"
+  },
+  {
+   "id": "every-object-and-every-screen-looks-real-at-100",
+   "rule": "Every object and every screen looks real at 100 %: real OS chrome, real app icons, the product's real UI. A doubt about licence, privacy or cost is asked of the user as options before building; never settled silently by drawing a lookalike, fake or coarse stand-in.",
+   "stage": "build",
+   "date": "2026-12-03",
+   "status": "active"
+  }
+ ]
+}

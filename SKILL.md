@@ -105,7 +105,9 @@ Kinetic type and SVG draw-on/morph moves use GSAP through `assets/html/gsapseek.
 ### 1. Ask — once, plainly, with options
 
 Use ONE `AskUserQuestion` call (options, the recommended one first; never a typed question in chat). Skip any
-question the request already answers; if it answers all, ask nothing.
+question the request already answers; if it answers all, ask nothing. First read `python3 scripts/user_profile.py
+brief` (who this user is, what they chose before): a remembered answer becomes the RECOMMENDED option, marked as last
+time's or as what they said; it is still asked, and the request outranks it. No profile: ask as usual.
 - **What is it for, and who watches?** Explain/teach (popular science) · Launch/promote a product · Show how to do
   something · Other (the audience and where it plays — a homepage, a keynote, a feed — go in Other or follow-up).
 - **Language** of voice and captions (default: the request's language).
@@ -168,7 +170,8 @@ the most natural, especially Chinese) · **OpenAI** (paid) · Other (an accent, 
 characters the full film sends, get the key out of band (never pasted into chat), then for MiniMax ask the gender
 and play `scripts/voice_sample.py` candidates; re-audition in the chosen voice with
 `script_audition.py <film_dir> --voice minimax:<id> --allow-paid`; the user signs off on the voice they will get.
-Never spend before that pick.
+Never spend before that pick. A voice the profile remembers is auditioned and offered first; a remembered paid voice
+is still asked and costed for this film.
 
 Then voice every line with `scripts/say.py` (the skill's voice layer: word timings in the written words, a
 pronunciation lexicon for characters with more than one reading and for names, initialisms spelled for a Chinese
@@ -194,7 +197,8 @@ and forgettable.
    otherwise a general-purpose agent given that file as its instructions), **with effort "high"** and a fresh
    context. Give it the brief, `script.json`, `timeline.json`, the purpose and length, the material in `input/`, and
    the user's taught taste (`python3 scripts/taste_ledger.py brief --stage all`: every stage's rules in the user's own
-   words, because the designer also builds the objects and the blocking); nothing about gates. The films this skill already delivered are strips in `~/.topic-to-video/films/` (kept by
+   words, because the designer also builds the objects and the blocking) and who they are
+   (`python3 scripts/user_profile.py brief`: their role, viewers and graded dials); nothing about gates. The films this skill already delivered are strips in `~/.topic-to-video/films/` (kept by
    `film_deliver`); the designer designs away from them. It writes `design/story.md` (the viewer's journey: for a product film, how the product WORKS,
    not only what it made), `design/concepts.md` (three concepts, the first always the product's OWN world, its
    characters, UI and marks, acting the journey out; and the choice), the three **hero moments** rendered as finished
@@ -439,7 +443,11 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
    change to any line (re-voice that line, re-time, re-render).
 5. **What the user teaches, the skill keeps**: each correction they give on the film goes into
    `python3 scripts/taste_ledger.py add --said "<their words>" --rule "<the rule>" --stage design|build|render`, so
-   the next film's designer is briefed with it (step 5).
+   the next film's designer is briefed with it (step 5). What they say about THEMSELVES or a standing choice
+   goes into the profile instead: `user_profile.py set who role "<value>" --said "<their words>"` (their job, their
+   viewers, where films play), `set default voice|language|length|music|aspect "<value>" --said ... --purpose <p>`
+   ("always in English"), `set dial pace "brisk" --said ...` (a graded preference, not a rule). `film_deliver`
+   records each film's choices itself; a default is inferred only when two films of a purpose agree.
 
 ## Guardrails
 

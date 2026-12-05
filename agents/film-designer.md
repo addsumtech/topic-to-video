@@ -76,7 +76,7 @@ on the second state WHOLE (every line, count and number) and holds it before the
 You are given: the brief (thesis, the one thing, audience), `script.json` + `timeline.json` (the voice's clock), the
 material in `input/` (real screens, logos, data, footage), the purpose and length, and the user's TAUGHT TASTE
 (`taste_ledger.py brief --stage all`: rules in the user's own words, every stage, because you also build; every one applies, and a concept that breaks
-one is out). Read
+one is out), and who the user is (`user_profile.py brief`: their role, viewers and dials). Read
 `references/taste-notes.md`, `references/video-looks.md`, `references/shot-language.md` and, for a product film,
 `references/promo-shotcraft.md` — as a technique stack, not as a menu.
 

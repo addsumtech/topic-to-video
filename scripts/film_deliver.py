@@ -28,7 +28,9 @@ Always:    `final.srt` beside the video: the captions film.html shows (its `[dat
            scripts/deliver.py copies the film, its .srt and the cover to the Desktop (a re-delivery takes the clean
            name and moves the film's own earlier copy into work/superseded; a file the user made is never touched),
            and `remember` keeps a strip of six of its frames in ~/.topic-to-video/films/<film>.jpg (TTV_FILMS
-           overrides): the films this skill delivered, which the next designer must not repeat.
+           overrides): the films this skill delivered, which the next designer must not repeat; and
+           scripts/user_profile.py `record` adds the film's choices (purpose, language, length, voice, music, aspect)
+           to the user's profile, so the next intake offers them first.
 Exit 0 done, 1 a step failed (named), 2 usage error / missing inputs.
 """
 import glob
@@ -39,6 +41,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
+import user_profile  # noqa: E402
 
 _USAGE = ("usage: film_deliver.py <film_dir> [--encode] [--frames work/frames] [--audio audio/mix.wav] [--grain 3]"
           " [--stale-ok REASON] [--no-copy]")
@@ -437,6 +440,10 @@ def main(argv):
             for p in deliver.deliver(d):
                 print("[film_deliver] delivered %s" % p)
             print("[film_deliver] remembered %s (the next designer designs away from it)" % remember(d, video))
+            print("[film_deliver] profile: recorded %s" % user_profile.record(d, video)["film"])
+    except user_profile.ProfileError as e:
+        print("film_deliver: the film is delivered, the profile was NOT updated: %s" % e, file=sys.stderr)
+        return 1
     except (subprocess.CalledProcessError, OSError) as e:
         print("film_deliver: %s" % e, file=sys.stderr)
         return 1

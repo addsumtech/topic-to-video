@@ -878,11 +878,18 @@ the opacity cap — together these once let five PAID generated images ship cont
 - `scripts/taste_ledger.py add --said "<the user's words>" --rule "<the rule>" --stage plan|design|build|render` (also `list`, `retire <id> --gate G`, `brief --stage S`, `check <out_dir>`) — what the user taught about taste.
   The file is `~/.topic-to-video/taste-ledger.json` (`TTV_TASTE_LEDGER` overrides; the test suite always points it
   at a temp file), never this repo: it quotes the user. An entry is RETIRED once a gate enforces it, so the briefs
-  carry only taught-but-ungated taste. `check` (and `critic_ledger --final`) names each active rule without a
+  carry only taught-but-ungated taste. Rules that hold for every film live in the repo, `references/house-rules.json`
+  (no quotes; `TTV_HOUSE_RULES` overrides, `off` in the suite), briefed and checked with the user's own. `check` (and `critic_ledger --final`) names each active rule without a
   `meta.taste_review[<id>] = {answer, sha256}` answer whose sha256 is a file of this film; a corrupt ledger is an
   error naming the file, never an empty ledger. Waive by name: `meta.delivery_waivers.taste_ledger`. Why: every
   design correction so far came from the user (header titles, a landscape behind a satellite, a red palette for
   satellites, wireframe 3D) and nothing carried the next mistake of the same kind.
+- `scripts/user_profile.py brief` (also `set who|default|dial <key> <value> --said ... [--purpose P]`, `forget`,
+  `record <film_dir>`, `show`) — who the user is and what they usually choose: their role and viewers, per-purpose
+  defaults (language, length, voice, music, aspect), graded dials, the last 10 films. `~/.topic-to-video/profile.json`
+  (`TTV_PROFILE` overrides; the suite points it at a temp file). The intake offers a remembered answer as the
+  recommended option, still asked; `film_deliver` runs `record`, and a default is inferred only when the last two films
+  of a purpose agree (a default the user said is never overwritten). No file: no profile; a broken file is an error.
 - `scripts/sketch_sheet.py <out_dir> [--no-desktop]` — every remotion beat's `slide.sketch` as a greybox tile
   (PIL, seconds): ground, the aspect's caption band shaded, the hero dark, the other rects as named tone blocks, the
   camera intent; the metaphor under each tile; `meta.through_object` as a ribbon. Writes `_sketch_review.png` and a
