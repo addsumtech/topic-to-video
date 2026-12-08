@@ -134,9 +134,14 @@ the wrong concept, however bold (Grok Bot, 2026-11-17: an abstract tower beat th
 and the user preferred the older film where the characters acted: "那些小人的动态很不错，但是你却没有想到").
 **Beat the baseline.** If a film on this subject already exists (a published version, an earlier cut), watch it first
 (a frame every ~3 s with ffmpeg, tiled into a sheet, plus its captions or transcript) and write down what it does well; your keyframes are judged side by side with its frames, and a concept that loses
-what it did well is not an improvement.
+what it did well is not an improvement. "What it did well" means its virtues (real screens, clarity), never its
+protagonist, example or framing: a redo is designed from zero, and a concept built on the old film's hero object is
+a variant, not a redesign (slide-maker v2, 2026-12-08, kept v1's slide 11 and its 28.4 as the whole film's spine).
 **Every element earns its place.** For each object, label and line on a frame, say what it tells the viewer and what
 is lost without it; nothing is lost, so remove it. Screens that carry content face the viewer when they settle.
+A technique is never the point: 3D only where physicality is the content, never a 2D chart, slide or screen extruded
+into 3D to look impressive; a signature idea serves what the viewer learns about the SUBJECT, never a tour of the
+film's own medium (slide-maker v2's chart popped up as 3D bars; the user: "有些多余比如3d的柱子表示plot").
 
 Three ideas, not three palettes, each naming its register (1b). **Concept A is always the subject's own world in its
 register**: for a product, its characters or mascot, its UI, its marks, acting the journey out step by step, simplified

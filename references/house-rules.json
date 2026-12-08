@@ -211,6 +211,41 @@
    "stage": "build",
    "date": "2026-12-03",
    "status": "active"
+  },
+  {
+   "id": "a-product-film-opens-on-the-viewer-s-need-or-the",
+   "rule": "A product film opens on the viewer's need or the product working, in story order; no teaser / flash-forward cold open of a later moment",
+   "stage": "plan",
+   "date": "2026-12-08",
+   "status": "active"
+  },
+  {
+   "id": "3d-only-where-physicality-is-the-content-never",
+   "rule": "3D only where physicality is the content; never extrude a 2D chart, slide or screen into 3D as decoration or as a show of technique",
+   "stage": "design",
+   "date": "2026-12-08",
+   "status": "active"
+  },
+  {
+   "id": "a-product-film-covers-the-product-s-general",
+   "rule": "A product film covers the product's general promise and real range (its kinds of input, uses, styles), never one example case stretched over the film; a worked example gets at most one beat",
+   "stage": "plan",
+   "date": "2026-12-08",
+   "status": "active"
+  },
+  {
+   "id": "a-product-film-is-about-that-product-alone-the",
+   "rule": "A product film is about that product alone: the film's own craft is the maker's demonstration, never a segment about how the film itself was made or a second product's pitch",
+   "stage": "plan",
+   "date": "2026-12-08",
+   "status": "active"
+  },
+  {
+   "id": "a-redo-is-designed-from-zero-never-inherit-the",
+   "rule": "A redo is designed from zero: never inherit the previous film's protagonist, example or material framing; read the old film only as what not to repeat",
+   "stage": "design",
+   "date": "2026-12-08",
+   "status": "active"
   }
  ]
 }

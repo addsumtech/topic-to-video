@@ -115,8 +115,16 @@ your plan. You do not write final narration; you design content beats.
 7c. **Is there a real thing to show? (`real_use`)** For every beat ask whether the viewer could see the REAL thing —
    a recording of the product in use, its real interface, the object itself in a hand — instead of a drawing of it.
    Mark such beats `"real_use": true`. On a launch or promo film about a third of the beats show real use (validate
-   warns below that), and its most valuable moment — a `meta.hero_moments` beat — is seen in the first 5 s, opened on
-   or flashed in a ColdOpen. The user's own example of a film worth watching was a product intro woven with real use.
+   warns below that), and its most valuable moment — a `meta.hero_moments` beat — is seen in the first 5 s by OPENING
+   on it in story order, never flashed ahead as a teaser of a later moment (slide-maker v2, 2026-12-08: a 7 s
+   flash-forward cold open; the user: "前7秒是在干什么我也不理解，是在预告吗"). The user's own example of a film worth
+   watching was a product intro woven with real use.
+7d. **A product film plans the product, all of it, and only it.** Its beats cover the general promise and the real
+   range a buyer weighs (the kinds of input, the uses, the styles or modes, how the user stays in control), each
+   from the product's own sources; one worked example gets at most one beat, never the spine (slide-maker v2: a
+   general PPT skill planned as "a paper becomes a deck", the user: "这个skill是一个通用的ppt skill"). The film is
+   about that product alone: never a segment about how the film itself was made, nor a second product's pitch, even
+   when the maker is the user's own (the user: "更多的像是ppt skill和video skill的杂糅").
 8. **Learning arc + prerequisite ordering (build understanding step by step).** Beyond the tension arc,
    scaffold the KNOWLEDGE via each beat's `stage`: (1) after the `hook`, ≥1 `ground` beat anchors the topic
    in something the audience already knows BEFORE the first `build` (name the familiar anchor in
