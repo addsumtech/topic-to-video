@@ -21,7 +21,7 @@
 
 ## 用它做的片子
 
-下面每一部都起于聊天里的一句话。点击即可观看，全部十八部在 **[video.addsum.top](https://video.addsum.top/cn/)**。
+下面每一部都起于聊天里的一句话。点击即可观看，全部二十一部在 **[video.addsum.top](https://video.addsum.top/cn/)**。
 
 <table>
   <tr>
@@ -38,6 +38,11 @@
     <td width="33%"><a href="https://video.addsum.top/cn/#qr-torn-corner"><img src="docs/assets/films/qr-torn-corner.jpg" alt="二维码撕掉一角为什么还能扫"></a><br/><sub><strong>二维码撕掉一角为什么还能扫</strong> · 中文 · 1:45<br/>一张真实的二维码，每一种撕法都用真实解码器验证</sub></td>
     <td width="33%"><a href="https://video.addsum.top/cn/#grok-bot-promo-38s"><img src="docs/assets/films/grok-bot-promo-38s.jpg" alt="Grok Bot 38 秒宣传片"></a><br/><sub><strong>Grok Bot 38 秒宣传片</strong> · 英文 · 0:38<br/>只有文字和配乐，全程在应用的官方截图里</sub></td>
     <td width="33%"><a href="https://video.addsum.top/cn/#workbuddy-promo-30s"><img src="docs/assets/films/workbuddy-promo-30s.jpg" alt="WorkBuddy 30 秒宣传片"></a><br/><sub><strong>WorkBuddy 30 秒宣传片</strong> · 英文 · 0:30<br/>只有文字和配乐，全程在真实应用里；小助手做成 3D 模型</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="https://video.addsum.top/cn/#meta-muse-promo-52s"><img src="docs/assets/films/meta-muse-promo-52s.jpg" alt="Meta Muse 52 秒宣传片"></a><br/><sub><strong>Meta Muse 52 秒宣传片</strong> · 英文 · 0:52<br/>只有文字和配乐，全程在 Meta 自己的界面里；点下 Allow 正落在重拍上</sub></td>
+    <td width="33%"><a href="https://video.addsum.top/cn/#slide-maker-promo-45s"><img src="docs/assets/films/slide-maker-promo-45s.jpg" alt="slide-maker 45 秒宣传片"></a><br/><sub><strong>slide-maker 45 秒宣传片</strong> · 英文 · 0:45<br/>取材于这个工具的一次真实运行，从请求到做好的课件</sub></td>
+    <td width="33%"><a href="https://video.addsum.top/cn/#excalidraw-promo-45s"><img src="docs/assets/films/excalidraw-promo-45s.jpg" alt="Excalidraw 45 秒宣传片"></a><br/><sub><strong>Excalidraw 45 秒宣传片</strong> · 英文 · 0:45<br/>在真实编辑器里现场画出；整个场景变成它真实的密文</sub></td>
   </tr>
 </table>
 

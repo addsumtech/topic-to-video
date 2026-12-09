@@ -131,7 +131,10 @@ the script (step 3) is what the viewer READS — a few short lines (the promise,
 the product's real feature names; a picture beat `{"text": "", "show": s}` states in a `job` field what it shows and why
 it needs the time — never added to reach a length: the 4 s uncaptioned stretch of slide-maker v3 was filler) — and
 step 4 is replaced by `scripts/type_clock.py` (every line long enough to read,
-every cut on the music's beat, the length met) and the score on the same grid. **The product stays on screen**: the
+every cut on the music's beat; the length is a target: up to 15 % longer rather than a read cut short — a line whose
+picture must also be read, an approval card or a run of looks, carries `show` for the picture's time; the user,
+2026-12-10, on a 45 s cut whose late shots ran 2.3 s: "no need to lock it, some flexibility is fine") and the score
+on the same grid. **The product stays on screen**: the
 film is one world, the product's own (its real screens, its app background and chrome, its type), lit softly, the
 camera moving THROUGH the real screens (pull back to reveal, push onto the component, parallax layers, a scan that
 reads it); the lines ride ON that stage (beside or over the product, in its own type, entering with a designed move:

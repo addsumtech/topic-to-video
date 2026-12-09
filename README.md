@@ -21,7 +21,7 @@ A skill for Claude Code and Codex that turns your agent into a small film studio
 
 ## Made with it
 
-Each of these began as one sentence in a chat. Click one to watch it, or see all eighteen on **[video.addsum.top](https://video.addsum.top)**.
+Each of these began as one sentence in a chat. Click one to watch it, or see all twenty-one on **[video.addsum.top](https://video.addsum.top)**.
 
 <table>
   <tr>
@@ -38,6 +38,11 @@ Each of these began as one sentence in a chat. Click one to watch it, or see all
     <td width="33%"><a href="https://video.addsum.top/#qr-torn-corner"><img src="docs/assets/films/qr-torn-corner.jpg" alt="Why a torn QR code still scans"></a><br/><sub><strong>Why a torn QR code still scans</strong> · Chinese · 1:45<br/>One real code; every tear checked with a real decoder</sub></td>
     <td width="33%"><a href="https://video.addsum.top/#grok-bot-promo-38s"><img src="docs/assets/films/grok-bot-promo-38s.jpg" alt="Grok Bot in 38 seconds"></a><br/><sub><strong>Grok Bot in 38 seconds</strong> · English · 0:38<br/>Type and music, set in the app’s official screenshots</sub></td>
     <td width="33%"><a href="https://video.addsum.top/#workbuddy-promo-30s"><img src="docs/assets/films/workbuddy-promo-30s.jpg" alt="WorkBuddy in 30 seconds"></a><br/><sub><strong>WorkBuddy in 30 seconds</strong> · English · 0:30<br/>Type and music inside the real app; its companion as a 3D model</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="https://video.addsum.top/#meta-muse-promo-52s"><img src="docs/assets/films/meta-muse-promo-52s.jpg" alt="Meta Muse in 52 seconds"></a><br/><sub><strong>Meta Muse in 52 seconds</strong> · English · 0:52<br/>Type and music on Meta’s own screens; the tap on Allow lands on the beat</sub></td>
+    <td width="33%"><a href="https://video.addsum.top/#slide-maker-promo-45s"><img src="docs/assets/films/slide-maker-promo-45s.jpg" alt="slide-maker in 45 seconds"></a><br/><sub><strong>slide-maker in 45 seconds</strong> · English · 0:45<br/>Made from one real run of the tool, from the request to the finished deck</sub></td>
+    <td width="33%"><a href="https://video.addsum.top/#excalidraw-promo-45s"><img src="docs/assets/films/excalidraw-promo-45s.jpg" alt="Excalidraw in 45 seconds"></a><br/><sub><strong>Excalidraw in 45 seconds</strong> · English · 0:45<br/>Drawn live in the real editor; the scene becomes its real ciphertext</sub></td>
   </tr>
 </table>
 

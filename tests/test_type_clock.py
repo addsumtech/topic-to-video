@@ -1,7 +1,8 @@
 """scripts/type_clock.py: a film told in type gets a clock in the voice clock's shape — every line long enough to read,
-every cut on a whole beat, the requested length met, words timed inside their line — and an over-long script is
-refused with how much to cut, never squeezed. film_qc skips the voice check on it; mix.py masters music with no voice."""
+every cut on a whole beat, the requested length a target (up to 15 % longer, never a read cut short), words timed
+inside their line — and an over-long script is refused with how much to cut, never squeezed. film_qc skips the voice check on it; mix.py masters music with no voice."""
 import json
+import math
 import os
 import sys
 
@@ -47,6 +48,23 @@ def test_too_long_is_refused():
     s = {"sequences": [{"name": "a", "lines": [{"id": str(i), "text": "a long line of many many words to read"} for i in range(12)]}]}
     with pytest.raises(OverflowError, match="cut about"):
         tc.clock(s, 15, 120)
+
+
+def test_a_line_over_a_picture_to_read_gets_the_pictures_time():
+    s = {"sequences": [{"name": "a", "lines": [{"id": "c", "text": "And asks first.", "show": 3.4}]}]}
+    tl = tc.clock(s, 4, 120)
+    assert tl["lines"][0]["end"] - tl["lines"][0]["start"] >= 3.4 - 1e-6
+
+
+def test_over_the_target_runs_longer_and_never_cuts_a_read():
+    lines = [{"id": str(i), "text": "six words to read right here"} for i in range(4)]
+    s = {"sequences": [{"name": "a", "lines": lines}]}
+    need = tc.read_time(lines[0]["text"], 0.6)
+    whole = 4 * math.ceil(need / 0.5) * 0.5                  # what the lines need on whole beats
+    tl = tc.clock(s, whole * 0.9, 120)                       # asked 10 % short of it
+    assert tl["duration"] > whole * 0.9
+    for ln in tl["lines"]:
+        assert ln["end"] - ln["start"] >= need - 1e-6
 
 
 def test_empty_beat_is_refused():

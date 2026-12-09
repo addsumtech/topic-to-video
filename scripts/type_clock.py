@@ -12,13 +12,17 @@ this one, and film_qc knows there is no voice to hear back.
 
 HOW A LINE IS TIMED. Big type is read slower than speech is heard: about 0.30 s a word in a Latin script, 0.17 s a
 character in Chinese or Japanese, plus 0.35 s to find the line, and every line ends with a still hold (`hold`, 0.6 s
-by default; give the closing wordmark line 1.2). Picture beats take their `show`. Every beat is then rounded to WHOLE
+by default; give the closing wordmark line 1.2). Picture beats take their `show`. A type line whose PICTURE must also
+be read (an approval card, a list, a run of looks) gives `show` too and gets the longer of the two: the Meta Muse cut
+gave such lines only their words' time and the user found those transitions too fast (2026-12-10). Every beat is then rounded to WHOLE
 BEATS of the music (at least two), so cuts land on the beat, and the remainder of the requested length goes to the
 picture beats (they can breathe; type cannot be slower than reading). A line's words are spread over the first 60 %
 of its span — the reveal — so a word's time is when it lands on screen.
 
-DEGRADES LOUDLY: if the lines cannot be read in the length asked for (more than 8 % over), it exits 1 and says how
-much to cut; it never squeezes reading time. Exit 0 written, 1 too long for the length, 2 usage or a bad script.
+THE LENGTH IS A TARGET, NOT A WALL (the user, 2026-12-10: "no need to lock it to the second; some flexibility is
+fine"): when the beats need more than the length asked for, the film runs up to 15 % longer, and no beat is ever cut
+below its need to hit the number. DEGRADES LOUDLY: past 15 % over it exits 1 and says how much to cut; it never
+squeezes reading time. Exit 0 written, 1 too long for the length, 2 usage or a bad script.
 """
 import json
 import math
@@ -58,12 +62,13 @@ def clock(script, seconds, bpm, offset=0.0):
             text = (ln.get("text") or "").strip()
             if not text and "show" not in ln:
                 raise ValueError("line %s has no text and no `show`: a beat must be read or shown" % ln.get("id"))
-            need = float(ln["show"]) if not text else read_time(text, float(ln.get("hold", 0.6)))
+            need = read_time(text, float(ln.get("hold", 0.6))) if text else 0.0
+            need = max(need, float(ln.get("show", 0)))       # a picture that must be read holds the line longer
             beats.append({"id": ln["id"], "text": text, "seq": seq["name"], "need": need, "picture": not text,
                           "n": max(2, int(math.ceil(need / beat - 1e-9)))})
     total = int(round((seconds - offset) / beat))
     used = sum(b["n"] for b in beats)
-    if used * beat > (seconds - offset) * 1.08:
+    if used * beat > (seconds - offset) * 1.15:
         raise OverflowError("the lines need %.1f s at %g bpm but the film is %g s: cut about %.1f s of lines"
                             % (used * beat + offset, bpm, seconds, used * beat + offset - seconds))
     spare, pics = total - used, [b for b in beats if b["picture"]] or beats
@@ -72,10 +77,10 @@ def clock(script, seconds, bpm, offset=0.0):
         pics[i % len(pics)]["n"] += 1
         spare -= 1
         i += 1
-    while spare < 0:                          # within 8 %: take beats back from the longest lines, never below need
+    while spare < 0:                          # within 15 %: take back beats only where a line has a whole beat to spare
         b = max(beats, key=lambda x: x["n"] * beat - x["need"])
-        if b["n"] <= 2:
-            break
+        if b["n"] <= 2 or b["n"] * beat - b["need"] < beat - 1e-9:
+            break                             # the film runs longer instead of cutting a read short
         b["n"] -= 1
         spare += 1
     t, lines, seams, prev = offset, [], [], None

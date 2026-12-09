@@ -726,7 +726,8 @@ user: "字体大小的设置和排布就很好…有公司发布的感觉"; 1080
 First the music: `python3 scripts/soundlib.py music --mood "<the film's tone>" --fits "<the product or subject>"`
 ranks the library's tracks (tags, tempo); pick by the film's tone and say why in NOTES.md. Then
 `python3 scripts/type_clock.py <film_dir> --seconds 30 --bpm <the track's bpm>` writes `timeline.json` with `"clock": "type"`
-(every line long enough to read, every cut on a whole beat; an over-long script is refused with how much to cut);
+(every line long enough to read, every cut on a whole beat; a line over a picture that must be read gives `show` and
+gets the longer time; the length is a target, up to 15 % over before it refuses with how much to cut);
 `python3 scripts/soundlib.py fit <track id> <film_dir>` writes `audio/music.wav` on that clock (its first downbeat on
 t=0, cut to length, credits beside it; `score.py --bpm B --seconds S audio/score.wav` when no library track fits);
 `python3 scripts/sfx.py --cues audio/cues.json --seconds S --out audio/sfx.wav --library` (recorded takes);
