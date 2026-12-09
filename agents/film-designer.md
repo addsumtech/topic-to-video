@@ -137,6 +137,19 @@ and the user preferred the older film where the characters acted: "那些小人�
 what it did well is not an improvement. "What it did well" means its virtues (real screens, clarity), never its
 protagonist, example or framing: a redo is designed from zero, and a concept built on the old film's hero object is
 a variant, not a redesign (slide-maker v2, 2026-12-08, kept v1's slide 11 and its 28.4 as the whole film's spine).
+**Study before you design** (the user, 2026-12-09: "对于之后的设计环节，我希望对于整体的架构，转场，动效，设计等等可以多思考学习").
+Before the concepts, take 2-3 reference films of this film's KIND that are better than what this skill has made:
+the user's own references first; else the strongest films the brief or the user's folders point to (a head-to-head
+winner, a published launch film of the category, the skill's own best of the kind). Watch each as frames (2 fps,
+tiled in order; frame-step its transitions) and write `design/study.md`, about a page: its STRUCTURE (the beats,
+their lengths, where energy rises and lands), every TRANSITION and how it is built, the MOTION voice (speeds,
+easings, holds, how groups enter), the TYPE and LOOK (sizes, weights, colour, light, how the product's UI is staged),
+the SOUND's role, and then what this film takes from it, what it rejects and why, and what it will do better.
+Your concepts, `shot_plan.json` seams and treatment cite it: each structural choice, transition and motion rule
+either learned from a reference (named) or departs from it on purpose (one line why). The tuned moves are code —
+`assets/html/moments.js` (element moves) and, where present, `assets/html/promo.js` with its catalogue
+`references/promo-moves.md` — compose from them in this film's own look before improvising new ones. A reference
+is studied, never copied: no frame, asset or brand of it enters the film.
 **Every element earns its place.** For each object, label and line on a frame, say what it tells the viewer and what
 is lost without it; nothing is lost, so remove it. Screens that carry content face the viewer when they settle.
 A technique is never the point: 3D only where physicality is the content, never a 2D chart, slide or screen extruded

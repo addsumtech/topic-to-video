@@ -24,6 +24,14 @@ library — §7.
   technique donates its structure, motion and timing; it is re-skinned in the product's look, never the reverse.
 
 ## 2. The method (how techniques get applied well)
+0. **The skeleton of a product promo** (what the head-to-heads of 2026-12-09 rewarded, both directions): the
+   brand and its one-line promise in the first 3 s, whole and large → each feature in its own shot, SHOWN IN USE
+   (someone does it and the state changes) → the strongest proof as the climax on the music's landing → a close at
+   the film's energy peak (the features' representatives gather round the wordmark; the brand holds ≥1 s) with the
+   call to action. Excalidraw lost 0-3 for a welcome screen with no caption, ~12 s of dialogs standing still
+   ("nobody draws together"), a monochrome toy diagram and an ending on the blank start screen; slide-maker won 3-0
+   on proof (a cell edited, the bar moved) and lost every judge's first 3 s. Bend the skeleton when the film's idea
+   needs it; never drop its first 3 s or its in-use features.
 1. **List the product's features and map each to one shot.** A core feature with no shot is a hole; two shots telling
    the same thing, one goes. Each shot carries ONE main motion.
 2. **Each technique is the star once per film.** A fly-in, a stack, a flip, a crash-zoom: once as the hero move. A
@@ -174,6 +182,11 @@ Each: what it says → its critical point. Durations at 30 fps.
 
 ## 6. Craft review before delivery (look at the frames, answer each with evidence)
 - Every feature in the plan is on screen, each in its own shot; no two shots say the same thing.
+- Each feature is shown IN USE: a cursor or a person does it and the state changes. A dialog, menu or settings
+  panel that holds still for more than a beat is a claim, not a demonstration.
+- The demo content is publish-grade and the audience's own (a developer tool shows a diagram a developer would
+  draw: real-looking names, colour, density), never a toy ("Idea → Ship it?") or grey placeholder.
+- The first 3 s say what it is (brand + promise), whole and large; the film never ends on an empty app screen.
 - The opening is one hero with a complete arc (≥3 s); the close is the energy peak and the brand holds ≥1 s still.
 - Each technique stars once; the motion voice is one voice (three words for the motion match three for the brand).
 - Pause on any frame of a feature shot: is the UI an object in a lit space, or a flat screenshot on a gradient?
