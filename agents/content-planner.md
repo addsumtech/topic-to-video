@@ -125,6 +125,11 @@ your plan. You do not write final narration; you design content beats.
    general PPT skill planned as "a paper becomes a deck", the user: "这个skill是一个通用的ppt skill"). The film is
    about that product alone: never a segment about how the film itself was made, nor a second product's pitch, even
    when the maker is the user's own (the user: "更多的像是ppt skill和video skill的杂糅").
+   Write `"playback"` in the plan: where and how the film is watched (a README autoplays muted ~800 px wide; a feed
+   plays on a phone; a keynote on a big screen); the design is judged there. The first beat of a product film names the
+   product and its one-line promise in the product's own words within 3 s; every claim a beat makes pays off on screen
+   (a typed request shows its result), or the beat is cut (head-to-head, 2026-12-09: three blind judges docked the
+   opening that named nothing until 38 s, and a typed "make it 10 slides" with no slides).
 8. **Learning arc + prerequisite ordering (build understanding step by step).** Beyond the tension arc,
    scaffold the KNOWLEDGE via each beat's `stage`: (1) after the `hook`, ≥1 `ground` beat anchors the topic
    in something the audience already knows BEFORE the first `build` (name the familiar anchor in

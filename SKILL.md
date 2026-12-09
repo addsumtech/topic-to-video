@@ -67,7 +67,11 @@ and what comes next, with the command for it. The user decides at FOUR moments a
 the intake (step 1), the script and voice they HEAR (step 4), the design (step 5) and the animatic (step 5b) — a
 small studio's sign-offs, each where the user can actually judge (the user, 2026-11-18: "there should be some info
 collection stages to let user decide"). Non-interactive: take the recommended option at each, record it in
-`NOTES.md`, and do the checkpoint's own check yourself (listen, look) before going on.
+`NOTES.md`, and do the checkpoint's own check yourself (listen, look) before going on. **A non-interactive run
+(`claude -p`, a benchmark, a scheduled job) runs every long step in the foreground and waits for every agent it
+dispatched to hand back**: never end a turn while work is still running and never schedule a wake-up; the run ends
+when the film is delivered or a red it cannot fix is reported. A headless slide-maker promo (2026-12-09) ended at
+351 min with its designer still rendering and no film, where the same prompt finished in 60 min elsewhere.
 
 **Design is judgement, not a menu** (the user, 2026-11-17: "design has to be flexible: components, vibe, all of it"). Only a few things
 in this file BIND every film: the facts are sourced, every drawn thing is correct and looks real at 100 % (a doubt
@@ -135,6 +139,14 @@ the frame with. A blind round (2026-11-21) settled it: a cut that alternated fla
 lost to one that never left the real product ("stays in the real UI", "overall look"). The clever moments act on the
 real UI, the logo comes early and the lockup holds >= 1 s. Type sizes, layout and finish that read as a company launch (headline ~104-124 px, a
 heavy/light pair, an eyebrow, one left-aligned block) and the commands: toolbox, "The short promo".
+**What a product film must do for a first-time viewer** (a head-to-head, 2026-12-09: three blind judges preferred this
+skill's slide-maker promo 3-0 for its real proof, and all three docked it for the opening): the first 3 s name the
+product and its one-line promise in its own words, then show; each read line is ONE headline that appears whole at one
+fixed place (a word-by-word reveal costs every beat its reading time); a process the viewer must trust is drawn as the
+product's own checklist (Outline ✓ · Design ✓ · Build after you approve) rather than as thumbnails; every claim on screen
+pays off on screen (a typed "make it 10 slides" shows the ten slides); and everything is judged where the film plays
+(`playback` in the content plan: a README autoplays muted ~800 px wide, a feed on a phone): what cannot be read there
+is texture, never information.
 
 ### 2. Understand — the content (the skill's strength; never skip)
 
@@ -195,7 +207,12 @@ and forgettable.
 
 1. **Dispatch the designer**: `agents/film-designer.md` (`topic-to-video:film-designer` when the plugin registers it;
    otherwise a general-purpose agent given that file as its instructions), **with effort "high"** and a fresh
-   context. Give it the brief, `script.json`, `timeline.json`, the purpose and length, the material in `input/`, and
+   context — for the DESIGN only (concepts, hero keyframes, treatment, the draft plan). The blocking (5b), the build
+   (6) and every fix run at the default effort: dispatch the designer again WITHOUT `effort` (it keeps its files), or
+   do them in the main thread. Measured on a headless slide-maker promo (2026-12-09): the high-effort designer that
+   also blocked and built took 307 min and ~75 % of the run's tokens, ~16 turns of ~15 min of reasoning each, ten of
+   them on blocking and fixes (reading a .pptx, editing a few lines of HTML); its files were ~40 k tokens of the 495 k
+   it produced. Give it the brief, `script.json`, `timeline.json`, the purpose and length, the material in `input/`, and
    the user's taught taste (`python3 scripts/taste_ledger.py brief --stage all`: every stage's rules in the user's own
    words, because the designer also builds the objects and the blocking) and who they are
    (`python3 scripts/user_profile.py brief`: their role, viewers and graded dials); nothing about gates. The films this skill already delivered are strips in `~/.topic-to-video/films/` (kept by
@@ -236,7 +253,13 @@ fix them before the user sees the cut. Judge the blocking through the animatic o
 never render the whole film before it is approved. Then ONE round of `agents/keyframe-review.md` in its animatic mode, in the foreground (act on its report before the user sees the cut), on the
 animatic's sheet (`scripts/review_sheet.py <film_dir> --video=<film_dir>/design/animatic.mp4`) and
 `design/objects.jpg`, with the full taste brief: it judges EVERY shot and EVERY object, not only the heroes, and the
-designer fixes what it fails. **Checkpoint 3:**
+designer fixes what it fails. Then **the blind first watch**: render the film once as a continuous motion preview
+(`scripts/film_frames.py <film_dir> --fps 15 --out work/preview`, encoded with the clock's audio to
+`design/motion_preview.mp4`) and dispatch `agents/blind-viewer.md` in a fresh context, told nothing but the file and
+`playback`. It says what the product or subject is, who it is for, what the first 3 s told it, what confused or bored
+it, and would it act; fix every confusion it names before the user sees the cut. A film whose first 3 s it cannot name
+is not ready. (Every insider review missed what one blind viewer found in minutes: slide-maker v3, scored 6/10.)
+**Checkpoint 3:**
 the user watches it and approves the rhythm, the cuts and what is on screen under each line, or names the shots to
 change. Problems found here cost minutes; after the build, a re-render each (a 1.5 s pull from close to wide, a
 scribble standing in for an idea, two shots of one framing were all visible in a Grok Bot animatic).
@@ -253,7 +276,7 @@ the logo's cursor that types the task) — the thing that, more than anything el
 
 **After the animatic is approved, the build is ONE pass** (the user, 2026-11-26: "the skill serves the user… the time and cost of making a film should stay within reason"). Build every shot to its
 approved blocking, render, run `film_qc` on the whole film once, fix the reds and what the user named, re-render only
-those frames, deliver. Aim to render under ~1.5x the film's frames in all;
+those frames, deliver. The build is execution, not design: it runs at the default effort (step 5's note). Aim to render under ~1.5x the film's frames in all;
 `scripts/film_status.py` shows the count by stage (`_renders.jsonl`).
 - A flaw that no binding rule names (a nicer easing, a tighter crop) goes on a "could improve" list in `NOTES.md`,
   offered at hand-off. It is not reworked silently: the user's review judges polish.
