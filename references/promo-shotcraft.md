@@ -187,6 +187,9 @@ Each: what it says → its critical point. Durations at 30 fps.
 - The demo content is publish-grade and the audience's own (a developer tool shows a diagram a developer would
   draw: real-looking names, colour, density), never a toy ("Idea → Ship it?") or grey placeholder.
 - The first 3 s say what it is (brand + promise), whole and large; the film never ends on an empty app screen.
+- Nothing that carries the beat is cut by the frame edge or covered mid-shape by a panel; small UI text that carries
+  the beat (a keycap, a cursor's name) is framed up to the label floor at playback size.
+- The close holds ≥3 s: brand, URL or install line, licence (judges preferred the end card that said more).
 - The opening is one hero with a complete arc (≥3 s); the close is the energy peak and the brand holds ≥1 s still.
 - Each technique stars once; the motion voice is one voice (three words for the motion match three for the brand).
 - Pause on any frame of a feature shot: is the UI an object in a lit space, or a flat screenshot on a gradient?

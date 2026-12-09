@@ -150,7 +150,10 @@ fixed place (a word-by-word reveal costs every beat its reading time); a process
 product's own checklist (Outline ✓ · Design ✓ · Build after you approve) rather than as thumbnails; every claim on screen
 pays off on screen (a typed "make it 10 slides" shows the ten slides); and everything is judged where the film plays
 (`playback` in the content plan: a README autoplays muted ~800 px wide, a feed on a phone): what cannot be read there
-is texture, never information.
+is texture, never information. Three more from the second head-to-head (Excalidraw, won 3-0, 2026-12-09): nothing
+that carries the beat is cut by the frame edge (a shape, a cursor's name, a panel that slides in over a shape); a
+group beat (people drawing together) is framed close enough that its names read; the close holds ≥3 s with the URL or
+install line, the licence and the brand, the film's last word.
 
 ### 2. Understand — the content (the skill's strength; never skip)
 
