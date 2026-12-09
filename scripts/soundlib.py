@@ -5,11 +5,20 @@ library with a licence record, played by `sfx.py --library` for the cues they ma
     python3 scripts/soundlib.py fetch                         # download into ~/.topic-to-video/sound/ (network, ~1 MB)
     python3 scripts/soundlib.py list                          # the sounds and the cue map
     python3 scripts/soundlib.py credits <film_dir> [--write]  # what the film used, for NOTES.md
+    python3 scripts/soundlib.py music [--mood "calm warm"] [--fits "education app"] [--bpm 112]   # the tracks, best fit first
+    python3 scripts/soundlib.py fit <track id> <film_dir> [--out audio/music.wav]               # on the film's clock
 then  python3 scripts/sfx.py --cues audio/cues.json --seconds S --out audio/sfx.wav --library
+      python3 scripts/mix.py --music audio/music.wav --sfx audio/sfx.wav --out audio/mix.wav
 
 WHY. A recorded tutorial's clicks and keystrokes were synthesised; the recorded Kenney clicks and keys were preferred by
 the user on the Numbers tutorial (2026-12-01). (A FreePD music library was tried beside the generated score and lost a
-blind A/B to it the same day: it was removed; music stays `score.py` or the user's own track.)
+blind A/B to it the same day: it was removed.) MIXKIT (2026-12-09): a head-to-head with a peer skill lost on sound
+first ("它的背景音乐和一些音效的运用都更好"); its films use produced stock music and recorded cinematic SFX. The
+slide-maker promo re-scored with a Mixkit tech-house track (stretched onto the film's 112 bpm) and recorded Mixkit
+whoosh/riser/impact takes was preferred by the user over score.py + synthesised cues ("B还可以，确保和主题适配就行").
+So the film vocabulary (whoosh, riser, impact, sparkle, settle, swell) maps to Mixkit takes, and the library holds ten
+tagged Mixkit tracks; `music` ranks them by how their tags fit the film's tone and subject, and the pick is the
+director's, recorded with why. `score.py` stays for a film that wants none of them.
 
 THE LIBRARY. `assets/sound/catalog.json` names the two packs (sha256 pinned) and maps sfx.py's cue names to their
 sounds; the audio lives in ~/.topic-to-video/sound/ (`TTV_SOUND_DIR` overrides), never in the repo. `fetch` checks
@@ -162,6 +171,36 @@ def fetch(log=print):
                                                            zsha, lic.strip() or "(none in the zip)"))
         save()
         log("[soundlib] %s: %d sounds" % (pk["id"], n))
+    mk = cat["sources"].get("mixkit")
+    if not mk or not (cat.get("sfx_files") or cat.get("music")):
+        return man
+    for e in cat.get("sfx_files", []):
+        wp = os.path.join(d, "sfx", e["id"] + ".wav")
+        if e["id"] in man["sfx"] and os.path.isfile(wp):
+            continue
+        data, _ = _get(e["url"])
+        _pinned(data, e["sha256"], e["url"])
+        os.makedirs(os.path.dirname(wp), exist_ok=True)
+        mp3 = wp[:-4] + ".mp3"
+        open(mp3, "wb").write(data)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", mp3, "-ac", "1", "-ar", str(SFX_SR), "-c:a", "pcm_s16le",
+                        wp], check=True)
+        man["sfx"][e["id"]] = {"pack": "mixkit-sfx", "name": e["name"], "wav": os.path.relpath(wp, d),
+                               "sha256": e["sha256"], "duration": round(len(_decode(wp, SFX_SR, 1)) / float(SFX_SR), 3),
+                               "source": e["url"], "author": "Mixkit", "pack_title": "Mixkit free sound effects",
+                               "licence": mk["licence"], "licence_url": mk["licence_url"]}
+    man.setdefault("music", {})
+    for t in cat.get("music", []):
+        mp3 = os.path.join(d, "music", "mixkit-%s.mp3" % t["id"])
+        if not (os.path.isfile(mp3) and _sha(open(mp3, "rb").read()) == t["sha256"]):
+            data, _ = _get(t["url"])
+            _pinned(data, t["sha256"], t["url"])
+            os.makedirs(os.path.dirname(mp3), exist_ok=True)
+            open(mp3, "wb").write(data)
+        man["music"][t["id"]] = {"file": os.path.relpath(mp3, d), "sha256": t["sha256"], "source": t["url"],
+                                 "licence": mk["licence"], "licence_url": mk["licence_url"]}
+    save()
+    log("[soundlib] mixkit: %d sounds, %d tracks" % (len(cat.get("sfx_files", [])), len(cat.get("music", []))))
     return man
 
 
@@ -227,8 +266,82 @@ def credits(film_dir, write=False):
     return text
 
 
+# ── music ────────────────────────────────────────────────────────────────────────────────────────────────────────
+def _words(text):
+    return set(re.findall(r"[a-z]+", (text or "").lower())) - {"a", "an", "the", "and", "or", "of", "for", "no", "not"}
+
+
+def music_rank(mood="", fits="", bpm=None):
+    """[(score, track, why)] best first. Tags matched word for word against the film's tone (`mood`) and subject
+    (`fits`); a tempo near the film's clock is a small bonus (a stretch past ±15 % is refused by `fit`)."""
+    want_m, want_f = _words(mood), _words(fits)
+    out = []
+    for t in catalog().get("music", []):
+        hit_m = sorted(want_m & (_words(t["mood"]) | _words(t["genre"])))
+        hit_f = sorted(want_f & _words(t["fits"]))
+        score = 2 * len(hit_m) + 2 * len(hit_f)
+        why = []
+        if hit_m:
+            why.append("mood: " + ", ".join(hit_m))
+        if hit_f:
+            why.append("fits: " + ", ".join(hit_f))
+        if bpm and t.get("bpm"):
+            r = float(bpm) / t["bpm"]
+            if 0.85 <= r <= 1.15:
+                score += 1 if abs(r - 1) < 0.06 else 0.5
+                why.append("tempo %s→%s" % (t["bpm"], bpm))
+            else:
+                score -= 3
+                why.append("tempo %s is too far from %s" % (t["bpm"], bpm))
+        out.append((score, t, "; ".join(why) or "no tag in common"))
+    return sorted(out, key=lambda x: -x[0])
+
+
+def fit(track_id, film_dir, out=None):
+    """The track on the film's clock: stretched onto the clock's bpm (timeline.json `bpm`) when it has one, a beat
+    of the track's own grid on t=0, cut to the film's length with short fades, plus audio/<out>.credits.json."""
+    import beatgrid
+    t = next((x for x in catalog().get("music", []) if x["id"] == str(track_id)), None)
+    if t is None:
+        raise LibraryError("no track %r in the catalog (soundlib.py music lists them)" % track_id)
+    tl = json.load(open(os.path.join(film_dir, "timeline.json"), encoding="utf-8"))
+    dur = float(tl["duration"])
+    if t["seconds"] < dur + 1:
+        raise LibraryError("track %s is %.0f s, the film %.0f s: pick a longer one" % (track_id, t["seconds"], dur))
+    man = manifest()
+    if str(track_id) not in man.get("music", {}):
+        raise LibraryError("track %s is not fetched: run `python3 scripts/soundlib.py fetch`" % track_id)
+    src = os.path.join(lib_dir(), man["music"][str(track_id)]["file"])
+    ratio, start = 1.0, 0.0
+    if t.get("bpm"):
+        g = beatgrid.detect(src, max_seconds=60, log=lambda *a: None)
+        if g is None:
+            raise LibraryError("track %s has no steady beat to align to: pick another, or cut on phrases" % track_id)
+        offset = float(g.offset_s)                       # the track's first downbeat: the film's bars on its bars
+        if tl.get("bpm"):
+            ratio = float(tl["bpm"]) / t["bpm"]
+            if not 0.85 <= ratio <= 1.15:
+                raise LibraryError("track %s is %s bpm, the film's clock %s: a %.0f %% stretch sounds wrong; pick a "
+                                   "track within ±15 %% or rebuild the clock on %s (type_clock.py --bpm)"
+                                   % (track_id, t["bpm"], tl["bpm"], abs(ratio - 1) * 100, t["bpm"]))
+        start = offset / ratio
+    out = out or os.path.join(film_dir, "audio", "music.wav")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    af = ("atempo=%.5f," % ratio if abs(ratio - 1) > 1e-3 else "") + \
+        "atrim=start=%.4f,asetpts=PTS-STARTPTS,atrim=end=%.3f,afade=t=in:st=0:d=0.3,afade=t=out:st=%.3f:d=2.0" \
+        % (start, dur, max(0.0, dur - 2.0))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-af", af, "-ac", "2", "-ar", "48000", out], check=True)
+    cred = [{"what": "Music", "title": "%s (Mixkit #%s)" % (t["title"], t["id"]), "author": "Mixkit",
+             "source": t["url"], "licence": catalog()["sources"]["mixkit"]["licence"],
+             "licence_url": catalog()["sources"]["mixkit"]["licence_url"]}]
+    json.dump(cred, open(os.path.splitext(out)[0] + ".credits.json", "w"), indent=1)
+    return out, ratio, start
+
+
 # ── command line ─────────────────────────────────────────────────────────────────────────────────────────────────
 def main(argv):
+    if argv and argv[0] in ("music", "fit"):
+        return _music_cli(argv)
     if not argv or argv[0] not in ("fetch", "list", "credits"):
         print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
         return 2
@@ -253,6 +366,31 @@ def main(argv):
             print("usage: soundlib.py credits <film_dir> [--write]", file=sys.stderr)
             return 2
         print(credits(pos[0], "--write" in rest), end="")
+        return 0
+    except LibraryError as e:
+        print("soundlib: %s" % e, file=sys.stderr)
+        return 1
+
+
+def _music_cli(argv):
+    cmd, rest = argv[0], argv[1:]
+    try:
+        if cmd == "music":
+            _c.refuse_unknown(rest, valued=("mood", "fits", "bpm"), usage="usage: soundlib.py music [--mood M] [--fits F] [--bpm B]")
+            bpm = _c.argflag(rest, "bpm", None)
+            for score, t, why in music_rank(_c.argflag(rest, "mood", ""), _c.argflag(rest, "fits", ""), bpm and float(bpm)):
+                print("%-5s %4.1f  %-24s %-26s %4s bpm  %s  [%s]" % (t["id"], score, t["genre"][:24], t["mood"][:26],
+                                                                  t.get("bpm") or "-", t["energy"], why))
+            print("(pick by ear and by the film's tone; record the pick and why in NOTES.md)")
+            return 0
+        _c.refuse_unknown(rest, valued=("out",), usage="usage: soundlib.py fit <track id> <film_dir> [--out audio/music.wav]")
+        pos = [a for a in rest if not a.startswith("--") and a != _c.argflag(rest, "out", None)]
+        if len(pos) != 2 or not os.path.isdir(pos[1]):
+            print("usage: soundlib.py fit <track id> <film_dir> [--out audio/music.wav]", file=sys.stderr)
+            return 2
+        out, ratio, start = fit(pos[0], pos[1], _c.argflag(rest, "out", None))
+        print("[soundlib] %s: track %s x%.3f tempo, from %.3f s of the stretched track (its first downbeat on t=0)"
+              % (out, pos[0], ratio, start))
         return 0
     except LibraryError as e:
         print("soundlib: %s" % e, file=sys.stderr)

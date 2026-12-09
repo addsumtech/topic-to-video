@@ -135,7 +135,7 @@ finding it prints that you do not understand.
   same film: 21.9 / 11.9); delivery −14.0 LUFS, −2.0 dBFS peak, 48 kHz. The listen-proxies (tests/test_score.py: no
   clipping, crest 10–18 dB, <50% of the energy under 100 Hz, ≥10% in 400 Hz–2 kHz) can say it is wrong, never that
   it is good. **A person must listen to it before delivery.**
-- `scripts/soundlib.py fetch | list | credits <film_dir> [--write]` — the **RECORDED SFX LIBRARY** `sfx.py --library`
+- `scripts/soundlib.py fetch | list | credits <film_dir> [--write] | music [--mood M --fits F --bpm B] | fit <id> <film_dir>` — the **RECORDED SFX AND MUSIC LIBRARY** (Mixkit tracks and cinematic takes since 2026-12-09; `music` ranks the tracks by their tags, `fit` puts one on the film's clock) `sfx.py --library`
   plays: Kenney's CC0 UI Audio and Interface Sounds packs, named in `assets/sound/catalog.json` (zip sha256 pinned; the
   cue map: click = mouse press + release 82 ms apart, key, tick, pop, chime; every other cue synthesised), downloaded
   through each page's own no-donation link into `~/.topic-to-video/sound/` (`TTV_SOUND_DIR`) with `manifest.json`

@@ -714,10 +714,14 @@ user: "字体大小的设置和排布就很好…有公司发布的感觉"; 1080
   key light and soft, colour-tinted shadows under the UI; film grain (film_deliver adds it) and a faint vignette; the
   brand colour as a signal, a few % of the frame.
 `script.json` lines are what the viewer READS (type beats) and `{"id", "text": "", "show": s}` picture beats. Then
-`python3 scripts/type_clock.py <film_dir> --seconds 30 --bpm 112` writes `timeline.json` with `"clock": "type"`
+First the music: `python3 scripts/soundlib.py music --mood "<the film's tone>" --fits "<the product or subject>"`
+ranks the library's tracks (tags, tempo); pick by the film's tone and say why in NOTES.md. Then
+`python3 scripts/type_clock.py <film_dir> --seconds 30 --bpm <the track's bpm>` writes `timeline.json` with `"clock": "type"`
 (every line long enough to read, every cut on a whole beat; an over-long script is refused with how much to cut);
-`python3 scripts/score.py --bpm 112 --seconds <duration> audio/score.wav` scores it on the same grid;
-`python3 scripts/mix.py --music audio/score.wav [--sfx audio/sfx.wav] --out audio/mix.wav` masters it with no voice.
+`python3 scripts/soundlib.py fit <track id> <film_dir>` writes `audio/music.wav` on that clock (its first downbeat on
+t=0, cut to length, credits beside it; `score.py --bpm B --seconds S audio/score.wav` when no library track fits);
+`python3 scripts/sfx.py --cues audio/cues.json --seconds S --out audio/sfx.wav --library` (recorded takes);
+`python3 scripts/mix.py --music audio/music.wav [--sfx audio/sfx.wav] --out audio/mix.wav` masters it with no voice.
 film_qc skips the voice check on a type clock.
 
 ## Operating steps: a real recording (step 6; `scripts/app_record.py`, `assets/html/screenrec.js`)

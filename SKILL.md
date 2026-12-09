@@ -123,7 +123,7 @@ A second screen only when it applies: **the form** of a launch or promo whose re
 **short promo** told in type and music, no voice (15 · 30 · 45 s: a homepage hero, a feed, a launch teaser) · a
 **narrated product film** (1-2 min: how it works, step by step) — the user's call every time (2026-11-21); with no one
 to ask, the short promo; **brand assets** (a product or company film: logo + colours · colours only ·
-none; then the path) and **music** (a launch or promo: a generated score, recommended · my own track (path) · none).
+none; then the path) and **music** (a launch or promo: a library track that fits the film's tone, recommended · a generated score · my own track (path) · none).
 The voice is NOT asked here: the user picks it at step 4, after hearing it.
 
 **The short promo (no voice).** Same steps, a different clock: the content is understood as for any film (step 2),
@@ -419,8 +419,13 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
 ### 7. Sound
 
 - **Voice** on the timeline, levelled; master the mix to about -14 LUFS with true peak at or under -2 dBTP.
-- **Music follows purpose:** an explainer has none (music under narration costs recall); a launch or promo is scored (`scripts/score.py`, or the
-  user's own track), mixed by `scripts/mix.py`: about 20 dB under the voice while it speaks, by measurement (a film's
+- **Music follows purpose:** an explainer has none (music under narration costs recall); a launch or promo is scored: a produced track from
+  the library picked to fit the film's tone and subject (`scripts/soundlib.py music --mood … --fits …`, chosen and
+  recorded with why; a short promo picks it BEFORE `type_clock.py` and builds the clock on its bpm, then
+  `soundlib.py fit <id> <film_dir>` puts its first downbeat on t=0), `scripts/score.py` when no track fits, or the
+  user's own; SFX from recorded takes (`sfx.py --library`: Mixkit whoosh/riser/impact, Kenney clicks and keys). A
+  head-to-head lost on sound first (2026-12-09: "它的背景音乐和一些音效的运用都更好"); the slide-maker promo re-scored this
+  way was preferred ("B还可以，确保和主题适配就行"). Mixed by `scripts/mix.py`: about 20 dB under the voice while it speaks, by measurement (a film's
   own hand-set mix left its score 2 dB under the words, job-hunt 2026-11-19).
 - **An operating-steps film** (a recorded tutorial) sounds its real actions: a soft click on every recorded click and a
   key on every keystroke, placed on the second the edit plays them (`scripts/screenrec_cues.py`, then `sfx.py --library`

@@ -8,6 +8,13 @@
    "licence_seen": "Asset page: \"CC0 License\"; the pack's License.txt: \"License (Creative Commons Zero, CC0) http://creativecommons.org/publicdomain/zero/1.0/ ... You may use these assets in personal and commercial projects.\" (Interface Sounds: \"Support us by crediting Kenney or www.kenney.nl (this is not mandatory)\")",
    "note": "Downloaded through the page's own 'Continue without donating' link (a signed URL from kenney.nl/download-link/<id>, no account).",
    "checked": "2026-12-01"
+  },
+  "mixkit": {
+   "name": "Mixkit (mixkit.co, Envato)",
+   "licence": "Mixkit Sound Effects Free License / Mixkit Stock Music Free License",
+   "licence_url": "https://mixkit.co/license/",
+   "licence_seen": "Each item is listed as \"Free License\" on its Mixkit tag page (2026-12-09). The license text loads in a page modal not readable here; secondary sources consistently report: free for commercial and non-commercial web video, podcasts and ads, no attribution required, not for games, CDs/DVDs or TV/radio broadcast. Re-check before a broadcast or game use.",
+   "checked": "2026-12-09"
   }
  },
  "sfx_packs": [
@@ -28,7 +35,7 @@
    "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"
   }
  ],
- "sfx_map_note": "Each cue name of sfx.py maps to TAKES (rotated, so a repeated sound is not the same sound twice); a take is one sound or a list of layers [sound, offset_s, gain]. Mapped only where the recording is the same kind of sound (measured: duration, spectral centroid, where it peaks); every other cue stays synthesised. The film vocabulary (whoosh, riser, impact, sparkle, swell, settle, reveal, strike) has no match in these packs: their swooshes (open_/maximize_) are 4-13 kHz hiss, the 'tsss' sfx.py's whoosh was rebuilt to avoid, and confirmation_/question_ are the UI-event tones the user rejected as game-like.",
+ "sfx_map_note": "Each cue name of sfx.py maps to TAKES (rotated, so a repeated sound is not the same sound twice); a take is one sound or a list of layers [sound, offset_s, gain]. Mapped only where the recording is the same kind of sound (measured: duration, spectral centroid, where it peaks); every other cue stays synthesised. The film vocabulary (whoosh, riser, impact, sparkle, swell, settle, reveal, strike) has no match in these packs: their swooshes (open_/maximize_) are 4-13 kHz hiss, the 'tsss' sfx.py's whoosh was rebuilt to avoid, and confirmation_/question_ are the UI-event tones the user rejected as game-like. 2026-12-09: the film vocabulary now maps to recorded Mixkit takes (whoosh, riser, impact, sparkle, settle, swell); click/key/tick stay Kenney (the user's choice on recorded tutorials). A blind listen of the slide-maker promo preferred these with a library track over the synthesised score + cues (the user: \"B还可以，确保和主题适配就行\").",
  "sfx_map": {
   "click": [
    [
@@ -61,6 +68,229 @@
   "chime": [
    "kenney-interface-sounds/glass_001",
    "kenney-interface-sounds/glass_003"
+  ],
+  "whoosh": [
+   "mixkit/whoosh_fast",
+   "mixkit/whoosh_air",
+   "mixkit/swoosh_fast"
+  ],
+  "riser": [
+   "mixkit/riser_trailer",
+   "mixkit/riser_short"
+  ],
+  "impact": [
+   "mixkit/impact_deep",
+   "mixkit/impact_big"
+  ],
+  "sparkle": [
+   "mixkit/sparkle_whoosh"
+  ],
+  "settle": [
+   "mixkit/swoosh_short"
+  ],
+  "swell": [
+   "mixkit/riser_synth"
   ]
- }
+ },
+ "sfx_files": [
+  {
+   "id": "mixkit/whoosh_air",
+   "name": "Air woosh",
+   "mixkit_id": "1489",
+   "url": "https://assets.mixkit.co/active_storage/sfx/1489/1489-preview.mp3",
+   "sha256": "8af9843a636d3b4961f0c8b3545a21e674bd43d59f97d5c38d3f9a3f04674fd2"
+  },
+  {
+   "id": "mixkit/whoosh_fast",
+   "name": "Cinematic whoosh fast transition",
+   "mixkit_id": "1492",
+   "url": "https://assets.mixkit.co/active_storage/sfx/1492/1492-preview.mp3",
+   "sha256": "5a20424fb50af5c0eda1c8aecfa2836fd347f5072391c0b3c685dc03dab7ed0d"
+  },
+  {
+   "id": "mixkit/whoosh_transition",
+   "name": "Fast whoosh transition",
+   "mixkit_id": "1490",
+   "url": "https://assets.mixkit.co/active_storage/sfx/1490/1490-preview.mp3",
+   "sha256": "b88fd5d484251930efd6eca78c4340339908ea29d1e69bd24fb5191a10da4f78"
+  },
+  {
+   "id": "mixkit/swoosh_short",
+   "name": "Short wind swoosh",
+   "mixkit_id": "1461",
+   "url": "https://assets.mixkit.co/active_storage/sfx/1461/1461-preview.mp3",
+   "sha256": "e702dc99aac9ba1b9a12416068606e6c4c3fc4c7896555bed490745373df0d76"
+  },
+  {
+   "id": "mixkit/swoosh_fast",
+   "name": "Fast transitions swoosh",
+   "mixkit_id": "3115",
+   "url": "https://assets.mixkit.co/active_storage/sfx/3115/3115-preview.mp3",
+   "sha256": "9f7e4edb094569f9cb40e8dbb987a5fc20926b30326a1a9d827236960980f070"
+  },
+  {
+   "id": "mixkit/impact_deep",
+   "name": "Cinematic whoosh deep impact",
+   "mixkit_id": "1143",
+   "url": "https://assets.mixkit.co/active_storage/sfx/1143/1143-preview.mp3",
+   "sha256": "9854bff8a78fcebef95350ff0ec72a41ba449ab372bbd601b55d84de13bd626d"
+  },
+  {
+   "id": "mixkit/impact_big",
+   "name": "Big cinematic impact",
+   "mixkit_id": "788",
+   "url": "https://assets.mixkit.co/active_storage/sfx/788/788-preview.mp3",
+   "sha256": "1d4fbce38a2a680eabc21a889d79afe87ac90be9274001c2b7c27c6ad327a680"
+  },
+  {
+   "id": "mixkit/riser_trailer",
+   "name": "Cinematic trailer riser",
+   "mixkit_id": "790",
+   "url": "https://assets.mixkit.co/active_storage/sfx/790/790-preview.mp3",
+   "sha256": "22158444a8bab90fdf014c305d37e21f74882e7e6b1df186bc5c9886b48d0ca3"
+  },
+  {
+   "id": "mixkit/riser_short",
+   "name": "Short space stutter intro riser",
+   "mixkit_id": "1144",
+   "url": "https://assets.mixkit.co/active_storage/sfx/1144/1144-preview.mp3",
+   "sha256": "a63040c52099264d974654229f79125df328874f94a4a96eebb2578a34482bfe"
+  },
+  {
+   "id": "mixkit/riser_synth",
+   "name": "Cinematic synth riser",
+   "mixkit_id": "645",
+   "url": "https://assets.mixkit.co/active_storage/sfx/645/645-preview.mp3",
+   "sha256": "e17a5537f093b36b14197004a70bd3b1bfac44c2659cd8246f4a304fe82a5f12"
+  },
+  {
+   "id": "mixkit/sparkle_whoosh",
+   "name": "Magic sparkle whoosh",
+   "mixkit_id": "2350",
+   "url": "https://assets.mixkit.co/active_storage/sfx/2350/2350-preview.mp3",
+   "sha256": "c2d242f259d2704a1623107743aebac484056642746cc9139e5b1f25708796cd"
+  }
+ ],
+ "music": [
+  {
+   "id": "1023",
+   "title": "(untitled in our record)",
+   "genre": "chill",
+   "mood": "relaxed, warm, unhurried",
+   "fits": "lifestyle, writing/notes app, calm productivity",
+   "bpm": 106,
+   "energy": "gentle",
+   "seconds": 139.7,
+   "url": "https://assets.mixkit.co/music/1023/1023.mp3",
+   "sha256": "77f8f8e203391312e70deb4175707192226056f343ce16fb57fbc47a99bb4b8e"
+  },
+  {
+   "id": "105",
+   "title": "(untitled in our record)",
+   "genre": "chill",
+   "mood": "easy, friendly, mid-tempo",
+   "fits": "education, creative tools, friendly consumer app",
+   "bpm": 100,
+   "energy": "steady",
+   "seconds": 132.9,
+   "url": "https://assets.mixkit.co/music/105/105.mp3",
+   "sha256": "8d70b3b66bcdd76d7992eb29fc0099107ebf9318099ae05ad3c1eec1a4c2b6ba"
+  },
+  {
+   "id": "1063",
+   "title": "(untitled in our record)",
+   "genre": "acoustic",
+   "mood": "gentle, human, no clear beat",
+   "fits": "wellbeing, craft, nonprofit; cut on phrases, not beats",
+   "bpm": null,
+   "energy": "soft, no beat grid",
+   "seconds": 105.5,
+   "url": "https://assets.mixkit.co/music/1063/1063.mp3",
+   "sha256": "bb91b14cda251cb769c6274f996faa9f3b476bce60750ce52b6a07b09c453420"
+  },
+  {
+   "id": "132",
+   "title": "(untitled in our record)",
+   "genre": "corporate",
+   "mood": "bright, positive, business",
+   "fits": "business tool, productivity, B2B",
+   "bpm": 121,
+   "energy": "builds 6 dB",
+   "seconds": 127.2,
+   "url": "https://assets.mixkit.co/music/132/132.mp3",
+   "sha256": "5a30d042dc51f517dc64b5d409e1ac0b9dba2a80241f8955f41257585e77890f"
+  },
+  {
+   "id": "162",
+   "title": "(untitled in our record)",
+   "genre": "tech-house",
+   "mood": "high energy, intense",
+   "fits": "fast feature montage, gaming-adjacent tech",
+   "bpm": 128,
+   "energy": "flat, full energy",
+   "seconds": 123.7,
+   "url": "https://assets.mixkit.co/music/162/162.mp3",
+   "sha256": "ba1c747e0e1ade47d474f3407985c74cac4671bf3e21805c25c2f8545ac74c2a"
+  },
+  {
+   "id": "175",
+   "title": "(untitled in our record)",
+   "genre": "corporate / electronic",
+   "mood": "light, optimistic, clean",
+   "fits": "general product, education tech",
+   "bpm": 129,
+   "energy": "mild build",
+   "seconds": 101.0,
+   "url": "https://assets.mixkit.co/music/175/175.mp3",
+   "sha256": "71cd4ea39edcc7532672bd97311abadfd318d00e7a828310a88b4f57fad9cd48"
+  },
+  {
+   "id": "371",
+   "title": "Cat Walk — Arulo",
+   "genre": "house / corporate",
+   "mood": "stylish, building, launch",
+   "fits": "product launch, brand reveal",
+   "bpm": 130,
+   "energy": "builds 15 dB from quiet intro",
+   "seconds": 124.0,
+   "url": "https://assets.mixkit.co/music/371/371.mp3",
+   "sha256": "e241cba000ce12e52cadd4c9956274e391ef1f66d1e48a5dd40bfc21645aa489"
+  },
+  {
+   "id": "403",
+   "title": "G Eazy NBA type — Arulo",
+   "genre": "hip-hop",
+   "mood": "cool, swagger, punchy",
+   "fits": "consumer app, social, youthful brand",
+   "bpm": 130,
+   "energy": "builds 16 dB",
+   "seconds": 104.3,
+   "url": "https://assets.mixkit.co/music/403/403.mp3",
+   "sha256": "53f36075bca2aae5db288be815447fb36dc38227e45f248138bd1c75f1251830"
+  },
+  {
+   "id": "623",
+   "title": "(untitled in our record)",
+   "genre": "tech-house / corporate",
+   "mood": "driving, modern, energetic",
+   "fits": "tech promo, feature reel, launch",
+   "bpm": 124,
+   "energy": "builds 9 dB",
+   "seconds": 288.7,
+   "url": "https://assets.mixkit.co/music/623/623.mp3",
+   "sha256": "ac7e28f0cdd6c607df199c759f34ca66cfebd881ea61c26473fb4cecebe64fa8"
+  },
+  {
+   "id": "745",
+   "title": "House Vibez — Lily J",
+   "genre": "house",
+   "mood": "upbeat, confident, steady groove",
+   "fits": "tech product, SaaS, developer tool",
+   "bpm": 122,
+   "energy": "flat",
+   "seconds": 111.5,
+   "url": "https://assets.mixkit.co/music/745/745.mp3",
+   "sha256": "eff4aceea32ed5f9651673cedfd86f5b2de143dd865f56d7b5c79d43dd9e81f5"
+  }
+ ]
 }
