@@ -130,6 +130,11 @@ your plan. You do not write final narration; you design content beats.
    product and its one-line promise in the product's own words within 3 s; every claim a beat makes pays off on screen
    (a typed request shows its result), or the beat is cut (head-to-head, 2026-12-09: three blind judges docked the
    opening that named nothing until 38 s, and a typed "make it 10 slides" with no slides).
+   Name `"core_proof"`: the ONE transformation that makes a buyer believe (for slide-maker, one request becoming a
+   finished deck; for a whiteboard, people drawing together live), where its REAL footage comes from (record a real
+   run, capture the real app changing state) and whether it exists yet. The film is built around it; if it cannot be
+   obtained, say so in the plan and the beat stages it in the real UI, never as an invented result. Three slide-maker
+   films never showed it and a blind viewer scored the best of them 6/10 ("I never saw a deck being made").
 8. **Learning arc + prerequisite ordering (build understanding step by step).** Beyond the tension arc,
    scaffold the KNOWLEDGE via each beat's `stage`: (1) after the `hook`, ≥1 `ground` beat anchors the topic
    in something the audience already knows BEFORE the first `build` (name the familiar anchor in

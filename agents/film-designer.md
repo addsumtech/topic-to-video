@@ -156,6 +156,13 @@ A technique is never the point: 3D only where physicality is the content, never 
 into 3D to look impressive; a signature idea serves what the viewer learns about the SUBJECT, never a tour of the
 film's own medium (slide-maker v2's chart popped up as 3D bars; the user: "有些多余比如3d的柱子表示plot").
 
+**Go wide before you go deep** (the user, 2026-12-08: "think deep, dream big … 构思，用户理解，设计上新颖独特大胆"). Open
+`design/concepts.md` with 6-8 one-line seeds, each from a DIFFERENT lens: the core proof happening in real time, a
+character or user acting the journey, a metaphor the subject owns, breaking the film's form (the film as the product's
+own medium), the viewer's pain turning to relief, a contrarian claim, the data as the stage. Then develop three. Each
+of the three names its **share moment**: the one beat a viewer would describe to a friend afterwards, built on the
+plan's `core_proof`; a concept that has none is cut, however polished. Bold means ONE strong idea carried all the way
+with everything else removed, not more effects.
 Three ideas, not three palettes, each naming its register (1b). **Concept A is always the subject's own world in its
 register**: for a product, its characters or mascot, its UI, its marks, acting the journey out step by step, simplified
 so each step reads (the product's own world is not the ordinary choice; it is the one only this product has); for a

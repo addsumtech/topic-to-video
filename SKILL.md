@@ -128,7 +128,9 @@ The voice is NOT asked here: the user picks it at step 4, after hearing it.
 
 **The short promo (no voice).** Same steps, a different clock: the content is understood as for any film (step 2),
 the script (step 3) is what the viewer READS — a few short lines (the promise, the proof, the payoff; one idea each,
-the product's real feature names) — and step 4 is replaced by `scripts/type_clock.py` (every line long enough to read,
+the product's real feature names; a picture beat `{"text": "", "show": s}` states in a `job` field what it shows and why
+it needs the time — never added to reach a length: the 4 s uncaptioned stretch of slide-maker v3 was filler) — and
+step 4 is replaced by `scripts/type_clock.py` (every line long enough to read,
 every cut on the music's beat, the length met) and the score on the same grid. **The product stays on screen**: the
 film is one world, the product's own (its real screens, its app background and chrome, its type), lit softly, the
 camera moving THROUGH the real screens (pull back to reveal, push onto the component, parallax layers, a scan that
@@ -284,7 +286,9 @@ those frames, deliver. The build is execution, not design: it runs at the defaul
 - A flaw that no binding rule names (a nicer easing, a tighter crop) goes on a "could improve" list in `NOTES.md`,
   offered at hand-off. It is not reworked silently: the user's review judges polish.
 - A red that is deliberate motion (a piece that drops and regrows, a light that flickers) is proved on its frames and
-  recorded, never re-rendered away.
+  recorded, never re-rendered away. A fix that would REMOVE motion or design the user approved at the animatic (a
+  push, a drift, a move) is asked first (interactive) or proved with a control and kept (non-interactive); never
+  silently traded for a green check (slide-maker v3 lost its approved pushes to the glide check, 2026-12-08).
 
 Apollo 1202 (2026-11-26) rendered 11,169 frames for a 3,639-frame film: 4.4 h of build after approval. The user had
 to ask, again and again, when it would be done.
@@ -430,6 +434,10 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
   head-to-head lost on sound first (2026-12-09: "它的背景音乐和一些音效的运用都更好"); the slide-maker promo re-scored this
   way was preferred ("B还可以，确保和主题适配就行"). Mixed by `scripts/mix.py`: about 20 dB under the voice while it speaks, by measurement (a film's
   own hand-set mix left its score 2 dB under the words, job-hunt 2026-11-19).
+- **The climax is heard**: a scored film rises into its landing and the landing hits — check the mix's short-term
+  loudness (`ffmpeg -i audio/mix.wav -af ebur128 -f null -`) climbs over the bars before it and peaks on it (a riser
+  into an impact, a music section change, the bed dropping out a beat before). Blind judges measured the head-to-head
+  films "flat at about −14 LUFS the whole way, no build" (2026-12-09).
 - **An operating-steps film** (a recorded tutorial) sounds its real actions: a soft click on every recorded click and a
   key on every keystroke, placed on the second the edit plays them (`scripts/screenrec_cues.py`, then `sfx.py --library`
   (recorded clicks and keys; `scripts/soundlib.py fetch` once) and `mix.py --sfx`; the user, 2026-11-25: "add some click or typing sound effects in scenes like this").
