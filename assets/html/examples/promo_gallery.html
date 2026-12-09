@@ -1,0 +1,576 @@
+<!doctype html>
+<!-- promo_gallery.html — every move in assets/html/promo.js, one after another on one clock: the regression reel for the
+     library (tests/test_promo_moves.py), the source of docs/assets/promo_moves.jpg, and a working example to copy from.
+     Neutral placeholder content only ("Acme Notes" is not a real product; its numbers are demo text). Every frame is a
+     pure function of t: no CSS transitions, no timers, no randomness; fonts load before anything is measured or drawn. -->
+<html><head><meta charset="utf-8"><title>promo moves</title>
+<style>
+  @font-face { font-family: "Inter"; src: url("../../fonts/Inter-VF.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../../fonts/JetBrainsMono-VF.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #f3f1ec; }
+  body { font-family: "Inter", sans-serif; color: #15171c; -webkit-font-smoothing: antialiased; font-feature-settings: "lnum", "tnum"; }
+  .scene { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; display: none; }
+  .abs { position: absolute; }
+  .mono { font-family: "JetBrains Mono", monospace; }
+  #label { position: absolute; left: 48px; bottom: 36px; font: 500 22px/1 "JetBrains Mono", monospace; letter-spacing: .08em; z-index: 99; }
+  /* ---- the placeholder app ("Acme Notes"), one layout in two palettes ---- */
+  :root { --bg: #f6f5f1; --panel: #ffffff; --ink: #15171c; --muted: #6b7079; --line: #e6e3dc; --chip: #eef0f6; --acc: #3d5afe; --side: #efede7; }
+  .app { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: var(--bg); color: var(--ink);
+         --bg: #f6f5f1; --panel: #ffffff; --ink: #15171c; --muted: #6b7079; --line: #e6e3dc; --chip: #eef0f6; --acc: #3d5afe; --side: #efede7; }
+  .app.dark { --bg: #121318; --panel: #1c1e26; --ink: #eef0f4; --muted: #9097a3; --line: #2b2e38; --chip: #272b37; --acc: #8b98ff; --side: #17181e; }
+  .topbar { position: absolute; left: 0; top: 0; right: 0; height: 88px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .logo { position: absolute; left: 32px; top: 22px; width: 44px; height: 44px; color: var(--acc); }
+  .brand { position: absolute; left: 92px; top: 28px; font-size: 28px; font-weight: 700; letter-spacing: -.01em; }
+  .search { position: absolute; left: 364px; top: 18px; width: 620px; height: 52px; border-radius: 14px; background: var(--bg);
+            border: 1px solid var(--line); box-sizing: border-box; }
+  .search .mag { position: absolute; left: 18px; top: 14px; width: 16px; height: 16px; border: 3px solid var(--muted); border-radius: 50%; }
+  .search .mag::after { content: ""; position: absolute; left: 15px; top: 16px; width: 9px; height: 3px; background: var(--muted); transform: rotate(45deg); }
+  .search .q { position: absolute; left: 56px; top: 12px; font-size: 24px; white-space: pre; }
+  .search .ph { position: absolute; left: 56px; top: 12px; font-size: 24px; color: var(--muted); }
+  .search .caret { position: absolute; top: 12px; width: 3px; height: 28px; background: var(--acc); }
+  .toggle { position: absolute; right: 120px; top: 24px; width: 76px; height: 40px; border-radius: 20px; background: var(--chip); }
+  .toggle .knob { position: absolute; left: 4px; top: 4px; width: 32px; height: 32px; border-radius: 50%; background: var(--acc); }
+  .avatar { position: absolute; right: 36px; top: 20px; width: 48px; height: 48px; border-radius: 50%; background: #d9a441; color: #fff;
+            font: 600 18px/48px "Inter"; text-align: center; }
+  .side { position: absolute; left: 0; top: 88px; width: 300px; bottom: 0; background: var(--side); border-right: 1px solid var(--line); }
+  .side .it { position: absolute; left: 24px; width: 252px; height: 52px; border-radius: 12px; font-size: 24px; line-height: 52px; text-indent: 20px; color: var(--muted); }
+  .side .it.on { background: var(--panel); color: var(--ink); font-weight: 600; }
+  .side .n { position: absolute; right: 16px; top: 0; font-size: 20px; color: var(--muted); text-indent: 0; }
+  .main .h1 { position: absolute; left: 364px; top: 128px; font-size: 52px; font-weight: 700; letter-spacing: -.02em; }
+  .main .sub { position: absolute; left: 364px; top: 192px; font-size: 22px; color: var(--muted); }
+  .card { position: absolute; width: 476px; height: 240px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line);
+          box-sizing: border-box; padding: 28px 30px; }
+  .card .ct { font-size: 30px; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; }
+  .card .cp { margin-top: 12px; font-size: 22px; line-height: 1.42; color: var(--muted); height: 62px; overflow: hidden; }
+  .card .cm { position: absolute; left: 30px; right: 30px; bottom: 24px; height: 34px; }
+  .chip { display: inline-block; height: 34px; padding: 0 14px; border-radius: 17px; background: var(--chip); font-size: 18px; line-height: 34px; font-weight: 600; color: var(--ink); }
+  .card .date { position: absolute; right: 0; top: 4px; font-size: 20px; color: var(--muted); }
+  /* scene pieces */
+  .stage-dark { background: radial-gradient(ellipse 1300px 900px at 50% 30%, #23252e 0%, #0e0f13 70%); }
+  .eyebrow { font: 600 24px/1 "JetBrains Mono", monospace; letter-spacing: .2em; }
+  .hl { font-size: 116px; font-weight: 800; letter-spacing: -.035em; line-height: .98; }
+  .neon { position: absolute; left: 0; white-space: nowrap; font: 800 220px/1 "Inter"; letter-spacing: -.02em; color: transparent; }
+</style></head>
+<body>
+<script src="../moments.js"></script>
+<script src="../promo.js"></script>
+<svg width="0" height="0" style="position:absolute">
+  <filter id="whipblur" x="-20%" y="0%" width="140%" height="100%"><feGaussianBlur id="whipfe" stdDeviation="0 0"/></filter>
+  <symbol id="mark" viewBox="0 0 100 100"><path d="M22 6 H64 L94 36 V78 Q94 94 78 94 H22 Q6 94 6 78 V22 Q6 6 22 6 Z" fill="currentColor"/>
+    <path d="M64 6 V24 Q64 36 76 36 H94" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="5"/>
+    <rect x="22" y="52" width="44" height="7" rx="3.5" fill="#fff" fill-opacity=".8"/><rect x="22" y="68" width="30" height="7" rx="3.5" fill="#fff" fill-opacity=".8"/></symbol>
+</svg>
+<div id="label"></div>
+
+<div class="scene" id="s1"></div>  <!-- brandInk -->
+<div class="scene" id="s2" style="background:#0b0c0f"></div>  <!-- spotlightHero -->
+<div class="scene" id="s3"></div>  <!-- materialize -->
+<div class="scene" id="s4"></div>  <!-- pushStack -->
+<div class="scene" id="s5"></div>  <!-- circleIris -->
+<div class="scene" id="s6" style="background:#d9d6cf"></div>  <!-- crashZoom -->
+<div class="scene" id="s7" class="stage-dark"></div>  <!-- cardFlip -->
+<div class="scene" id="s8" style="background:#0e0f13"></div>  <!-- whip -->
+<div class="scene" id="s9" style="background:#2a2c33"></div>  <!-- pageCam -->
+<div class="scene" id="s10"></div> <!-- orbitSlab -->
+<div class="scene" id="s11"></div> <!-- dealIn -->
+<div class="scene" id="s12"></div> <!-- flyToSlot -->
+<div class="scene" id="s13" style="background:#0a0b14"></div> <!-- marquee -->
+<div class="scene" id="s14"></div> <!-- collabCursors -->
+<div class="scene" id="s15"></div> <!-- themeSwitch -->
+<div class="scene" id="s16"></div> <!-- typeAndFilter -->
+<div class="scene" id="s17"></div> <!-- toast -->
+<div class="scene" id="s18"></div> <!-- groupPhoto -->
+<div class="scene" id="s19" style="background:#0c0d12"></div> <!-- logoLockup -->
+<div class="scene" id="s20" style="background:#0f1115"></div> <!-- uiToBrand -->
+
+<script>
+const M = Moments, P = Promo, F = P.F, $ = id => document.getElementById(id);
+// [scene, start, end, move, family, light-ground?]
+const SC = [['s1', 0, 3.6, 'brandInk', 'opening', 1], ['s2', 3.6, 9.8, 'spotlightHero', 'opening', 0], ['s3', 9.8, 13.4, 'materialize', 'opening', 0],
+  ['s4', 13.4, 19.2, 'pushStack', 'transition', 0], ['s5', 19.2, 24.6, 'circleIris', 'transition', 0], ['s6', 24.6, 28.8, 'crashZoom', 'transition', 1],
+  ['s7', 28.8, 33.8, 'cardFlip', 'transition', 0], ['s8', 33.8, 36.4, 'whip', 'transition', 0], ['s9', 36.4, 42.4, 'pageCam', 'camera', 0],
+  ['s10', 42.4, 46.4, 'orbitSlab', 'camera', 0], ['s11', 46.4, 50.4, 'dealIn', 'group', 1], ['s12', 50.4, 53.8, 'flyToSlot', 'group', 1],
+  ['s13', 53.8, 58.2, 'marquee', 'group', 0], ['s14', 58.2, 63.8, 'collabCursors', 'interaction', 1], ['s15', 63.8, 68.2, 'themeSwitch', 'interaction', 0],
+  ['s16', 68.2, 73.8, 'typeAndFilter', 'interaction', 1], ['s17', 73.8, 76.8, 'toast', 'interaction', 1], ['s18', 76.8, 82.4, 'groupPhoto', 'outro', 1],
+  ['s19', 82.4, 87.4, 'logoLockup', 'outro', 0], ['s20', 87.4, 92.6, 'uiToBrand', 'outro', 0]];
+window.filmDuration = 92.6;
+window.promoScenes = SC.map(([id, a, b, move]) => ({id, start: a, end: b, move}));   // the test and the contact sheets read this
+
+function el(tag, cls, css, html, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (css) e.style.cssText = css;
+  if (html != null) e.innerHTML = html; if (parent) parent.appendChild(e); return e; }
+const MARK = c => `<svg viewBox="0 0 100 100" style="width:100%;height:100%;display:block;color:${c}"><use href="#mark"/></svg>`;
+
+// ---- the placeholder app ------------------------------------------------------------------------------------------------
+const NOTES = [['Q3 launch plan', 'Owners, dates and the open risks for the September release.', 'Projects', 'Mon'],
+  ['Design review notes', 'Feedback on the new editor toolbar and the empty states.', 'Design', 'Mon'],
+  ['Onboarding checklist', 'Accounts, laptop and first-week reading for new joiners.', 'Team', 'Tue'],
+  ['Weekly sync', 'Decisions from Tuesday’s call and who follows up.', 'Meetings', 'Tue'],
+  ['Launch email draft', 'Subject line options and the opening paragraph.', 'Projects', 'Wed'],
+  ['Reading list', 'Three essays on writing clear product specs.', 'Personal', 'Wed'],
+  ['Budget draft', 'Line items for the offsite; numbers still to confirm.', 'Finance', 'Thu'],
+  ['Customer interview', 'Notes from a call about sharing notebooks with a team.', 'Research', 'Thu'],
+  ['Travel ideas', 'A long weekend by the sea, trains not flights.', 'Personal', 'Fri']];
+const CARD = (i, x, y) => `<div class="card" data-i="${i}" style="left:${x}px;top:${y}px"><div class="ct">${NOTES[i][0]}</div>` +
+  `<div class="cp">${NOTES[i][1]}</div><div class="cm"><span class="chip">${NOTES[i][2]}</span><span class="date">${NOTES[i][3]}</span></div></div>`;
+const SLOT = i => ({x: 364 + (i % 3) * 508, y: 238 + Math.floor(i / 3) * 272});
+function notesApp(parent, o = {}) {
+  const a = el('div', 'app' + (o.dark ? ' dark' : ''), '', '', parent);
+  const side = ['Inbox', 'Today', 'Projects', 'Shared', 'Archive'].map((s, i) => `<div class="it${i === 1 ? ' on' : ''}" style="top:${36 + i * 64}px">${s}` +
+    `<span class="n">${[12, 9, 24, 6, ''][i]}</span></div>`).join('');
+  a.innerHTML = `<div class="topbar"><div class="logo">${MARK('var(--acc)')}</div><div class="brand">Acme Notes</div>
+    <div class="search"><span class="mag"></span><span class="ph">Search notes</span><span class="q"></span><span class="caret" style="display:none"></span></div>
+    <div class="toggle"><div class="knob"></div></div><div class="avatar">JL</div></div><div class="side">${side}</div>
+    <div class="main"><div class="h1">Today</div><div class="sub">9 notes · updated just now</div>
+    ${o.noCards ? '' : NOTES.map((n, i) => CARD(i, SLOT(i).x, SLOT(i).y)).join('')}</div>`;
+  return a;
+}
+// a page camera: wrap > outer > inner (inner holds the page, laid out once at `raster`)
+function camRig(parent) { const wrap = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px;overflow:hidden', '', parent);
+  const outer = el('div', '', '', '', wrap), inner = el('div', '', 'width:1920px;height:1080px', '', outer); return {wrap, outer, inner}; }
+
+// ---- 1 brandInk -----------------------------------------------------------------------------------------------------------
+const s1 = $('s1');
+s1.innerHTML = `<svg class="abs" style="left:0;top:0" width="1920" height="1080"><line id="cv" x1="960" y1="300" x2="960" y2="720" stroke="#15171c" stroke-width="2" pathLength="1" stroke-dasharray="1 1"/>
+  <line id="chz" x1="560" y1="470" x2="1360" y2="470" stroke="#15171c" stroke-width="2" pathLength="1" stroke-dasharray="1 1"/></svg>
+  <div id="ink" class="abs" style="left:0;top:0;width:1920px;height:1080px;transform-origin:960px 500px">
+  <div id="word1" class="abs" style="left:0;right:0;top:390px;text-align:center;font-size:150px;font-weight:750;letter-spacing:-.04em;white-space:pre"></div>
+  <div id="glint" class="abs" style="top:574px;width:140px;height:6px;border-radius:3px;background:#3d5afe"></div>
+  <div id="kick" class="abs mono" style="left:0;right:0;top:640px;text-align:center;font-size:30px;letter-spacing:.24em;color:#5d626c;white-space:pre"></div></div>`;
+const WORD = 'Acme Notes', KICK = 'NOTES THAT KEEP UP WITH YOU';
+$('word1').innerHTML = [...WORD].map(c => `<span style="display:inline-block;transform-origin:50% 90%">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+
+// ---- 2 spotlightHero ----------------------------------------------------------------------------------------------------
+const r2 = camRig($('s2'));
+notesApp(r2.inner);
+const HERO = {x: SLOT(4).x, y: SLOT(4).y, w: 476, h: 240};
+const heroCard = r2.inner.querySelector('.card[data-i="4"]');
+const heroShadow = el('div', 'abs', `left:${HERO.x}px;top:${HERO.y}px;width:${HERO.w}px;height:${HERO.h}px;border-radius:20px`, '', r2.inner);
+heroCard.parentNode.insertBefore(heroShadow, heroCard);
+heroCard.style.zIndex = 2; heroShadow.style.zIndex = 1;
+const pool = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px;z-index:3', '', r2.inner);
+const hole = el('div', 'abs', `width:${HERO.w}px;height:${HERO.h}px;border-radius:20px;z-index:3`, '', r2.inner);
+const beam = el('div', 'abs', `left:${HERO.x - 3}px;top:${HERO.y - 3}px;z-index:4`, `<svg width="${HERO.w + 6}" height="${HERO.h + 6}" style="overflow:visible">
+  <rect id="b1" x="3" y="3" width="${HERO.w}" height="${HERO.h}" rx="20" fill="none" stroke="#f3d9a4" pathLength="1"/>
+  <rect id="b2" x="3" y="3" width="${HERO.w}" height="${HERO.h}" rx="20" fill="none" stroke="#f3d9a4" pathLength="1"/></svg>`, r2.inner);
+const ring2 = el('div', 'abs', `left:${HERO.x}px;top:${HERO.y}px;width:${HERO.w}px;height:${HERO.h}px;border-radius:20px;border:3px solid #f3d9a4;box-sizing:border-box;z-index:4`, '', r2.inner);
+const note2 = el('div', 'abs', 'left:560px;top:560px;width:300px;z-index:5;color:#fff;font-size:36px;font-weight:750;line-height:1.12;letter-spacing:-.01em',
+  'Every note,<br><span style="position:relative;display:inline-block">one tap away.<span id="mk2" style="position:absolute;left:-4px;right:-4px;bottom:0;height:14px;background:#3d5afe;z-index:-1;transform-origin:0 50%"></span></span>', r2.inner);
+
+// ---- 3 materialize -------------------------------------------------------------------------------------------------------
+const s3 = $('s3'); s3.style.background = 'linear-gradient(180deg,#1a1e2b 0%,#2b2a3a 62%,#3a3340 100%)';
+const GL = {a: ['M22 48 A11 11 0 1 0 0 48 A11 11 0 1 0 22 48 M22 37 V59', 22], c: ['M18.8 40.2 A11 11 0 1 0 18.8 55.8', 20],
+  m: ['M0 59 V37 M0 45 A8 8 0 0 1 16 45 V59 M16 45 A8 8 0 0 1 32 45 V59', 32], e: ['M0 48 H22 A11 11 0 1 0 18.8 55.8', 22]};
+{ let x = 0, paths = ''; for (const c of 'acme') { paths += `<path d="${GL[c][0]}" transform="translate(${x} 0)" pathLength="1"/>`; x += GL[c][1] + 26; }
+  const wv = x - 26, S = 7;
+  s3.innerHTML = `<svg class="abs" style="left:${960 - wv * S / 2}px;top:${540 - 48 * S}px;overflow:visible" width="${wv * S}" height="${64 * S}" viewBox="0 0 ${wv} 64">
+    <g id="glyphs" fill="none" stroke="#f4f1ea" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke">${paths}</g></svg>
+    <div class="abs mono" id="tag3" style="left:0;right:0;top:700px;text-align:center;font-size:26px;letter-spacing:.5em;color:#bdb6c6">NOTES</div>`; }
+
+// ---- 4 pushStack ---------------------------------------------------------------------------------------------------------
+const CH = [['#111216', '#f4f1ea', 'ACME NOTES 2.0', 'Three things,<br>done better.', 'A notes app for teams that ship.'],
+  ['#2d4cff', '#ffffff', '01 — CAPTURE', 'Write it<br>down fast.', 'One shortcut from anywhere.'],
+  ['#ff4d1f', '#ffffff', '02 — ORGANISE', 'Find it<br>again.', 'Tags and search that keep up.'],
+  ['#cdf23a', '#15171c', '03 — SHARE', 'Send it<br>to the team.', 'One link, comments included.']];
+const chEls = CH.map((c, i) => { const d = el('div', 'abs', `left:0;top:0;width:1920px;height:1080px;background:${c[0]};color:${c[1]};z-index:${i + 1}`,
+  `<div class="seam abs" style="left:0;right:0;top:-56px;height:56px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.42))"></div>
+   <div class="abs" style="left:0;right:0;top:0;height:2px;background:rgba(255,255,255,.35)"></div>
+   <div class="cnt abs" style="left:140px;top:300px"><div class="eyebrow" style="opacity:.75">${c[2]}</div>
+   <div class="hl" style="margin-top:36px">${c[3]}</div><div style="margin-top:40px;font-size:40px;opacity:.82">${c[4]}</div></div>
+   ${i ? `<div class="ui abs" style="left:1120px;top:250px;width:620px;height:580px;border-radius:28px;background:#fff;color:#15171c;box-shadow:0 30px 80px rgba(0,0,0,.25)">
+     <div style="position:absolute;left:44px;top:44px;font-size:24px;color:#6b7079" class="mono">${['', 'NEW NOTE', 'SEARCH', 'SHARE'][i]}</div>
+     <div style="position:absolute;left:44px;top:96px;font-size:46px;font-weight:700;letter-spacing:-.02em">${['', 'Launch checklist', 'launch', 'Q3 launch plan'][i]}</div>
+     <div style="position:absolute;left:44px;right:44px;top:180px;font-size:28px;line-height:1.6;color:#4a4f59">${['', '☐ Final copy review<br>☐ Press kit to design<br>☐ Book the demo room',
+       '<b>Q3 launch</b> plan<br><b>Launch</b> email draft<br>Pre-<b>launch</b> sync', 'Lea, Omar and Kai can<br>comment and edit.'][i]}</div>
+     <div style="position:absolute;left:44px;bottom:44px;height:64px;padding:0 30px;border-radius:32px;background:${c[0]};color:${c[1]};font-size:26px;font-weight:650;line-height:64px">${['', 'Save', 'Open', 'Copy link'][i]}</div></div>` : ''}`, $('s4'));
+  return d; });
+
+// ---- 5 circleIris ----------------------------------------------------------------------------------------------------------
+const IR = {cx: 640, cy: 540, r0: 40};
+const s5 = $('s5');
+const sA = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px;background:#f6f5f1;transform-origin:640px 540px', '', s5);
+sA.innerHTML = `<div class="abs" style="left:520px;top:250px;font-size:56px;font-weight:750;letter-spacing:-.02em">This week’s writers</div>` +
+  [['Ana', 'Product', 34], ['Sam', 'Design', 41], ['Kai', 'Engineering', 27], ['Noor', 'Research', 19]].map((r, i) => {
+    const y = 368 + i * 120;
+    return `<div class="abs" style="left:520px;top:${y}px;width:880px;height:104px;border-radius:20px;background:${i === 1 ? '#fff' : 'transparent'};${i === 1 ? 'box-shadow:0 10px 30px rgba(0,0,0,.06)' : ''};opacity:${i === 1 ? 1 : .42}">
+      <div class="mono" style="position:absolute;left:24px;top:36px;font-size:26px;color:#8a8f99">${i + 1}</div>
+      ${i === 1 ? '' : `<div style="position:absolute;left:80px;top:12px;width:80px;height:80px;border-radius:50%;background:${['#e7b75f', '', '#7fb8a4', '#c792ea'][i]}"></div>`}
+      <div style="position:absolute;left:190px;top:22px;font-size:32px;font-weight:650">${r[0]}</div><div style="position:absolute;left:190px;top:62px;font-size:22px;color:#6b7079">${r[1]}</div>
+      <div style="position:absolute;right:32px;top:30px;font-size:38px;font-weight:700">${r[2]}<span style="font-size:22px;color:#6b7079;font-weight:500"> notes</span></div></div>`; }).join('');
+// the anchor: Sam's avatar (row 2, top 488 + 52 = 540), drawn on its own so the iris can use its exact centre
+const anchor = el('div', 'abs', `left:${IR.cx - IR.r0}px;top:${IR.cy - IR.r0}px;width:${IR.r0 * 2}px;height:${IR.r0 * 2}px;border-radius:50%;background:#c6f432;color:#15171c;font:700 30px/${IR.r0 * 2}px Inter;text-align:center`, 'S', s5);
+const halos = [0, 1].map(() => el('div', 'abs', 'border-radius:50%;border:3px solid #9fcf1a;box-sizing:border-box', '', s5));
+const sB = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px;background:#101216;color:#eef0f4', '', s5);
+sB.innerHTML = `<svg class="abs" style="left:0;top:0" width="1920" height="1080"><circle id="ringT" cx="${IR.cx}" cy="${IR.cy}" fill="none"/>
+  <circle id="ringS" cx="${IR.cx}" cy="${IR.cy}" r="300" fill="none" stroke="#c6f432" stroke-width="44" stroke-linecap="round" pathLength="1" transform="rotate(-90 ${IR.cx} ${IR.cy})"/></svg>
+  <div id="num5" class="abs" style="left:${IR.cx - 200}px;width:400px;top:${IR.cy - 80}px;text-align:center;font-size:150px;font-weight:750;letter-spacing:-.04em">0</div>
+  <div class="abs mono" style="left:${IR.cx - 200}px;width:400px;top:${IR.cy + 78}px;text-align:center;font-size:24px;letter-spacing:.2em;color:#9097a3">OF WEEKLY GOAL</div>
+  <div id="b5txt" class="abs" style="left:1080px;top:380px"><div class="eyebrow" style="color:#c6f432">SAM · DESIGN</div>
+  <div style="margin-top:28px;font-size:84px;font-weight:750;letter-spacing:-.03em;line-height:1.02">41 notes<br>this week.</div>
+  <div style="margin-top:28px;font-size:34px;color:#9097a3">6 shared with the team</div></div>`;
+const rim5 = el('div', 'abs', 'border-radius:50%;border:2px solid rgba(198,244,50,.9);box-shadow:0 0 30px rgba(198,244,50,.6);box-sizing:border-box', '', s5);
+
+// ---- 6 crashZoom ---------------------------------------------------------------------------------------------------------------
+const r6 = camRig($('s6'));
+notesApp(r6.inner);
+const tgt6 = SLOT(1), flash6 = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px;background:#fff3dc;pointer-events:none', '', $('s6'));
+const br6 = ['tl', 'tr', 'bl', 'br'].map(c => el('div', 'abs', `width:34px;height:34px;border:0 solid #3d5afe;z-index:5;` +
+  `border-${c[0] === 't' ? 'top' : 'bottom'}-width:5px;border-${c[1] === 'l' ? 'left' : 'right'}-width:5px`, '', r6.inner));
+const CZ = {at: 1.5, from: {cx: 960, cy: 540, zoom: 0.86}, to: {cx: tgt6.x + 238, cy: tgt6.y + 120, zoom: 2.6}};
+
+// ---- 7 cardFlip ----------------------------------------------------------------------------------------------------------------
+const s7 = $('s7'); s7.className = 'scene stage-dark';
+const FL = [['Search', 'Type a word,<br>find the note.', '2×', 'faster to find'], ['Templates', 'Start from a<br>page that works.', '−40%', 'setup time'],
+  ['Sharing', 'One link for<br>the whole team.', '0.2 s', 'to share']];
+const flipEls = FL.map((f, i) => { const x = 330 + i * 460;
+  const wrap = el('div', 'abs', `left:${x}px;top:250px;width:400px;height:520px;perspective:1600px`, '', s7);
+  const body = el('div', 'abs', 'left:0;top:0;width:400px;height:520px;transform-style:preserve-3d', '', wrap);
+  const front = el('div', 'abs', 'inset:0;border-radius:28px;background:linear-gradient(160deg,#2a2d36,#1b1d23);border:1px solid #393d48;backface-visibility:hidden;color:#eef0f4;overflow:hidden',
+    `<div class="eyebrow" style="position:absolute;left:36px;top:40px;color:#8b98ff;font-size:22px">${f[0].toUpperCase()}</div>
+     <div style="position:absolute;left:36px;top:96px;font-size:44px;font-weight:700;line-height:1.1;letter-spacing:-.02em">${f[1]}</div>
+     <div style="position:absolute;left:36px;right:36px;bottom:40px;height:150px;border-radius:18px;background:#262a35"><div style="position:absolute;left:24px;top:28px;width:60%;height:16px;border-radius:8px;background:#3a3f4d"></div>
+     <div style="position:absolute;left:24px;top:62px;width:80%;height:16px;border-radius:8px;background:#3a3f4d"></div><div style="position:absolute;left:24px;top:96px;width:45%;height:16px;border-radius:8px;background:#8b98ff"></div></div>
+     <div class="shade abs" style="inset:0;background:#000;opacity:0"></div><div class="sheen abs" style="top:0;bottom:0;width:70px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0))"></div>`, body);
+  const back = el('div', 'abs', 'inset:0;border-radius:28px;background:#f6f4ef;color:#15171c;backface-visibility:hidden;transform:rotateY(180deg);overflow:hidden',
+    `<div class="eyebrow" style="position:absolute;left:36px;top:40px;color:#6b7079;font-size:22px">${f[0].toUpperCase()}</div>
+     <div class="num abs" style="left:0;right:0;top:180px;text-align:center;font-size:124px;font-weight:800;letter-spacing:-.05em">${f[2]}</div>
+     <div class="lab abs" style="left:0;right:0;top:350px;text-align:center;font-size:34px;color:#4a4f59">${f[3]}</div>
+     <div class="shade abs" style="inset:0;background:#000;opacity:0"></div>`, body);
+  const shadow = el('div', 'abs', `left:${x + 30}px;top:790px;width:340px;height:30px;border-radius:50%;background:rgba(0,0,0,.55);filter:blur(14px)`, '', s7);
+  return {body, front, back, shadow}; });
+el('div', 'abs', 'left:0;right:0;top:120px;text-align:center;font-size:60px;font-weight:750;letter-spacing:-.02em;color:#eef0f4', 'What changes on day one', s7);
+
+// ---- 8 whip --------------------------------------------------------------------------------------------------------------------
+const strip8 = el('div', 'abs', 'left:0;top:0;width:3840px;height:1080px', '', $('s8'));
+const wA = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px;overflow:hidden', '', strip8); notesApp(wA);
+const wB = el('div', 'abs', 'left:1920px;top:0;width:1920px;height:1080px;overflow:hidden;background:#1d2a4a;color:#fff', '', strip8);
+wB.innerHTML = `<div class="abs" style="left:140px;top:150px"><div class="eyebrow" style="color:#9fb4ff">THIS WEEK</div><div class="hl" style="margin-top:30px;font-size:104px">Plan the week<br>in one view.</div></div>` +
+  ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<div class="abs" style="left:${140 + i * 336}px;top:560px;width:310px;height:380px;border-radius:22px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)">
+    <div style="position:absolute;left:26px;top:24px;font-size:28px;font-weight:650">${d}</div>${[0, 1, 2].slice(0, 1 + (i % 3)).map(k => `<div style="position:absolute;left:26px;right:26px;top:${84 + k * 88}px;height:70px;border-radius:14px;background:${['#3d5afe', '#ff8a5b', '#2fb37a'][(i + k) % 3]};font-size:22px;line-height:70px;text-indent:18px">${NOTES[(i * 2 + k) % 9][0]}</div>`).join('')}</div>`).join('');
+
+// ---- 9 pageCam: a long document --------------------------------------------------------------------------------------------
+const r9 = camRig($('s9'));
+r9.inner.style.height = '2300px';
+r9.inner.innerHTML = `<div class="abs" style="left:260px;top:60px;width:1400px;height:2200px;background:#fbfaf7;border-radius:10px;box-shadow:0 30px 90px rgba(0,0,0,.35)">
+  <div class="mono" style="position:absolute;left:120px;top:110px;font-size:22px;letter-spacing:.2em;color:#8a8f99">ACME NOTES · PROJECTS</div>
+  <div style="position:absolute;left:120px;top:160px;font-size:84px;font-weight:800;letter-spacing:-.03em">Q3 launch plan</div>
+  <div style="position:absolute;left:120px;top:290px;width:1100px;font-size:30px;line-height:1.6;color:#3d424c">The September release ships the new editor, shared notebooks and offline mode. This page holds the owners, the dates and the risks we still carry.</div>
+  <div style="position:absolute;left:120px;top:480px;font-size:44px;font-weight:750">Milestones</div>
+  ${['Editor beta to staff', 'Shared notebooks behind a flag', 'Offline mode on desktop', 'Launch email and docs'].map((m, i) => `<div style="position:absolute;left:120px;top:${570 + i * 86}px;width:1160px;height:70px;border-bottom:1px solid #e6e3dc;font-size:30px;line-height:70px">
+    <span style="display:inline-block;width:28px;height:28px;border-radius:8px;border:3px solid ${i < 2 ? '#2fb37a' : '#b8bcc4'};background:${i < 2 ? '#2fb37a' : 'transparent'};vertical-align:-5px;margin-right:22px"></span>${m}
+    <span class="mono" style="position:absolute;right:0;font-size:24px;color:#6b7079">${['Jul 14', 'Aug 02', 'Aug 23', 'Sep 09'][i]}</span></div>`).join('')}
+  <div style="position:absolute;left:120px;top:1000px;font-size:44px;font-weight:750">Owners</div>
+  <div style="position:absolute;left:120px;top:1080px;width:1160px;border-radius:16px;overflow:hidden;border:1px solid #e6e3dc">
+  ${[['Area', 'Owner', 'Status'], ['Editor', 'Ana', 'On track'], ['Notebooks', 'Kai', 'At risk'], ['Offline', 'Noor', 'On track'], ['Docs', 'Omar', 'Not started']].map((r, i) => `<div style="height:84px;display:flex;font-size:${i ? 30 : 24}px;line-height:84px;background:${i ? (i % 2 ? '#fff' : '#f7f6f2') : '#efede7'};${i ? '' : 'font-family:JetBrains Mono;letter-spacing:.1em;color:#6b7079'}">
+    <div style="width:420px;padding-left:36px">${r[0]}</div><div style="width:360px">${r[1]}</div><div style="color:${r[2] === 'At risk' ? '#d1452c' : 'inherit'};font-weight:${r[2] === 'At risk' ? 700 : 400}">${r[2]}</div></div>`).join('')}</div>
+  <div style="position:absolute;left:120px;top:1600px;font-size:44px;font-weight:750">Risks</div>
+  <div style="position:absolute;left:120px;top:1680px;width:1100px;font-size:30px;line-height:1.6;color:#3d424c">Shared notebooks depend on the new permissions service. If it slips, we ship notebooks read-only and turn on editing in October.</div></div>`;
+const PC9 = [{at: 0.4, cx: 960, cy: 1150, zoom: 0.47}, {at: 1.5, cx: 760, cy: 330, zoom: 1.35, peak: 0.38},
+  {at: 2.9, cx: 760, cy: 330, zoom: 1.35}, {at: 3.9, cx: 900, cy: 1290, zoom: 1.2, peak: 0.45},
+  {at: 4.6, cx: 900, cy: 1290, zoom: 1.2}, {at: 5.5, cx: 960, cy: 1100, zoom: 0.62, rx: 16, ry: -14, peak: 0.4}];
+
+// ---- 10 orbitSlab --------------------------------------------------------------------------------------------------------------
+const s10 = $('s10'); s10.className = 'scene stage-dark';
+const floor10 = el('div', 'abs', 'left:560px;top:860px;width:800px;height:70px;border-radius:50%;background:rgba(0,0,0,.7);filter:blur(30px)', '', s10);
+const pers10 = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px;perspective:2200px;perspective-origin:960px 480px', '', s10);
+const slab = el('div', 'abs', 'left:420px;top:170px;width:1080px;height:640px;border-radius:26px;background:#fff;overflow:hidden', '', pers10);
+slab.innerHTML = `<div class="abs" style="left:0;top:0;right:0;height:64px;background:#f1efe9;border-bottom:1px solid #e3e0d8">${['#ff5f57', '#febc2e', '#28c840'].map((c, i) => `<span style="position:absolute;left:${26 + i * 30}px;top:24px;width:16px;height:16px;border-radius:50%;background:${c}"></span>`).join('')}
+  <div style="position:absolute;left:0;right:0;top:18px;text-align:center;font-size:22px;color:#6b7079">Q3 launch plan</div></div>
+  <div class="abs" style="left:70px;top:120px;font-size:64px;font-weight:800;letter-spacing:-.03em">Q3 launch plan</div>
+  <div class="abs" style="left:70px;top:220px;width:900px;font-size:28px;line-height:1.6;color:#3d424c">The September release ships the new editor, shared notebooks and offline mode.</div>
+  ${['Editor beta to staff', 'Shared notebooks', 'Offline mode'].map((m, i) => `<div class="abs" style="left:70px;top:${360 + i * 76}px;width:940px;height:60px;border-bottom:1px solid #ebe8e1;font-size:28px;line-height:60px">
+  <span style="display:inline-block;width:24px;height:24px;border-radius:7px;background:${i < 2 ? '#2fb37a' : '#c8ccd3'};vertical-align:-4px;margin-right:18px"></span>${m}</div>`).join('')}
+  <div class="sheen abs" style="inset:0"></div>`;
+el('div', 'abs', 'left:0;right:0;top:920px;text-align:center;font-size:40px;font-weight:650;color:#eef0f4', 'Your plan, on every device.', s10);
+
+// ---- 11 dealIn -------------------------------------------------------------------------------------------------------------------
+const s11 = $('s11');
+const app11 = notesApp(s11, {noCards: true});
+app11.querySelector('.h1').textContent = 'Imported';
+const sub11 = app11.querySelector('.sub');
+const D11 = Array.from({length: 9}, (_, i) => SLOT(i)), PILE = {x: 1500, y: 1000};
+const deal11 = D11.map((s, i) => el('div', '', '', CARD(i, s.x, s.y), app11.querySelector('.main')).firstChild);
+
+// ---- 12 flyToSlot -------------------------------------------------------------------------------------------------------------
+const s12 = $('s12'); s12.style.background = '#efede7';
+const list12 = el('div', 'abs', 'left:560px;top:140px;width:800px;height:820px;border-radius:28px;background:#fff;box-shadow:0 20px 60px rgba(20,24,32,.08);overflow:visible', '', s12);
+el('div', 'abs', 'left:48px;top:40px;font-size:44px;font-weight:750;letter-spacing:-.02em', 'Inbox', list12);
+const ROWS12 = [['Weekly sync', 'Tue'], ['Design review notes', 'Mon'], ['Reading list', 'Wed'], ['Budget draft', 'Thu']];
+const row12 = (t, d, extra) => `<div style="position:absolute;left:32px;right:32px;height:104px;border-radius:18px;${extra || ''}">
+  <div style="position:absolute;left:24px;top:20px;font-size:32px;font-weight:650">${t}</div><div style="position:absolute;left:24px;top:62px;font-size:22px;color:#6b7079">Inbox · ${d}</div></div>`;
+const rows12 = ROWS12.map((r, i) => { const d = el('div', '', '', row12(r[0], r[1], 'border-bottom:1px solid #ece9e2'), list12).firstChild; d.style.top = (130 + i * 116) + 'px'; return d; });
+const new12 = el('div', '', '', row12('Meeting notes — Thursday', 'now', 'background:#eef1ff;border:2px solid #3d5afe;box-sizing:border-box'), list12).firstChild;
+new12.style.top = (130 + 1 * 116) + 'px'; new12.style.zIndex = 3;
+const sh12 = el('div', 'abs', 'left:32px;right:32px;height:104px;border-radius:18px;z-index:2', '', list12); sh12.style.top = new12.style.top;
+
+// ---- 13 marquee ---------------------------------------------------------------------------------------------------------------
+const s13 = $('s13');
+const wall13 = el('div', 'abs', 'left:-120px;top:0;width:2160px;height:1080px;transform:perspective(1700px) rotateY(-12deg);transform-origin:50% 50%', '', s13);
+el('div', 'abs', 'inset:0;background:repeating-linear-gradient(0deg,#0f1120 0 58px,#0a0b14 58px 62px)', '', wall13);
+const MQ = [['CAPTURE', '#38d9ff'], ['ORGANISE', '#ff3d9a'], ['SHARE', '#ffae34']];
+const rows13 = MQ.map((m, r) => { const row = el('div', 'abs', `left:0;top:${110 + r * 290}px;height:240px;width:2160px`, '', wall13);
+  const glow = el('div', 'abs', `left:0;right:0;top:-40px;height:320px;background:radial-gradient(ellipse 60% 50% at 50% 50%,${m[1]}55,transparent 70%)`, '', row);
+  return {row, glow, color: m[1], copies: [], unit: 0}; });
+
+// ---- 14 collabCursors ---------------------------------------------------------------------------------------------------------
+const s14 = $('s14'); s14.style.background = '#f5f3ee';
+s14.innerHTML = `<div class="abs" style="inset:0;background-image:radial-gradient(#d9d5cc 2px,transparent 2px);background-size:40px 40px"></div>
+  <div class="abs" style="left:620px;top:300px;width:680px;height:420px;border-radius:26px;background:#fff;box-shadow:0 20px 60px rgba(20,24,32,.10)">
+   <div class="mono" style="position:absolute;left:48px;top:46px;font-size:22px;letter-spacing:.2em;color:#8a8f99">BRIEF</div>
+   <div style="position:absolute;left:48px;top:96px;font-size:58px;font-weight:800;letter-spacing:-.03em;line-height:1.05">Launch notes,<br>due Friday.</div>
+   <div style="position:absolute;left:48px;top:270px;width:560px;font-size:26px;line-height:1.5;color:#4a4f59">Collect the copy, the screenshots and the open questions in one page.</div></div>
+  ${[['Copy v2 ready', '#ffe58a', 200, 200, -3], ['Need 3 screenshots', '#ffc8d6', 1420, 180, 2], ['Who owns the FAQ?', '#c9f0d8', 230, 700, 2], ['Demo room booked', '#cfe2ff', 1440, 690, -2]].map(s =>
+    `<div class="abs" style="left:${s[2]}px;top:${s[3]}px;width:260px;height:190px;background:${s[1]};transform:rotate(${s[4]}deg);box-shadow:0 8px 20px rgba(0,0,0,.08);padding:28px;box-sizing:border-box;font-size:30px;font-weight:650;line-height:1.25">${s[0]}</div>`).join('')}
+  <svg class="abs" style="left:0;top:0" width="1920" height="1080"><path id="annot14" fill="none" stroke="#e5484d" stroke-width="5" stroke-linecap="round"/></svg>`;
+const CU = [['Lea', '#3d5afe', 520, 250], ['Omar', '#e5484d', 1330, 560], ['Kai', '#16a34a', 480, 780], ['Noor', '#d97706', 1380, 860]];
+const cur14 = CU.map(c => el('div', 'abs', 'left:0;top:0;z-index:5', `<svg width="34" height="40" viewBox="0 0 34 40" style="display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))"><path d="M3 3 L3 33 L11 25 L17 38 L23 35 L17 23 L29 23 Z" fill="${c[1]}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>
+  <div class="tag" style="position:absolute;left:26px;top:34px;height:40px;padding:0 16px;border-radius:12px;background:${c[1]};color:#fff;font-size:22px;font-weight:650;line-height:40px;white-space:nowrap">${c[0]}</div>`, s14));
+const DR14 = {who: 1, at: 2.6, d: 1.1, cx: 1550, cy: 785, rx: 190, ry: 130, turns: 1.08, a0: -120};
+
+// ---- 15 themeSwitch ------------------------------------------------------------------------------------------------------------
+const s15 = $('s15');
+const lt15 = notesApp(s15), dk15 = notesApp(s15, {dark: true});
+const edge15 = el('div', 'abs', 'left:0;top:-500px;width:4px;height:2080px;background:#fff;box-shadow:0 0 18px 6px rgba(255,190,120,.85),0 0 60px 20px rgba(255,140,80,.35);transform-origin:2px 1040px;z-index:5', '', s15);
+
+// ---- 16 typeAndFilter ----------------------------------------------------------------------------------------------------------
+const s16 = $('s16');
+const app16 = notesApp(s16);
+const cards16 = [...app16.querySelectorAll('.card')];
+const KEEP16 = [0, 4], RECTS16 = NOTES.map((_, i) => SLOT(i));
+
+// ---- 17 toast --------------------------------------------------------------------------------------------------------------------
+const s17 = $('s17'); s17.style.background = '#e9e6df';
+s17.innerHTML = `<div class="abs" style="left:360px;top:120px;width:1200px;height:760px;border-radius:28px;background:#fff;box-shadow:0 24px 70px rgba(20,24,32,.10)">
+  <div class="mono" style="position:absolute;left:64px;top:56px;font-size:22px;letter-spacing:.2em;color:#8a8f99">PROJECTS / LAUNCH</div>
+  <div style="position:absolute;left:64px;top:104px;font-size:68px;font-weight:800;letter-spacing:-.03em">Launch email draft</div>
+  <div style="position:absolute;left:64px;top:220px;width:1000px;font-size:32px;line-height:1.6;color:#3d424c">Subject: Your notes, now shared.<br><br>Today we’re opening shared notebooks to every team. Write once, and everyone who needs it sees the latest version.</div>
+  <div id="save17" style="position:absolute;right:64px;bottom:56px;width:180px;height:72px;border-radius:36px;background:#15171c;color:#fff;font-size:30px;font-weight:650;line-height:72px;text-align:center">Save</div></div>
+  <div id="toast17" class="abs" style="left:760px;top:930px;width:400px;height:84px;border-radius:42px;background:#15171c;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.25);font-size:30px;font-weight:600;line-height:84px">
+  <svg style="position:absolute;left:30px;top:22px" width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#2fb37a"/><path id="tick17" d="M11 21 L17.5 27 L29 14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1"/></svg>
+  <span style="position:absolute;left:88px">Saved to Projects</span></div>`;
+
+// ---- 18 groupPhoto ----------------------------------------------------------------------------------------------------------------
+const s18 = $('s18'); s18.style.background = 'radial-gradient(ellipse 1100px 700px at 50% 50%,#fbfaf6 0%,#e8e5de 100%)';
+const crane18 = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px;transform-origin:960px 540px', '', s18);
+const light18 = el('div', 'abs', 'left:460px;top:240px;width:1000px;height:600px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,236,190,.95),rgba(255,236,190,0))', '', crane18);
+const GP = [ // [html, final left, top, start dx, dy, final tilt] — one representative per feature shown earlier
+  [CARD(0, 0, 0).replace('class="card"', 'class="card" style="position:relative;left:0;top:0;box-shadow:0 18px 40px rgba(20,24,32,.10)"').replace(/style="left:0px;top:0px"/, ''), 110, 150, -480, -320, -4],
+  [`<div class="search" style="position:relative;left:0;top:0;width:520px;background:#fff;box-shadow:0 12px 30px rgba(20,24,32,.08)"><span class="mag"></span><span class="q" style="color:#15171c">launch</span></div>`, 1290, 200, 500, -360, 3],
+  [`<div style="width:300px;height:300px"><svg width="300" height="300"><circle cx="150" cy="150" r="110" fill="#fff" stroke="#dcd9d1" stroke-width="30"/><circle cx="150" cy="150" r="110" fill="none" stroke="#3d5afe" stroke-width="30" stroke-linecap="round" pathLength="1" stroke-dasharray=".87 1" transform="rotate(-90 150 150)"/><text x="150" y="168" text-anchor="middle" font-family="Inter" font-weight="800" font-size="56" fill="#15171c">87%</text></svg></div>`, 150, 600, -520, 280, 4],
+  [`<div style="width:400px;height:84px;border-radius:42px;background:#15171c;color:#fff;font-size:30px;font-weight:600;line-height:84px;text-indent:36px;box-shadow:0 14px 40px rgba(0,0,0,.2)">✓&nbsp; Saved to Projects</div>`, 1400, 810, 500, 360, -3],
+  [`<div style="position:relative;width:180px;height:80px"><svg width="34" height="40" viewBox="0 0 34 40"><path d="M3 3 L3 33 L11 25 L17 38 L23 35 L17 23 L29 23 Z" fill="#e5484d" stroke="#fff" stroke-width="2.5"/></svg><div style="position:absolute;left:26px;top:34px;height:40px;padding:0 16px;border-radius:12px;background:#e5484d;color:#fff;font-size:22px;font-weight:650;line-height:40px">Omar</div></div>`, 1580, 470, 560, 0, -2],
+  [`<div style="display:flex;gap:12px"><span class="chip" style="background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.08)">Projects</span><span class="chip" style="background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.08)">Design</span><span class="chip" style="background:#3d5afe;color:#fff">Shared</span></div>`, 800, 860, 0, 420, 2],
+  [`<div style="width:250px;height:180px;background:#cfe2ff;box-shadow:0 10px 24px rgba(0,0,0,.08);padding:26px;box-sizing:border-box;font-size:30px;font-weight:650;line-height:1.25">Demo room booked</div>`, 830, 70, 0, -440, -3]];
+const gp18 = GP.map(g => { const d = el('div', 'abs', `left:${g[1]}px;top:${g[2]}px;transform-origin:50% 50%`, g[0], crane18); return d; });
+const word18 = el('div', 'abs', 'left:0;right:0;top:450px;text-align:center;font-size:150px;font-weight:800;letter-spacing:-.045em;white-space:pre', '', crane18);
+word18.innerHTML = [...'Acme Notes'].map(c => `<span style="display:inline-block;transform-origin:50% 90%">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+const rule18 = el('div', 'abs', 'left:660px;top:640px;width:600px;height:5px;border-radius:3px;background:#3d5afe;transform-origin:50% 50%', '', crane18);
+const tag18 = el('div', 'abs mono', 'left:0;right:0;top:676px;text-align:center;font-size:28px;letter-spacing:.24em;color:#4a4f59', 'ACMENOTES.EXAMPLE', crane18);
+
+// ---- 19 logoLockup -------------------------------------------------------------------------------------------------------------
+const s19 = $('s19');
+const ICON = 150, WORD19 = 'Acme Notes';
+const grp19 = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px', '', s19);
+const icon19 = el('div', 'abs', `left:${960 - ICON / 2}px;top:${470 - ICON / 2}px;width:${ICON}px;height:${ICON}px`, `<svg viewBox="0 0 100 100" width="${ICON}" height="${ICON}" style="overflow:visible;position:absolute">
+  <circle id="ring19g" cx="50" cy="50" r="44" fill="none" stroke="#8b98ff" stroke-width="7" pathLength="1" style="filter:drop-shadow(0 0 6px #8b98ff) drop-shadow(0 0 18px #5b6cff)" transform="rotate(-60 50 50)"/>
+  <circle id="ring19" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="7" pathLength="1" transform="rotate(-60 50 50)"/></svg>
+  <div id="mark19" style="position:absolute;inset:0">${MARK('#8b98ff')}</div>`, grp19);
+const word19 = el('div', 'abs', 'top:405px;font-size:118px;font-weight:800;letter-spacing:-.04em;color:#fff;white-space:pre', '', grp19);
+word19.innerHTML = [...WORD19].map(c => `<span style="display:inline-block">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+const line19 = el('div', 'abs mono', 'left:0;right:0;top:620px;text-align:center;font-size:30px;letter-spacing:.3em;color:#8b98ff', 'NOTES THAT KEEP UP.', s19);
+
+// ---- 20 uiToBrand ---------------------------------------------------------------------------------------------------------------
+const s20 = $('s20');
+const LAY20 = [[100, 70, 1720, 940], [220, 160, 1480, 760], [360, 250, 1200, 580], [520, 340, 880, 400], [660, 410, 600, 260]];
+const lay20 = LAY20.map((l, i) => el('div', 'abs', `left:${l[0]}px;top:${l[1]}px;width:${l[2]}px;height:${l[3]}px;border-radius:24px;background:${i % 2 ? '#1b1f27' : '#232833'};border:1px solid #2e3440`,
+  i === 0 ? `<div style="position:absolute;left:40px;top:30px;font-size:26px;color:#8a92a3">Acme Notes — Share</div>` :
+  i === 2 ? `<div style="position:absolute;left:44px;top:36px;font-size:30px;color:#c5cad6;font-weight:600">Share “Q3 launch plan”</div>` :
+  i === 4 ? `<div style="position:absolute;left:40px;top:40px;width:340px;height:60px;border-radius:14px;background:#2c3240;font-size:24px;color:#9aa1b0;line-height:60px;text-indent:20px">team@acme.example</div>` : '', s20));
+const HB = {from: {x: 1060, y: 520, w: 160, h: 64, r: 32}, to: {x: 960 - 90, y: 470 - 90, w: 180, h: 180, r: 46}};
+const hero20 = el('div', 'abs', 'background:#3d5afe;color:#fff;overflow:hidden', `<div id="btn20" style="position:absolute;inset:0;font-size:26px;font-weight:650;display:flex;align-items:center;justify-content:center">Send</div>
+  <div id="mk20" style="position:absolute;left:18%;top:18%;width:64%;height:64%">${MARK('#ffffff')}</div>`, s20);
+const word20 = el('div', 'abs', 'top:405px;font-size:118px;font-weight:800;letter-spacing:-.04em;color:#fff;white-space:pre', '', s20);
+word20.innerHTML = [...'Acme Notes'].map(c => `<span style="display:inline-block;transform-origin:50% 90%">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+
+// ---- ready: fonts first, then everything that is measured -----------------------------------------------------------------------
+let W19 = 0, W20 = 0;
+window.filmReady = (async () => {
+  await Promise.all([document.fonts.load('800 100px Inter'), document.fonts.load('400 20px Inter'), document.fonts.load('500 20px "JetBrains Mono"')]);
+  await document.fonts.ready;
+  for (const s of document.querySelectorAll('.scene')) s.style.display = 'block';      // lay out every scene to measure
+  await Promise.all([P.pageCam.mount(r2.outer, r2.inner, {raster: 2.0}), P.pageCam.mount(r6.outer, r6.inner, {raster: CZ.to.zoom}),
+                     P.pageCam.mount(r9.outer, r9.inner, {raster: 1.35, keys: PC9, ph: 2300})]);
+  // the marquee: one copy's width, measured once, then enough copies to cover the wall
+  rows13.forEach((R, r) => { const probe = el('div', 'neon', '', `${MQ[r][0]}&nbsp;◇&nbsp;`, R.row); R.unit = probe.getBoundingClientRect().width; probe.remove();
+    for (let k = 0; k < Math.ceil(2160 / R.unit) + 3; k++) {
+      const c = el('div', 'neon', `left:${k * R.unit}px;-webkit-text-stroke:8px ${R.color}`, `${MQ[r][0]}&nbsp;◇&nbsp;`, R.row); R.copies.push(c); } });
+  W19 = word19.getBoundingClientRect().width; W20 = word20.getBoundingClientRect().width;
+  for (const s of document.querySelectorAll('.scene')) s.style.display = 'none';
+  return 'ok';
+})();
+
+function show(t) { let cur = null; for (const s of SC) { const on = t >= s[1] && t < s[2]; $(s[0]).style.display = on ? 'block' : 'none'; if (on) cur = s; }
+  if (!cur) cur = SC[SC.length - 1], $(cur[0]).style.display = 'block';
+  const n = SC.indexOf(cur) + 1;
+  $('label').textContent = (n < 10 ? '0' : '') + n + '  ' + cur[3] + '  ·  ' + cur[4];
+  $('label').style.color = cur[5] ? 'rgba(21,23,28,.45)' : 'rgba(238,240,244,.45)';
+  return cur; }
+
+window.seek = function (T) {
+  const cur = show(T), t = T - cur[1], id = cur[0];
+  if (id === 's1') {                                     // ---- brandInk
+    const b = P.brandInk(t, {at: 0.3, n: WORD.length, kicker: KICK.length});
+    $('cv').style.strokeDashoffset = 1 - b.cross.v; $('chz').style.strokeDashoffset = 1 - b.cross.h;
+    $('cv').style.opacity = $('chz').style.opacity = b.cross.opacity;
+    [...$('word1').children].forEach((s, i) => P.apply(s, b.letters[i]));
+    $('glint').style.left = (960 - 400 + 800 * b.glint.x - 70) + 'px'; $('glint').style.opacity = b.glint.opacity;
+    $('kick').innerHTML = KICK.slice(0, b.kicker.chars) + `<span style="display:inline-block;width:14px;height:28px;margin-left:4px;vertical-align:-4px;background:#3d5afe;opacity:${b.kicker.caret ? 1 : 0}"></span>`;
+    P.apply($('ink'), b.group);
+  } else if (id === 's2') {                              // ---- spotlightHero
+    const h = P.spotlightHero(t, {at: 0.1, card: HERO, cam0: {cx: 960, cy: 540, zoom: 0.86}});
+    P.pageCam.draw(r2.outer, h.cam, {raster: 2.0});
+    const ain = h.dark * (1 - h.light), mid = h.dark * (1 - 0.55 * h.light);
+    pool.style.background = `radial-gradient(circle ${h.pool.r}px at ${h.pool.x}px ${h.pool.y}px, rgba(14,12,10,${ain}) 0%, rgba(14,12,10,${ain}) 30%, rgba(14,12,10,${mid}) 68%, rgba(14,12,10,${h.dark}) 100%)`;
+    pool.style.opacity = 1 - h.cardLight;
+    hole.style.left = HERO.x + 'px'; hole.style.top = (HERO.y + h.lift.y) + 'px';
+    hole.style.boxShadow = `0 0 70px 2400px rgba(14,12,10,${h.dark})`; hole.style.opacity = Math.min(1, 2.5 * h.cardLight);   // the card light comes on faster than the pool goes: never a lighter frame between
+    heroCard.style.transform = `translateY(${h.lift.y}px) scale(${h.dip}) ${P.UNLOCK}`;
+    heroCard.style.zIndex = h.cardLight > 0 ? 4 : 2;
+    const sd = h.lift.shadow; heroShadow.style.boxShadow = `${-sd.dx}px ${sd.dy}px ${sd.blur}px rgba(0,0,0,${sd.alpha * 2.2})`;
+    beam.style.transform = `translateY(${h.lift.y}px)`; beam.style.zIndex = 5;
+    h.beam.forEach((b, i) => { const r = $(i ? 'b2' : 'b1'); r.style.strokeDasharray = b.len + ' ' + (1 - b.len);
+      r.style.strokeDashoffset = b.len - b.head; r.style.opacity = b.opacity; r.style.strokeWidth = b.width;
+      r.style.filter = 'drop-shadow(0 0 8px rgba(243,217,164,.9))'; });
+    ring2.style.opacity = h.ring.opacity; ring2.style.transform = `scale(${1 + 0.06 * h.ring.grow})`;
+    note2.style.opacity = h.note.opacity; note2.style.transform = `translateY(${h.note.y}px) ${P.UNLOCK}`;
+    $('mk2').style.transform = `scaleX(${h.note.mark})`; 
+  } else if (id === 's3') {                              // ---- materialize
+    const m = P.materialize(t, {at: 0.5});
+    for (const p of $('glyphs').children) { p.style.strokeDasharray = '1 1'; p.style.strokeDashoffset = 1 - m.draw; }
+    $('tag3').style.opacity = M.seg(t, m.settled + 0.1, m.settled + 0.6, M.E.outCubic);
+  } else if (id === 's4') {                              // ---- pushStack
+    const ps = P.pushStack(t, {times: [1.0, 2.6, 4.2]});
+    chEls.forEach((c, i) => { const s = ps[i]; c.style.display = s.visible || i === 0 && s.y === 0 ? 'block' : 'none';
+      c.style.transform = `translateY(${s.y}px)`; c.style.filter = s.blur > 0.3 ? `blur(${s.blur.toFixed(2)}px)` : 'none';
+      c.querySelector('.seam').style.opacity = s.seam;
+      const r = i === 0 ? 0.25 : ps.ready[i - 1], q = M.seg(t, r, r + 0.5, M.E.outCubic);
+      c.querySelector('.cnt').style.transform = `translateY(${40 * (1 - q)}px) ${P.UNLOCK}`; c.querySelector('.cnt').style.opacity = q;
+      const ui = c.querySelector('.ui'); if (ui) { const u = M.seg(t, r + 0.12, r + 0.62, M.E.outCubic); ui.style.opacity = u; ui.style.transform = `translateY(${60 * (1 - u)}px)`; } });
+  } else if (id === 's5') {                              // ---- circleIris
+    const c = P.circleIris(t, {at: 2.0, cx: IR.cx, cy: IR.cy, r0: IR.r0});
+    sA.style.opacity = M.seg(t, 0, 0.3); anchor.style.opacity = M.seg(t, 0, 0.3);
+    sA.style.transform = `scale(${c.old.scale})`; sA.style.filter = c.old.brightness < 0.999 ? `brightness(${c.old.brightness})` : 'none';
+    anchor.style.transform = `scale(${c.anchor.scale})`; anchor.style.display = c.anchor.scale > 0 ? 'block' : 'none';
+    c.halos.forEach((h, i) => Object.assign(halos[i].style, {left: IR.cx - h.r + 'px', top: IR.cy - h.r + 'px', width: 2 * h.r + 'px', height: 2 * h.r + 'px', opacity: h.opacity}));
+    sB.style.clipPath = `circle(${c.iris}px at ${IR.cx}px ${IR.cy}px)`; sB.style.display = c.iris > 0 ? 'block' : 'none';
+    const rt = $('ringT'); rt.setAttribute('r', c.ring.r); rt.setAttribute('stroke-width', c.ring.width);
+    const sc = c.ring.solid; rt.setAttribute('stroke', `rgb(${Math.round(42 + (198 - 42) * sc)},${Math.round(47 + (244 - 47) * sc)},${Math.round(58 + (50 - 58) * sc)})`);
+    $('ringS').style.strokeDasharray = (0.87 * c.sweep) + ' 1'; $('ringS').style.opacity = c.sweep > 0 ? 1 : 0;
+    $('num5').textContent = Math.round(87 * c.sweep) + '%'; $('num5').style.opacity = M.seg(t, 2.0 + 10 * F, 2.0 + 16 * F);
+    const tx = M.seg(t, 2.9, 3.5, M.E.outCubic); $('b5txt').style.opacity = tx; $('b5txt').style.transform = `translateY(${30 * (1 - tx)}px)`;
+    Object.assign(rim5.style, {left: IR.cx - c.iris + 'px', top: IR.cy - c.iris + 'px', width: 2 * c.iris + 'px', height: 2 * c.iris + 'px', opacity: c.rim});
+  } else if (id === 's6') {                              // ---- crashZoom
+    const z = P.crashZoom(t, CZ);
+    P.pageCam.draw(r6.outer, z.cam, {raster: CZ.to.zoom, dx: z.shake.x, dy: z.shake.y});
+    r6.wrap.style.filter = z.blur > 0.05 ? `blur(${z.blur.toFixed(2)}px)` : 'none';
+    flash6.style.opacity = z.flash;
+    const lk = M.lock(t, {at: CZ.at - 0.75, from: 160}), o6 = lk.outset + 10;     // the target is named in the wide first
+    br6.forEach((b, i) => { b.style.left = (i % 2 ? tgt6.x + 476 + o6 - 34 : tgt6.x - o6) + 'px'; b.style.top = (i < 2 ? tgt6.y - o6 : tgt6.y + 240 + o6 - 34) + 'px';
+      b.style.opacity = M.seg(t, CZ.at - 0.75, CZ.at - 0.65); });
+  } else if (id === 's7') {                              // ---- cardFlip
+    flipEls.forEach((f, i) => { const c = P.cardFlip(t, {at: 1.0, i});
+      f.body.style.transform = `translateZ(${c.z}px) rotateY(${c.ry}deg)`;
+      f.front.querySelector('.shade').style.opacity = c.face === 'front' ? c.shade : 0; f.back.querySelector('.shade').style.opacity = c.face === 'back' ? c.shade : 0;
+      const sh = f.front.querySelector('.sheen'); sh.style.left = (-70 + 470 * c.sheen.x) + 'px'; sh.style.opacity = c.sheen.opacity;
+      f.back.querySelector('.num').style.transform = `scale(${c.back.scale})`; f.back.querySelector('.num').style.opacity = c.back.opacity;
+      f.back.querySelector('.lab').style.opacity = c.back.labelOpacity; f.back.querySelector('.lab').style.transform = `translateY(${c.back.labelY}px)`;
+      f.shadow.style.transform = `scaleX(${0.15 + 0.85 * Math.abs(Math.cos(c.ry * Math.PI / 180))})`; });
+  } else if (id === 's8') {                              // ---- whip
+    const w = P.whip(t, {at: 1.25});
+    strip8.style.transform = `translateX(${w.out.x}px)`;
+    P.blurX(strip8, $('whipfe'), w.out.blurX);
+  } else if (id === 's9') {                              // ---- pageCam
+    P.pageCam.draw(r9.outer, P.pageCam(t, {keys: PC9}), {raster: 1.35});
+  } else if (id === 's10') {                             // ---- orbitSlab
+    const o = P.orbitSlab(t, {at: 0.2, d: 3.4});
+    slab.style.transform = `rotateX(${o.rx}deg) rotateY(${o.ry}deg)`;
+    slab.style.boxShadow = `${o.edge.dx}px ${o.edge.dy}px 0 0 #9b978e, ${o.edge.dx * 1.5}px ${o.edge.dy * 1.5 + 30}px 80px rgba(0,0,0,.45)`;
+    slab.querySelector('.sheen').style.background = `linear-gradient(100deg, rgba(12,16,32,${(o.sheen.opacity * 0.9).toFixed(3)}) 0%, rgba(12,16,32,0) ${(o.sheen.x * 100).toFixed(1)}%, rgba(12,16,32,${(o.sheen.opacity * 0.35).toFixed(3)}) 100%)`;
+    floor10.style.transform = `translateX(${o.shadow.dx}px)`;
+  } else if (id === 's11') {                             // ---- dealIn
+    const d = P.dealIn(t, {at: 0.8, n: 9, slots: D11, pile: PILE});
+    deal11.forEach((c, i) => { const s = d.cards[i]; P.apply(c, {x: s.x, y: s.y, rot: s.rot, scale: s.scale}); c.style.zIndex = s.z;
+      c.style.boxShadow = `0 ${4 + 26 * s.shadow + (s.landed ? 0 : 6)}px ${10 + 40 * s.shadow}px rgba(20,24,32,${0.08 + 0.12 * s.shadow})`; });
+    sub11.textContent = d.cards.filter(c => c.landed).length + ' of 9 notes imported';
+  } else if (id === 's12') {                             // ---- flyToSlot
+    const f = P.flyToSlot(t, {at: 0.8, from: {x: 620, y: -560}, room: 116});
+    rows12.forEach((r, i) => { r.style.transform = `translateY(${i >= 1 ? f.room : 0}px)`; });
+    P.apply(new12, {x: f.el.x, y: f.el.y, rot: f.el.rot, scale: f.el.scale});
+    sh12.style.boxShadow = `0 ${10 + 50 * f.el.shadow}px ${20 + 60 * f.el.shadow}px rgba(30,40,90,${0.10 + 0.12 * f.el.shadow})`;
+    P.apply(sh12, {x: f.el.x * 0.92, y: f.el.y * 0.92 + 40 * f.el.shadow, rot: f.el.rot});
+    sh12.style.opacity = f.el.shadow > 0.001 ? 1 : 0;
+  } else if (id === 's13') {                             // ---- marquee
+    const mq = P.marquee(t, {at: 0.2, rows: rows13.map((R, r) => ({speed: [270, 330, 270][r], unit: R.unit})), off: 3.7});
+    rows13.forEach((R, r) => { const m = mq[r]; R.row.style.transform = `translateX(${m.x}px)`;
+      const a = 0.3 * m.on + 0.7 * m.lit, g = m.lit;
+      R.copies.forEach(c => { c.style.opacity = Math.max(0.12, a); c.style.webkitTextStroke = `${6 + 4 * g}px ${R.color}`;
+        c.style.filter = g > 0.02 ? `drop-shadow(0 0 ${9 * g}px ${R.color}) drop-shadow(0 0 ${36 * g}px ${R.color})` : 'none'; });
+      R.glow.style.opacity = 0.9 * g; });
+  } else if (id === 's14') {                             // ---- collabCursors
+    const c = P.collabCursors(t, {at: 0.2, cursors: CU.map(c => ({x: c[2], y: c[3]})), draw: DR14,
+      gather: {at: 4.1, to: [{x: 600, y: 280}, {x: 1240, y: 300}, {x: 640, y: 690}, {x: 1210, y: 700}]}});
+    c.cursors.forEach((s, i) => { cur14[i].style.transform = `translate(${s.x}px,${s.y}px)`; cur14[i].style.opacity = s.opacity;
+      const tg = cur14[i].querySelector('.tag'); tg.style.opacity = s.tag.opacity; tg.style.transform = `translateY(${s.tag.y}px)`; });
+    // the annotation: the ellipse drawn so far, as a path through the points the hand passed
+    const pts = []; const n = Math.max(1, Math.round(80 * c.annot.p));
+    for (let k = 0; k <= n; k++) { const a = (DR14.a0 * Math.PI / 180) + 2 * Math.PI * DR14.turns * (c.annot.p * k / n);
+      pts.push((DR14.cx + DR14.rx * Math.cos(a)).toFixed(1) + ' ' + (DR14.cy + DR14.ry * Math.sin(a)).toFixed(1)); }
+    $('annot14').setAttribute('d', c.annot.p > 0 ? 'M' + pts.join(' L') : '');
+  } else if (id === 's15') {                             // ---- themeSwitch
+    const s = P.themeSwitch(t, {at: 1.0});
+    dk15.style.clipPath = s.clip;
+    for (const a of [lt15, dk15]) a.querySelector('.knob').style.transform = `translateX(${36 * s.knob}px)`;
+    edge15.style.opacity = s.edge.opacity; edge15.style.transform = `translateX(${s.edge.x - 2}px) rotate(${s.edge.angle}deg)`;
+  } else if (id === 's16') {                             // ---- typeAndFilter
+    const f = P.typeAndFilter(t, {at: 0.9, text: 'launch', n: 9, keep: KEEP16, rects: RECTS16, seed: 4});
+    const q = app16.querySelector('.q'), ph = app16.querySelector('.ph'), cr = app16.querySelector('.caret');
+    q.textContent = f.query.shown; ph.style.display = f.query.shown || t > 0.9 ? 'none' : 'block';
+    cr.style.display = t > 0.6 && f.query.caret !== 'off' ? 'block' : 'none'; cr.style.left = (58 + q.getBoundingClientRect().width) + 'px';
+    app16.querySelector('.search').style.borderColor = t > 0.6 ? '#3d5afe' : '';
+    cards16.forEach((c, i) => { const s = f.items[i]; c.style.opacity = s.opacity; c.style.transform = `translate(${s.x}px,${s.y}px) ${P.UNLOCK}`;
+      c.style.boxShadow = s.lift > 0 ? `0 ${20 * s.lift}px ${40 * s.lift}px rgba(20,24,32,${0.14 * s.lift})` : 'none'; c.style.zIndex = s.lift > 0 ? 2 : 1; });
+    app16.querySelector('.sub').textContent = t >= f.responded ? '2 notes match “launch”' : '9 notes · updated just now';
+  } else if (id === 's17') {                             // ---- toast
+    const ch = M.choose(t, {at: 0.75, n: 1, chosen: 0});
+    $('save17').style.background = ch[0].pressed ? '#3a3d45' : '#15171c'; $('save17').style.transform = `scale(${ch[0].scale})`;
+    const s = P.toast(t, {at: 0.85});
+    P.apply($('toast17'), {y: s.y, scale: s.scale, opacity: s.opacity}); $('tick17').style.strokeDashoffset = 1 - s.check;
+  } else if (id === 's18') {                             // ---- groupPhoto
+    const g = P.groupPhoto(t, {at: 0.2, items: GP.map(x => ({x: x[3], y: x[4], rot: x[5]})), word: {at: 1.7, n: 10}});
+    crane18.style.transform = `perspective(1400px) rotateX(${g.crane.rx}deg) scale(${g.crane.scale})`;
+    gp18.forEach((d, i) => { const s = g.items[i]; P.apply(d, {x: s.x, y: s.y, rot: s.rot, scale: s.scale, opacity: s.opacity, blur: s.blur, saturate: s.saturate}); });
+    [...word18.children].forEach((s, i) => P.apply(s, g.letters[i]));
+    rule18.style.transform = `scaleX(${g.rule})`; light18.style.opacity = 0.35 + g.light;
+    tag18.style.opacity = M.seg(t, g.settled, g.settled + 0.4);
+  } else if (id === 's19') {                             // ---- logoLockup
+    const shift = (W19 + 40) / 2;
+    const l = P.logoLockup(t, {at: 0.2, n: WORD19.length, shift});
+    icon19.style.transform = `translateX(${l.icon.x}px) scale(${l.icon.scale})`;
+    const gap = 0.18 * (1 - l.icon.heal);
+    $('ring19g').style.strokeDasharray = (1 - gap) + ' ' + gap; $('ring19').style.strokeDasharray = (1 - gap) + ' ' + gap;
+    $('ring19g').style.opacity = (1 - l.icon.heal) * (1 - l.icon.swap); $('ring19').style.opacity = l.icon.heal * (1 - l.icon.swap);
+    $('mark19').style.opacity = l.icon.swap;
+    word19.style.left = (960 - shift + ICON / 2 + 40) + 'px';
+    [...word19.children].forEach((s, i) => { s.style.opacity = l.letters[i].opacity; s.style.transform = `translateX(${l.letters[i].x}em) ${P.UNLOCK}`; });
+    line19.style.opacity = l.tagline;
+  } else if (id === 's20') {                             // ---- uiToBrand
+    const shift = (W20 + 40) / 2;
+    const u = P.uiToBrand(t, {at: 0.8, layers: LAY20.map(l => ({cx: l[0] + l[2] / 2, cy: l[1] + l[3] / 2})), hero: HB, n: 10, shift});
+    lay20.forEach((d, i) => P.apply(d, u.layers[i]));
+    Object.assign(hero20.style, {left: u.hero.x + u.shiftX + 'px', top: u.hero.y + 'px', width: u.hero.w + 'px', height: u.hero.h + 'px', borderRadius: u.hero.r + 'px'});
+    $('btn20').style.opacity = 1 - u.hero.fill; $('mk20').style.opacity = u.mark;
+    word20.style.left = (960 - shift + HB.to.w / 2 + 40) + 'px';
+    [...word20.children].forEach((s, i) => P.apply(s, u.letters[i]));
+  }
+};
+</script>
+</body></html>

@@ -564,6 +564,15 @@ survivors travel on one curve, changed text is struck and replaced, newcomers po
 `mark`, `rise`, `weigh`), timed by `Moments.wordTime(timeline, word)`. Starting values adapted from video-shotcraft
 (NOTICE); judge them on this film's frames.
 
+**Shot moves (product films).** `assets/html/promo.js` (`Promo`; load `moments.js` first) is the shot-level layer
+above Moments: `brandInk`, `spotlightHero`, `materialize`, `pushStack`, `circleIris`, `crashZoom`, `cardFlip`, `whip`,
+`pageCam` (laid out once at the shot's largest zoom: `await Promo.pageCam.mount(...)` in filmReady, `draw` in seek),
+`orbitSlab`, `dealIn`, `flyToSlot`, `marquee`, `collabCursors`, `themeSwitch`, `typeAndFilter`, `toast`, `groupPhoto`,
+`logoLockup`, `uiToBrand`. Pure functions of t with tuned defaults (holds, acceleration, landing slots, the rewind
+floor); the page draws them in the film's own look. The designer composes a product film's shots from these before
+improvising new ones: `references/promo-moves.md` (what each is for, options, pitfalls), `docs/assets/promo_moves.jpg`,
+every one running in `examples/promo_gallery.html` (`tests/test_promo_moves.py`).
+
 **Kinetic type and SVG moves (GSAP).** `assets/html/gsapseek.js` drives GSAP 3.15.1 (`assets/html/gsap/`: the pinned
 builds of the core, SplitText, DrawSVGPlugin and MorphSVGPlugin, free for commercial use under GSAP's standard licence,
 `gsap/LICENSE.md`) from the page's seek. Copy `gsap/` and `gsapseek.js` next to the page; plain `<script>`s, file://

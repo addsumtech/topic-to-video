@@ -14,6 +14,16 @@ techniques built on the film's own material (the real-state morph and the keywor
 that performs on the voice's word clock) are this project's own. No video-shotcraft
 source file, template, recipe card or text is included.
 
+Adapted likewise: starting values for the shot-level moves in assets/html/promo.js, each
+naming the recipe card it learned from (brand-ink-open, spotlight-hero-card,
+letterspace-materialize, bottom-push-stack-wipe, circle-match-iris, crash-zoom-punch,
+card-flip-reveal, deck-deal-flyin, collab-cursor-moves, theme-switch-moves,
+type-and-filter, neon-triple-marquee, outro-group-photo-launch,
+logo-shrink-wordmark-lockup, ui-to-brand-morph, ui-strip-away-outro) and rules from its
+aesthetic-rules (holds, acceleration, one protagonist, landing slots). The code is this
+project's own, written from the cards' descriptions and re-tuned to this project's rules;
+no video-shotcraft source, demo, card or text is included.
+
 This product includes GSAP 3.15.1 (https://gsap.com): the unmodified minified builds of
 the core, SplitText, DrawSVGPlugin and MorphSVGPlugin in assets/html/gsap/, Copyright
 GreenSock / Webflow, used under GSAP's Standard "No Charge" License

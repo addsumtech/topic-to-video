@@ -137,7 +137,9 @@ reads it); the lines ride ON that stage (beside or over the product, in its own 
 The brand colour is a SIGNAL (the scan line, a bracket, a ring, the mark: a few % of the frame), not a ground to fill
 the frame with. A blind round (2026-11-21) settled it: a cut that alternated flat brand-green type cards with redrawn UI
 lost to one that never left the real product ("stays in the real UI", "overall look"). The clever moments act on the
-real UI, the logo comes early and the lockup holds >= 1 s. Type sizes, layout and finish that read as a company launch (headline ~104-124 px, a
+real UI, the logo comes early and the lockup holds >= 1 s. **Compose its shots from the tuned shot moves** in
+`assets/html/promo.js` (openings, transitions, camera, batches, interactions, closes; catalogue
+`references/promo-moves.md`, overview `docs/assets/promo_moves.jpg`), in the film's own look, before improvising new ones. Type sizes, layout and finish that read as a company launch (headline ~104-124 px, a
 heavy/light pair, an eyebrow, one left-aligned block) and the commands: toolbox, "The short promo".
 **What a product film must do for a first-time viewer** (a head-to-head, 2026-12-09: three blind judges preferred this
 skill's slide-maker promo 3-0 for its real proof, and all three docked it for the opening): the first 3 s name the
@@ -207,7 +209,8 @@ and forgettable.
 
 1. **Dispatch the designer**: `agents/film-designer.md` (`topic-to-video:film-designer` when the plugin registers it;
    otherwise a general-purpose agent given that file as its instructions), **with effort "high"** and a fresh
-   context — for the DESIGN only (concepts, hero keyframes, treatment, the draft plan). The blocking (5b), the build
+   context — for the DESIGN only (first `design/study.md`: 2-3 better films of the kind broken down into structure,
+   transitions, motion, type/look and sound; then concepts, hero keyframes, treatment, the draft plan). The blocking (5b), the build
    (6) and every fix run at the default effort: dispatch the designer again WITHOUT `effort` (it keeps its files), or
    do them in the main thread. Measured on a headless slide-maker promo (2026-12-09): the high-effort designer that
    also blocked and built took 307 min and ~75 % of the run's tokens, ~16 turns of ~15 min of reasoning each, ten of
