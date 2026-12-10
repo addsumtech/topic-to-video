@@ -5,7 +5,7 @@ library with a licence record, played by `sfx.py --library` for the cues they ma
     python3 scripts/soundlib.py fetch                         # download into ~/.topic-to-video/sound/ (network, ~1 MB)
     python3 scripts/soundlib.py list                          # the sounds and the cue map
     python3 scripts/soundlib.py credits <film_dir> [--write]  # what the film used, for NOTES.md
-    python3 scripts/soundlib.py music [--mood "calm warm"] [--fits "education app"] [--bpm 112]   # the tracks, best fit first
+    python3 scripts/soundlib.py music [--mood "calm warm"] [--fits "education app"] [--bpm 112] [--film <film_dir>]   # best fit first
     python3 scripts/soundlib.py fit <track id> <film_dir> [--out audio/music.wav]               # on the film's clock
 then  python3 scripts/sfx.py --cues audio/cues.json --seconds S --out audio/sfx.wav --library
       python3 scripts/mix.py --music audio/music.wav --sfx audio/sfx.wav --out audio/mix.wav
@@ -16,9 +16,11 @@ blind A/B to it the same day: it was removed.) MIXKIT (2026-12-09): a head-to-he
 first ("它的背景音乐和一些音效的运用都更好"); its films use produced stock music and recorded cinematic SFX. The
 slide-maker promo re-scored with a Mixkit tech-house track (stretched onto the film's 112 bpm) and recorded Mixkit
 whoosh/riser/impact takes was preferred by the user over score.py + synthesised cues ("B还可以，确保和主题适配就行").
-So the film vocabulary (whoosh, riser, impact, sparkle, settle, swell) maps to Mixkit takes, and the library holds ten
-tagged Mixkit tracks; `music` ranks them by how their tags fit the film's tone and subject, and the pick is the
-director's, recorded with why. `score.py` stays for a film that wants none of them.
+So the film vocabulary (whoosh, riser, impact, sparkle, settle, swell) maps to Mixkit takes, and the library holds
+tagged Mixkit tracks (ten launch beds, 2026-12-09; thirty more across documentary, science, tension, uplift, playful,
+chill, driving and calm, 2026-12-10, tagged from Mixkit's own genre/mood tags); `music` ranks them by how their tags
+fit the film's tone and subject, lower for a track another film already uses (`fit` records each use in used.jsonl),
+and the pick is the director's, recorded with why. `score.py` stays for a film that wants none of them.
 
 THE LIBRARY. `assets/sound/catalog.json` names the two packs (sha256 pinned) and maps sfx.py's cue names to their
 sounds; the audio lives in ~/.topic-to-video/sound/ (`TTV_SOUND_DIR` overrides), never in the repo. `fetch` checks
@@ -271,10 +273,35 @@ def _words(text):
     return set(re.findall(r"[a-z]+", (text or "").lower())) - {"a", "an", "the", "and", "or", "of", "for", "no", "not"}
 
 
-def music_rank(mood="", fits="", bpm=None):
+def used_tracks():
+    """{track id: [(film folder, date)]}: every film a track was fitted to (`fit` records it in used.jsonl)."""
+    used, p = {}, os.path.join(lib_dir(), "used.jsonl")
+    if os.path.isfile(p):
+        for line in open(p, encoding="utf-8"):
+            if line.strip():
+                u = json.loads(line)
+                films = used.setdefault(u["id"], [])
+                if u["film"] not in [f for f, _ in films]:
+                    films.append((u["film"], u["date"]))
+    return used
+
+
+def _record_use(track_id, film_dir):
+    p = os.path.join(lib_dir(), "used.jsonl")
+    with open(p, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"id": str(track_id), "film": os.path.abspath(film_dir),
+                            "date": time.strftime("%Y-%m-%d")}) + "\n")
+
+
+def music_rank(mood="", fits="", bpm=None, film_dir=None):
     """[(score, track, why)] best first. Tags matched word for word against the film's tone (`mood`) and subject
-    (`fits`); a tempo near the film's clock is a small bonus (a stretch past ±15 % is refused by `fit`)."""
+    (`fits`); a tempo near the film's clock is a small bonus (a stretch past ±15 % is refused by `fit`). A track
+    another film already uses ranks lower and says where (2026-12-10: with ten tracks the films began to share a
+    score; a viewer who hears the same bed under two products hears a template). `film_dir`: this film's own earlier
+    fit is not held against it."""
     want_m, want_f = _words(mood), _words(fits)
+    used = used_tracks()
+    this = film_dir and os.path.abspath(film_dir)
     out = []
     for t in catalog().get("music", []):
         hit_m = sorted(want_m & (_words(t["mood"]) | _words(t["genre"])))
@@ -293,6 +320,10 @@ def music_rank(mood="", fits="", bpm=None):
             else:
                 score -= 3
                 why.append("tempo %s is too far from %s" % (t["bpm"], bpm))
+        others = [(f, d) for f, d in used.get(t["id"], []) if f != this]
+        if others:
+            score -= 3 * len(others)
+            why.append("already used in " + ", ".join("%s (%s)" % (os.path.basename(f), d) for f, d in others))
         out.append((score, t, "; ".join(why) or "no tag in common"))
     return sorted(out, key=lambda x: -x[0])
 
@@ -335,6 +366,7 @@ def fit(track_id, film_dir, out=None):
              "source": t["url"], "licence": catalog()["sources"]["mixkit"]["licence"],
              "licence_url": catalog()["sources"]["mixkit"]["licence_url"]}]
     json.dump(cred, open(os.path.splitext(out)[0] + ".credits.json", "w"), indent=1)
+    _record_use(track_id, film_dir)
     return out, ratio, start
 
 
@@ -376,9 +408,11 @@ def _music_cli(argv):
     cmd, rest = argv[0], argv[1:]
     try:
         if cmd == "music":
-            _c.refuse_unknown(rest, valued=("mood", "fits", "bpm"), usage="usage: soundlib.py music [--mood M] [--fits F] [--bpm B]")
+            _c.refuse_unknown(rest, valued=("mood", "fits", "bpm", "film"),
+                              usage="usage: soundlib.py music [--mood M] [--fits F] [--bpm B] [--film <film_dir>]")
             bpm = _c.argflag(rest, "bpm", None)
-            for score, t, why in music_rank(_c.argflag(rest, "mood", ""), _c.argflag(rest, "fits", ""), bpm and float(bpm)):
+            for score, t, why in music_rank(_c.argflag(rest, "mood", ""), _c.argflag(rest, "fits", ""), bpm and float(bpm),
+                                            _c.argflag(rest, "film", None)):
                 print("%-5s %4.1f  %-24s %-26s %4s bpm  %s  [%s]" % (t["id"], score, t["genre"][:24], t["mood"][:26],
                                                                   t.get("bpm") or "-", t["energy"], why))
             print("(pick by ear and by the film's tone; record the pick and why in NOTES.md)")

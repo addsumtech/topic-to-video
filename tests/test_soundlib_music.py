@@ -81,3 +81,29 @@ def test_fit_refuses_what_would_sound_wrong(lib):
         soundlib.fit("3", str(lib))                                       # 5 s track, 12 s film
     with pytest.raises(soundlib.LibraryError, match="no track"):
         soundlib.fit("9", str(lib))
+
+
+def test_a_track_another_film_uses_ranks_lower_and_says_where(lib, tmp_path):
+    _clock(lib, 120, 12.0)
+    soundlib.fit("1", str(lib))                                           # this film takes track 1
+    other = tmp_path / "other"
+    (other / "audio").mkdir(parents=True)
+    _clock(other, 120, 12.0)
+    first = soundlib.music_rank(mood="warm relaxed", fits="an education app", bpm=120, film_dir=str(other))
+    t1 = next(r for r in first if r[1]["id"] == "1")
+    own = soundlib.music_rank(mood="warm relaxed", fits="an education app", bpm=120, film_dir=str(lib))
+    assert own[0][1]["id"] == "1" and "already used" not in own[0][2]  # its own earlier fit is not held against it
+    assert "already used in film" in t1[2] and t1[0] == own[0][0] - 3  # the other film sees track 1 taken, ranked lower
+    soundlib.fit("1", str(lib))                                           # a re-fit does not count twice
+    assert soundlib.used_tracks()["1"] == [(str(lib), soundlib.used_tracks()["1"][0][1])]
+
+
+def test_the_shipped_catalog_is_complete_and_its_tempos_are_ones_fit_can_use():
+    cat = json.load(open(soundlib.CATALOG, encoding="utf-8"))
+    ids = [t["id"] for t in cat["music"]]
+    assert len(ids) == len(set(ids)) >= 40
+    for t in cat["music"]:
+        assert {"id", "title", "genre", "mood", "fits", "bpm", "energy", "seconds", "url", "sha256"} <= set(t), t["id"]
+        assert t["url"] == "https://assets.mixkit.co/music/%s/%s.mp3" % (t["id"], t["id"]) and len(t["sha256"]) == 64
+        assert t["bpm"] is None or 60 <= t["bpm"] <= 180, t["id"]           # fit stretches only within ±15 % of it
+        assert t["seconds"] >= 100, t["id"]

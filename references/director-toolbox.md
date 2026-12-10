@@ -723,8 +723,10 @@ user: "字体大小的设置和排布就很好…有公司发布的感觉"; 1080
   key light and soft, colour-tinted shadows under the UI; film grain (film_deliver adds it) and a faint vignette; the
   brand colour as a signal, a few % of the frame.
 `script.json` lines are what the viewer READS (type beats) and `{"id", "text": "", "show": s}` picture beats. Then
-First the music: `python3 scripts/soundlib.py music --mood "<the film's tone>" --fits "<the product or subject>"`
-ranks the library's tracks (tags, tempo); pick by the film's tone and say why in NOTES.md. Then
+First the music: `python3 scripts/soundlib.py music --mood "<the film's tone>" --fits "<the product or subject>" --film <film_dir>`
+ranks the library's tracks (tags, tempo; a track another film already uses ranks lower and says which); pick by the
+film's tone and say why in NOTES.md. A track with no bpm has no steady beat to cut on: a bed for a narrated film, not
+for a type clock. Then
 `python3 scripts/type_clock.py <film_dir> --seconds 30 --bpm <the track's bpm>` writes `timeline.json` with `"clock": "type"`
 (every line long enough to read, every cut on a whole beat; a line over a picture that must be read gives `show` and
 gets the longer time; the length is a target, up to 15 % over before it refuses with how much to cut);
