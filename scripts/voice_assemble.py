@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""voice_assemble — the film's voice track and its clock, from the voiced lines.
+
+    python3 scripts/voice_assemble.py <film_dir> [--gap 0.35] [--seam 0.7] [--end 2.0] [--cap 0.28]
+
+Reads `script.json` (sequences → lines) and `voice/<id>.mp3` + `voice/<id>.words.json` (what `say.py` writes), and
+writes `audio/voice.wav` and `timeline.json` ({fps, duration, lines: [{id, text, start, end, words}], seams, holds}).
+Each clip: leading/trailing silence trimmed, pauses inside a line capped at `--cap` s (its word times shifted with
+them), `--gap` s between lines inside a sequence, `--seam` s at each sequence seam, `--end` s held after the last
+line. An explainer that asks the viewer to read a diagram per line wants more room (the earth-interior film used
+0.45 / 1.0 / 2.5); a brisk promo less.
+
+WHY. Every narrated film wrote its own copy of this (claude_intro_zh, apollo_1202, earth_interior), and the English
+copy split the script on spaces, so a Chinese film had to rewrite it (2026-12-10). Words: say.py reports them in the
+WRITTEN words — except where `lexicon.json` respelled a word for the voice ("Claude dot MD"), whose spoken tokens are
+folded back into the written word so captions show what the script says. A Chinese line (no spaces) takes say.py's
+words as they are, after checking they spell the line. A clip whose words do not add up stops with the line's id:
+the clock is never guessed.
+
+Exit 0 written · 2 usage error, a missing clip, or words that do not match their line.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _common as _c  # noqa: E402
+
+SR = 48000
+WIN = int(0.01 * SR)
+_USAGE = "usage: voice_assemble.py <film_dir> [--gap S] [--seam S] [--end S] [--cap S]"
+
+
+class AssembleError(Exception):
+    pass
+
+
+def load(path):
+    cmd = ["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"]
+    return np.frombuffer(subprocess.run(cmd, capture_output=True, check=True).stdout, np.float32).copy()
+
+
+def edit(x, cap, thr=0.006):
+    """Trim the edges and cap inner pauses at `cap` s. Returns (audio, f(t_original) -> t_new)."""
+    idx = np.where(np.abs(x) > thr)[0]
+    if not len(idx):
+        raise AssembleError("a silent clip")
+    a, b = max(0, idx[0] - int(0.03 * SR)), min(len(x), idx[-1] + int(0.08 * SR))
+    n = (b - a) // WIN
+    loud = np.array([np.max(np.abs(x[a + i * WIN:a + (i + 1) * WIN])) > thr for i in range(n)])
+    cuts, keep, i = [], np.ones(b - a, bool), 0
+    while i < n:
+        if loud[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and not loud[j]:
+            j += 1
+        if (j - i) * WIN > cap * SR:
+            s0, s1 = i * WIN + int(cap * SR / 2), j * WIN - int(cap * SR / 2)   # keep cap/2 each side of the pause
+            keep[s0:s1] = False
+            cuts.append(((a + s0) / SR, (s1 - s0) / SR))
+        i = j
+
+    def remap(t):
+        return max(0.0, t - a / SR - sum(r for s, r in cuts if s < t))
+    return x[a:b][keep], remap
+
+
+def _norm(w):
+    return re.sub(r"[^\w]", "", w.lower())
+
+
+def written_words(line, spoken, lex):
+    """[(written word, its spoken start)] for one line; raises AssembleError when they do not line up."""
+    text, lid = line["text"], line["id"]
+    if " " not in text.strip():                       # a Chinese (or other unspaced) line: say.py's words as written
+        if _norm("".join(w["w"] for w in spoken)) != _norm(text):
+            raise AssembleError("%s: the voice's words spell %r, not the line" % (lid, "".join(w["w"] for w in spoken)))
+        return [(w["w"], w["t"]) for w in spoken]
+    out, k = [], 0
+    for w in text.split():
+        core = w.strip(".,:;?!\"'")
+        if k >= len(spoken):
+            raise AssembleError("%s: the voice ran out of words at %r" % (lid, w))
+        t0 = spoken[k]["t"]
+        if core in lex:                                # consume spoken tokens until they spell the lexicon's reading
+            want, got = _norm(lex[core]), ""
+            while got != want:
+                if k >= len(spoken) or not want.startswith(got + _norm(spoken[k]["w"])):
+                    raise AssembleError("%s: %r is not spoken as the lexicon's %r" % (lid, core, lex[core]))
+                got += _norm(spoken[k]["w"])
+                k += 1
+        else:
+            if _norm(spoken[k]["w"]) != _norm(core):
+                raise AssembleError("%s: the script says %r, the voice %r" % (lid, core, spoken[k]["w"]))
+            k += 1
+        out.append((core, t0))
+    if k != len(spoken):
+        raise AssembleError("%s: %d spoken words left over" % (lid, len(spoken) - k))
+    return out
+
+
+def assemble(film_dir, gap=0.35, seam=0.7, end=2.0, cap=0.28):
+    s = json.load(open(os.path.join(film_dir, "script.json"), encoding="utf-8"))
+    lp = os.path.join(film_dir, "lexicon.json")
+    lex = json.load(open(lp, encoding="utf-8")) if os.path.isfile(lp) else {}
+    pieces, lines, seams, t = [], [], [], 0.0
+    for qi, q in enumerate(s["sequences"]):
+        if qi:
+            t += seam - gap
+            seams.append(round(t, 3))
+        for line in q["lines"]:
+            clip = os.path.join(film_dir, "voice", "%s.mp3" % line["id"])
+            if not os.path.isfile(clip):
+                raise AssembleError("%s: no clip at %s (voice it with say.py first)" % (line["id"], clip))
+            x, remap = edit(load(clip), cap)
+            spoken = json.load(open(clip[:-4] + ".words.json", encoding="utf-8"))
+            words = [{"w": w, "t": round(t + remap(t0), 3)} for w, t0 in written_words(line, spoken, lex)]
+            stop = t + len(x) / SR
+            lines.append({"id": line["id"], "text": line["text"], "start": round(t, 3), "end": round(stop, 3),
+                          "words": words})
+            pieces.append((t, x))
+            t = stop + gap
+    dur = round(t - gap + end, 3)
+    out = np.zeros(int(dur * SR) + SR, np.float32)
+    for t0, x in pieces:
+        i = int(round(t0 * SR))
+        out[i:i + len(x)] += x
+    out = out[:int(dur * SR)]
+    peak = float(np.max(np.abs(out)))
+    if peak > 0.95:
+        out *= 0.95 / peak
+    os.makedirs(os.path.join(film_dir, "audio"), exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-",
+                    os.path.join(film_dir, "audio", "voice.wav")], input=out.tobytes(), check=True)
+    tl = {"fps": 30, "duration": dur, "lines": lines, "seams": seams,
+          "holds": [{"after": lines[-1]["id"], "start": lines[-1]["end"], "end": dur}]}
+    json.dump(tl, open(os.path.join(film_dir, "timeline.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    return tl
+
+
+def main(argv):
+    _c.refuse_unknown(argv, valued=("gap", "seam", "end", "cap"), usage=_USAGE)
+    vals = {k: _c.argflag(argv, k, None) for k in ("gap", "seam", "end", "cap")}
+    pos = [a for a in argv if not a.startswith("--") and a not in vals.values()]
+    if len(pos) != 1 or not os.path.isfile(os.path.join(pos[0], "script.json")):
+        print(_USAGE, file=sys.stderr)
+        return 2
+    kw = {k: float(v) for k, v in vals.items() if v is not None}
+    try:
+        tl = assemble(pos[0], **kw)
+    except AssembleError as e:
+        print("voice_assemble: %s" % e, file=sys.stderr)
+        return 2
+    d = tl["duration"]
+    print("[voice_assemble] audio/voice.wav %.2f s (%d:%04.1f), %d lines, seams %s"
+          % (d, d // 60, d % 60, len(tl["lines"]), tl["seams"]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

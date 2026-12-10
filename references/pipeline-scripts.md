@@ -1245,6 +1245,10 @@ agent on the beats it points at.
   ≥1 s = a picture that shows almost nothing. A frame that is itself flat (a dip to black) is skipped; `data-blank-ok`
   (or a panel's `userData.blankOk`) exempts an intended blank. Found the MRI recap's black lightbox (std 2.9); real
   pictures read 27-44; nothing on five delivered films. Part of film_qc ("pictures") when a `film.html` exists.
+- `scripts/voice_assemble.py <film_dir> [--gap S] [--seam S] [--end S] [--cap S]` — the voice track and its clock from
+  `say.py`'s clips: silences trimmed, inner pauses capped (word times moved with them), gaps between lines and seams,
+  `audio/voice.wav` + `timeline.json`; Chinese lines taken as said, English folded back through `lexicon.json`; words
+  that do not spell their line stop with its id.
 - `scripts/film_frames.py <film_dir> [--page film.html] [--fps 30] [--from A] [--to B] [--workers 4] [--out work/frames]
   [--probe 6]` — THE renderer for a director-path page: every frame `window.seek(t)` captured to `<out>/f_%05d.jpg`
   (each frame written, never skipped; contiguous blocks per page). A page is ready only when `filmReady` is "ok", its

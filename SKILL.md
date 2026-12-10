@@ -207,7 +207,7 @@ voice; a paid or `say` voice, which reports no timings, gets them ALIGNED from t
 `scripts/word_align.py`, median error ~10-30 ms; voices and flags in the toolbox). Then hear it back:
 `python3 scripts/voice_asr_qa.py <film_dir>` transcribes the voice (faster-whisper, ~30 s for 2 minutes) and holds
 every line against the script and its caption times — a dropped or doubled phrase or drifting captions are red, a
-single misheard word is a place to listen. Fix a misreading in the lexicon, never in the caption. Trim silences, keep pauses inside a line short and give each sequence seam a breath. Write
+single misheard word is a place to listen (a polyphone read wrong, e.g. 圈 as juàn, is rephrased or put in the lexicon). Fix a misreading in the lexicon, never in the caption. Trim silences, keep pauses inside a line short and give each sequence seam a breath (`scripts/voice_assemble.py` does it). Write
 `<film_dir>/timeline.json` from the timings — `{fps, duration, lines: [{id, text, start, end, words: [{w, t}]}],
 seams: [seconds a sequence starts]}`, the shape `type_clock.py` writes for a film with no voice. **This
 timeline is the film's clock: every picture is built to it.** Captions are chunked from it.
@@ -398,7 +398,10 @@ moves (`assets/html/math.js`: a derivation written on and carried form to form, 
   "the captions jumping up and down doesn't look good"). A blocked home → change the shot, never the caption.
 - **Never draw a raster beyond its native pixels**; a real screenshot is cropped and pushed within its density.
 - Time runs one way: a state reached stays reached; nothing replays after a cut; nothing overshoots and shrinks back.
-- No slow constant creep on fine detail (hard edges shimmer); a camera move has a job and an end.
+- No slow constant creep on fine detail (hard edges shimmer); a camera move has a job and an end: it lands (eased,
+  ~0.7-1.5 s) and HOLDS, planned so at the animatic. A push that creeps under a pixel a frame for its whole shot over
+  stone grain, ruled paper or dense rays went red in glide on three shots at the final check and was retimed after
+  approval, a second render round and a question to the user (earth interior, 2026-12-10).
 - No blank holds: every shot puts its subject on screen from its first frame (lead the cut by ~0.1 s).
 - Real pictures are shown sharp. A product screen or photo blurred for depth, a focus pull or a texture reads as a
   blurry original, not as an effect (Airbnb 2026-11-25; the user: "anyone who doesn't know would think the original picture is blurry"). Push one back by size,

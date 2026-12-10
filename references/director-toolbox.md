@@ -104,6 +104,9 @@ the reason if it cannot (no edge-tts): the timeline is never guessed.
 Voices (tts.py EDGE_VOICE_CATALOG, chosen by measured pitch movement): zh `zh-CN-YunyangNeural` /
 `zh-CN-XiaoxiaoNeural`; en `en-US-AndrewNeural` / `en-US-EmmaNeural` (their `…MultilingualNeural` twins also read the English
 inside a Chinese line; `references/tts-voices.md`). A misreading is fixed in the lexicon, never in the caption.
+`python3 scripts/voice_assemble.py <film_dir> [--gap 0.35] [--seam 0.7] [--end 2.0] [--cap 0.28]` does the editing below and
+writes `audio/voice.wav` + `timeline.json` (Chinese or English lines; a lexicon respelling folded back into the written
+word; an explainer that asks the viewer to read a diagram per line takes more room, e.g. `--gap 0.45 --seam 1.0 --end 2.5`).
 Editing the clips: trim leading/trailing silence, cap pauses inside a line (~0.25 s), a longer breath (0.4-0.6 s) at
 each sequence seam; no clipping, even loudness across lines.
 

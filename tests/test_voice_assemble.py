@@ -1,0 +1,58 @@
+"""voice_assemble (2026-12-10): the voice track and timeline.json from say.py's clips — a Chinese line taken as
+said, an English line folded back through the lexicon, inner pauses capped with the word times moved with them, and
+words that do not match their line stopped by id rather than guessed."""
+import json
+import subprocess
+
+import numpy as np
+import pytest
+
+import voice_assemble as va
+
+SR = 48000
+
+
+def _clip(path, spans, seconds):
+    """A tone at each (start, end) span, silence elsewhere."""
+    x = np.zeros(int(seconds * SR), np.float32)
+    for a, b in spans:
+        n = np.arange(int(a * SR), int(b * SR))
+        x[n] = 0.3 * np.sin(2 * np.pi * 220 * n / SR)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", str(path)],
+                   input=x.tobytes(), check=True)
+
+
+def _film(tmp_path, lines, lexicon=None):
+    (tmp_path / "voice").mkdir()
+    seqs = [{"name": "a", "lines": [l[0] for l in lines[:1]]}, {"name": "b", "lines": [l[0] for l in lines[1:]]}]
+    (tmp_path / "script.json").write_text(json.dumps({"sequences": seqs}, ensure_ascii=False))
+    for line, spans, words in lines:
+        _clip(tmp_path / "voice" / ("%s.mp3" % line["id"]), spans, 3.0)
+        (tmp_path / "voice" / ("%s.words.json" % line["id"])).write_text(json.dumps(words, ensure_ascii=False))
+    if lexicon:
+        (tmp_path / "lexicon.json").write_text(json.dumps(lexicon))
+    return tmp_path
+
+
+def test_chinese_and_english_lines_make_one_clock(tmp_path):
+    d = _film(tmp_path, [
+        ({"id": "l01", "text": "地球的半径。"}, [(0.5, 1.0), (1.8, 2.2)],          # a 0.8 s pause inside the line
+         [{"w": "地球", "t": 0.5}, {"w": "的", "t": 0.8}, {"w": "半径", "t": 1.8}]),
+        ({"id": "l02", "text": "Read CLAUDE.md first."}, [(0.2, 1.4)],
+         [{"w": "Read", "t": 0.2}, {"w": "Claude", "t": 0.5}, {"w": "dot", "t": 0.7}, {"w": "MD", "t": 0.9},
+          {"w": "first", "t": 1.1}])], lexicon={"CLAUDE.md": "Claude dot MD"})
+    tl = va.assemble(str(d), gap=0.4, seam=1.0, end=2.0, cap=0.28)
+    l1, l2 = tl["lines"]
+    assert [w["w"] for w in l1["words"]] == ["地球", "的", "半径"]
+    assert l1["words"][2]["t"] - l1["words"][1]["t"] < 1.0 - 0.8 + 0.28 + 0.05   # the pause was capped, the word moved
+    assert [w["w"] for w in l2["words"]] == ["Read", "CLAUDE.md", "first."[:-1]]  # the spoken tokens folded back
+    assert tl["seams"] == [round(l1["end"] + 1.0, 3)] and l2["start"] == tl["seams"][0]
+    assert abs(tl["duration"] - (l2["end"] + 2.0)) < 1e-3 and (d / "audio" / "voice.wav").is_file()
+
+
+def test_words_that_do_not_spell_their_line_stop_with_its_id(tmp_path):
+    d = _film(tmp_path, [({"id": "l01", "text": "地壳"}, [(0.2, 0.8)], [{"w": "地", "t": 0.2}]),
+                         ({"id": "l02", "text": "fine"}, [(0.2, 0.8)], [{"w": "fine", "t": 0.2}])])
+    with pytest.raises(va.AssembleError, match="l01"):
+        va.assemble(str(d))
+    assert va.main([str(d)]) == 2 and va.main([]) == 2
