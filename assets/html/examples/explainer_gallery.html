@@ -1,0 +1,339 @@
+<!doctype html>
+<!-- explainer_gallery.html — every move in assets/html/explainer.js, one after another on one clock: the regression reel
+     for the library (tests/test_explainer_moves.py), the source of docs/assets/explainer_moves.jpg, and a working example
+     to copy from. Neutral demo content only: the narration lines, the project weeks and the shares are placeholder text,
+     not facts about anything. Each scene's word clock is a small timeline.json-shaped object (TL), read through
+     Moments.wordTime / Explainer.cues exactly as a film reads its voice's. Every frame is a pure function of t: no CSS
+     transitions, no timers, no randomness; fonts load before anything is measured or drawn. -->
+<html><head><meta charset="utf-8"><title>explainer moves</title>
+<style>
+  @font-face { font-family: "Inter"; src: url("../../fonts/Inter-VF.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../../fonts/JetBrainsMono-VF.ttf"); font-weight: 100 800; }
+  :root { --paper: #f3efe6; --ink: #1c1d21; --muted: #80838a; --line: #d8d2c4; --acc: #d9532b; --cool: #2f6bd8; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); }
+  body { font-family: "Inter", sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased;
+         font-variant-numeric: lining-nums; }                    /* digits: lining figures, never old-style */
+  .num { font-variant-numeric: lining-nums tabular-nums; }       /* a number that changes: tabular too, so its width holds */
+  .scene { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; display: none; }
+  .abs { position: absolute; }
+  svg.full { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
+  #label { position: absolute; left: 48px; bottom: 30px; font: 500 30px/1 "JetBrains Mono", monospace; letter-spacing: .08em; z-index: 99; }
+  .cap { position: absolute; left: 0; right: 0; bottom: 92px; text-align: center; font-size: 40px; font-weight: 500; letter-spacing: -.005em; }
+  .cap span { transition: none; }
+  .step { position: absolute; width: 250px; height: 156px; border-radius: 24px; box-sizing: border-box; padding: 26px 28px;
+          border: 2px solid var(--ink); background: #fffdf8; }
+  .step .n { font-size: 24px; font-weight: 600; letter-spacing: .04em; }
+  .step .w { margin-top: 18px; font-size: 44px; font-weight: 700; letter-spacing: -.02em; }
+  .lab { position: absolute; white-space: nowrap; font-size: 32px; font-weight: 600; letter-spacing: -.01em; }
+  .small { font-size: 28px; font-weight: 500; color: var(--muted); }
+</style></head>
+<body>
+<script src="../moments.js"></script>
+<script src="../promo.js"></script>
+<script src="../explainer.js"></script>
+<div id="label"></div>
+
+<div class="scene" id="s1"></div>  <!-- chain -->
+<div class="scene" id="s2"></div>  <!-- quantity -->
+<div class="scene" id="s3" style="background:#10141d"></div>  <!-- scaleZoom -->
+<div class="scene" id="s4"></div>  <!-- compare -->
+<div class="scene" id="s5" style="background:#15171c"></div>  <!-- causeEffect -->
+<div class="scene" id="s6"></div>  <!-- flow -->
+<div class="scene" id="s7"></div>  <!-- callouts -->
+<div class="scene" id="s8"></div>  <!-- split -->
+<div class="scene" id="s9" style="background:#1a1c22"></div>  <!-- merge -->
+<div class="scene" id="s10"></div> <!-- peel -->
+<div class="scene" id="s11"></div> <!-- scrub -->
+
+<script>
+const M = Moments, P = Promo, X = Explainer, F = X.F, $ = id => document.getElementById(id);
+// [scene, start, end, move, family, light-ground?]
+const SC = [['s1', 0, 6.4, 'chain', 'sequence', 1], ['s2', 6.4, 12.4, 'quantity', 'sequence', 1], ['s3', 12.4, 20.4, 'scaleZoom', 'scale', 0],
+  ['s4', 20.4, 25.2, 'compare', 'relation', 1], ['s5', 25.2, 30.0, 'causeEffect', 'relation', 0], ['s6', 30.0, 34.0, 'flow', 'relation', 1],
+  ['s7', 34.0, 40.0, 'callouts', 'anatomy', 1], ['s8', 40.0, 44.4, 'split', 'anatomy', 1], ['s9', 44.4, 48.6, 'merge', 'anatomy', 0],
+  ['s10', 48.6, 55.0, 'peel', 'anatomy', 1], ['s11', 55.0, 62.0, 'scrub', 'sequence', 1]];
+window.filmDuration = 62.0;
+window.explainerScenes = SC.map(([id, a, b, move]) => ({id, start: a, end: b, move}));   // the test and the overview sheet read this
+
+function el(tag, cls, css, html, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (css) e.style.cssText = css;
+  if (html != null) e.innerHTML = html; if (parent) parent.appendChild(e); return e; }
+const NS = 'http://www.w3.org/2000/svg';
+function svg(parent, css) { const s = document.createElementNS(NS, 'svg'); s.setAttribute('class', 'full'); s.setAttribute('viewBox', '0 0 1920 1080');
+  if (css) s.style.cssText = css; parent.appendChild(s); return s; }
+function sv(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+// a scene's word clock, shaped like timeline.json: [[word, start s], ...] -> {lines: [{words: [{w, t}], end}]}
+const TL = (ws, end) => ({lines: [{words: ws.map(([w, t]) => ({w, t})), end}]});
+// the spoken line on the frame's own ground: said words in ink, the rest faint (a demo of the word clock, not a caption system)
+function caption(parent, tl) { const c = el('div', 'cap', '', '', parent);
+  c.innerHTML = tl.lines[0].words.map(w => `<span>${w.w}</span>`).join(' '); return {el: c, tl}; }
+function drawCaption(c, t) { [...c.el.children].forEach((s, i) => { s.style.opacity = t >= c.tl.lines[0].words[i].t ? 1 : 0.3; }); }
+const mix = (a, b, p) => { const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), A = h(a), B = h(b);
+  return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * p)).join(',') + ')'; };
+
+// ---- 1 chain ----------------------------------------------------------------------------------------------------------------
+const TL1 = TL([['First', 0.5], ['we', 0.78], ['collect', 1.0], ['the', 1.42], ['data,', 1.56], ['then', 1.9], ['clean', 2.1], ['it,', 2.5],
+  ['train', 2.95], ['a', 3.28], ['model,', 3.36], ['check', 3.85], ['it,', 4.2], ['and', 4.5], ['ship', 4.72], ['it.', 5.05]], 5.4);
+const STEPS1 = ['Collect', 'Clean', 'Train', 'Check', 'Ship'], T1 = X.cues(TL1, ['collect', 'clean', 'train', 'check', 'ship']);
+const s1 = $('s1'), g1 = svg(s1), cx1 = i => 300 + i * 330;
+const links1 = STEPS1.slice(1).map((_, i) => { const x0 = cx1(i) + 125 + 16, x1 = cx1(i + 1) - 125 - 16;
+  return {x0, x1, track: sv('line', {x1: x0, y1: 470, x2: x1, y2: 470, stroke: '#d8d2c4', 'stroke-width': 4, 'stroke-linecap': 'round'}, g1),
+          ln: sv('line', {x1: x0, y1: 470, x2: x1, y2: 470, stroke: '#1c1d21', 'stroke-width': 4, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '1 1'}, g1),
+          head: sv('path', {d: 'M-14 -10 L0 0 L-14 10', fill: 'none', stroke: '#1c1d21', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, g1),
+          dot: sv('circle', {r: 8, fill: '#d9532b'}, g1)}; });
+const steps1 = STEPS1.map((w, i) => el('div', 'step', `left:${cx1(i) - 125}px;top:392px`, `<div class="n">0${i + 1}</div><div class="w">${w}</div>`, s1));
+const cap1 = caption(s1, TL1);
+
+// ---- 2 quantity -------------------------------------------------------------------------------------------------------------
+const TL2 = TL([['The', 0.4], ['tank', 0.6], ['fills', 0.95], ['to', 1.3], ['seventy-two', 1.6], ['percent,', 2.25], ['then', 2.9], ['drains', 3.15],
+  ['to', 3.6], ['thirty-five.', 3.85]], 4.6);
+const K2 = [{at: X.cues(TL2, ['seventy-two'])[0], value: 72, d: 1.0}, {at: X.cues(TL2, ['thirty-five'])[0], value: 35, d: 0.8}];
+const s2 = $('s2'), g2 = svg(s2);
+sv('rect', {x: 560, y: 190, width: 300, height: 560, rx: 46, fill: '#fffdf8', stroke: '#1c1d21', 'stroke-width': 3}, g2);
+const clip2 = sv('clipPath', {id: 'tank2'}, sv('defs', {}, g2)); sv('rect', {x: 562, y: 192, width: 296, height: 556, rx: 44}, clip2);
+const liq2 = sv('rect', {x: 560, y: 750, width: 300, height: 0, fill: '#2f6bd8', 'clip-path': 'url(#tank2)'}, g2);
+const lvl2 = sv('line', {x1: 560, x2: 860, stroke: '#1c1d21', 'stroke-width': 3}, g2);
+[0, 25, 50, 75, 100].forEach(v => { const y = 750 - 5.6 * v; sv('line', {x1: 872, x2: 896, y1: y, y2: y, stroke: '#80838a', 'stroke-width': 3}, g2);
+  const tx = sv('text', {x: 908, y: y + 9, 'font-size': 26, fill: '#80838a', 'font-family': 'Inter', 'font-weight': 500}, g2); tx.textContent = v; });
+const num2 = el('div', 'abs num', 'left:1080px;top:300px;font-size:300px;font-weight:800;letter-spacing:-.04em;line-height:1', '', s2);
+const unit2 = el('span', '', 'font-size:140px;font-weight:700;letter-spacing:-.02em;margin-left:8px;color:#80838a', '%', null);
+el('div', 'abs small', 'left:1092px;top:630px', 'Tank level', s2);
+const cap2 = caption(s2, TL2);
+
+// ---- 3 scaleZoom: four nested levels, each a 10 x 10 grid of 16:9 cells; one cell holds the next level -----------------------------
+const s3 = $('s3'), ANCH = {x: 6 * 192 + 96, y: 3 * 108 + 54};
+const LV3 = [{span: 1000, at: 0.6}, {span: 100, anchor: ANCH, at: 2.6}, {span: 10, anchor: ANCH, at: 4.6}, {span: 1, anchor: ANCH, at: 6.6}];
+const HUE3 = ['#6f8fd6', '#5fb3a3', '#d6a25f', '#d66f8f'];
+// strokes are set per frame to their SCREEN width / the layer's scale: a line stays a line at every scale
+const lay3 = LV3.map((L, k) => { const d = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px;transform-origin:0 0', '', s3), g = svg(d);
+  const gN = sv('g', {stroke: HUE3[k], 'stroke-opacity': 0.35}, g), gH = sv('g', {stroke: '#f3efe6'}, g);
+  for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) {
+    const hit = k < LV3.length - 1 && r === 3 && c === 6, h = ((r * 7 + c * 13 + k * 5) % 9) / 9;
+    const i = hit ? 0 : 7;                               // the cell that holds the next level frames exactly its whole frame
+    sv('rect', {x: c * 192 + i, y: r * 108 + i, width: 192 - 2 * i, height: 108 - 2 * i, rx: 12, fill: HUE3[k], 'fill-opacity': hit ? 0.0 : 0.10 + 0.22 * h}, hit ? gH : gN); }
+  return {d, gN, gH}; });
+const bar3 = el('div', 'abs', 'left:96px;top:968px;height:14px;border:3px solid #f3efe6;border-top:0;box-sizing:border-box', '', s3);
+const barT3 = el('div', 'abs', 'left:96px;top:916px;font-size:34px;font-weight:600;color:#f3efe6', '', s3);
+const unit3 = v => v >= 1000 ? v / 1000 + ' km' : v >= 1 ? v + ' m' : v >= 0.01 ? Math.round(v * 100) + ' cm' : Math.round(v * 1000) + ' mm';
+
+// ---- 4 compare: the same chart, before and after ---------------------------------------------------------------------------------
+const s4 = $('s4');
+let seed4 = 7; const rnd4 = () => (seed4 = (seed4 * 16807) % 2147483647) / 2147483647;
+const sig4 = Array.from({length: 121}, (_, i) => Math.sin(i / 120 * Math.PI * 3) * 120);
+const noisy4 = sig4.map(v => v + (rnd4() - 0.5) * 150);
+const line4 = ys => ys.map((v, i) => (i ? 'L' : 'M') + (230 + i * 12.3).toFixed(1) + ' ' + (560 - v).toFixed(1)).join(' ');
+function chart4(parent, ys, col, title, side) { const d = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px;background:#f3efe6', '', parent), g = svg(d);
+  [340, 450, 560, 670, 780].forEach(y => sv('line', {x1: 230, x2: 1706, y1: y, y2: y, stroke: '#d8d2c4', 'stroke-width': 2}, g));
+  sv('path', {d: line4(ys), fill: 'none', stroke: col, 'stroke-width': 6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}, g);
+  const t = el('div', 'lab', `top:220px;${side}:214px;font-size:44px;font-weight:700`, title, d); return {d, t}; }
+const before4 = chart4(s4, noisy4, '#80838a', 'Before', 'left'), after4 = chart4(s4, sig4, '#d9532b', 'After', 'right');
+const div4 = el('div', 'abs', 'top:300px;width:4px;height:520px;margin-left:-2px;background:#1c1d21', '', s4);
+const grip4 = el('div', 'abs', 'top:536px;width:44px;height:44px;margin-left:-22px;border-radius:22px;background:#1c1d21', '', s4);
+
+// ---- 5 causeEffect: a switch and a lamp ----------------------------------------------------------------------------------------
+const TL5 = TL([['Close', 0.6], ['the', 0.95], ['switch,', 1.1], ['and', 1.75], ['the', 1.95], ['lamp', 2.1], ['lights.', 2.4]], 3.0);
+const A5 = {x: 330, y: 360, w: 320, h: 260}, B5 = {x: 1270, y: 360, w: 320, h: 260};
+const CE5 = {at: X.cues(TL5, ['switch'])[0], hit: X.cues(TL5, ['lights'])[0], from: A5, to: B5, bend: 150};
+const s5 = $('s5'), g5 = svg(s5);
+sv('rect', {x: A5.x, y: A5.y, width: A5.w, height: A5.h, rx: 28, fill: '#22252d', stroke: '#3a3e48', 'stroke-width': 2}, g5);
+sv('rect', {x: 430, y: 455, width: 120, height: 70, rx: 35, fill: '#3a3e48'}, g5);
+const knob5 = sv('circle', {cx: 465, cy: 490, r: 27, fill: '#f3efe6'}, g5);
+const box5 = sv('rect', {x: B5.x, y: B5.y, width: B5.w, height: B5.h, rx: 28, fill: '#22252d', stroke: '#3a3e48', 'stroke-width': 2}, g5);
+const glow5 = sv('circle', {cx: 1430, cy: 470, r: 120, fill: 'url(#glow5)'}, g5);
+const defs5 = sv('defs', {}, g5), rg5 = sv('radialGradient', {id: 'glow5'}, defs5);
+sv('stop', {offset: '0%', 'stop-color': '#ffcf6b', 'stop-opacity': 0.75}, rg5); sv('stop', {offset: '100%', 'stop-color': '#ffcf6b', 'stop-opacity': 0}, rg5);
+const bulb5 = sv('path', {d: 'M1430 410 a52 52 0 0 1 30 94 v22 h-60 v-22 a52 52 0 0 1 30 -94 Z', fill: '#3a3e48', stroke: '#f3efe6', 'stroke-width': 4}, g5);
+sv('rect', {x: 1404, y: 532, width: 52, height: 22, rx: 6, fill: '#80838a'}, g5);
+const ring5 = sv('rect', {fill: 'none', stroke: '#ffcf6b', 'stroke-width': 4, rx: 34}, g5);
+const arrow5 = sv('path', {fill: 'none', stroke: '#f3efe6', 'stroke-width': 5, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': '1 1'}, g5);
+const head5 = sv('path', {d: 'M-20 -13 L0 0 L-20 13', fill: 'none', stroke: '#f3efe6', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, g5);
+el('div', 'lab', 'left:330px;width:320px;text-align:center;top:650px;color:#f3efe6', 'Switch', s5);
+const lampL5 = el('div', 'lab', 'left:1270px;width:320px;text-align:center;top:650px;color:#f3efe6', 'Lamp', s5);
+const cap5 = caption(s5, TL5); cap5.el.style.color = '#f3efe6';
+
+// ---- 6 flow: a supply line --------------------------------------------------------------------------------------------------------
+const FL6 = {pts: [[420, 720], [1500, 360]], bend: 170, at: 0.3, speed: 420, spacing: 96};
+const s6 = $('s6'), g6 = svg(s6), pa6 = X.path(FL6.pts, FL6);
+sv('path', {d: pa6.d, fill: 'none', stroke: '#e2dccf', 'stroke-width': 34, 'stroke-linecap': 'round'}, g6);
+[[360, 720], [1560, 360]].forEach(([x, y]) => sv('circle', {cx: x, cy: y, r: 74, fill: '#fffdf8', stroke: '#1c1d21', 'stroke-width': 3}, g6));
+el('div', 'lab', 'left:260px;width:200px;text-align:center;top:818px', 'Source', s6);
+el('div', 'lab', 'left:1460px;width:200px;text-align:center;top:458px', 'Sink', s6);
+const dots6 = sv('g', {}, g6), pool6 = Array.from({length: 24}, () => sv('circle', {r: 11, fill: '#2f6bd8'}, dots6));
+
+// ---- 7 callouts: a desk lamp, its parts named ------------------------------------------------------------------------------------
+const s7 = $('s7'), g7 = svg(s7);
+const J1 = [800, 560], J2 = [1040, 400], AX = [0.53, 0.85], AL = Math.hypot(...AX), ax = [AX[0] / AL, AX[1] / AL], nx = [-ax[1], ax[0]];
+const S0 = [J2[0] + ax[0] * 6, J2[1] + ax[1] * 6], S1 = [S0[0] + ax[0] * 170, S0[1] + ax[1] * 170];
+const pt = (p, n, k) => [p[0] + nx[0] * k, p[1] + nx[1] * k];
+sv('rect', {x: 760, y: 838, width: 250, height: 42, rx: 21, fill: '#2b2d33'}, g7);
+sv('rect', {x: 948, y: 824, width: 34, height: 18, rx: 5, fill: '#d9532b'}, g7);
+sv('line', {x1: 860, y1: 840, x2: J1[0], y2: J1[1], stroke: '#2b2d33', 'stroke-width': 16, 'stroke-linecap': 'round'}, g7);
+sv('line', {x1: J1[0], y1: J1[1], x2: J2[0], y2: J2[1], stroke: '#2b2d33', 'stroke-width': 14, 'stroke-linecap': 'round'}, g7);
+sv('circle', {cx: J1[0], cy: J1[1], r: 20, fill: '#fffdf8', stroke: '#2b2d33', 'stroke-width': 8}, g7);
+sv('circle', {cx: J2[0], cy: J2[1], r: 14, fill: '#fffdf8', stroke: '#2b2d33', 'stroke-width': 7}, g7);
+const bulbC = [S1[0] + ax[0] * 2, S1[1] + ax[1] * 2];
+sv('circle', {cx: bulbC[0], cy: bulbC[1], r: 44, fill: '#ffe39a', stroke: '#e0b54a', 'stroke-width': 3}, g7);
+const sh = [pt(S0, 0, -30), pt(S0, 0, 30), pt(S1, 0, 104), pt(S1, 0, -104)];
+sv('path', {d: 'M' + sh.map(p => p.map(v => v.toFixed(1)).join(' ')).join(' L') + ' Z', fill: '#2f6bd8', stroke: '#1d4ea8', 'stroke-width': 4, 'stroke-linejoin': 'round'}, g7);
+const PARTS7 = [['Shade', ...pt([(S0[0] + S1[0]) / 2, (S0[1] + S1[1]) / 2], 0, -60), 'right'], ['Bulb', S1[0] + ax[0] * 26, S1[1] + ax[1] * 26, 'right'],
+  ['Upper arm', 920, 480, 'left'], ['Joint', ...J1, 'left'], ['Lower arm', 830, 700, 'left'], ['Base', 790, 859, 'left'], ['Switch', 965, 833, 'right']];
+const lead7 = svg(s7), labs7 = PARTS7.map(p => el('div', 'lab', 'left:0;top:0', p[0], s7));
+const lines7 = PARTS7.map(() => sv('path', {fill: 'none', stroke: '#1c1d21', 'stroke-width': 2.5, pathLength: 1, 'stroke-dasharray': '1 1'}, lead7));
+const dots7 = PARTS7.map(() => sv('circle', {r: 8, fill: '#d9532b', stroke: '#f3efe6', 'stroke-width': 3}, lead7));
+let CO7 = null;                                          // built in filmReady, once the labels are measured
+
+// ---- 8 split: a whole's shares --------------------------------------------------------------------------------------------------
+const s8 = $('s8'), g8 = svg(s8), SH8 = [30, 25, 20, 15, 10], COL8 = ['#d9532b', '#e07a52', '#e69f7c', '#ecc2a8', '#f1dccd'];
+let a8 = -90; const sec8 = SH8.map((v, i) => { const a0 = a8, a1 = a8 + v * 3.6, m = (a0 + a1) / 2 * Math.PI / 180; a8 = a1;
+  const P2 = a => [960 + 290 * Math.cos(a * Math.PI / 180), 540 + 290 * Math.sin(a * Math.PI / 180)];
+  const g = sv('g', {}, g8), p0 = P2(a0), p1 = P2(a1);
+  sv('path', {d: `M960 540 L${p0[0].toFixed(1)} ${p0[1].toFixed(1)} A290 290 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${p1[0].toFixed(1)} ${p1[1].toFixed(1)} Z`,
+              fill: COL8[i], stroke: '#f3efe6', 'stroke-width': 5, 'stroke-linejoin': 'round'}, g);
+  const t = el('div', 'lab', `left:${960 + 190 * Math.cos(m) - 60}px;top:${540 + 190 * Math.sin(m) - 24}px;width:120px;text-align:center;font-size:40px;font-weight:700;color:${i < 2 ? '#fffdf8' : '#1c1d21'}`, v + '%', s8);
+  return {g, t, dx: Math.cos(m) * 110, dy: Math.sin(m) * 110}; });
+
+// ---- 9 merge: four pieces make one block ----------------------------------------------------------------------------------------
+const s9 = $('s9'), whole9 = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px;transform-origin:960px 540px', '', s9), g9 = svg(whole9);
+const PC9 = [[-1, -1, '#5fb3a3'], [1, -1, '#6f8fd6'], [-1, 1, '#d6a25f'], [1, 1, '#d66f8f']];
+const pcs9 = PC9.map(([sx, sy, c]) => { const x = sx < 0 ? 750 : 960, y = sy < 0 ? 330 : 540;
+  const r = [sx < 0 && sy < 0 ? 40 : 0, sx > 0 && sy < 0 ? 40 : 0, sx > 0 && sy > 0 ? 40 : 0, sx < 0 && sy > 0 ? 40 : 0];   // only the outer corner rounded
+  const d = `M${x + r[0]} ${y} H${x + 210 - r[1]} Q${x + 210} ${y} ${x + 210} ${y + r[1]} V${y + 210 - r[2]} Q${x + 210} ${y + 210} ${x + 210 - r[2]} ${y + 210}` +
+            ` H${x + r[3]} Q${x} ${y + 210} ${x} ${y + 210 - r[3]} V${y + r[0]} Q${x} ${y} ${x + r[0]} ${y} Z`;
+  return {p: sv('path', {d, fill: c}, g9), dx: sx * 520, dy: sy * 260}; });
+const seam9 = sv('path', {d: 'M960 330 V750 M750 540 H1170', stroke: '#1a1c22', 'stroke-width': 6}, g9);
+
+// ---- 10 peel: a layered body (neutral demo layers), cut away layer by layer, each named --------------------------------------------
+const s10 = $('s10'), PL10 = [['Shell', 300, '#2f6bd8'], ['Outer layer', 225, '#5fb3a3'], ['Inner layer', 150, '#e6b04f'], ['Core', 80, '#d9532b']];
+const PE10 = {at: 0.5, n: 4, cx: 760, cy: 540, from: -90, angle: 150, step: 40, stagger: 0.5};
+// each layer is a full-frame div (so peel's clip, in frame px about cx, cy, applies as is) holding its disc
+const lay10 = PL10.map(([n, r, c], i) => { const d = el('div', 'abs', `left:0;top:0;width:1920px;height:1080px;z-index:${10 - i}`, '', s10);
+  el('div', 'abs', `left:${760 - r}px;top:${540 - r}px;width:${2 * r}px;height:${2 * r}px;border-radius:50%;` +
+     `background:radial-gradient(circle at 38% 34%, ${mix(c, '#ffffff', 0.14)} 0%, ${c} 60%, ${mix(c, '#000000', 0.12)} 100%);` +
+     `box-shadow: inset 0 0 0 3px ${mix(c, '#000000', 0.25)}`, '', d); return d; });
+const holder10 = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px;z-index:20', '', s10), lead10 = svg(holder10);
+const labs10 = PL10.map(p => el('div', 'lab', 'left:0;top:0', p[0], holder10));
+const lines10 = PL10.map(() => sv('path', {fill: 'none', stroke: '#1c1d21', 'stroke-width': 2.5, pathLength: 1, 'stroke-dasharray': '1 1'}, lead10));
+const dots10 = PL10.map(() => sv('circle', {r: 8, fill: '#1c1d21', stroke: '#f3efe6', 'stroke-width': 3}, lead10));
+let CO10 = null;
+
+// ---- 11 scrub: a project's weeks ---------------------------------------------------------------------------------------------------
+const TL11 = TL([['Planning', 0.4], ['ends', 0.85], ['in', 1.05], ['week', 1.15], ['two,', 1.4], ['the', 1.85], ['build', 2.0], ['in', 2.3], ['week', 2.4],
+  ['seven,', 2.65], ['testing', 3.15], ['in', 3.55], ['week', 3.65], ['thirteen,', 3.9], ['and', 4.5], ['launch', 4.7], ['in', 5.05], ['week', 5.15], ['twenty.', 5.4]], 6.0);
+const EV11 = [[2, 'Plan'], [7, 'Build'], [13, 'Test'], [20, 'Launch']];
+const KEY11 = X.cues(TL11, ['two', 'seven', 'thirteen', 'twenty']).map((at, i) => ({at, value: EV11[i][0]}));
+const SB11 = {keys: KEY11, range: [0, 24], view: 12, from: 0, x0: 200, x1: 1720, events: EV11.map(e => e[0]), step: 1};
+const s11 = $('s11'), axis11 = el('div', 'abs', 'left:0;top:0;width:4000px;height:1080px', '', s11), ga11 = svg(axis11, 'width:4000px');
+ga11.setAttribute('viewBox', '0 0 4000 1080');
+const s11i = X.scrub(0, SB11);                            // the axis is laid out ONCE for the whole range, then panned
+sv('line', {x1: s11i.ticks[0].x, x2: s11i.ticks[s11i.ticks.length - 1].x, y1: 600, y2: 600, stroke: '#1c1d21', 'stroke-width': 4}, ga11);
+const tick11 = [];                                       // [axis x, label]: a label under the playhead steps aside for it
+s11i.ticks.forEach(k => { sv('line', {x1: k.x, x2: k.x, y1: 600, y2: k.value % 4 ? 618 : 632, stroke: '#1c1d21', 'stroke-width': 3}, ga11);
+  if (k.value % 4 === 0) tick11.push([k.x, el('div', 'abs small', `left:${k.x - 40}px;width:80px;text-align:center;top:648px`, k.value, axis11)]); });
+const ev11 = EV11.map(([v, n], i) => { const x = s11i.events[i].x;
+  return {pin: sv('circle', {cx: x, cy: 600, r: 13, fill: '#f3efe6', stroke: '#1c1d21', 'stroke-width': 4}, ga11),
+          lab: el('div', 'lab', `left:${x - 100}px;width:200px;text-align:center;top:536px`, n, axis11)}; });
+const head11 = el('div', 'abs', 'top:584px;width:4px;height:120px;margin-left:-2px;background:#d9532b', '', s11);   // across the axis, under the event names
+const pill11 = el('div', 'abs num', 'top:704px;height:56px;padding:0 22px;border-radius:28px;background:#d9532b;color:#fffdf8;font-size:32px;font-weight:700;line-height:56px;white-space:nowrap', '', s11);
+const cap11 = caption(s11, TL11);
+
+// ---- ready: fonts first, then everything that is measured -----------------------------------------------------------------------
+window.filmReady = (async () => {
+  await Promise.all([document.fonts.load('800 100px Inter'), document.fonts.load('500 20px Inter'), document.fonts.load('500 20px "JetBrains Mono"')]);
+  await document.fonts.ready;
+  for (const s of document.querySelectorAll('.scene')) s.style.display = 'block';      // lay out every scene to measure
+  const size = e => { const r = e.getBoundingClientRect(); return {w: Math.ceil(r.width), h: Math.ceil(r.height)}; };
+  const ats7 = [0.5, 1.1, 1.7, 2.3, 2.9, 3.5, 4.1];
+  CO7 = {body: {x: 760, y: 380, w: 480, h: 500}, parts: PARTS7.map((p, i) => ({x: p[1], y: p[2], side: p[3], at: ats7[i], ...size(labs7[i])}))};
+  // where each layer's band shows: the skin outside every wedge, each inner layer in the step its own wedge leaves
+  const mid10 = [[75, 265], [40, 190], [0, 115], [-55, 40]].map(([a, r]) => [760 + r * Math.cos(a * Math.PI / 180), 540 + r * Math.sin(a * Math.PI / 180)]);
+  CO10 = {body: {x: 460, y: 240, w: 600, h: 600}, margin: 80, parts: PL10.map((p, i) => ({x: mid10[i][0], y: mid10[i][1], side: 'right', at: PE10.at + 0.6 + i * 0.5, ...size(labs10[i])}))};
+  X.callouts.layout(CO7); X.callouts.layout(CO10);       // throws here, loudly, if a column cannot fit
+  for (const s of document.querySelectorAll('.scene')) s.style.display = 'none';
+  return 'ok';
+})();
+
+function show(t) { let cur = null; for (const s of SC) { const on = t >= s[1] && t < s[2]; $(s[0]).style.display = on ? 'block' : 'none'; if (on) cur = s; }
+  if (!cur) cur = SC[SC.length - 1], $(cur[0]).style.display = 'block';
+  const n = SC.indexOf(cur) + 1;
+  $('label').textContent = (n < 10 ? '0' : '') + n + '  ' + cur[3] + '  ·  ' + cur[4];
+  $('label').style.color = cur[5] ? 'rgba(28,29,33,.42)' : 'rgba(243,239,230,.42)';
+  return cur; }
+function drawCallouts(t, co, labs, lines, dots) {
+  const c = X.callouts(t, co);
+  labs.forEach((l, i) => { const s = c.labels[i]; l.style.left = s.x + 'px'; l.style.top = s.y + 'px'; l.style.opacity = s.opacity;
+    l.style.transform = `translateY(${s.dy}px) ${P.UNLOCK}`; });
+  lines.forEach((p, i) => { p.setAttribute('d', c.leaders[i].d); p.style.strokeDashoffset = 1 - c.leaders[i].draw; p.style.opacity = c.leaders[i].draw > 0 ? 1 : 0; });
+  dots.forEach((d, i) => { d.setAttribute('cx', c.dots[i].x); d.setAttribute('cy', c.dots[i].y); d.setAttribute('r', 8 * c.dots[i].scale); d.style.opacity = c.dots[i].opacity; });
+  return c; }
+
+window.seek = function (T) {
+  const cur = show(T), t = T - cur[1], id = cur[0];
+  if (id === 's1') {                                     // ---- chain
+    const c = X.chain(t, {times: T1});
+    steps1.forEach((s, i) => { const st = c.steps[i];
+      s.style.opacity = st.emphasis; s.style.background = mix('#fffdf8', '#d9532b', st.accent); s.style.borderColor = mix('#1c1d21', '#d9532b', st.accent);
+      s.style.color = mix('#1c1d21', '#fffdf8', st.accent); });
+    links1.forEach((L, i) => { const k = c.links[i];
+      L.ln.style.strokeDashoffset = 1 - k.draw;
+      const hx = L.x0 + (L.x1 - L.x0) * k.draw;
+      L.dot.setAttribute('cx', hx); L.dot.setAttribute('cy', 470); L.dot.style.opacity = k.head == null ? 0 : 1;
+      L.head.setAttribute('transform', `translate(${L.x1} 470)`); L.head.style.opacity = k.draw >= 1 ? 1 : 0; });
+    drawCaption(cap1, t);
+  } else if (id === 's2') {                              // ---- quantity
+    const q = X.quantity(t, {keys: K2});
+    const y = 750 - 5.6 * q.value;
+    liq2.setAttribute('y', y); liq2.setAttribute('height', 750 - y + 2); lvl2.setAttribute('y1', y); lvl2.setAttribute('y2', y);
+    num2.textContent = q.text; num2.appendChild(unit2);
+    drawCaption(cap2, t);
+  } else if (id === 's3') {                              // ---- scaleZoom
+    const z = X.scaleZoom(t, {levels: LV3});
+    lay3.forEach(({d, gN, gH}, i) => { const l = z.levels[i]; d.style.transform = `translate(${l.x}px,${l.y}px) scale(${l.scale})`; d.style.opacity = l.opacity;
+      d.style.display = l.opacity > 0.001 ? 'block' : 'none'; gN.setAttribute('stroke-width', 1.5 / l.scale); gH.setAttribute('stroke-width', 4 / l.scale); });
+    bar3.style.width = z.bar.px + 'px'; barT3.textContent = unit3(z.bar.value);
+  } else if (id === 's4') {                              // ---- compare
+    const c = X.compare(t, {at: 1.2, split: 0.5});
+    after4.d.style.clipPath = c.clip;
+    div4.style.left = grip4.style.left = c.x + 'px'; div4.style.opacity = grip4.style.opacity = c.divider;
+    before4.t.style.opacity = c.before; after4.t.style.opacity = c.after;
+  } else if (id === 's5') {                              // ---- causeEffect
+    const c = X.causeEffect(t, CE5), sw = M.seg(t, 0.6, 0.6 + 6 * F, M.E.outCubic);
+    knob5.setAttribute('cx', 465 + 50 * sw); knob5.style.fill = mix('#f3efe6', '#ffcf6b', sw);
+    arrow5.setAttribute('d', c.d); arrow5.style.strokeDashoffset = 1 - c.draw; arrow5.style.opacity = c.head.opacity;
+    head5.setAttribute('transform', `translate(${c.head.x} ${c.head.y}) rotate(${c.head.angle})`); head5.style.opacity = c.head.opacity;
+    const e = c.effect;
+    for (const n of [box5, glow5, bulb5]) n.setAttribute('transform', `translate(${e.x} ${e.y})`);
+    glow5.style.opacity = e.on; bulb5.style.fill = mix('#3a3e48', '#ffcf6b', e.on); box5.style.stroke = mix('#3a3e48', '#ffcf6b', Math.max(e.flash, 0.45 * e.on));
+    const g = 6 + 30 * e.ring.grow; ring5.setAttribute('x', B5.x - g); ring5.setAttribute('y', B5.y - g); ring5.setAttribute('width', B5.w + 2 * g);
+    ring5.setAttribute('height', B5.h + 2 * g); ring5.style.opacity = e.ring.opacity;
+    lampL5.style.color = mix('#f3efe6', '#ffcf6b', e.on);
+    drawCaption(cap5, t);
+  } else if (id === 's6') {                              // ---- flow
+    const f = X.flow(t, FL6);
+    pool6.forEach((c, i) => { const d = f.find(x => x.id % pool6.length === i);
+      c.style.opacity = d ? d.opacity : 0; if (d) { c.setAttribute('cx', d.x); c.setAttribute('cy', d.y); } });
+  } else if (id === 's7') {                              // ---- callouts
+    drawCallouts(t, CO7, labs7, lines7, dots7);
+  } else if (id === 's8') {                              // ---- split
+    const s = X.split(t, {at: 0.8, parts: sec8.map(x => ({dx: x.dx, dy: x.dy}))});
+    sec8.forEach((x, i) => { const p = s.parts[i]; x.g.setAttribute('transform', `translate(${p.x} ${p.y})`);
+      x.t.style.transform = `translate(${p.x}px,${p.y}px) ${P.UNLOCK}`; x.t.style.opacity = M.seg(t, s.done, s.done + 8 * F); });
+  } else if (id === 's9') {                              // ---- merge
+    const m = X.merge(t, {at: 0.6, parts: pcs9.map(x => ({dx: x.dx, dy: x.dy}))});
+    pcs9.forEach((x, i) => x.p.setAttribute('transform', `translate(${m.parts[i].x} ${m.parts[i].y})`));
+    whole9.style.transform = `scale(${m.dip})`; seam9.style.opacity = m.seam;
+  } else if (id === 's10') {                             // ---- peel
+    const p = X.peel(t, PE10);
+    lay10.forEach((d, i) => { d.style.clipPath = p.layers[i].clip; });
+    drawCallouts(t, CO10, labs10, lines10, dots10);
+  } else if (id === 's11') {                             // ---- scrub
+    const s = X.scrub(t, SB11);
+    axis11.style.transform = `translateX(${s.pan}px) ${P.UNLOCK}`;
+    ev11.forEach((e, i) => { const p = s.events[i].passed; e.pin.style.fill = mix('#f3efe6', '#d9532b', p); e.pin.style.stroke = mix('#1c1d21', '#d9532b', p);
+      e.lab.style.opacity = 0.35 + 0.65 * p; });
+    head11.style.left = s.head.x + 'px';
+    tick11.forEach(([x, l]) => { l.style.opacity = M.seg(Math.abs(x + s.pan - s.head.x), 24, 56); });
+    pill11.textContent = 'Week ' + Math.round(s.head.value); pill11.style.left = (s.head.x - pill11.offsetWidth / 2) + 'px';
+    drawCaption(cap11, t);
+  }
+};
+</script>
+</body></html>
