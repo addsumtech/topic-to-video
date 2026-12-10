@@ -11,29 +11,44 @@ atmosphere (imagegen) and 2.5D photo motion (photo_depth), but no real MOVING pi
 rule (the user's, 2026-12-10) decides the source by what the picture stands for:
   --kind specific  a real named place, person or event ("Shenzhen in 1980", "Apollo 11"): real sources only — Commons
                    video here, Commons / NASA stills through imagefetch.py. Never a stock clip standing in for it.
-  --kind generic   a scene that stands for a kind of thing: Pexels stock video. When nothing fits, the fallback is a
+  --kind generic   a scene that stands for a kind of thing: Mixkit stock video (no key, no account; it replaced
+                   Pexels, which paused issuing new API keys, 2026-12). When nothing fits, the fallback is a
                    generated still moved by its depth (imagegen + photo_depth), declared {"generated": why} — never
                    a fact. A generic query is written in lower case: a capital or a year names a specific subject
                    (a place, a brand, a person, a time), and that is refused here, not quietly searched.
 B-roll is an accent between designed shots, never the film's spine; it is conformed to the frame without being
 magnified past its own pixels and graded with the film's one grade (the stage's `st.finish` grade, same formula).
 
-PEXELS TERMS (read 2026-12-10, https://www.pexels.com/license/ and https://www.pexels.com/api/documentation/):
-"Attribution is not required" (appreciated); "Identifiable people may not appear in a bad light or in a way that is
-offensive"; "Don't imply endorsement of your product by people or brands on the imagery"; no use as a trademark; no
-resale of unaltered copies. The API asks to "show a prominent link to Pexels" and to "always credit our photographers
-when possible"; "200 requests per hour and 20,000 requests per month". So every Pexels record carries the
-videographer, both pages and the licence link, its credit line names them ("Video by X on Pexels"), the contact sheet
-says "Videos provided by Pexels", and the restrictions travel in the record (printed as a NOTE, like Commons').
+MIXKIT SEARCH. Mixkit has no query search (`?q=` returns the landing page); its listings are slugs,
+mixkit.co/free-stock-video/<slug>/ (a tag, else a redirect to /discover/<slug>/ that matches the words; an unknown
+one answers 200 with no items), 24 cards each. So the query is asked as slugs, the whole query hyphenated first, then
+shorter runs of its key terms down to single words, until enough cards are in (at most 6 listings); the cards are
+ranked by how many of the query's key terms their title + description attest. Each examined card's own page gives
+its licence and the files it has (720p / 1080p / 2160p), and ffprobe reads the smallest file that could fill the
+frame over the network (size, fps, length, bytes) without downloading it. An older item's file is
+assets.mixkit.co/videos/<id>/<id>-<n>.mp4; a newer one's (ids past ~100000 seen 2026-12-10) is an opaque URL that
+only its download panel names, so that panel is asked only when the usual URL cannot be read.
 
-THE KEY. env PEXELS_API_KEY, else ~/.pexels_key (mode 600). It is sent only to api.pexels.com — never to the file
-hosts the downloads come from — and is never printed, logged or written to a record.
+MIXKIT TERMS (read 2026-12-10). A clip is used only under the "Mixkit Stock Video Free License"
+(mixkit.co/license/#videoFree): "can be used in your commercial and non-commercial projects, for free … download,
+copy, modify, distribute, publicly perform and broadcast"; "Attribution is not required, however, we would appreciate
+it if you credit Mixkit". Some clips carry the "Mixkit Restricted License" instead — "personal projects only", never
+"in a film", a monetized YouTube video or an ad — which only the clip's own page says (data-license="videoRestricted"):
+such a clip is refused. The User Terms (mixkit.co/terms) limit: no selling copies "without first altering them" and
+no making an Item available "on a stock or inventory basis" (no standalone redistribution); a component "(such as a
+trade mark or brand) may be sourced from a third party" and "may not have been cleared for use by you"; no "scripts or
+bots to mass download Items" — hence a few listings, one page per examined card and one download. Every record
+carries the title, the Mixkit id and page, the contributor and the licence link, its credit line names them
+(attribution is optional, appreciated), and the limits travel in the record (printed as a NOTE, like Commons'). A
+card whose title or description names a place or brand (a capitalised word past a sentence's first — a heuristic:
+"Kyoto busy street" and Title Case titles escape it) is ranked last and flagged on the sheet: a generic scene must
+not stand in for a different named place.
 
 THE PAGE. `conform` extracts the clip at its NATIVE fps into <clip stem>/0001.jpg ... and declares each frame
 {"from": <clip>} in images_ok.json, so film_qc "images" holds the frames to the clip's record and film_deliver credits
 it once. The page draws frame floor((t - t0) * fps) + 1 and its seek waits for the decode (director-toolbox, B-roll).
 
-EXIT 0 done · 1 nothing usable was found (the refusals are printed) · 2 a failed request, a missing key, or a refusal.
+EXIT 0 done · 1 nothing usable was found (the refusals are printed) · 2 a failed request or a refusal.
 """
 import json
 import os
@@ -43,73 +58,47 @@ import socket
 import subprocess
 import sys
 import urllib.error
-import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import imagefetch as F  # noqa: E402
 
-PEXELS_SEARCH = "https://api.pexels.com/v1/videos/search"
-PEXELS_HOME = "https://www.pexels.com"
-PEXELS_LICENSE = "Pexels License"
-PEXELS_LICENSE_URL = "https://www.pexels.com/license/"
-PEXELS_RESTRICTIONS = ("Pexels License (read 2026-12-10): identifiable people may not appear in a bad light or in a way "
-                       "that is offensive; do not imply endorsement by people or brands shown; not as a trademark or "
-                       "business name; no resale of unaltered copies")
+MIXKIT_HOME = "https://mixkit.co"
+MIXKIT_LIST = MIXKIT_HOME + "/free-stock-video/%s/"
+MIXKIT_FILE = "https://assets.mixkit.co/videos/%s/%s-%d.mp4"
+MIXKIT_PANEL = MIXKIT_HOME + "/free-stock-video/download/%s/?context=sidebar&type=%dp"
+MIXKIT_THUMB = "https://assets.mixkit.co/videos/%s/%s-thumb-360-%d.jpg"
+MIXKIT_LICENSE = "Mixkit Stock Video Free License"
+MIXKIT_LICENSE_URL = "https://mixkit.co/license/#videoFree"
+MIXKIT_RESTRICTIONS = ("Mixkit User Terms (read 2026-12-10, mixkit.co/terms): no selling or redistributing the clip "
+                       "unaltered or on a stock basis; a trade mark or brand in it may belong to a third party and is "
+                       "not cleared by the licence")
+_MAX_LISTINGS = 6                                   # listing pages asked per search (the terms forbid mass scraping)
 _UA = "topic-to-video-skill/1.0 (github.com/addsumtech/topic-to-video; b-roll)"
-_KEY_FILE = os.path.expanduser("~/.pexels_key")
 DEFAULT_SIZE = (1920, 1080)
 
 
 class BrollError(RuntimeError):
-    """A request that failed (the key, the rate limit, a server, the network) — never a finding about what footage
-    exists. `kind` is 'key', 'rate-limit', 'server', 'network' or 'error'."""
+    """A request that failed (the rate limit, a server, the network) — never a finding about what footage exists.
+    `kind` is 'rate-limit', 'server', 'network' or 'error'."""
 
     def __init__(self, message, kind="error"):
         super().__init__(message)
         self.kind = kind
 
 
-# ── the key ─────────────────────────────────────────────────────────────────────────────────────────────────
-def api_key():
-    """The Pexels key from env PEXELS_API_KEY, else ~/.pexels_key — which must be readable by its owner only (600),
-    since a key in a world-readable file is a key anyone on the machine can use. Raises BrollError('key')."""
-    k = os.environ.get("PEXELS_API_KEY", "").strip()
-    if k:
-        return k
-    if not os.path.isfile(_KEY_FILE):
-        raise BrollError("no Pexels API key: set PEXELS_API_KEY, or put the key in ~/.pexels_key and chmod 600 it "
-                         "(a free key: https://www.pexels.com/api/). Generic b-roll is not searched without it.", "key")
-    if os.stat(_KEY_FILE).st_mode & 0o077:
-        raise BrollError("~/.pexels_key is readable by other users: chmod 600 ~/.pexels_key, then run this again", "key")
-    k = open(_KEY_FILE, encoding="utf-8").read().strip()
-    if not k:
-        raise BrollError("~/.pexels_key is empty: put the Pexels API key in it (chmod 600)", "key")
-    return k
-
-
-def _pexels_json(params, key, timeout=30):
-    """One Pexels API GET. No retry: its limit is hourly (200 an hour, 20,000 a month), so a 429 does not clear in
-    seconds. The key goes in the Authorization header and nowhere else (no URL, no message)."""
-    url = PEXELS_SEARCH + "?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={"Authorization": key, "User-Agent": _UA})
-    what = "the Pexels search for %r" % params.get("query")
+def _get_html(url, what, timeout=30):
+    """One Mixkit page GET (redirects followed: a non-tag slug moves to /discover/). No retry: a refusal is said."""
+    req = urllib.request.Request(url, headers={"User-Agent": _UA})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            left = r.headers.get("X-Ratelimit-Remaining")
-            if left is not None and left.isdigit() and int(left) < 20:
-                print("[broll] NOTE  %s Pexels requests left this month" % left, file=sys.stderr)
-            return json.loads(r.read())
+            return r.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
-        if e.code in (401, 403):
-            raise BrollError("%s was refused (HTTP %d): Pexels did not accept the key in PEXELS_API_KEY / "
-                             "~/.pexels_key — check it at https://www.pexels.com/api/" % (what, e.code), "key")
-        if e.code == 429:
-            raise BrollError("%s hit the Pexels rate limit (HTTP 429; 200 requests an hour, 20,000 a month). This is a "
-                             "failed request, NOT a finding that no footage exists; run it again after the hour."
-                             % what, "rate-limit")
-        raise BrollError("%s failed: HTTP %d. This is a failed request, NOT a finding that no footage exists; run it "
-                         "again." % (what, e.code), "server" if e.code >= 500 else "error")
+        raise BrollError("%s failed: HTTP %d%s. This is a failed request, NOT a finding that no footage exists; run it "
+                         "again%s." % (what, e.code, " (rate limited)" if e.code == 429 else "",
+                                       " in a few minutes" if e.code == 429 else ""),
+                         "rate-limit" if e.code == 429 else "server" if e.code >= 500 else "error")
     except (urllib.error.URLError, TimeoutError, socket.timeout, ConnectionError, ValueError) as e:
         raise BrollError("%s did not complete (%s). This is a failed request, NOT a finding that no footage exists; "
                          "run it again." % (what, type(e).__name__), "network")
@@ -125,47 +114,132 @@ def _cadence_fits(fps, film_fps):
     return r >= 0.99 and abs(r - round(r)) < 0.01
 
 
-def _best_file(files, W, H, film_fps):
-    """The mp4 rendition that fills W x H without being magnified (width >= W and height >= H), cadence-fitting
-    first, then the smallest such file (b-roll is an accent: a 4K file is a slower download for no more frame)."""
-    ok = [f for f in files or [] if f.get("link") and (f.get("file_type") or "video/mp4") == "video/mp4"
-          and (f.get("width") or 0) >= W and (f.get("height") or 0) >= H]
-    ok.sort(key=lambda f: (not _cadence_fits(f.get("fps"), film_fps), f["width"] * f["height"]))
-    return ok[0] if ok else None
+def query_slugs(query):
+    """The Mixkit listing slugs a query is asked as, in order: the whole query hyphenated ('city-at-night'), then
+    runs of its key terms from one shorter than all of them down to single words ('city-night', 'city', 'night')."""
+    terms = F.key_terms(query)[0]
+    slugs = ["-".join(re.findall(r"[a-z0-9]+", F._fold(query)))]
+    for n in range(len(terms), 0, -1):
+        slugs += ["-".join(terms[i:i + n]) for i in range(len(terms) - n + 1)]
+    return [s for k, s in enumerate(slugs) if s and s not in slugs[:k]]
 
 
-def _slug_title(url, vid):
-    """'aerial-view-of-a-city-12345' off a Pexels page URL -> 'aerial view of a city'; else 'Pexels video <id>'."""
-    m = re.search(r"/video/([^/]+?)-?\d*/?$", url or "")
-    words = m.group(1).replace("-", " ").strip() if m else ""
-    return words or "Pexels video %s" % vid
-
-
-def search_pexels(query, key, W, H, film_fps=30, per_page=15):
-    """(kept, refused) Pexels candidates for a generic scene, kept in (cadence fits, Pexels rank) order. A kept one
-    carries the rendition it would download (`file`)."""
-    orientation = "landscape" if W > H else "portrait" if H > W else "square"
-    size = "large" if max(W, H) >= 3840 else "medium" if max(W, H) >= 1920 else "small"
-    d = _pexels_json({"query": query, "orientation": orientation, "size": size, "per_page": min(80, per_page)}, key)
-    kept, refused = [], []
-    for k, v in enumerate(d.get("videos") or []):
-        user = v.get("user") or {}
-        pics = sorted(v.get("video_pictures") or [], key=lambda p: p.get("nr", 0))
-        c = {"id": v.get("id"), "title": _slug_title(v.get("url"), v.get("id")), "source": v.get("url") or "",
-             "artist": user.get("name") or "", "author_url": user.get("url") or "", "provider": "Pexels",
-             "license": PEXELS_LICENSE, "license_url": PEXELS_LICENSE_URL, "restrictions": PEXELS_RESTRICTIONS,
-             "attribution_required": "no (appreciated; the Pexels API asks for a credit and a link to Pexels)",
-             "credit": "Pexels", "duration": v.get("duration"), "rank": k,
-             "previews": [p["picture"] for p in (pics[:1] + pics[len(pics) // 2:len(pics) // 2 + 1]) if p.get("picture")]}
-        f = _best_file(v.get("video_files"), W, H, film_fps)
-        if not f:
-            big = max(v.get("video_files") or [{}], key=lambda x: (x.get("width") or 0) * (x.get("height") or 0))
-            refused.append((c, "no mp4 file fills %dx%d without magnifying it (largest %sx%s)"
-                            % (W, H, big.get("width"), big.get("height"))))
+def parse_listing(html):
+    """The cards of a Mixkit listing page: [{id, title, description, page}]. Two card layouts were seen (2026-12-10:
+    one with title and description spans, one with only the overlay link and a title under the card), so a card is
+    read from what both have — its id, the thumbnail's alt sentence, the overlay link — and the rest when present."""
+    marks = list(re.finditer(r'data-item-grid--video-player-item-id-value="(\d+)"', html))
+    cards, seen = [], set()
+    for k, m in enumerate(marks):
+        vid = m.group(1)
+        chunk = html[m.end(): marks[k + 1].start() if k + 1 < len(marks) else len(html)]
+        alt = re.search(r'<img\b[^>]*\balt="([^"]*)"', chunk)
+        link = re.search(r'<a\b([^>]*item-grid-video-player__overlay-link[^>]*)>(.*?)</a>', chunk, re.S)
+        desc = re.search(r'item-grid-video-player__overlay-video-description">(.*?)</span>', chunk, re.S)
+        alt = F._strip_html(alt.group(1)) if alt else ""
+        title = F._strip_html(link.group(2)) if link else alt.rstrip(".")
+        if vid in seen or not title:
             continue
-        c.update(file_url=f["link"], width=f["width"], height=f["height"], fps=f.get("fps"))
-        kept.append(c)
-    kept.sort(key=lambda c: (not _cadence_fits(c.get("fps"), film_fps), c["rank"]))
+        seen.add(vid)
+        href = re.search(r'href="([^"]+)"', link.group(1)) if link else None
+        page = (MIXKIT_HOME + href.group(1)) if href else MIXKIT_LIST % (
+            "%s-%s" % ("-".join(re.findall(r"[a-z0-9]+", F._fold(title))), vid))   # any slug + the id redirects
+        cards.append({"id": vid, "title": title, "description": F._strip_html(desc.group(1)) if desc else alt,
+                      "page": page})
+    return cards
+
+
+def named_words(*texts):
+    """Capitalised words past each sentence's first ('Pedestrian walk in Tokyo' -> ['Tokyo']): a card that may show a
+    specific place or brand. A heuristic: a sentence that STARTS with the name ('Kyoto busy street') escapes it, and
+    a Title Case sentence (every word past the first longer than 3 letters capitalised, at least two: 'Vintage
+    Telephone Booth on a Rainy Night', as newer cards are titled) says nothing by its capitals and is skipped — so
+    'Walk in New York City' escapes too. The contact sheet prints every title: look."""
+    out = []
+    for text in texts:
+        for sent in re.split(r"(?<=[.!?])\s+", text or ""):
+            words = re.findall(r"[^\W\d_][\w'’-]*", sent)[1:]
+            caps = [w for w in words if w != "I" and any(ch.isupper() for ch in w)]
+            long_ = [w for w in words if len(w) > 3]
+            if len(long_) >= 2 and all(w in caps for w in long_):
+                continue
+            out += [w for w in caps if w not in out]
+    return out
+
+
+def _judge_mixkit(c, W, H):
+    """(c, None) with the file it would download, or (c, why refused). The card's own page gives its licence and the
+    files it has; ffprobe reads the smallest that could fill W x H over the network (no download)."""
+    page = _get_html(c["source"], "the Mixkit page of #%s" % c["id"])
+    lic = set(re.findall(r'data-license="(\w+)"', page))
+    if lic != {"videoFree"}:
+        return c, ("Mixkit Restricted License: personal projects only, never in a film, a monetized video or an ad"
+                   if "videoRestricted" in lic else "no Mixkit Stock Video Free License on its page (%s)" % sorted(lic))
+    who = re.search(r'contributor-link"[^>]*href="/@([^/"]+)/?"', page)
+    if who:
+        c.update(artist=who.group(1), author_url="%s/@%s/" % (MIXKIT_HOME, who.group(1)))
+    tried = []
+    for n in sorted({int(x) for x in re.findall(r'type=(\d+)p"', page)}):
+        if n < min(W, H):                     # its short side is under the frame's: it cannot fill it unmagnified
+            tried.append("%dp too small" % n)
+            continue
+        url = MIXKIT_FILE % (c["id"], c["id"], n)
+        got = _ffprobe(url, timeout=60)
+        if not got:                           # a newer item: its download panel names the file's opaque URL
+            try:
+                named = re.search(r'modal-url-value="(https://[^"]+)"', _get_html(
+                    MIXKIT_PANEL % (c["id"], n), "the Mixkit download panel of #%s %dp" % (c["id"], n)))
+            except BrollError as e:
+                tried.append("%dp: %s" % (n, str(e).split(". ")[0]))
+                continue
+            if named and named.group(1) != url:
+                url = named.group(1)
+                got = _ffprobe(url, timeout=60)
+        if not got:
+            tried.append("%dp unreadable" % n)
+            continue
+        w, h, fps, dur, _cs, size = got
+        if w >= W and h >= H:
+            c.update(file_url=url, width=w, height=h, fps=fps, duration=round(dur, 1), bytes=size)
+            return c, None
+        tried.append("%dp is %dx%d" % (n, w, h))
+    return c, "no file fills %dx%d without magnifying it (%s)" % (W, H, ", ".join(tried) or "no files listed")
+
+
+def search_mixkit(query, W, H, film_fps=30, per_page=15):
+    """(kept, refused) Mixkit candidates for a generic scene: the `per_page` best-matching cards are examined, and the
+    kept ones ordered (names no place, cadence fits, relevance). A kept one carries the file it would download."""
+    terms = F.key_terms(query)[0]
+    cards, seen, asked = [], set(), 0
+    for slug in query_slugs(query):
+        if len(cards) >= per_page or asked >= _MAX_LISTINGS:
+            break
+        asked += 1
+        for card in parse_listing(_get_html(MIXKIT_LIST % slug, "the Mixkit listing %r" % slug)):
+            if card["id"] not in seen:
+                seen.add(card["id"])
+                card["slug"] = slug
+                cards.append(card)
+    for card in cards:
+        text = F._fold(card["title"] + " " + card["description"])
+        card["hits"] = [t for t in terms if F._attested(t, text)]
+    cards.sort(key=lambda card: -len(card["hits"]))          # stable: listing order within a score
+    todo = []
+    for k, card in enumerate(cards[:per_page]):
+        vid = card["id"]
+        todo.append({"id": vid, "title": card["title"], "description": card["description"], "source": card["page"],
+                     "artist": "", "author_url": "", "provider": "Mixkit", "license": MIXKIT_LICENSE,
+                     "license_url": MIXKIT_LICENSE_URL, "restrictions": MIXKIT_RESTRICTIONS,
+                     "attribution_required": "no (Mixkit appreciates a credit where reasonably possible)",
+                     "credit": "Mixkit", "rank": k, "names": named_words(card["title"], card["description"]),
+                     "previews": [MIXKIT_THUMB % (vid, vid, 0), MIXKIT_THUMB % (vid, vid, 2)],
+                     "relevance": {"terms": terms, "attested": card["hits"], "slug": card["slug"], "rank": k,
+                                   "judged": "by eye on the contact sheet"}})
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        judged = list(pool.map(lambda c: _judge_mixkit(c, W, H), todo))
+    kept = [c for c, why in judged if why is None]
+    refused = [(c, why) for c, why in judged if why is not None]
+    kept.sort(key=lambda c: (bool(c["names"]), not _cadence_fits(c.get("fps"), film_fps), c["rank"]))
     return kept, refused
 
 
@@ -225,14 +299,14 @@ def check_query(kind, query):
     return None
 
 
-def candidates(kind, query, W, H, film_fps=30, per_page=15, key=None):
-    """(kept, refused) for either kind. Raises BrollError for a failed request, ValueError for a refused query."""
+def candidates(kind, query, W, H, film_fps=30, per_page=15):
+    """(kept, refused) for either kind. Raises BrollError for a failed request, ValueError for a refused query (a
+    query of only format words names no scene)."""
     why = check_query(kind, query)
     if why:
         raise ValueError(why)
     if kind == "generic":
-        F.key_terms(query)                              # a query of only format words names no scene: refused
-        return search_pexels(query, key or api_key(), W, H, film_fps, per_page)
+        return search_mixkit(query, W, H, film_fps, per_page)
     try:
         return search_commons_video(query, W, H)
     except F.FetchError as e:
@@ -240,26 +314,36 @@ def candidates(kind, query, W, H, film_fps=30, per_page=15, key=None):
 
 
 # ── the file ────────────────────────────────────────────────────────────────────────────────────────────────
-def probe(path):
-    """(width, height, fps, duration, colour matrix or None) of a video file's first video stream, from ffprobe."""
-    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                          "stream=width,height,avg_frame_rate,color_space:format=duration", "-of", "json", path],
-                         capture_output=True, text=True).stdout
+def _ffprobe(src, timeout=None):
+    """(width, height, fps, duration, colour matrix or None, bytes or None) of a video's first video stream — a path,
+    or a URL ffprobe reads over the network (its header only, not the file)."""
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-user_agent", _UA, "-select_streams", "v:0", "-show_entries",
+                              "stream=width,height,avg_frame_rate,color_space:format=duration,size", "-of", "json", src],
+                             capture_output=True, text=True, timeout=timeout).stdout
+    except subprocess.TimeoutExpired:
+        return None
     try:
         d = json.loads(out or "{}")
         s = d["streams"][0]
         num, den = (s.get("avg_frame_rate") or "0/1").split("/")
         fps = float(num) / float(den) if float(den) else 0.0
         cs = s.get("color_space")
-        return int(s["width"]), int(s["height"]), round(fps, 3), float((d.get("format") or {}).get("duration") or 0), \
-            (cs if cs and cs != "unknown" else None)
+        fmt = d.get("format") or {}
+        return int(s["width"]), int(s["height"]), round(fps, 3), float(fmt.get("duration") or 0), \
+            (cs if cs and cs != "unknown" else None), (int(fmt["size"]) if fmt.get("size") else None)
     except (KeyError, IndexError, ValueError, TypeError):
         return None
 
 
+def probe(path):
+    """(width, height, fps, duration, colour matrix or None) of a video file's first video stream, from ffprobe."""
+    got = _ffprobe(path)
+    return got[:5] if got else None
+
+
 def _download(url, out_path, timeout=120):
-    """Stream `url` to out_path (via a .part file, so a broken download never sits there as the clip). No key is sent:
-    the file hosts are not the API."""
+    """Stream `url` to out_path (via a .part file, so a broken download never sits there as the clip)."""
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     part = out_path + ".part"
     req = urllib.request.Request(url, headers={"User-Agent": _UA})
@@ -286,22 +370,22 @@ def record(c, query, kind, probed):
             "source": c["source"], "query": query, "kind": kind,
             "license_url": c.get("license_url") or "", "attribution_required": c.get("attribution_required") or "",
             "restrictions": c.get("restrictions") or "", "provider": c["provider"],
-            "relevance": c.get("relevance") or {"terms": F.key_terms(query)[0], "pexels_rank": c.get("rank"),
-                                                "judged": "by eye on the contact sheet"},
-            "pixel_width": w, "pixel_height": h, "fps": fps, "duration": round(dur, 3)}
-    if c["provider"] == "Pexels":
-        meta["author_url"] = c.get("author_url") or ""
-        meta["credit_line"] = "Video by %s on Pexels — %s (%s). %s: %s" % (
-            c["artist"] or "a Pexels videographer", c["source"], c.get("author_url") or PEXELS_HOME,
-            PEXELS_LICENSE, PEXELS_LICENSE_URL)
+            "relevance": c["relevance"], "pixel_width": w, "pixel_height": h, "fps": fps, "duration": round(dur, 3)}
+    if c["provider"] == "Mixkit":
+        meta.update(mixkit_id=c["id"], author_url=c.get("author_url") or "", file_url=c["file_url"])
+        if c.get("names"):
+            meta["names"] = c["names"]
+        meta["credit_line"] = "Video: %s%s (Mixkit #%s) — %s. %s: %s" % (
+            c["title"], " by %s" % c["artist"] if c.get("artist") else "", c["id"], c["source"],
+            MIXKIT_LICENSE, MIXKIT_LICENSE_URL)
     return meta
 
 
-def fetch(kind, query, out_path, W, H, film_fps=30, pick=None, key=None, why=None):
+def fetch(kind, query, out_path, W, H, film_fps=30, pick=None, why=None):
     """Download the best candidate (or the `pick`-th) to out_path and write `out_path + '.json'`. Returns the record,
     or None when the search ANSWERED and nothing in it was usable (each refusal printed and added to `why`). The
     downloaded file is measured: a file smaller than the frame or unreadable is removed and the next one tried."""
-    kept, refused = candidates(kind, query, W, H, film_fps, per_page=15, key=key)
+    kept, refused = candidates(kind, query, W, H, film_fps, per_page=15)
     if pick is not None:
         if not 0 <= pick < len(kept):
             raise ValueError("--pick %d: %d usable candidate(s) for %r (list them with --candidates)" % (pick, len(kept), query))
@@ -340,8 +424,10 @@ def fetch(kind, query, out_path, W, H, film_fps=30, pick=None, key=None, why=Non
 
 
 def candidate_sheet(kept, path):
-    """The usable candidates numbered on one sheet, each as its first and middle frame, with size, fps, length and
-    author — to LOOK at before `--pick K` (identifiable people, a brand, the wrong place). Pexels' credit on top."""
+    """The usable candidates numbered on one sheet, each as two preview frames (Mixkit's thumbnails 0 and 2: early in
+    the clip, seconds apart; Commons' one thumbnail), with size, fps, length, file size and title — to LOOK at before
+    `--pick K` (identifiable people, a brand, the wrong place); a card whose words name a place or brand says so in
+    red. Mixkit's credit on top."""
     from io import BytesIO
     from PIL import Image, ImageDraw, ImageFont
     tw, th, cols = 300, 169, 2
@@ -354,8 +440,8 @@ def candidate_sheet(kept, path):
         f = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 14)
     except OSError:
         f = ImageFont.load_default()
-    if any(c["provider"] == "Pexels" for c in kept):
-        dr.text((8, 8), "Videos provided by Pexels — %s" % PEXELS_HOME, fill="black", font=f)
+    if any(c["provider"] == "Mixkit" for c in kept):
+        dr.text((8, 8), "Videos from Mixkit — mixkit.co (%s)" % MIXKIT_LICENSE, fill="black", font=f)
     for k, c in enumerate(kept):
         x, y = (k % cols) * cell_w, top + (k // cols) * cell_h
         for j, url in enumerate(c.get("previews")[:2] or [None]):
@@ -366,9 +452,13 @@ def candidate_sheet(kept, path):
             except Exception:                       # noqa: BLE001 — a preview that will not load is said, not fatal
                 dr.text((x + j * tw + 10, y + th // 2), "(no preview)", fill="grey", font=f)
         fps = ("%g fps" % c["fps"]) if c.get("fps") else "fps on fetch"
-        dr.text((x + 6, y + th + 4), "%d  %sx%s  %s  %ss" % (k, c.get("width"), c.get("height"), fps, c.get("duration")),
-                fill="black", font=f)
-        dr.text((x + 6, y + th + 24), ("%s · %s" % (c.get("artist") or "", c.get("license") or ""))[:70], fill="grey", font=f)
+        mb = ("  %.0f MB" % (c["bytes"] / 1e6)) if c.get("bytes") else ""
+        dr.text((x + 6, y + th + 4), "%d  %sx%s  %s  %ss%s" % (k, c.get("width"), c.get("height"), fps, c.get("duration"),
+                                                              mb), fill="black", font=f)
+        if c.get("names"):
+            dr.text((x + 6, y + th + 24), ("NOTE names %s: %s" % (", ".join(c["names"]), c["title"]))[:80], fill="red", font=f)
+        else:
+            dr.text((x + 6, y + th + 24), ("%s · %s" % (c.get("title") or "", c.get("artist") or ""))[:80], fill="grey", font=f)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     im.save(path, quality=85)
 
@@ -463,7 +553,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     fa = sub.add_parser("fetch", help="find and download a clip (writes <out>.json, its record)")
     fa.add_argument("--kind", choices=("specific", "generic"), required=True,
-                    help="specific: a real named place/person/event (Commons video); generic: a scene (Pexels)")
+                    help="specific: a real named place/person/event (Commons video); generic: a scene (Mixkit)")
     fa.add_argument("query")
     fa.add_argument("out")
     fa.add_argument("--size", default="%dx%d" % DEFAULT_SIZE, help="the frame the clip must fill unmagnified (default 1920x1080)")
@@ -501,12 +591,17 @@ def main(argv=None):
         return
     try:
         if a.candidates:
-            kept, refused = candidates(a.kind, a.query, W, H, a.film_fps, per_page=max(15, 2 * a.candidates))
+            # the same examined set as a plain fetch (15), so `--pick K` names the clip this list shows as K
+            kept, refused = candidates(a.kind, a.query, W, H, a.film_fps, per_page=max(15, a.candidates))
             kept = kept[:a.candidates]
             for k, c in enumerate(kept):
-                print("%3d  %sx%s %-9s %5ss  %-28s %s" % (k, c.get("width"), c.get("height"),
-                                                         ("%gfps" % c["fps"]) if c.get("fps") else "", c.get("duration"),
-                                                         (c.get("artist") or "")[:28], c.get("source")))
+                print("%3d  %sx%s %-9s %5ss %8s  %-28s %s" % (
+                    k, c.get("width"), c.get("height"), ("%gfps" % c["fps"]) if c.get("fps") else "", c.get("duration"),
+                    ("%.0f MB" % (c["bytes"] / 1e6)) if c.get("bytes") else "", (c.get("artist") or "")[:28],
+                    c.get("source")))
+                if c.get("names"):
+                    print("       NOTE  names %s (%r): a generic scene must not stand in for a named place or brand"
+                          % (", ".join(c["names"]), c["title"]))
             for c, r in refused:
                 print("  refused  %s — %s" % (c.get("title"), r))
             if kept:
@@ -529,6 +624,9 @@ def main(argv=None):
     print("        %s" % (meta.get("credit_line") or F.attribution_line(meta)))
     if meta.get("restrictions"):
         print("  NOTE    %s — check the clip before showing it" % meta["restrictions"])
+    if meta.get("names"):
+        print("  NOTE    its title/description names %s: check it does not stand in for a different named place or "
+              "brand" % ", ".join(meta["names"]))
 
 
 if __name__ == "__main__":

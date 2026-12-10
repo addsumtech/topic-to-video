@@ -300,10 +300,11 @@ def _license_ok(lic):
     return any(h in l for h in _OK_LICENSE)
 
 
-# A provider's own licence a film may carry besides the free ones, accepted only on that provider's record: the Pexels
-# License (pexels.com/license, read 2026-12-10) lets a film use and modify a clip, attribution optional. It is not a CC
-# licence, so a search here never accepts it from a Commons record (`_license_ok` above is unchanged).
-_PROVIDER_LICENSES = {("Pexels", "Pexels License")}
+# A provider's own licence a film may carry besides the free ones, accepted only on that provider's record: the Mixkit
+# Stock Video Free License (mixkit.co/license/#videoFree, read 2026-12-10) lets a film use, modify and broadcast a
+# clip, attribution optional. It is not a CC licence, so a search here never accepts it from a Commons record
+# (`_license_ok` above is unchanged); Mixkit's Restricted License (personal projects only) is never accepted.
+_PROVIDER_LICENSES = {("Mixkit", "Mixkit Stock Video Free License")}
 
 
 def _film_license_ok(meta):
@@ -732,7 +733,7 @@ def provenance(film_dir, rel, decl=None, seen=None):
             return "mark", None, None
         if not _film_license_ok(meta):
             return "sourced", meta, ("%s is under %r, which a film may not carry (public domain, CC0, CC BY, CC BY-SA; the "
-                                     "Pexels License on a Pexels record)" % (rel, meta.get("license")))
+                                     "Mixkit Stock Video Free License on a Mixkit record)" % (rel, meta.get("license")))
         if not (meta.get("source") or meta.get("credit")):
             return "sourced", meta, "%s: its record has no source link for the credit" % rel
         return "sourced", meta, None
