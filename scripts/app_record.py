@@ -2,7 +2,7 @@
 """app_record — a desktop app's OPERATING STEPS, recorded for real: the app driven step by step with the real cursor,
 its window recorded at its own pixels, every action logged with its time and place.
 
-    python3 scripts/app_record.py <film_dir> <steps.json> [--name rec]
+    python3 scripts/app_record.py <film_dir> <steps.json> [--name rec] [--unattended MINUTES]
 
 WHEN (SKILL.md step 6; the user, 2026-11-24): only for a film that must show HOW TO OPERATE an app — the steps a
 viewer will repeat (this menu, this button, type this). A film that shows a product, what it looks like or what it
@@ -47,7 +47,20 @@ Code's command sandbox (inside it System Events answers 0 windows for every app;
 before driving anything and says exactly where to turn it on; it never falls back to an imitation.
 Before every pointer or key action the spec's app must be the front app and the point inside one of its windows;
 otherwise it stops with nothing sent (front_problem).
-Exit 0 recorded; 2 a usage error, a missing permission, an app or step that could not be carried out.
+UNATTENDED (--unattended N): for a time the user approved and left the Mac. It refuses to start unless the system's
+HID idle time (ioreg IOHIDSystem HIDIdleTime: the last mouse, keyboard or trackpad input) shows N minutes untouched
+and the screen is unlocked, counts down 10 s, and from then on watches (Watch): input that the take's own last action
+cannot explain — the idle time shorter than the time since that action ended — or the pointer not where the take
+left it, and the take stops at once: no further input, the recorder stopped, its partial file deleted (it may show
+whoever came back), exit 3. The take's own events DO count as input (app_drive posts them at the HID tap with the
+HID system's state), so the idle time alone cannot tell a person from the take; the rule above can, between actions.
+During one action (a glide, a typed word: at most a few seconds) a person is seen only after it, by the pointer or
+the idle time. The user launches it themselves (never from Claude Code, and never while anyone is at the Mac):
+    sleep 1200; caffeinate -d -i python3 <skill>/scripts/app_record.py <film_dir> steps.json --unattended 10
+(caffeinate -d -i keeps the display and Mac awake without counting as input; -u would.)
+
+Exit 0 recorded; 2 a usage error, a missing permission, an app or step that could not be carried out, the user not
+away long enough; 3 an unattended take stopped because someone used the Mac.
 """
 import hashlib
 import json
@@ -64,7 +77,7 @@ _SWIFT = os.path.join(_HERE, "app_drive.swift")
 _BIN_DIR = os.path.join(os.path.expanduser("~"), ".cache", "slides-to-video")
 FPS = 30
 KINDS = ("click", "click_text", "menu", "type", "key", "drag", "move", "scroll", "wait")
-_USAGE = "usage: app_record.py <film_dir> <steps.json> [--name rec]"
+_USAGE = "usage: app_record.py <film_dir> <steps.json> [--name rec] [--unattended MINUTES]"
 
 PERMISSION_HELP = ("macOS has not given this terminal Screen Recording, so nothing can be recorded. Turn it on in "
                    "System Settings > Privacy & Security > Screen & System Audio Recording (add the terminal app with "
@@ -74,6 +87,74 @@ PERMISSION_HELP = ("macOS has not given this terminal Screen Recording, so nothi
 
 class RecordError(Exception):
     pass
+
+
+class Intruder(RecordError):
+    """Someone used the Mac during an unattended take."""
+
+
+# ── unattended: the user away ──────────────────────────────────────────────────────────────────────────────────────
+def hid_idle():
+    """Seconds since the last HID input anywhere (IOHIDSystem's HIDIdleTime, nanoseconds)."""
+    out = subprocess.run(["ioreg", "-c", "IOHIDSystem", "-d", "4"], capture_output=True, text=True).stdout
+    m = re.search(r'"HIDIdleTime" = (\d+)', out)
+    if not m:
+        raise RecordError("ioreg shows no HIDIdleTime, so it cannot be known that nobody is at the Mac")
+    return int(m.group(1)) / 1e9
+
+
+def screen_locked():
+    return "\"CGSSessionScreenIsLocked\"=Yes" in subprocess.run(["ioreg", "-n", "Root", "-d", "1"], capture_output=True,
+                                                                text=True).stdout.replace(" ", "")
+
+
+class Watch:
+    """Is anyone at the Mac during an unattended take? `own(pos)` after each of the take's actions (where it left the
+    pointer); `check()` between them raises Intruder on input the take did not make: HID idle time shorter than the
+    time since the last input anyone is known to have made (the take's own last action, or before the take, the
+    input the idle time showed), or the pointer moved off where the take put it. Works whether or not the take's
+    synthetic events reset the idle time (they are posted at the HID tap, so they are expected to)."""
+
+    def __init__(self, idle=None, pointer=None, clock=None, margin=0.25):
+        self.idle, self.clock = idle or hid_idle, clock or time.monotonic
+        self.pointer, self.margin = pointer, margin
+        self.last = self.clock() - self.idle()
+        self.at = None
+
+    def own(self, pos):
+        self.last, self.at = self.clock(), [float(v) for v in pos]
+
+    def check(self):
+        idle, since = self.idle(), self.clock() - self.last
+        if idle < since - self.margin:
+            raise Intruder("someone used the Mac %.1f s ago, after the take's own last input (%.1f s ago)"
+                           % (idle, since))
+        if self.at is not None and self.pointer is not None:
+            p = [float(v) for v in self.pointer()]
+            if abs(p[0] - self.at[0]) > 2 or abs(p[1] - self.at[1]) > 2:
+                raise Intruder("the pointer moved to (%d, %d) off where the take left it (%d, %d)"
+                               % (p[0], p[1], self.at[0], self.at[1]))
+
+    def sleep(self, s, step=0.25):
+        end = self.clock() + s
+        while True:
+            self.check()
+            left = end - self.clock()
+            if left <= 0:
+                return
+            time.sleep(min(step, left))
+
+
+def away_gate(minutes):
+    """Refuse an unattended take unless the Mac has been untouched `minutes` and its screen is unlocked."""
+    i = hid_idle()
+    if i < minutes * 60:
+        raise RecordError("--unattended %g: the Mac was last used %.0f s ago, not %g min; nothing was done. Launch it "
+                          "and leave (e.g. `sleep 1200; caffeinate -d -i python3 … --unattended %g`)"
+                          % (minutes, i, minutes, minutes))
+    if screen_locked():
+        raise RecordError("the screen is locked: an unattended take cannot drive a locked Mac (keep the display awake "
+                          "with caffeinate -d)")
 
 
 # ── pure parts (tested without the permission) ─────────────────────────────────────────────────────────────────────
@@ -271,15 +352,27 @@ def _menu_boxes(app, path):
         prev = box
 
 
-def run(film_dir, spec, name="rec"):
+def run(film_dir, spec, name="rec", unattended=None):
     errs = check_steps(spec)
     if errs:
         raise RecordError("; ".join(errs))
+    if unattended is not None:
+        away_gate(unattended)
     preflight()
     drv = _driver()
+    watch = None
+    if unattended is not None:
+        watch = Watch(pointer=lambda: subprocess.run([drv, "pos"], capture_output=True, text=True).stdout.split()[1:3])
+        for n in range(10, 0, -1):
+            print("[app_record] unattended take in %d s: touch the mouse or keyboard to cancel" % n, file=sys.stderr,
+                  flush=True)
+            watch.sleep(1.0)
+    pause = watch.sleep if watch else time.sleep
     app = spec["app"]
     menus = any("menu" in s for s in spec["steps"])
     win = _window(app, spec.get("window"), top_left=menus)
+    if watch:
+        watch.check()
     reg = [win[0], 0, win[2], win[1] + win[3]] if menus else list(win)   # the menu bar and its menus are in the picture
     out = os.path.join(film_dir, "clips", name)
     os.makedirs(out, exist_ok=True)
@@ -303,8 +396,6 @@ def run(film_dir, spec, name="rec"):
                                 "-R%d,%d,%d,%d" % tuple(reg), mov], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     t0 = time.monotonic()
     clock = lambda: time.monotonic() - t0   # noqa: E731
-    time.sleep(spec.get("lead", 1.0))
-
     path, cur = [], None          # the cursor's glides (global points), for a halo that follows it (screenrec.js)
 
     def drive(*args, menu=False):
@@ -316,6 +407,8 @@ def run(film_dir, spec, name="rec"):
             pts = ([] if menu else [(float(args[1]), float(args[2]))] if args[0] in ("move", "click") else
                    [(float(args[1]), float(args[2])), (float(args[3]), float(args[4]))] if args[0] == "drag" else
                    [tuple(cur)] if args[0] == "scroll" else [])
+            if watch:
+                watch.check()
             why = front_problem(app, *_front(), pts)
             if why:
                 raise RecordError("%s; nothing was clicked or typed (step %s). The recording drives the real mouse and "
@@ -331,6 +424,8 @@ def run(film_dir, spec, name="rec"):
             path.append((ts, ts + 0.5, cur[0], cur[1], x1, y1))
             path.append((ts + 0.62, ts + 0.62 + ms / 1000.0, x1, y1, x2, y2))
         cur = [float(v) for v in r.stdout.split()[1:3]]
+        if watch and args[0] != "pos":
+            watch.own(cur)
         return r.stdout.split()[1:]
 
     def at(p):
@@ -338,11 +433,12 @@ def run(film_dir, spec, name="rec"):
 
     acts = []
     try:
+        pause(spec.get("lead", 1.0))
         for s in spec["steps"]:
             ms, label = s.get("ms", 650), s.get("label", "")
             a0 = clock()
             if "wait" in s:
-                time.sleep(s["wait"])
+                pause(s["wait"])
                 continue
             if "click" in s or "move" in s:
                 gx, gy = at(s.get("click") or s.get("move"))
@@ -376,7 +472,7 @@ def run(film_dir, spec, name="rec"):
                     acts.append({"kind": "click", "label": (label or s["menu"][k]) if k == last else
                                  " > ".join(s["menu"][:k + 1]), "t": clock(), "t_end": clock(),
                                  "x": gx - reg[0], "y": gy - reg[1]})
-                    time.sleep(0.35)
+                    pause(0.35)
             elif "drag" in s:
                 (x1, y1), (x2, y2) = at(s["drag"][0]), at(s["drag"][1])
                 drive("drag", x1, y1, x2, y2, s.get("ms", 900))
@@ -392,19 +488,16 @@ def run(film_dir, spec, name="rec"):
                 drive("key", s["key"])
                 acts.append({"kind": "key", "label": label or s["key"], "key": s["key"], "t": clock(), "t_end": clock(),
                              "x": None, "y": None})
-    except BaseException:
+        end = clock() + spec.get("tail", 1.5)
+        if steady:
+            pause(spec.get("tail", 1.5) + 0.3)
+    except BaseException as e:
         # A failed step must never leave the recorder running: an avfoundation ffmpeg records the WHOLE screen until
         # told to stop (a failed PowerPoint take, 2026-12-02, kept recording the user's display for 73 min).
-        if cap.poll() is None:
-            try:
-                cap.communicate(b"q", timeout=10) if steady else cap.terminate()
-            except Exception:
-                cap.kill()
+        _stop(cap, steady, mov if isinstance(e, Intruder) else None)
         raise
-    end = clock() + spec.get("tail", 1.5)
     crop = None
     if steady:
-        time.sleep(spec.get("tail", 1.5) + 0.3)
         cap.communicate(b"q", timeout=60)
         crop = _region_px(mov, reg)
     else:
@@ -414,6 +507,22 @@ def run(film_dir, spec, name="rec"):
                                                                if cap.stderr and not cap.stderr.closed else ""))
     rel = [(a, b, x0 - reg[0], y0 - reg[1], x1 - reg[0], y1 - reg[1]) for a, b, x0, y0, x1, y1 in path]
     return _finish(out, mov, app, reg, acts, end, rel, crop)
+
+
+def _stop(cap, steady, delete=None):
+    """Stop the recorder; `delete`: its file too (an unattended take stopped by someone coming back may show them)."""
+    if cap.poll() is None:
+        try:
+            cap.communicate(b"q", timeout=10) if steady else cap.terminate()
+        except Exception:
+            cap.kill()
+    if delete:
+        try:
+            cap.wait(timeout=10)
+        except Exception:
+            cap.kill()
+        if os.path.exists(delete):
+            os.remove(delete)
 
 
 def _screen_device():
@@ -468,15 +577,22 @@ def _finish(out, mov, app, win, acts, end, path=(), crop=None):
 
 def main(argv):
     import _common as _c
-    _c.refuse_unknown(argv, valued=("name",), usage=_USAGE)
+    _c.refuse_unknown(argv, valued=("name", "unattended"), usage=_USAGE)
     name = _c.argflag(argv, "name", "rec")
-    args = [a for a in argv if not a.startswith("--") and a != name]
+    away = _c.argflag(argv, "unattended", None)
+    args = [a for a in argv if not a.startswith("--") and a not in (name, away)]
     if len(args) != 2:
         print(_USAGE, file=sys.stderr)
         return 2
     try:
         spec = json.load(open(args[1], encoding="utf-8"))
-        rec = run(args[0], spec, name)
+        if away is not None and not float(away) > 0:
+            raise ValueError("--unattended is the minutes the Mac must have been untouched, more than 0")
+        rec = run(args[0], spec, name, None if away is None else float(away))
+    except Intruder as e:
+        print("app_record: STOPPED: %s. Nothing more was sent; the recorder is stopped and its file deleted" % e,
+              file=sys.stderr)
+        return 3
     except (OSError, ValueError) as e:
         print("app_record: %s" % e, file=sys.stderr)
         return 2
