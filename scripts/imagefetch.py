@@ -300,6 +300,16 @@ def _license_ok(lic):
     return any(h in l for h in _OK_LICENSE)
 
 
+# A provider's own licence a film may carry besides the free ones, accepted only on that provider's record: the Pexels
+# License (pexels.com/license, read 2026-12-10) lets a film use and modify a clip, attribution optional. It is not a CC
+# licence, so a search here never accepts it from a Commons record (`_license_ok` above is unchanged).
+_PROVIDER_LICENSES = {("Pexels", "Pexels License")}
+
+
+def _film_license_ok(meta):
+    return _license_ok(meta.get("license")) or (meta.get("provider"), meta.get("license")) in _PROVIDER_LICENSES
+
+
 def _http_json(params, timeout=30, api=None):
     url = (api or _API) + "?" + urllib.parse.urlencode(params)
     return json.loads(_get(url, timeout, "the Commons API request"))
@@ -653,7 +663,8 @@ _PIC_REF = re.compile(r"""['"`]([A-Za-z0-9_./-]+\.(?:png|jpe?g|webp|gif|tiff?))[
 # a folder of sourced pictures the code builds names in ('geo/years/' + y + '.png'): every picture in it counts (the
 # Shenzhen film showed six Landsat years this way and its credits named one). Only a folder holding at least one
 # picture's record: a film's own rendered frame sequences (media/<shot>/0001.jpg ...) are not sourced pictures.
-_DIR_REF = re.compile(r"""['"`]([A-Za-z0-9_.-][A-Za-z0-9_./-]*/)['"`]""")
+# A template literal names it too (`broll/city/${pad(n)}.jpg`): the folder ends where the `${` starts.
+_DIR_REF = re.compile(r"""['"`]([A-Za-z0-9_.-][A-Za-z0-9_./-]*/)(?:['"`]|\$\{)""")
 
 
 def _page_sources(film_dir):
@@ -678,8 +689,9 @@ def _page_sources(film_dir):
 
 def film_pictures(film_dir):
     """The picture files a film page names by path (in the code _page_sources finds), as paths relative to the film;
-    a folder of sourced pictures it names ('geo/years/') counts with every picture in it."""
-    found = set()
+    a folder of sourced pictures it names ('geo/years/') counts with every picture in it — sourced meaning one of them
+    has a record or an images_ok.json entry (a clip's frames, each declared {"from": <clip>} by broll.py conform)."""
+    found, decl = set(), _declared(film_dir)
     for f in _page_sources(film_dir):
         if not f.endswith((".html", ".js", ".css", ".json")) or os.path.basename(f) in ("stage3d.js", "geo.js"):
             continue
@@ -694,7 +706,8 @@ def film_pictures(film_dir):
             if rel == "." or rel.startswith("..") or not os.path.isdir(folder):
                 continue
             pics = [n for n in os.listdir(folder) if n.lower().endswith(_PIC_EXT) and os.path.isfile(os.path.join(folder, n))]
-            if any(os.path.isfile(os.path.join(folder, n + ".json")) for n in pics):
+            if any(os.path.isfile(os.path.join(folder, n + ".json")) or os.path.join(rel, n).replace(os.sep, "/") in decl
+                   for n in pics):
                 found.update(os.path.join(rel, n) for n in pics)
     return sorted(found)
 
@@ -717,8 +730,9 @@ def provenance(film_dir, rel, decl=None, seen=None):
             # own logo shown because the film is about it, which brand_mark's own check governs. The Airbnb film's
             # official logo went red here "under None" and was hidden in input/ to pass (2026-11-25).
             return "mark", None, None
-        if not _license_ok(meta.get("license")):
-            return "sourced", meta, "%s is under %r, which a film may not carry (public domain, CC0, CC BY, CC BY-SA)" % (rel, meta.get("license"))
+        if not _film_license_ok(meta):
+            return "sourced", meta, ("%s is under %r, which a film may not carry (public domain, CC0, CC BY, CC BY-SA; the "
+                                     "Pexels License on a Pexels record)" % (rel, meta.get("license")))
         if not (meta.get("source") or meta.get("credit")):
             return "sourced", meta, "%s: its record has no source link for the credit" % rel
         return "sourced", meta, None
