@@ -9,7 +9,10 @@ Writes <out>/f_%05d.jpg for frames A..B-1 (default: the whole film, from _plan.j
 "duration"). EVERY frame in the range is written: an existing file is replaced, never skipped (a renderer that skipped
 existing frames re-rendered nothing after an edit, and the stale frames were judged as new, Grok Bot 2026-11-18).
 Workers take CONTIGUOUS blocks, each its own page (scripts/_filmpage.py: ready = filmReady ok + fonts loaded + seek).
-`--at` renders only the frames at the given seconds, in one page and without the probe: the way to LOOK at chosen
+`--at` renders only the frames at the given seconds, in one page and without the probe, and tiles them into ONE
+labelled sheet (`<out>/sheet.jpg`, each cell its time and shot): look at the sheet once, then pull a full frame only
+for a cell that needs it. Measured on the Meta Muse run (2026-12-10): agents opened 151 images (126 distinct) and
+tiled frames with ad-hoc scripts; images were ~25-30 % of the context every later turn re-read. `--at` is the way to LOOK at chosen
 moments of a blocking or a build. On the v4.0.0 bench (2026-12-01) a designer rendered the whole 900-frame film twice
 before the animatic only to tile 28 stills of it.
 
@@ -39,6 +42,7 @@ MEASURED CAPTURE DECISIONS (2026-11-25, film_work/html_bench; keep them unless a
   document.fonts.ready).
 Exit 0 rendered (and probe clean), 1 the probe found a page-dependent frame, 2 usage error or the page failed to load.
 """
+import json
 import os
 import sys
 import time
@@ -116,6 +120,32 @@ def probe(port, page, times, out):
     return bad
 
 
+def sheet(film_dir, out, frames, fps, cell=640, cols=3):
+    """The rendered moments tiled in time order, each labelled with its time and the shot it falls in; returns the path."""
+    from PIL import Image, ImageDraw
+    spans = []
+    p = os.path.join(film_dir, "shot_plan.json")
+    if os.path.isfile(p):
+        spans = [(float(s["start"]), float(s["end"]), s["id"]) for s in json.load(open(p, encoding="utf-8")).get("shots", [])
+                 if "start" in s and "end" in s]
+    ims = [Image.open(os.path.join(out, "f_%05d.jpg" % f)).convert("RGB") for f in frames]
+    h = round(cell * ims[0].height / ims[0].width)
+    cols = min(cols, len(ims))
+    rows = -(-len(ims) // cols)
+    lab = 26
+    sh = Image.new("RGB", (cols * cell, rows * (h + lab)), (18, 18, 18))
+    dr = ImageDraw.Draw(sh)
+    for i, (f, im) in enumerate(zip(frames, ims)):
+        x, y = (i % cols) * cell, (i // cols) * (h + lab)
+        sh.paste(im.resize((cell, h), Image.LANCZOS), (x, y + lab))
+        t = f / fps
+        shot = next((sid for s0, s1, sid in spans if s0 <= t < s1), "")
+        dr.text((x + 8, y + 6), "%.2f s  f%d  %s" % (t, f, shot), fill=(235, 235, 235))
+    path = os.path.join(out, "sheet.jpg")
+    sh.save(path, quality=88)
+    return path
+
+
 def main(argv):
     _c.refuse_unknown(argv, valued=("page", "fps", "from", "to", "workers", "out", "probe", "quality", "at"), usage=_USAGE)
     vals = {k: _c.argflag(argv, k, None) for k in ("page", "fps", "from", "to", "workers", "out", "probe", "quality", "at")}
@@ -175,6 +205,9 @@ def main(argv):
             return 2
         print("[film_frames] rendered frames %d-%d (%d) in %.0f s with %d page(s) -> %s"
               % (a, b - 1, len(frames), time.time() - t0, len(ps), os.path.relpath(out, d)))
+        if vals["at"]:
+            print("[film_frames] sheet -> %s (look at it once; open a full frame only for a cell that needs it)"
+                  % os.path.relpath(sheet(d, out, frames, fps), d))
         full = bool(total) and len(frames) >= _rl.FULL_SHARE * total
         _rl.log(d, _rl.PAGE_TOOL, len(frames), _fp.page_size(os.path.join(d, page)),
                 "%s %d-%d -> %s" % ("full film" if full else ("%d moments" % len(frames) if vals["at"] else "frames"),

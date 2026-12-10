@@ -226,7 +226,17 @@ and forgettable.
    do them in the main thread. Measured on a headless slide-maker promo (2026-12-09): the high-effort designer that
    also blocked and built took 307 min and ~75 % of the run's tokens, ~16 turns of ~15 min of reasoning each, ten of
    them on blocking and fixes (reading a .pptx, editing a few lines of HTML); its files were ~40 k tokens of the 495 k
-   it produced. Give it the brief, `script.json`, `timeline.json`, the purpose and length, the material in `input/`, and
+   it produced. **Spend on the film, not on re-reading** (the Meta Muse run, 2026-12-10: 117 min, ~$35, 62 % of it
+   re-reading context; agents ended at 250-325 k tokens, filled by whole references, the film's own files read again
+   and 151 opened images): a re-dispatch for the blocking, the build or a fix is a FRESH agent with a short handoff
+   (what to do, which shots, which files), never the designer's grown context; every agent reads a long doc by part
+   (`scripts/doc_section.py <doc> --toc`, then the part) and its own `design/*.md`, not whole references again; looks
+   at frames through one sheet (`film_frames.py --at` writes `sheet.jpg`; `review_sheet.py` for a video) and opens a
+   full frame only for a cell in doubt, a picture once (it writes down what it showed); edits `film.html` by
+   `grep -n` + `sed -n` ranges after its first read; a fix pass applies every fix of a review, renders the affected
+   moments once and judges that sheet, repeating only what still fails; shell loops print counts, not every file.
+   After delivery `python3 scripts/run_cost.py <the run's transcript>` goes into NOTES.md (where the time and tokens
+   went), so the next change is checked against it. Give it the brief, `script.json`, `timeline.json`, the purpose and length, the material in `input/`, and
    the user's taught taste (`python3 scripts/taste_ledger.py brief --stage all`: every stage's rules in the user's own
    words, because the designer also builds the objects and the blocking) and who they are
    (`python3 scripts/user_profile.py brief`: their role, viewers and graded dials); nothing about gates. The films this skill already delivered are strips in `~/.topic-to-video/films/` (kept by
