@@ -182,6 +182,10 @@ finding it prints that you do not understand.
   never a standalone slideshow of generated stills (data stays in real HTML/charts — the "AI =
   background, code = data" split). `validate.py` enforces the three bright lines on such a background
   (backplane-only, no text/data, never a stand-in for a real named subject → that's `documentary`).
+- `scripts/broll.py fetch --kind specific|generic "<query>" <out> [--candidates N | --pick K] [--size WxH]` and
+  `broll.py conform <film_dir> <clip> [--from S] [--dur D] [--size WxH] [--grade JSON]` — real b-roll footage: a named
+  subject from Commons video only, a generic scene from Pexels (key: `PEXELS_API_KEY` / `~/.pexels_key`); the record
+  is imagefetch's shape, and conform writes native-fps frames declared in images_ok.json (toolbox, "B-roll").
 - `scripts/imagefetch.py <query> <out_path> [--source commons|nasa] [--candidates N | --pick K] [--prefer W] [--min-width PX]
   [--require TERM...] [--duotone SHADOW HIGHLIGHT]`, and `imagefetch.py --check <film_dir>` / `--credits <film_dir>` — the
   **`documentary` (REAL-image) tier**, FREE + no key: search **Wikimedia Commons** for a

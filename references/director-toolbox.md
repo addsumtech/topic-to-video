@@ -37,6 +37,41 @@ vocabulary SKILL.md's "Design is judgement" refers to. The classic version's oth
   than the frame — frame it smaller or move it less. Licence: the record keeps the licence URL and Commons'
   `Restrictions` (personality rights, trademarks: printed as a NOTE, not cleared by the licence); a NASA item whose
   description credits someone else (ESO, a photographer) is refused, since only NASA's own media are public domain.
+- **B-roll: real moving footage** for a context shot between designed ones (a city, an office at work, hands on a
+  keyboard), an accent, never the film's spine. The source follows what the picture stands for:
+  - **a specific real place, person or event** ("Shenzhen in 1980", "Apollo 11"): real sources only —
+    `python3 scripts/broll.py fetch --kind specific "<subject>" broll/<name>.webm` (Wikimedia Commons video, judged
+    like imagefetch's stills), else Commons / NASA stills through imagefetch + `photo_depth.py` for motion. Never a
+    stock clip or a generated picture standing in for it.
+  - **a generic scene**: `python3 scripts/broll.py fetch --kind generic "<scene in lower case>" broll/<name>.mp4`
+    (Pexels stock video; a capital or a year is refused as naming a specific subject). Nothing fits: a generated
+    still (`imagegen --prompt`) moved by its depth (`photo_depth.py`), declared `{"generated": why}`: atmosphere,
+    never a fact.
+
+  `--candidates 8` draws each usable clip's first and middle frame on `broll/<name>.candidates.jpg`; look (people
+  shown in a bad light, a brand, the wrong place), then `--pick K`. Only files that fill the frame unmagnified
+  (`--size`, default 1920x1080; orientation follows it) are kept, fps a multiple of the film's first, the smallest
+  such file downloaded; `<clip>.json` is imagefetch's record shape (videographer, page, licence, restrictions).
+  Pexels needs a free key, env `PEXELS_API_KEY` or `~/.pexels_key` (chmod 600), sent only to the API; without it the
+  tool refuses (exit 2). Pexels terms (read 2026-12-10): attribution not required but the API asks to credit the
+  videographer and link to Pexels (the record's credit line does, through film_deliver's credits); identifiable people
+  never in a bad light, no implied endorsement by people or brands shown; 200 requests an hour.
+  `python3 scripts/broll.py conform <film_dir> broll/<name>.mp4 --from 3 --dur 4 [--size 2112x1188] [--grade
+  '{"gain": [1.03, 1, 0.96], "saturation": 0.9}']` extracts the span at the clip's NATIVE fps into
+  `broll/<name>/0001.jpg …`, cover-scaled and centre-cropped to `--size` (larger than the frame for a push; refused
+  past the clip's pixels), graded with the film's one grade (st.finish's dict, same formula), each frame declared
+  `{"from": "broll/<name>.mp4"}` in images_ok.json, so film_qc "images" holds it to the clip's record and the credits
+  name it once. The page draws it by time, like a placed clip, and its seek waits for the decode:
+
+      let pend = [];
+      function frameSrc(img, src) { if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; pend.push(img.decode().catch(() => {})); } }
+      window.seek = (t) => { pend = []; /* … */
+        frameSrc(img, `broll/city/${String(Math.min(N, Math.floor((t - t0) * FPS) + 1)).padStart(4, '0')}.jpg`);
+        return Promise.all(pend); };
+
+  24/25 fps footage on a 30 fps film repeats a source frame every 4th/5th film frame: under a camera move or a pan in
+  the footage picture_glide_qa can read that as steps (conform prints a NOTE). Prefer a 30/60 fps file, or hold the
+  camera still over it.
 
 ## Writing (step 3)
 - `agents/scriptwriter.md` can draft the narration from the plan; one round of `agents/critic-narrative.md` on the draft
