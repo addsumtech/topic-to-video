@@ -13,8 +13,8 @@
    "name": "Mixkit (mixkit.co, Envato)",
    "licence": "Mixkit Sound Effects Free License / Mixkit Stock Music Free License",
    "licence_url": "https://mixkit.co/license/",
-   "licence_seen": "Each item is listed as \"Free License\" on its Mixkit tag page (2026-12-09). The license text loads in a page modal not readable here; secondary sources consistently report: free for commercial and non-commercial web video, podcasts and ads, no attribution required, not for games, CDs/DVDs or TV/radio broadcast. Re-check before a broadcast or game use.",
-   "checked": "2026-12-09",
+   "licence_seen": "Read 2026-12-10 at https://mixkit.co/license/modal/musicFree/ and /sfxFree/ (the licence modals). Stock Music Free License: commercial and non-commercial use free; download, copy, modify, distribute and publicly perform on any web or social platform, incl. internet video on demand, podcasts and ads; NOT allowed: CDs/DVDs, video games, TV or radio broadcast, remixing into a music-only track, claiming or registering it (Content ID). Sound Effects Free License: any project incl. film, broadcast and games, inside a larger end product; not redistributed on its own. Attribution is not required. Both point to the User Terms for further limits.",
+   "checked": "2026-12-10",
    "music_tags": "Tracks added 2026-12-10: genre and mood are Mixkit's own tags on its listing pages; fits is the film use those tags suggest (not a listening judgment); bpm only where beatgrid.detect confirms a steady tempo in the first 60 s (what fit() aligns on), else null; energy from short-term loudness (95th percentile vs the opening eighth). Pick by ear."
   }
  },
