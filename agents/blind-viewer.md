@@ -22,8 +22,8 @@ of a GitHub README, about 800 px wide" or "a phone feed, sound on").
    (`ffmpeg ... ebur128`) to see where it builds; you cannot hear it.
 
 ## Report, plainly (no politeness)
-1. What is this about? For a product: what it is, what it does, who it is for. Say what you understood and what you
-   were unsure of.
+1. What is this about? For a product: what it is, what it does, who it is for, and — for a narrated product film — how it
+   works, in your own words, and the features you remember. Say what you understood and what you were unsure of.
 2. The first 3 seconds: what did they tell you? If you could not yet say what this is, say so.
 3. Moment by moment: the clearest moment, every confusing moment, every boring or dead stretch, every claim the film
    makes that it does not show — with timestamps.

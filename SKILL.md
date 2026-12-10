@@ -124,9 +124,12 @@ time's or as what they said; it is still asked, and the request outranks it. No 
 
 A second screen only when it applies: **the form** of a launch or promo whose request names no length or form — a
 **short promo** told in type and music, no voice (15 · 30 · 45 s: a homepage hero, a feed, a launch teaser) · a
-**narrated product film** (1-2 min: how it works, step by step) — the user's call every time (2026-11-21); with no one
+**narrated product film** (1-2 min: a promo and an explainer in one — designed like the promo, its product's own
+world, the promo moves and transitions, no music under the voice; told like an explainer, in the order a first-time user needs it: what
+it is and for whom, how it works, what it does in use, why start now — so the viewer leaves knowing its positioning,
+principle and features and wanting to try it; the user, 2026-12-10) — the user's call every time (2026-11-21); with no one
 to ask, the short promo; **brand assets** (a product or company film: logo + colours · colours only ·
-none; then the path) and **music** (a launch or promo: a library track that fits the film's tone, recommended · a generated score · my own track (path) · none).
+none; then the path) and **music** (a short promo; a narrated film only if the user asks for it: a library track that fits the film's tone, recommended · a generated score · my own track (path) · none).
 The voice is NOT asked here: the user picks it at step 4, after hearing it.
 
 **The short promo (no voice).** Same steps, a different clock: the content is understood as for any film (step 2),
@@ -439,7 +442,10 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
 ### 7. Sound
 
 - **Voice** on the timeline, levelled; master the mix to about -14 LUFS with true peak at or under -2 dBTP.
-- **Music follows purpose:** an explainer has none (music under narration costs recall); a launch or promo is scored: a produced track from
+- **Music follows purpose:** a film with a voice has none under it unless the user asks — an explainer and a
+  narrated product film alike (music under narration costs recall; the user, 2026-12-10: "产品讲解就不加音乐了"; a
+  product film may mark its opening reveal and closing call with a ≤ 3 s sting, `agents/film-designer.md`); a launch
+  or short promo told in type is scored: a produced track from
   the library picked to fit the film's tone and subject (`scripts/soundlib.py music --mood … --fits …`, chosen and
   recorded with why; a short promo picks it BEFORE `type_clock.py` and builds the clock on its bpm, then
   `soundlib.py fit <id> <film_dir>` puts its first downbeat on t=0), `scripts/score.py` when no track fits, or the

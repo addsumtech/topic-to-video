@@ -891,7 +891,8 @@ A starting point measured on 20 official launch films (`references/craft-standar
   chime, and synthesises the rest; the sounds used go to `<out>.credits.json` (`soundlib.py credits <film_dir> --write`
   puts them in NOTES.md). A recorded tutorial always uses it (the user preferred the recorded clicks and keys on the
   Numbers tutorial, 2026-12-01); other films' SFX stay synthesised unless asked.
-- Mix: `python3 scripts/mix.py --voice audio/voice.wav --music audio/score.wav --sfx audio/sfx.wav --out audio/mix.wav`.
+- Mix: `python3 scripts/mix.py --voice audio/voice.wav --music audio/score.wav --sfx audio/sfx.wav --out audio/mix.wav`
+  (`--music` only when the user asked for music under a narrated film; else voice + SFX).
   The music follows the voice: 20 dB under it while it speaks (`--under`; WCAG 1.4.7's floor, mixers use 18-24),
   8 dB up between lines (`--lift`, never above 6 dB under the voice), down before each line starts; SFX high-passed;
   the music's 1-4 kHz band (where consonants live) is ducked further while the voice speaks, until it too sits 20 dB

@@ -93,6 +93,15 @@ Before any picture: what must THIS viewer understand, feel, and do by the end, a
 usually: the tension they live with → how the product works (the real workflow, step by step, so they can picture
 using it) → what they get → why to start now. A film that only shows results ("look what it made") without showing how
 is a gallery, not a launch. Write the journey as 4-7 movements, each with the line of narration it rides on.
+A narrated product film is a promo and an explainer in one: its design leans promo (the product's own world, the
+`promo.js` moves and transitions), its explaining leans explainer; every movement is novel AND tells the newcomer one
+thing they need before the next. **The principle is shown on the product's real UI first** (the real run doing it);
+a diagram (`explainer.js`: a flow, a mechanism, a before/after) only for the part no screen shows (what happens
+behind it), and the film returns to the product right after — a principle explained in an abstract world loses the
+product (Grok After Hours). **No music under the voice**, so the treatment plans where the energy comes from instead:
+cut points on the voice's stresses, the shot moves, real foley on every real action (clicks, keys), the voice's own
+rise into the payoff; a short sting (≤ 3 s, `sfx.py --library` swell/impact) MAY mark the opening brand reveal and the
+closing call to action, nothing between — say in the treatment whether it does and why.
 A cold open or flash-forward shows only what a first-time viewer reads in under a second without context (the promise,
 an action, a face), held long enough to read; never a data table, a cropped screen or a payoff that only makes sense later.
 

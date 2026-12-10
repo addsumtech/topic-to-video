@@ -136,6 +136,11 @@ your plan. You do not write final narration; you design content beats.
    run, capture the real app changing state) and whether it exists yet. The film is built around it; if it cannot be
    obtained, say so in the plan and the beat stages it in the real UI, never as an invented result. Three slide-maker
    films never showed it and a blind viewer scored the best of them 6/10 ("I never saw a deck being made").
+   A **narrated product film** is planned as an explainer of the product (point 8 holds; the user, 2026-12-10: "站在没
+   使用过的用户角度…看完之后有使用的兴趣"): positioning is the `ground`, told as a contrast — how the viewer does it
+   today → how it goes with the product — after the 3 s name-and-promise; ONE principle (how it works, simplified but
+   true) is the `build` the features rest on; 3-5 features, each shown in use WITH its result (more becomes a feature
+   tour); the `land` is why a first-time user should try it now.
 8. **Learning arc + prerequisite ordering (build understanding step by step).** Beyond the tension arc,
    scaffold the KNOWLEDGE via each beat's `stage`: (1) after the `hook`, ≥1 `ground` beat anchors the topic
    in something the audience already knows BEFORE the first `build` (name the familiar anchor in
