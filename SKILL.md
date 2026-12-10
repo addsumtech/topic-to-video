@@ -444,7 +444,7 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
 - **Voice** on the timeline, levelled; master the mix to about -14 LUFS with true peak at or under -2 dBTP.
 - **Music follows purpose:** a film with a voice has none under it unless the user asks — an explainer and a
   narrated product film alike (music under narration costs recall; the user, 2026-12-10: "产品讲解就不加音乐了"; a
-  product film may mark its opening reveal and closing call with a ≤ 3 s sting, `agents/film-designer.md`); a launch
+  narrated product film marks its opening reveal and closing call with a ≤ 3 s sting by default, `agents/film-designer.md`); a launch
   or short promo told in type is scored: a produced track from
   the library picked to fit the film's tone and subject (`scripts/soundlib.py music --mood … --fits …`, chosen and
   recorded with why; a short promo picks it BEFORE `type_clock.py` and builds the clock on its bpm, then

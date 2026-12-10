@@ -100,8 +100,9 @@ a diagram (`explainer.js`: a flow, a mechanism, a before/after) only for the par
 behind it), and the film returns to the product right after — a principle explained in an abstract world loses the
 product (Grok After Hours). **No music under the voice**, so the treatment plans where the energy comes from instead:
 cut points on the voice's stresses, the shot moves, real foley on every real action (clicks, keys), the voice's own
-rise into the payoff; a short sting (≤ 3 s, `sfx.py --library` swell/impact) MAY mark the opening brand reveal and the
-closing call to action, nothing between — say in the treatment whether it does and why.
+rise into the payoff; and by default a short sting (≤ 3 s, `sfx.py --library` swell/impact) on the opening brand
+reveal and on the closing call to action, nothing between (the user, 2026-12-10, "对于产品讲解…很不错") — a film that
+drops it says why in the treatment.
 A cold open or flash-forward shows only what a first-time viewer reads in under a second without context (the promise,
 an action, a face), held long enough to read; never a data table, a cropped screen or a payoff that only makes sense later.
 
