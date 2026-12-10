@@ -110,6 +110,11 @@ knows the topic is explaining it to you — not like a press release or a chatbo
   - **Reserve 「不是X，是Y」 for a real correction** — where the listener actually holds the wrong
     idea. Elsewhere it is decoration.
   - **Let a subject in sometimes.** Unrelieved subject-dropping reads as caption copy, not speech.
+  - **Don't compress a beat into clipped sentences, and say the spoken word, not the written one.** The two
+    Chinese scripts the user called machine-written did both; the rewrites they heard as speech undid them:
+    「删不掉。标成撤回，因为删了就看不出。」→「删是删不掉的。只能标成撤回，因为删了就看不出来。」 (subject,
+    的/了, the full 看不出来) · 「其余八格」→「剩下八格」 · 「据 Trail of Bits 报告。」→「Trail of Bits 报告过：」 ·
+    「约 80 倍」→「大约 80 倍」 · 是否 → 有没有 · 逐条 → 一条一条. `voice_qa` names each line.
 - **Read it back aloud (in your head).** If it sounds machine-generated, rewrite it the way a
   person would actually say it.
 - **Then run the gate:** `python3 scripts/voice_qa.py <out_dir>` reports both layers (vocabulary +

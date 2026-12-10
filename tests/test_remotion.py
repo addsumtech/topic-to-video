@@ -1353,6 +1353,12 @@ def test_voice_qa_every_threshold_and_rule_is_load_bearing():
         "same_opener": ["不会。它在这里就停了。", "不能。那一块不许填。", "删不掉。只能标成撤回。",
                         "不是这样。它清点的是证据。", "没人再核对。后面全部继承它。",
                         "别急。先把地区问清楚。", "未必。要看它读到了什么。", "非也。收据拿不出来就不算。"],
+        # HALF the beats said in clipped sentences, half the same lines as they were rewritten to be heard: a share of
+        # 0.5 sits above 0.10 and below 0.99, and the rewrites are the boundary itself (longest sentence > 12 units).
+        "telegraphic": ["删不掉。标成撤回，因为删了就看不出。", "不是匹配度。它不预测结果。",
+                        "没人再核对。抽错的要求会自洽地全错。", "还真至于。地区一错，底下五样全错。",
+                        "删是删不掉的。只能标成撤回，因为删了就看不出来。", "它清点的是证据，不是匹配度，也不预测结果。",
+                        "后面就没人再核对了，抽错的要求会自洽地全错。", "还真至于。地区一错，底下五样就跟着错了。"],
     }
     ZH_QUIET = [
         "这段代码是 AI 写的，能跑，测试全绿，但它其实是错的，而且没有任何提示。",
