@@ -25,6 +25,7 @@ your plan. You do not write final narration; you design content beats.
   "purpose": "teach | howto | research | overview | pitch | launch | promo — the interview's ① key, copied to meta.purpose by storyboard.py --from-plan (it sets the cut tempo, rule 9)",
   "tempo": "OPTIONAL kinetic | scored | calm — ONLY to override the tempo the purpose implies, with the reason in director_note",
   "viewer_question": "the ONE question the viewer wants answered — the video is the answer (drives the hook)",
+  "subject": "real | mechanism | product | tutorial | data | maths | story — what the film is ABOUT, which sets the designer's register: `real` when its truth is what a real place, person or history looked like and did (cameras and records caught it; the film must then show them: scripts/register_qa.py); `mechanism` when it is how something works inside, even inside a real event (Apollo 11's computer overloading, the Titanic's compartments filling)",
   "director_note": { "thesis": "one sentence — what this video argues", "not": ["explicit exclusions"], "tone": "one word", "audience": "who watches, in a phrase — from the interview's Purpose answer" },
   "anti_slop": ["faithfulness bans, e.g. no stat without a source_ref", "no invented numbers/citations"],
   "rhythm": "the PACING arc, e.g. hook-fast → 3 build beats → SLOW climax → sparse hold",

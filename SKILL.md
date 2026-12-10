@@ -263,11 +263,13 @@ film's ship stayed a box from 0:13 to the build, 2026-11-27). Then
 each shot at 20/50/85 %, the caption drawn at its home; `design/boards/<shot>.png` overrides a shot). With `--page` it
 also runs the fast layout checks on the blocking: a caption home that is not clear ground, and words colliding or cut
 by the frame's edge; and it refuses a plan without `objects` or `physics` and writes the objects' sheet. It exits 1 until they are fixed;
-fix them before the user sees the cut. Judge the blocking through the animatic or `scripts/film_frames.py --at`;
+fix them before the user sees the cut. It also reds a film whose register contradicts its subject (`scripts/register_qa.py`: a real
+place, person or history shown through too few of its real, sourced pictures). Judge the blocking through the animatic or `scripts/film_frames.py --at`;
 never render the whole film before it is approved. Then ONE round of `agents/keyframe-review.md` in its animatic mode, in the foreground (act on its report before the user sees the cut), on the
 animatic's sheet (`scripts/review_sheet.py <film_dir> --video=<film_dir>/design/animatic.mp4`) and
 `design/objects.jpg`, with the full taste brief: it judges EVERY shot and EVERY object, not only the heroes, and the
-designer fixes what it fails. Then **the blind first watch**: render the film once as a continuous motion preview
+designer fixes what it fails. It also fills the line ledger (`scripts/line_sheet.py <film_dir> --page film.html`: every
+line beside its settled picture); `line_sheet.py <film_dir> --check` must pass (no CONTRADICTS) before the user sees the cut. Then **the blind first watch**: render the film once as a continuous motion preview
 (`scripts/film_frames.py <film_dir> --fps 15 --out work/preview`, encoded with the clock's audio to
 `design/motion_preview.mp4`) and dispatch `agents/blind-viewer.md` in a fresh context, told nothing but the file and
 `playback`. It says what the product or subject is, who it is for, what the first 3 s told it, what confused or bored

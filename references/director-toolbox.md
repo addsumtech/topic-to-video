@@ -113,6 +113,20 @@ each sequence seam; no clipping, even loudness across lines.
   2 minutes). It exits 1 until they pass. The user approves it before the full build. To look at a blocking between
   animatic runs, render only the moments (`film_frames.py <film_dir> --at 2.9,8.9 --out work/look`), never the whole
   film: that is the build's render, after approval.
+- **The register, measured** (`scripts/register_qa.py <film_dir> [--page film.html]`, run by `animatic.py --page` on
+  its own captures): `content_plan.json` `subject` (real | mechanism | product | tutorial | data | maths | story) and
+  `shot_plan.json` `register` + `register_why` must be written; a `real` subject (what a real place, person or history
+  looked like and did; a mechanism inside a real event, Apollo 11's computer or the Titanic's compartments, is
+  `mechanism`) must show real, sourced pictures (an imagefetch record, images_ok.json `from` a sourced file, input/, a
+  geo.js map) over >= 25 % of the frame in >= 50 % of the probed shots' time. Measured: Shenzhen v1 (clay model) 6 %,
+  v2 (documentary) 66 %. It does not see a photo drawn into a 2D canvas or a non-Stage3D WebGL: look before overriding.
+- **Every line against its picture** (`scripts/line_sheet.py <film_dir> --page film.html`; `--video final.mp4` for a
+  cut): each spoken sentence's frame at 90 % of the sentence (one frame per line missed a contradiction in a line's
+  first sentence), captions hidden, beside its words (`design/lines/sheet_NN.jpg`),
+  and `design/line_ledger.json`, which keyframe-review fills per line: SHOWS / PARTLY / NOT-SHOWN / CONTRADICTS + why.
+  `line_sheet.py <film_dir> --check` is red on a line without a verdict or any CONTRADICTS; a rerun keeps the verdicts
+  of lines whose words did not change. An anatomy error (an eight-legged cat) is the objects sheet's job
+  (`design/objects.jpg`, reference beside the model: count the parts), not the line sheet's.
 - `references/video-looks.md` (11 looks, a vocabulary) and `references/visual-styles.md` (palette and type
   sub-registers, with the vetoes).
 - `python3 scripts/theme.py <film_dir> --style <key>` writes `theme.css`: the style's contrast-safe palette and type as
