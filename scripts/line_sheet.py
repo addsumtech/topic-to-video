@@ -6,7 +6,8 @@ SHOW what the line says?
     python3 scripts/line_sheet.py <film_dir> [--video PATH]         # a cut: final.mp4 by default
     python3 scripts/line_sheet.py <film_dir> --check                # the ledger's verdicts
 
-For each line of `timeline.json`, the frame at AT (90 %) of the line — the settled picture, never mid-move — with the
+For each SENTENCE of each line of `timeline.json`, the frame at AT (90 %) of it — the settled picture, never
+mid-move — with the
 page's own captions hidden (the caption says the line by construction; only the picture can show it), set beside the
 line's words: `design/lines/sheet_NN.jpg` (ROWS lines a sheet) and each frame at full size `design/lines/<id>.jpg`.
 It writes `design/line_ledger.json`, one entry per line ({id, t, text, verdict, why}); a rerun keeps the verdict of a
@@ -21,12 +22,15 @@ PARTLY and NOT-SHOWN are listed (a bridge line may show nothing new; a line abou
 
 WHY. The Titanic animatic (2026-11-27) put the 711 survivors on the sea while the voice said "aboard", and kept the
 hull level under "the water is level, the ship is not"; a sunset computed without aerosols read khaki under a line
-about red. The reviews judged SHOTS (review_sheet: a row per shot, no words),
-and whether each line was shown was left to whoever remembered to read the timeline beside it. Here each line has a
-picture, a verdict and a gate.
+about red. The reviews judged SHOTS (review_sheet: a row per shot, no words), and whether each line was shown was left
+to whoever remembered to read the timeline beside it. Here each sentence has a picture, a verdict and a gate. ONE frame
+per LINE was not enough (measured 2026-12-10 on that Titanic animatic): a fresh reviewer given the frame at 90 % of
+"Twenty-two hundred and one were aboard. Seven hundred and eleven were saved." saw the 711 on the sea under "saved",
+where they belong, and marked it SHOWS; the contradiction sat in the first sentence.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -40,10 +44,45 @@ ROWS = 6
 CELL_W = 800
 
 
+def sentences(text):
+    """The line's sentences: split after . ! ? followed by a space, and after 。！？."""
+    return [x.strip() for x in re.split(r"(?<=[.!?])\s+|(?<=[。！？])", text) if _alnum(x)]
+
+
+def _alnum(x):
+    return "".join(ch for ch in x if ch.isalnum())
+
+
 def line_times(lines):
-    """[(id, t, text)] — each spoken line at AT of its span (a pause, a line with no words, has nothing to show)."""
-    return [(ln.get("id") or "l%02d" % (k + 1), float(ln["start"]) + AT * (float(ln["end"]) - float(ln["start"])),
-             ln["text"]) for k, ln in enumerate(lines) if str(ln.get("text") or "").strip()]
+    """[(id, t, text)] — each sentence of each spoken line at AT of its own span, `<line id>.<k>` when a line has more
+    than one (a pause, a line with no words, has nothing to show). A sentence's span runs from its first word to the
+    next sentence's first word (the timeline's `words`, matched by their letters and digits; without words, by its
+    share of the line's characters)."""
+    out = []
+    for k, ln in enumerate(lines):
+        text = str(ln.get("text") or "").strip()
+        if not text:
+            continue
+        lid, a, b = ln.get("id") or "l%02d" % (k + 1), float(ln["start"]), float(ln["end"])
+        parts = sentences(text) or [text]
+        sizes = [len(_alnum(x)) for x in parts]
+        words = [(len(_alnum(w.get("w", ""))), float(w["t"])) for w in ln.get("words") or []]
+        starts, n, i, seen = [], 0, 0, 0
+        if sum(c for c, _t in words) == sum(sizes):
+            for size in sizes:
+                while i < len(words) and words[i][0] == 0:
+                    i += 1
+                starts.append(words[i][1] if i < len(words) else b)
+                seen += size
+                while i < len(words) and n + words[i][0] <= seen:
+                    n += words[i][0]
+                    i += 1
+        else:
+            starts = [a + (b - a) * sum(sizes[:j]) / max(1, sum(sizes)) for j in range(len(parts))]
+        ends = starts[1:] + [b]
+        for j, x in enumerate(parts):
+            out.append((lid if len(parts) == 1 else "%s.%d" % (lid, j + 1), starts[j] + AT * (ends[j] - starts[j]), x))
+    return out
 
 
 def merge(old, items):

@@ -62,8 +62,8 @@ reference beside it. Fail, and name the shot:
 - **coarse**: at 100 %, a curve built of stepped segments, surfaces flickering into a mosaic, or any region you cannot
   name. Open the frames at full size (`_review/full/`), not only the sheet.
 
-**Every line** (`design/lines/sheet_*.jpg`, written by `scripts/line_sheet.py`: each spoken line beside the picture
-at 90 % of it, captions hidden): read each picture cold, then its words, and fill its entry in `design/line_ledger.json`:
+**Every line** (`design/lines/sheet_*.jpg`, written by `scripts/line_sheet.py`: each spoken sentence beside the
+picture at 90 % of it, captions hidden): read each picture cold, then its words, and fill its entry in `design/line_ledger.json`:
 `SHOWS`, `PARTLY`, `NOT-SHOWN` or `CONTRADICTS` (the picture says something the line says is not so: a wrong count,
 direction, order or place; the Titanic animatic put the 711 saved on the sea under "aboard"), with one line of why for
 all but SHOWS. A CONTRADICTS is fixed before the user sees the cut (`line_sheet.py --check` is red on it).

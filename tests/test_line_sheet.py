@@ -26,6 +26,23 @@ def test_each_spoken_line_is_judged_at_ninety_percent_and_a_pause_is_not_a_line(
     assert [(i, round(t, 2)) for i, t, _x in ls.line_times(LINES + [pause])] == [("l01", 0.9), ("l02", 2.8)]
 
 
+def test_each_sentence_gets_its_own_settled_frame():
+    # the Titanic animatic: the 711 saved sat on the sea under "aboard", the FIRST sentence; one frame at 90 % of the
+    # whole line fell in "saved" and a fresh reviewer marked it SHOWS (2026-12-10)
+    words = [{"w": w, "t": t} for w, t in (("Twenty-two", 10.0), ("hundred", 10.4), ("were", 10.8), ("aboard", 11.0),
+                                           ("Seven", 12.0), ("hundred", 12.3), ("were", 12.7), ("saved", 13.0))]
+    ln = {"id": "e4", "text": "Twenty-two hundred were aboard. Seven hundred were saved.", "start": 10.0, "end": 14.0,
+          "words": words}
+    got = [(i, round(t, 2), x) for i, t, x in ls.line_times([ln])]
+    assert got == [("e4.1", 11.8, "Twenty-two hundred were aboard."), ("e4.2", 13.8, "Seven hundred were saved.")]
+    # without words (or words that do not match the text), by each sentence's share of the characters
+    ln.pop("words")
+    assert [round(t, 2) for _i, t, _x in ls.line_times([ln])] == [round(10 + 0.9 * 4 * 26 / 47, 2),
+                                                                     round(10 + 4 * 26 / 47 + 0.9 * 4 * 21 / 47, 2)]
+    assert ls.sentences("1979年，深圳只有31万人。2025年，1824万。") == ["1979年，深圳只有31万人。", "2025年，1824万。"]
+    assert ls.sentences("At 2.5 m. Then 10 ft") == ["At 2.5 m.", "Then 10 ft"]
+
+
 def test_a_contradiction_or_an_unjudged_line_is_red_and_partly_is_a_note():
     probs, notes = ls.check(_ledger(("SHOWS", ""), ("PARTLY", "the rooms fill but not one at a time")), LINES)
     assert probs == [] and notes == ["l02 PARTLY: the rooms fill but not one at a time"]
