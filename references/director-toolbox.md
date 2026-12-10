@@ -749,6 +749,15 @@ uses its screenshots and captures; a terminal program is `term_capture.py`; a we
    the app's windows are invisible to Accessibility). It needs macOS Screen Recording and Accessibility for the terminal, and stops with where to turn them on if either is missing (ask the user; never imitate the app
    instead). The real cursor is moved at a human pace by `app_drive.swift`; the window is recorded at its own pixels
    into `clips/rec/` (rec.mp4, frames/, rec.json with every action's time and place).
+   While the user is at the Mac, never drive it; either way below gives the same `clips/rec/`:
+   - The user records the take: `python3 scripts/app_guided.py plan <film_dir> steps.json --name rec` writes
+     `clips/rec/shot_card.md` (prep, Cmd+Shift+5 settings, each step with where and how long to hold) for them to
+     follow; then `python3 scripts/app_guided.py ingest <film_dir> steps.json "<their .mov>" --name rec` crops the
+     window, trims, writes rec.mp4 at 30 fps, frames/, poster.png and rec.json with every step found in the footage
+     (or stops, exit 2, naming the step it cannot find: re-take, never a guessed time). No `menu` steps (use the key).
+   - The user approves a time and leaves: give them `sleep 1200; caffeinate -d -i python3 <skill>/scripts/app_record.py
+     <film_dir> steps.json --name rec --unattended 10` to run in their own Terminal. It refuses unless the Mac has been
+     untouched 10 min, and stops (exit 3, recorder stopped, partial file deleted) the moment anyone touches it.
 3. In `film.html`: `<div id="rec"><img><svg></svg></div>` and `<script src="<skill>/assets/html/screenrec.js">`, then
    ```js
    const E = ScreenRec.edit(REC /* clips/rec/rec.json */, {base: 'clips/rec/frames/', box: {x, y, w},  // frame px
