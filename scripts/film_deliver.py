@@ -246,15 +246,20 @@ CAPTION_SELECTORS = "[data-caption], #cap, #caption, #captions, .caption, .capti
 
 
 def _hero_time(d, plan):
-    fps = float(plan.get("fps", 30))
-    segs = plan.get("segments") or []
+    """Seconds into the film of the first hero shot's settled moment (85 % of it), from shot_plan.json's own start/end
+    seconds. The old lookup matched the hero against `_plan.json` segment ids, which the documented segment format
+    does not carry, so every cover fell back to the first shot (the earth-interior cover was the opening photo, its
+    lower third empty ground, 2026-12-10)."""
+    fps = float((plan or {}).get("fps", 30))
     sp = os.path.join(d, "shot_plan.json")
-    hero = None
     if os.path.isfile(sp):
         shots = json.load(open(sp, encoding="utf-8"))
         shots = shots.get("shots") if isinstance(shots, dict) else shots
-        hero = next((s["id"] for s in shots if s.get("hero")), None)
-    seg = next((s for s in segs if s.get("id") == hero), segs[0] if segs else None)
+        h = next((s for s in shots or [] if s.get("hero") and "start" in s and "end" in s), None)
+        if h:
+            return float(h["start"]) + 0.85 * (float(h["end"]) - float(h["start"]))
+    segs = (plan or {}).get("segments") or []
+    seg = segs[0] if segs else None
     return (seg["start"] + 0.85 * (seg["end"] - seg["start"])) / fps if seg else 1.0
 
 

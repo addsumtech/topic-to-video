@@ -56,3 +56,14 @@ def test_words_that_do_not_spell_their_line_stop_with_its_id(tmp_path):
     with pytest.raises(va.AssembleError, match="l01"):
         va.assemble(str(d))
     assert va.main([str(d)]) == 2 and va.main([]) == 2
+
+
+def test_the_cover_is_the_first_hero_shots_settled_moment(tmp_path):
+    import film_deliver
+    (tmp_path / "shot_plan.json").write_text(json.dumps({"shots": [
+        {"id": "s01", "start": 0, "end": 6}, {"id": "s02", "start": 6, "end": 11, "hero": True},
+        {"id": "s03", "start": 11, "end": 17, "hero": True}]}))
+    plan = {"fps": 30, "segments": [{"start": 0, "end": 180, "kind": "shot"}, {"start": 180, "end": 330, "kind": "shot"}]}
+    assert abs(film_deliver._hero_time(str(tmp_path), plan) - (6 + 0.85 * 5)) < 1e-9   # s02, not the first shot
+    (tmp_path / "shot_plan.json").unlink()
+    assert abs(film_deliver._hero_time(str(tmp_path), plan) - 0.85 * 180 / 30) < 1e-9  # no plan: the first segment
