@@ -1257,6 +1257,13 @@ agent on the beats it points at.
   home clear, page_overlap_qa). Exit 1 when one is red. Why: Apollo 2026-11-26 re-framed every shot for
   the captions after the animatic was approved. Each run goes into the render ledger: its page captures as rendered
   frames, its pasted frames as `composited` (the sky bench counted 2,460 "animatic frames" that were 102 captures).
+- `scripts/register_qa.py <film_dir> [--page film.html]` — the register against the subject: `content_plan.json`
+  `subject` and `shot_plan.json` `register` + `register_why` written; a `real` subject's real, sourced pictures measured
+  on the page (>= 25 % of the frame in >= 50 % of the time). animatic.py --page runs it on its captures. Why: Shenzhen
+  v1, a real city as a clay model (6 % vs its documentary rebuild's 66 %).
+- `scripts/line_sheet.py <film_dir> [--page film.html | --video PATH | --check]` — every spoken line beside its picture
+  at 90 % of the line (captions hidden), `design/lines/sheet_NN.jpg`, and `design/line_ledger.json` for the reviewer's
+  per-line verdict (SHOWS / PARTLY / NOT-SHOWN / CONTRADICTS + why); `--check` reds a missing verdict or a CONTRADICTS.
 - `scripts/film_deliver.py <film_dir> [--encode] [--grain 3] [--no-copy]` — the final encode (CRF 17, aq-mode 3, a
   fine temporal grain against banding: the Grok Bot night sky CAMBI 8.0 -> 4.1), `final.srt` = the captions the page's
   `data-caption` shows (else the classic chunker on the timeline's words), `out.cover.png` (the final film's hero shot, `data-caption` hidden), the Desktop copy.

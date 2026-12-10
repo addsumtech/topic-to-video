@@ -56,6 +56,10 @@ room half full when the inquiry says water was only coming up from under its flo
 top of the bulkhead (the inquiry's own turning point) never shown. Nobody had written down how the flooding behaves,
 so the build improvised it. The user: details must be accurate and true to life, "符合实际".
 
+THE REGISTER (2026-12-10). The content plan's `subject` and the plan's `register` + `register_why` must be written,
+and a `real` subject (a real place, person or history) must show its real, sourced pictures over most of the film,
+measured at these same captures (scripts/register_qa.py). WHY: the Shenzhen film told a real city as a clay diorama.
+
 THE LEDGER. Each run is counted in <film_dir>/_renders.jsonl (scripts/render_ledger.py): its page captures as rendered
 frames, the pasted animatic frames apart (`composited`); film_status reads the last run as the approved cut.
 
@@ -108,11 +112,13 @@ def page_caption_layers(p, total, td):
 
 def page_boards(d, page, shots, have, td, total=None):
     """({shot id: [3 capture paths]} for shots not in `have`, drawn by the film's own page at 20/50/85 % of each,
-    page_caption_layers when `total` is given, [(shot id, step %, contact)] the 3D stage's contacts at each capture)."""
+    page_caption_layers when `total` is given, [(shot id, step %, contact)] the 3D stage's contacts at each capture,
+    {shot id: [{picture url: share of the frame}]} what register_qa reads at each capture)."""
     import _filmpage as _fp
+    import register_qa
     from stage_contacts_qa import _PROBE
     port, srv = _fp.serve(d)
-    out, caps, touch = {}, [], []
+    out, caps, touch, seen = {}, [], [], {}
     try:
         p = _fp.FilmPage(port, page)
         from film_deliver import CAPTION_SELECTORS
@@ -125,7 +131,7 @@ def page_boards(d, page, shots, have, td, total=None):
                 if have.get(s["id"]):
                     continue
                 a, b = float(s["start"]), float(s["end"])
-                out[s["id"]] = []
+                out[s["id"]], seen[s["id"]] = [], []
                 for k, u in enumerate(STEPS):
                     path = os.path.join(td, "pg_%s_%d.jpg" % (s["id"], k))
                     p.seek(a + (b - a) * u)
@@ -134,11 +140,12 @@ def page_boards(d, page, shots, have, td, total=None):
                     p.shot(path, "jpeg", 92)
                     out[s["id"]].append(path)
                     touch += [(s["id"], int(u * 100), c) for c in (p.ev(_PROBE) or [])]
+                    seen[s["id"]].append(p.ev(register_qa.PROBE) or {})
         finally:
             p.close()
     finally:
         srv.shutdown()
-    return out, caps, touch
+    return out, caps, touch, seen
 
 
 def treatment_lines(path):
@@ -409,14 +416,14 @@ def main(argv):
     from PIL import ImageDraw
     cache = {}
     with tempfile.TemporaryDirectory(prefix="animatic_") as td:
-        steps, touch = {}, []
+        steps, touch, seen = {}, [], None
         if vals["page"]:
             if not os.path.isfile(os.path.join(d, vals["page"])):
                 print("animatic: no page at %s" % os.path.join(d, vals["page"]), file=sys.stderr)
                 return 2
             import _filmpage as _fp
             try:
-                steps, layers, touch = page_boards(d, vals["page"], shots, bd, td, total)
+                steps, layers, touch, seen = page_boards(d, vals["page"], shots, bd, td, total)
                 chunks = layers or chunks          # the page's own captions, as the film draws them
             except _fp.PageError as e:
                 print("animatic: %s" % e, file=sys.stderr)
@@ -483,6 +490,8 @@ def main(argv):
                                       % (sid, pct, c["a"], what.get(c["kind"], c["kind"]), c["b"]) for sid, pct, c in touch)
     obj_probs, obj_sheet = object_sheet(d, plan)
     ph_probs, ph = physics_list(plan, shots)
+    import register_qa
+    reg_probs, share, _per = register_qa.check(d, plan, shots, seen)
     missing = [s["id"] for s in shots if not bd[s["id"]] and not steps.get(s["id"])]
     print("[animatic] %s  %.1f s, %d shots (%d with a board, %d BOARD MISSING%s)%s" % (
         os.path.relpath(out, d), total, len(shots), len(shots) - len(missing), len(missing),
@@ -502,11 +511,16 @@ def main(argv):
                                                     e.get("behaviour")))
     for p in ph_probs:
         print("PHYSICS  " + p)
-    if blocked or found or obj_probs or ph_probs:
-        print("[animatic] FIX the blocking before showing it: %d caption-home problem(s)%s%s%s" % (
+    print("[animatic] register: %s, real pictures in %s of the film" % (
+        plan.get("register"), "?" if share is None else "%d %%" % round(share * 100)))
+    for p in reg_probs:
+        print("REGISTER  " + p)
+    if blocked or found or obj_probs or ph_probs or reg_probs:
+        print("[animatic] FIX the blocking before showing it: %d caption-home problem(s)%s%s%s%s" % (
             len(blocked), "".join(", %s red" % n for n in found),
             ", %d object problem(s)" % len(obj_probs) if obj_probs else "",
-            ", %d physics problem(s)" % len(ph_probs) if ph_probs else ""))
+            ", %d physics problem(s)" % len(ph_probs) if ph_probs else "",
+            ", %d register problem(s)" % len(reg_probs) if reg_probs else ""))
         return 1
     return 0
 

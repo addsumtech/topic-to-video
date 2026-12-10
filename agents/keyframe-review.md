@@ -48,7 +48,7 @@ When you are given the animatic's sheet (`_review/`, every shot at its opening, 
 `python3 scripts/taste_ledger.py brief --stage all` first; every rule it prints applies to every shot. For each
 shot, a verdict and a reason; and for each object in `objects.jpg`, whether the film's model would pass for the
 reference beside it. Fail, and name the shot:
-- **crude**: an object below its reference (missing parts, a box or a stand-in where the real thing should be,
+- **crude**: an object below its reference (missing or extra parts: count them, legs, funnels, wheels; a box or a stand-in where the real thing should be,
   wrong proportions, flat-lit clay where the real thing has finish). The Titanic film's ship was a box in every shot
   between its heroes, and only the user saw it (2026-11-27);
 - **unreadable**: dark on dark, a subject lost in its ground, words too small or cut;
@@ -61,6 +61,12 @@ reference beside it. Fail, and name the shot:
   claims (a sunset computed without aerosols reads khaki under a line about red) is missing physics, not honest;
 - **coarse**: at 100 %, a curve built of stepped segments, surfaces flickering into a mosaic, or any region you cannot
   name. Open the frames at full size (`_review/full/`), not only the sheet.
+
+**Every line** (`design/lines/sheet_*.jpg`, written by `scripts/line_sheet.py`: each spoken line beside the picture
+at 90 % of it, captions hidden): read each picture cold, then its words, and fill its entry in `design/line_ledger.json`:
+`SHOWS`, `PARTLY`, `NOT-SHOWN` or `CONTRADICTS` (the picture says something the line says is not so: a wrong count,
+direction, order or place; the Titanic animatic put the 711 saved on the sea under "aboard"), with one line of why for
+all but SHOWS. A CONTRADICTS is fixed before the user sees the cut (`line_sheet.py --check` is red on it).
 
 The rough parts of a blocking (timing, easing, unfinished light) are not faults; an object that is not yet its real
 model is. Be strict: the user is.

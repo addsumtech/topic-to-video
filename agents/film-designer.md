@@ -98,7 +98,8 @@ an action, a face), held long enough to read; never a data table, a cropped scre
 
 ## 1b. The register first — what kind of truth this film shows decides its style
 Before any concept, name the film's REGISTER: where its truth lives, and so what the viewer must believe they are
-looking at. Write it at the top of `design/concepts.md` with one line of why.
+looking at. Write it at the top of `design/concepts.md` with one line of why, and in `shot_plan.json` as `register` and
+`register_why` (`animatic.py` measures a real subject's real pictures against it: `scripts/register_qa.py`).
 - **A real place, a person, history, an event, a city, a culture**: documentary. The truth IS the real material:
   photographs and archival film of the place and time (`imagefetch.py`, the user's material), real maps and coasts
   (`geo.py` + `geo.js`), satellite imagery over the years, real documents and numbers set as editorial data. The

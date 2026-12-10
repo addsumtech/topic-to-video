@@ -33,7 +33,9 @@ def _film(d):
         {"id": "s02", "start": 1.0, "end": 2.0, "technique": "the hero", "hero": True},
         {"id": "s03", "start": 2.0, "end": 3.0, "technique": "close"}],
         "objects_note": "a test film of plain colour cards: no recurring object",
-        "physics_note": "colour cards: no physical process shown"}))
+        "physics_note": "colour cards: no physical process shown",
+        "register": "designed", "register_why": "a test of colour cards: nothing real to show"}))
+    (d / "content_plan.json").write_text(json.dumps({"subject": "story"}))
     (d / "design" / "keyframes").mkdir(parents=True)
     Image.new("RGB", (1920, 1080), (200, 40, 40)).save(d / "design" / "keyframes" / "kf1.png")     # red: the hero
     (d / "design" / "boards").mkdir()
@@ -154,6 +156,38 @@ def test_the_objects_are_listed_with_their_reference_and_model_or_the_animatic_i
     sheet = Image.open(d / "design" / "objects.jpg")
     assert sheet.size == (1920, 588)
     assert sheet.getpixel((480, 300))[0] < 60 and sheet.getpixel((1440, 300))[0] > 150, "reference left, model right"
+
+
+def test_the_register_is_declared_and_a_real_subject_without_its_real_pictures_is_red(tmp_path):
+    # Shenzhen 2026-11-20: a real city's forty years told as a clay diorama of pawns
+    d = _film(tmp_path)
+    plan = json.loads((d / "shot_plan.json").read_text())
+    plan.pop("register_why")
+    (d / "shot_plan.json").write_text(json.dumps(plan))
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--width", "640"], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 1 and "needs `register`" in r.stdout and "1 register problem" in r.stdout, r.stdout
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_page_mode_measures_a_real_subjects_real_pictures(tmp_path):
+    d = _film(tmp_path)
+    for p in list((d / "design" / "boards").glob("*")) + list((d / "design" / "keyframes").glob("*")):
+        p.unlink()
+    (d / "content_plan.json").write_text(json.dumps({"subject": "real"}))
+    (d / "img").mkdir()
+    Image.new("RGB", (1920, 1080), (90, 120, 150)).save(d / "img" / "city.jpg")
+    (d / "img" / "city.jpg.json").write_text(json.dumps({"license": "CC BY-SA 4.0", "source": "https://commons.example/city"}))
+    page = """<!doctype html><html><body style="margin:0;background:#222">
+<img id="p" src="img/city.jpg" style="position:absolute;left:0;top:0;width:1920px;height:1080px;opacity:0">
+<script>window.seek = (t) => { document.getElementById('p').style.opacity = t < %s ? 1 : 0; };</script></body></html>"""
+    (d / "film.html").write_text(page % "3")         # the photograph fills every shot
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--width", "640", "--page", "film.html"], capture_output=True,
+                       text=True, timeout=300)
+    assert r.returncode == 0 and "real pictures in 100 %" in r.stdout, r.stdout + r.stderr
+    (d / "film.html").write_text(page % "1")         # only the first of three shots
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--width", "640", "--page", "film.html"], capture_output=True,
+                       text=True, timeout=300)
+    assert r.returncode == 1 and "in only 33 %" in r.stdout, r.stdout + r.stderr
 
 
 def test_the_physics_the_film_shows_is_written_down_or_the_animatic_is_red(tmp_path):
