@@ -201,14 +201,22 @@ const pcs9 = PC9.map(([sx, sy, c]) => { const x = sx < 0 ? 750 : 960, y = sy < 0
   return {p: sv('path', {d, fill: c}, g9), dx: sx * 520, dy: sy * 260}; });
 const seam9 = sv('path', {d: 'M960 330 V750 M750 540 H1170', stroke: '#1a1c22', 'stroke-width': 6}, g9);
 
-// ---- 10 peel: a layered body (neutral demo layers), cut away layer by layer, each named --------------------------------------------
-const s10 = $('s10'), PL10 = [['Shell', 300, '#2f6bd8'], ['Outer layer', 225, '#5fb3a3'], ['Inner layer', 150, '#e6b04f'], ['Core', 80, '#d9532b']];
-const PE10 = {at: 0.5, n: 4, cx: 760, cy: 540, from: -90, angle: 150, step: 40, stagger: 0.5};
-// each layer is a full-frame div (so peel's clip, in frame px about cx, cy, applies as is) holding its disc
-const lay10 = PL10.map(([n, r, c], i) => { const d = el('div', 'abs', `left:0;top:0;width:1920px;height:1080px;z-index:${10 - i}`, '', s10);
-  el('div', 'abs', `left:${760 - r}px;top:${540 - r}px;width:${2 * r}px;height:${2 * r}px;border-radius:50%;` +
-     `background:radial-gradient(circle at 38% 34%, ${mix(c, '#ffffff', 0.14)} 0%, ${c} 60%, ${mix(c, '#000000', 0.12)} 100%);` +
-     `box-shadow: inset 0 0 0 3px ${mix(c, '#000000', 0.25)}`, '', d); return d; });
+// ---- 10 peel: a layered body (neutral demo layers), opened by one wedge; its layers named as rings in the cut -----------------------
+const s10 = $('s10'), PL10 = [['Shell', 300, '#8eaeea'], ['Outer layer', 225, '#5fb3a3'], ['Inner layer', 150, '#e6b04f'], ['Core', 80, '#d9532b']];
+const PE10 = {at: 0.5, times: [1.4, 2.0, 2.6, 3.2], cx: 760, cy: 540, r: 300, from: -90, angle: 90};
+// the cross-section (each layer a ring, flat: a cut face), under the wedge clip; full-frame so the clip applies as is
+const face10 = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px', '', s10), gf10 = svg(face10);
+sv('circle', {cx: 760, cy: 540, r: 300, fill: '#d9d3c5'}, gf10);
+const rings10 = PL10.map(([n, r, c], i) => { const ri = i + 1 < PL10.length ? PL10[i + 1][1] : 0;
+  return ri ? sv('circle', {cx: 760, cy: 540, r: (r + ri) / 2, fill: 'none', stroke: c, 'stroke-width': r - ri}, gf10)
+            : sv('circle', {cx: 760, cy: 540, r, fill: c}, gf10); });
+PL10.slice(1).forEach(([n, r]) => sv('circle', {cx: 760, cy: 540, r, fill: 'none', stroke: '#1c1d21', 'stroke-opacity': 0.35, 'stroke-width': 2}, gf10));
+// the intact exterior: the shell's surface, lit as a body, everywhere but the wedge
+const surf10 = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px', '', s10);
+el('div', 'abs', 'left:460px;top:240px;width:600px;height:600px;border-radius:50%;' +
+   'background:radial-gradient(circle at 38% 34%, #5a8ce6 0%, #2f6bd8 58%, #2152ad 100%)', '', surf10);
+const edge10 = svg(s10), outline10 = sv('path', {fill: 'none', stroke: '#1c1d21', 'stroke-width': 3, 'stroke-linejoin': 'round'}, edge10);
+const cuts10 = sv('path', {fill: 'none', stroke: '#1c1d21', 'stroke-width': 3, 'stroke-linejoin': 'round'}, edge10);
 const holder10 = el('div', 'abs', 'left:0;top:0;width:1920px;height:1080px;z-index:20', '', s10), lead10 = svg(holder10);
 const labs10 = PL10.map(p => el('div', 'lab', 'left:0;top:0', p[0], holder10));
 const lines10 = PL10.map(() => sv('path', {fill: 'none', stroke: '#1c1d21', 'stroke-width': 2.5, pathLength: 1, 'stroke-dasharray': '1 1'}, lead10));
@@ -244,8 +252,9 @@ window.filmReady = (async () => {
   const ats7 = [0.5, 1.1, 1.7, 2.3, 2.9, 3.5, 4.1];
   CO7 = {body: {x: 760, y: 380, w: 480, h: 500}, parts: PARTS7.map((p, i) => ({x: p[1], y: p[2], side: p[3], at: ats7[i], ...size(labs7[i])}))};
   // where each layer's band shows: the skin outside every wedge, each inner layer in the step its own wedge leaves
-  const mid10 = [[75, 265], [40, 190], [0, 115], [-55, 40]].map(([a, r]) => [760 + r * Math.cos(a * Math.PI / 180), 540 + r * Math.sin(a * Math.PI / 180)]);
-  CO10 = {body: {x: 460, y: 240, w: 600, h: 600}, margin: 80, parts: PL10.map((p, i) => ({x: mid10[i][0], y: mid10[i][1], side: 'right', at: PE10.at + 0.6 + i * 0.5, ...size(labs10[i])}))};
+  // each ring named in the cut face, on the wedge's bisector: the leaders run out level, one above the other
+  const mid10 = [262, 188, 115, 40].map(r => [760 + r * Math.cos(-Math.PI / 4), 540 + r * Math.sin(-Math.PI / 4)]);
+  CO10 = {body: {x: 460, y: 240, w: 600, h: 600}, margin: 80, parts: PL10.map((p, i) => ({x: mid10[i][0], y: mid10[i][1], side: 'right', at: PE10.times[i], ...size(labs10[i])}))};
   X.callouts.layout(CO7); X.callouts.layout(CO10);       // throws here, loudly, if a column cannot fit
   for (const s of document.querySelectorAll('.scene')) s.style.display = 'none';
   return 'ok';
@@ -322,7 +331,9 @@ window.seek = function (T) {
     whole9.style.transform = `scale(${m.dip})`; seam9.style.opacity = m.seam;
   } else if (id === 's10') {                             // ---- peel
     const p = X.peel(t, PE10);
-    lay10.forEach((d, i) => { d.style.clipPath = p.layers[i].clip; });
+    surf10.style.clipPath = p.surface.clip; face10.style.clipPath = p.face.clip;
+    rings10.forEach((c, i) => c.style.opacity = p.layers[i].emphasis);
+    outline10.setAttribute('d', p.outline.d); cuts10.setAttribute('d', p.cuts.d); cuts10.style.opacity = p.cuts.opacity;
     drawCallouts(t, CO10, labs10, lines10, dots10);
   } else if (id === 's11') {                             // ---- scrub
     const s = X.scrub(t, SB11);

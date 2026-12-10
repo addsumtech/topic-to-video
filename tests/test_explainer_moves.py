@@ -53,7 +53,7 @@ const CALLS = {
   callouts: (t) => X.callouts(t, {body: BODY, parts: PARTS}),
   split: (t) => X.split(t, {at: 0.8, parts: [{dx: 100, dy: -40}, {dx: -80, dy: 60}, {dx: 0, dy: 110}]}),
   merge: (t) => X.merge(t, {at: 0.6, parts: [{dx: -520, dy: -260}, {dx: 520, dy: -260}, {dx: -520, dy: 260}, {dx: 520, dy: 260}]}),
-  peel: (t) => X.peel(t, {at: 0.5, n: 4, cx: 760, cy: 540, angle: 150, step: 40, stagger: 0.5}),
+  peel: (t) => X.peel(t, {at: 0.5, times: [1.4, 2.0, 2.6, 3.2], cx: 760, cy: 540, r: 300}),
 };
 const T = frames(0, 9);
 // purity: the same t twice is the same; a pass run backwards gives the same numbers (no hidden state)
@@ -160,12 +160,25 @@ r.merge_solid = frames(0, 3).every((t, i, a) => mg(t).parts.every((p, k) => Math
   (i === 0 || Math.abs(p.x) <= Math.abs(mg(a[i - 1]).parts[k].x) + EPS)));
 r.merge_dip = frames(0, 3).every((t) => mg(t).dip <= 1) && mg(md + F).dip < 1 && mg(md + 0.5).dip === 1 && mg(md + 1.0).seam === 0 && mg(md).seam === 1;
 
-// peel: nothing cut before it starts; outermost first; each inner wedge smaller; the innermost never cut
+// peel: whole before the cut; ONE wedge (a quarter) swings open; the surface and the face split the frame at the same
+// edges; every layer shows faintly in the face, then lights on its word, outermost first; the outline outside the
+// wedge is always there and covers exactly the uncut angles
 const pl = CALLS.peel;
-r.peel_closed = pl(0.5).layers.every((l) => l.clip === 'none');
-r.peel_order = frames(0.5, 3).every((t) => pl(t).layers.every((l, i, a) => i === 0 || l.open <= a[i - 1].open));
-r.peel_stepped = (() => { const L = pl(9).layers; return L[0].a1 - L[0].a0 === 150 && L[1].a1 - L[1].a0 === 110 && L[2].a1 - L[2].a0 === 70 && L[3].clip === 'none'; })();
-r.peel_polygon = /^polygon\(760\.0px 540\.0px, /.test(pl(9).layers[0].clip);
+r.peel_whole_first = pl(0.5).surface.clip === 'none' && pl(0.5).cuts.opacity === 0 && / Z$/.test(pl(0.5).outline.d);
+r.peel_one_quarter = pl(9).a0 === -90 && pl(9).a1 === 0 && frames(0.5, 2).every((t, i, a) => i === 0 || pl(t).a1 >= pl(a[i - 1]).a1);
+r.peel_clips_meet = frames(0.6, 2).every((t) => { const p = pl(t), s = p.surface.clip.match(/[-\d.]+px [-\d.]+px/g), f = p.face.clip.match(/[-\d.]+px [-\d.]+px/g);
+  return s[0] === f[0] && s[1] === f[f.length - 1] && s[s.length - 1] === f[1]; });     // apex shared; each meets the other's edge
+r.peel_layers_on_word = [1.4, 2.0, 2.6, 3.2].every((at, i) => Math.abs(pl(at - F / 2).layers[i].emphasis - 0.22) < EPS && pl(at + 0.5).layers[i].emphasis === 1)
+  && pl(1.2).layers.every((l) => Math.abs(l.emphasis - 0.22) < EPS);
+const outlineOk = (t) => { const p = pl(t), pts = p.outline.d.match(/-?[\d.]+ -?[\d.]+/g).map((q) => q.split(' ').map(Number));
+  const ang = pts.map(([x, y]) => Math.atan2(y - 540, x - 760) * 180 / Math.PI), span = 360 - (p.a1 - p.a0);
+  const onCircle = pts.every(([x, y]) => Math.abs(Math.hypot(x - 760, y - 540) - 300) < 0.2);
+  const turn = (a, b) => ((b - a + 540) % 360) - 180;                                   // signed degrees from a to b
+  const steps = ang.slice(1).map((a, i) => turn(ang[i], a));
+  return onCircle && Math.abs(turn(p.a1, ang[0])) < 0.05 && Math.abs(turn(p.a0, ang[ang.length - 1])) < 0.05     // from the cut's moving edge...
+    && steps.every((d) => d > 0 && d <= 2.05) && Math.abs(steps.reduce((x, y) => x + y, 0) - span) < 0.1; };   // ...round the uncut side, no gap
+r.peel_outline_whole = frames(0, 5).every(outlineOk);
+try { X.peel(1, {at: 0, times: [1], cx: 0, cy: 0}); r.peel_needs_r = false; } catch (e) { r.peel_needs_r = /"r"/.test(e.message); }
 
 // a missing option fails loudly; times that do not rise fail loudly
 try { X.causeEffect(1, {at: 0, from: A}); r.required = false; } catch (e) { r.required = /"to"/.test(e.message); }
@@ -208,7 +221,7 @@ def test_callout_labels_never_overlap(probe, key):
     "flow_speed", "flow_spacing", "flow_stops",
     "callouts_too_many", "callouts_on_word", "callouts_focus_one",
     "split_ends", "split_monotone", "merge_lands", "merge_solid", "merge_dip",
-    "peel_closed", "peel_order", "peel_stepped", "peel_polygon", "required", "ascending"])
+    "peel_whole_first", "peel_one_quarter", "peel_clips_meet", "peel_layers_on_word", "peel_outline_whole", "peel_needs_r", "required", "ascending"])
 def test_move(probe, key):
     assert probe[key] is True, key
 
@@ -322,6 +335,39 @@ def test_gallery_digits_lining_and_labels_clear(tmp_path):
                     assert not ov(u, bx), (sid, u["t"], "over the diagram")
                     for v in labs[i + 1:]:
                         assert not ov(u, v), (sid, u["t"], v["t"])
+        finally:
+            p.close()
+    finally:
+        srv.shutdown()
+
+
+@needs_chrome
+def test_gallery_peel_reads_as_the_object_opened(tmp_path):
+    """the peel scene as drawn: the object's outline is on screen all round the uncut side before, during and after the
+    cut (the same object, opened), and once open the cut face shows the layers as rings, each a colour apart from the
+    lit exterior — a cutaway, not a pie with a slice missing"""
+    import _filmpage as fp
+    page = _gallery_dir(tmp_path)
+    a, b = [(x[1], x[2]) for x in _scenes() if x[3] == "peel"][0]
+    port, srv = fp.serve(str(tmp_path))
+    try:
+        p = fp.FilmPage(port, page)
+        try:
+            for k, dt in enumerate((0.2, 0.75, 1.0, 0.92 * (b - a))):          # whole, opening, open, settled
+                p.seek(a + dt)
+                path = tmp_path / ("peel_%d.png" % k)
+                p.shot(str(path), "png")
+                im = np.asarray(Image.open(path).convert("RGB")).astype(int)
+                a1 = p.ev("Explainer.peel(%r, PE10).a1" % dt)                  # the wedge's moving edge, as the page drew it
+                for ang in range(int(a1) + 6, 270 - 4, 3):                    # the uncut side, clear of both cut edges
+                    x, y = 760 + 300 * np.cos(np.radians(ang)), 540 + 300 * np.sin(np.radians(ang))
+                    px = im[int(round(y)) - 1:int(round(y)) + 2, int(round(x)) - 1:int(round(x)) + 2].min(axis=(0, 1))
+                    assert px.mean() < 90, "t=%.2f: the outline is broken at %d deg (%s)" % (a + dt, ang, px)
+            ext = im[540 + 160, 760 - 160]                                    # the lit exterior, lower left
+            for r in (262, 188, 115, 40):                                    # each ring in the cut face, off the leaders
+                x, y = 760 + r * np.cos(np.radians(-70)), 540 + r * np.sin(np.radians(-70))
+                ring = im[int(y), int(x)]
+                assert np.abs(ring - ext).sum() > 60, "the ring at r=%d is not told apart from the exterior (%s vs %s)" % (r, ring, ext)
         finally:
             p.close()
     finally:

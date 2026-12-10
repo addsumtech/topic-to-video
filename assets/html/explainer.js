@@ -22,8 +22,8 @@
  *                                 or the diagram; each appears on the word that names its part
  *              split(t, o)        whole -> parts: the parts move apart along their own directions and hold
  *              merge(t, o)        parts -> whole: the parts come together and meet as solids (a contact, then still)
- *              peel(t, o)         a cutaway: each layer's wedge opens in turn, outermost first, stepped so every layer
- *                                 shows a band
+ *              peel(t, o)         a cutaway: the whole object, then ONE wedge swings open and its layers show as rings
+ *                                 in the cut face, named outermost to core on their words; the outline stays whole
  *   helpers    path(pts, o) (a measured route: {d, length, at(u)}), edge(rect, toward), cues(timeline, words)
  *
  * NOT HERE, because it exists: a map route (geo.js + Moments.carry), typeset maths that moves (math.js), a keyword
@@ -452,34 +452,41 @@
     return { parts: out, dip: M.land(t, { at: done }), seam: t < o.at ? 0 : 1 - seg(t, done + 0.4, done + 0.4 + 10 * F), done: done };
   }
 
-  // ---- peel: a cutaway, layer by layer --------------------------------------------------------------------------------------
-  // o: {at, n (layers, OUTERMOST first: draw them so the outermost is on top), cx, cy (px: the cut's apex, usually the
-  //   object's centre), from (deg: the wedge's fixed edge; 0 = right, 90 = down, -90 = up: -90), angle (deg: the
-  //   outermost layer's wedge, 110), step (deg: each inner layer opens this much less, so each shows a band: 22),
-  //   stagger (12 f), d (20 f), r (px: beyond the object's extent, 2400)}
-  // -> {layers: [{open (0..1), clip (CSS clip-path in FRAME px — put it on a full-frame layer holding that ring: the
-  //    layer minus its open wedge; 'none' when closed), a0, a1 (deg: the wedge now)}], done}
-  // Outermost first, each a beat after the last (the eye goes in with the cut); the wedge swings open from a fixed edge
-  // like a door (a cut that grows from nothing reads as damage), stepped so every layer keeps a visible band. The
-  // innermost layer is the one revealed: it is never cut (n - 1 wedges).
+  // ---- peel: a cutaway — the object opened, its layers shown as rings in the cut ------------------------------------------
+  // o: {at (s: the cut opens), times: [s ...] (layer i, OUTERMOST first, is revealed in the cut face on its word), cx, cy
+  //   (px: the object's centre), r (px: its outer radius), from (deg: the cut's fixed edge; 0 = right, 90 = down, -90 =
+  //   up: -90), angle (deg: the wedge removed, 90: a quarter), d (20 f: the cut swings open), floor (0.22: a ring not
+  //   yet named shows faintly — the cut face is never a hole), lit (8 f), far (px: past anything clipped, 2400)}
+  // -> {open (0..1), a0, a1 (deg: the wedge now), surface: {clip} (CSS clip-path in FRAME px for the object's intact
+  //    exterior: everything but the wedge), face: {clip} (the wedge only: put the cross-section under it — every layer
+  //    as a ring, a full-frame element), layers: [{lit (0..1), emphasis (floor..1)}], outline: {d} (the object's
+  //    silhouette OUTSIDE the wedge: always drawn, a full circle before the cut), cuts: {d, opacity} (the two straight
+  //    edges of the cut), done}
+  // The object is seen whole first; ONE wedge is cut away like a door swinging open from a fixed edge (a cut that grows
+  // from nothing reads as damage), and the cut face shows every layer as a ring, outermost first, each brought to full
+  // colour on the word that names it (callouts). Outside the wedge the outline never breaks: it is the same object,
+  // opened. Give each ring enough thickness to read (a 1 % shell shows as a line: thicken it and say so, or leave it
+  // out).
   function peel(t, o) {
-    req(o, ['at', 'n', 'cx', 'cy'], 'peel');
-    var st = o.stagger == null ? 12 * F : o.stagger, d = o.d || 20 * F, a0 = o.from == null ? -90 : o.from;
-    var A = o.angle || 110, step = o.step == null ? 22 : o.step, R = o.r || 2400, out = [];
-    for (var i = 0; i < o.n; i++) {
-      var wedge = i < o.n - 1 ? Math.max(0, A - i * step) : 0, s = o.at + i * st, op = seg(t, s, s + d, C.draw);
-      var a1 = a0 + wedge * op, clip = 'none';
-      if (wedge * op > 0.05) {
-        var pts = [o.cx.toFixed(1) + 'px ' + o.cy.toFixed(1) + 'px'], span = 360 - (a1 - a0), N = Math.max(8, Math.ceil(span / 6));
-        for (var k = 0; k <= N; k++) {
-          var ang = (a1 + span * k / N) * Math.PI / 180;
-          pts.push((o.cx + R * Math.cos(ang)).toFixed(1) + 'px ' + (o.cy + R * Math.sin(ang)).toFixed(1) + 'px');
-        }
-        clip = 'polygon(' + pts.join(', ') + ')';
-      }
-      out.push({ open: op, clip: clip, a0: a0, a1: a1 });
+    req(o, ['at', 'times', 'cx', 'cy', 'r'], 'peel');
+    ascending(o.times, 'peel');
+    var a0 = o.from == null ? -90 : o.from, A = o.angle || 90, d = o.d || 20 * F, R = o.far || 2400, fl = o.floor == null ? 0.22 : o.floor;
+    var op = seg(t, o.at, o.at + d, C.draw), a1 = a0 + A * op, cx = o.cx, cy = o.cy;
+    function pt(r, a) { a = a * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
+    function arc(r, from, span, px) {             // points every <= 2 deg (chord error < 0.06 px at r = 300)
+      var N = Math.max(2, Math.ceil(span / 2)), out = [];
+      for (var k = 0; k <= N; k++) { var q = pt(r, from + span * k / N); out.push(px ? q[0].toFixed(1) + 'px ' + q[1].toFixed(1) + 'px' : q); }
+      return out;
     }
-    return { layers: out, done: o.at + Math.max(0, o.n - 2) * st + d };
+    var cut = a1 - a0 > 0.05, c = cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px';
+    var surface = cut ? 'polygon(' + [c].concat(arc(R, a1, 360 - (a1 - a0), true)).join(', ') + ')' : 'none';
+    var face = cut ? 'polygon(' + [c].concat(arc(R, a0, a1 - a0, true)).join(', ') + ')' : 'polygon(0 0, 0 0, 0 0)';
+    var ol = arc(o.r, a1, 360 - (a1 - a0)), e0 = pt(o.r, a0), e1 = pt(o.r, a1);
+    var layers = o.times.map(function (s) { var l = seg(t, s, s + (o.lit || 8 * F), C.lit); return { lit: l, emphasis: lerp(fl, 1, l) }; });
+    return { open: op, a0: a0, a1: a1, surface: { clip: surface }, face: { clip: face }, layers: layers,
+             outline: { d: ol.map(function (q, k) { return (k ? 'L' : 'M') + f1(q); }).join(' ') + (cut ? '' : ' Z') },
+             cuts: { d: 'M' + f1(e0) + ' L' + f1([cx, cy]) + ' L' + f1(e1), opacity: cut ? 1 : 0 },
+             done: Math.max(o.at + d, o.times[o.times.length - 1] + (o.lit || 8 * F)) };
   }
 
   var api = { F: F, W: W, H: H, cues: cues, path: path, edge: edge,
