@@ -44,18 +44,22 @@ vocabulary SKILL.md's "Design is judgement" refers to. The classic version's oth
     like imagefetch's stills), else Commons / NASA stills through imagefetch + `photo_depth.py` for motion. Never a
     stock clip or a generated picture standing in for it.
   - **a generic scene**: `python3 scripts/broll.py fetch --kind generic "<scene in lower case>" broll/<name>.mp4`
-    (Pexels stock video; a capital or a year is refused as naming a specific subject). Nothing fits: a generated
+    (Mixkit stock video, no key; a capital or a year is refused as naming a specific subject). Nothing fits: a generated
     still (`imagegen --prompt`) moved by its depth (`photo_depth.py`), declared `{"generated": why}`: atmosphere,
     never a fact.
 
-  `--candidates 8` draws each usable clip's first and middle frame on `broll/<name>.candidates.jpg`; look (people
+  `--candidates 8` draws two early frames of each usable clip on `broll/<name>.candidates.jpg`; look (people
   shown in a bad light, a brand, the wrong place), then `--pick K`. Only files that fill the frame unmagnified
   (`--size`, default 1920x1080; orientation follows it) are kept, fps a multiple of the film's first, the smallest
-  such file downloaded; `<clip>.json` is imagefetch's record shape (videographer, page, licence, restrictions).
-  Pexels needs a free key, env `PEXELS_API_KEY` or `~/.pexels_key` (chmod 600), sent only to the API; without it the
-  tool refuses (exit 2). Pexels terms (read 2026-12-10): attribution not required but the API asks to credit the
-  videographer and link to Pexels (the record's credit line does, through film_deliver's credits); identifiable people
-  never in a bad light, no implied endorsement by people or brands shown; 200 requests an hour.
+  such file downloaded; `<clip>.json` is imagefetch's record shape (contributor, page, licence, restrictions).
+  Mixkit has no query search: the query is asked as listing slugs (whole query hyphenated, then shorter runs of its
+  words), cards ranked by the query words their title + description attest; each examined card's page gives its
+  licence and files, and ffprobe reads the file's size and fps over the network before anything is downloaded.
+  Mixkit terms (read 2026-12-10): only the Stock Video Free License is used (commercial use, modify, broadcast;
+  attribution optional, the credit line gives it through film_deliver's credits); a Restricted License clip
+  (personal projects only, never in a film) is refused; no redistributing a clip unaltered; a brand in a clip is not
+  cleared by the licence. A card whose words name a place or brand ("… in Tokyo") ranks last with a NOTE on the sheet
+  (a heuristic: a name that starts the title escapes it, so look).
   `python3 scripts/broll.py conform <film_dir> broll/<name>.mp4 --from 3 --dur 4 [--size 2112x1188] [--grade
   '{"gain": [1.03, 1, 0.96], "saturation": 0.9}']` extracts the span at the clip's NATIVE fps into
   `broll/<name>/0001.jpg …`, cover-scaled and centre-cropped to `--size` (larger than the frame for a push; refused
