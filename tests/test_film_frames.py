@@ -184,6 +184,11 @@ def test_every_run_is_counted_in_the_ledger_and_at_renders_only_its_moments(tmp_
     assert [(e["tool"], e["frames"], e["purpose"].split(" ")[0]) for e in led] == [
         ("film_frames.py", 30, "full"), ("film_frames.py", 2, "2")], led
     assert "32 page frames rendered" in r.stdout
+    (d / "shot_plan.json").write_text(json.dumps({"shots": [{"id": "s01", "start": 0, "end": 0.3},
+                                                          {"id": "s02", "start": 0.3, "end": 1.0}]}))
+    r = _run(d, "--at", "0.1,0.5,0.9", "--out", "work/look2")
+    sheet = Image.open(d / "work" / "look2" / "sheet.jpg")             # the moments, one labelled sheet
+    assert r.returncode == 0 and "sheet -> work/look2/sheet.jpg" in r.stdout and sheet.width == 3 * 640
 
 
 @pytest.mark.skipif(not CHROME, reason="Chrome not installed")

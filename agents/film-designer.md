@@ -291,6 +291,14 @@ them; every render is counted in `_renders.jsonl` and `film_status.py` names a f
 of `scripts/shot_plan_qa.py` (with `signature`, the clever `moments` from 2b, the hero moments marked `hero: true`,
 and each shot's `sequence` and `framing`) and make it pass.
 
+**When you are dispatched again** for the blocking, the build or a fix (a fresh context, by design): read the handoff,
+your own `design/*.md` and `shot_plan.json`, and only the doc parts the task needs (`scripts/doc_section.py <doc>
+--toc`, then the part) — not the references again. Look through one sheet (`film_frames.py --at …` writes
+`sheet.jpg`), open a full frame only for a cell in doubt, and write down what a picture showed instead of opening it
+again; after one full read of `film.html`, edit it by `grep -n` + `sed -n` ranges. A fix pass applies every fix, then
+renders the affected moments once and judges that sheet; only what still fails gets another round. (The Meta Muse fix
+pass took 89 turns for 12 fixes and ended at 300 k tokens of context, 2026-12-10.)
+
 A keyframe-review on your keyframes or animatic runs in the FOREGROUND: read its report and fix what it fails before
 the animatic goes to the user or you return (one that landed after the designer finished left a layout repeated
 ~14 times and the wrong caption style in the cut, 2026-12-02).

@@ -1252,8 +1252,14 @@ agent on the beats it points at.
   The probe draws K moments in two fresh pages, the second in reverse order, and fails on any difference (fonts,
   Math.random, timers, state only an earlier frame sets). Shared page
   driver: `scripts/_filmpage.py` (local http, GPU, backlog sized for parallel pages). `--at T1,T2,...` renders only
-  those seconds (one page, no probe): the way to look at chosen moments. Every run goes into the render ledger, and
-  the running total against the film's frames is printed when it finishes.
+  those seconds (one page, no probe) and tiles them into one labelled `<out>/sheet.jpg` (time, frame, shot): the way
+  to look at chosen moments. Every run goes into the render ledger, and the running total against the film's frames
+  is printed when it finishes.
+- `scripts/doc_section.py <file.md> (--toc | "<part title>")` — one part of a long skill doc (a heading or a bold-led
+  paragraph) instead of the whole file; `--toc` lists the parts with line numbers. Agents read references by part.
+- `scripts/run_cost.py <run.jsonl | session.jsonl>` — where a run's time and tokens went: per agent turns, minutes,
+  context at its end and share (dollars when the run reports its total, else shares), the token classes, the tool
+  output that filled the context and its largest results. Its summary goes into the film's NOTES.md.
 - `scripts/animatic.py <film_dir> [--page film.html] [--width 1280] [--fps 12]` — the film's boards cut to its real
   voice (checkpoint 3): own boards, hero keyframes, or (`--page`) the blocking page at 20/50/85 % of each shot; a grey
   BOARD MISSING card from the treatment otherwise; each caption drawn at the film's caption home (bottom centre), the
