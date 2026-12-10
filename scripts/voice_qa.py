@@ -25,6 +25,11 @@ Two families of tell, because they fail differently:
       - connective density: the share of beats carrying any 但/所以/其实 · but/so/actually … at all.
       - aphorism ending: the share of beats whose LAST sentence lands the figure.
 
+      - telegraphic beats: the share of beats said ENTIRELY in clipped sentences (Chinese only).
+
+(C) WRITTEN-REGISTER words — 据/其余/是否/约… — that a reader takes in and a speaker would not say, reported
+    per line with the spoken form (Chinese only; see ZH_WRITTEN for what was measured and what was dropped).
+
     EVERYTHING BRANCHES ON SCRIPT, PER BEAT — never on one language flag for the whole film. What the
     metrics actually need to know is what ends a sentence, whether words are space-delimited, and whether
     a curated connective/antithesis list exists at all. Where one does not (kana, Hangul, Cyrillic today)
@@ -79,6 +84,25 @@ EN_TELLS = {
 # vocabulary list is PARSED from the lists themselves — a restated list of script names is how a check ends
 # up claiming coverage it lost.
 VOCAB_LISTS = {"han": ZH_TELLS, "latin": EN_TELLS}
+
+# ── (C) WRITTEN REGISTER — words a reader takes in and a speaker would not say ─────────────────────────────
+# Reported PER LINE with the spoken form, because the fix is one word, not a rhythm. Measured 2026-12-10 on every
+# Chinese script left on disk (28 distinct; two the user called machine-written, three approved after hearing them): each
+# pattern occurs in at least one, NONE occurs in an approved one, and each spoken form is one the films themselves
+# used — qr_v4 said 「大约三成」, the ai-plausible rewrite turned 「其余八格」 into 「剩下八格」, the slide-maker intro
+# said 「一页页拿给你看」. 却 was measured and DROPPED: 5 of its 9 hits were good narration (「只听不说，却知道你在哪」).
+# There is no English list: 33 distinct English scripts (6 approved) held not one moreover/furthermore/thus, parenthetical,
+# abbreviation or symbol, so there was nothing to anchor one on.
+ZH_WRITTEN = [
+    ("据…", r"(?<![依凭根数证占收单票论])据(?!说)", "「据X报道/记载」说成「X报道过」「X里写着」"),
+    ("与此同时", r"与此同时", "说成「同一年」「同时」，或直接接着讲"),
+    ("其余", r"其余", "说成「剩下的」"),
+    ("由…决定", r"(?<![理缘来自经事因])由[^，。！？；：]{1,12}?(?:决定|定|产生|构成|组成)", "说成「是X决定的」「X定的」"),
+    ("约+数", r"(?<![大预节制邀合条公隐])约\s*(?=[\d一二三四五六七八九十两百千万几半]|占)", "说成「大约」「差不多」"),
+    ("是否", r"是否", "说成「有没有」「是不是」"),
+    ("逐…", r"逐(?=[条页项个一])", "说成「一条一条」「一页页」"),
+    ("按需", r"按需", "说成「需要的话」"),
+]
 # Half-width punctuation sitting between CJK characters — a translation/rendering residue.
 MIXED_PUNCT = r"[一-鿿]\s*[,.;:?!]\s*[一-鿿]"
 
@@ -117,6 +141,8 @@ _SCRIPT_RANGES = [
 #   antithesis      — (pattern, has-two-capture-groups) or None, same rule
 _PROFILES = {
     "han": {"unit": "char", "enders": "。！？!?…", "smart_latin": False,
+            # a beat said ENTIRELY in sentences this short is telegraphic — see THRESHOLDS["telegraphic"]
+            "clip_units": 12,
             "connectives": r"但|可是|不过|所以|因为|于是|结果|而且|然后|其实|反而|只要|一旦|除非|哪怕",
             # The two sides must be the two PARALLEL CONSTITUENTS, so each is bounded by a clause
             # separator rather than "up to 24 characters back". Capturing the whole preceding half of the
@@ -187,6 +213,13 @@ THRESHOLDS = {
     # shape none of them could see, and a reviewer had named it in prose ("a seventh use starts to read as
     # a template") while this gate returned OK. Anchored to that one film, like every threshold above.
     "same_opener": 0.15,     # share of beats opening on a short denial/answer ABOVE this
+    # TOO COMPRESSED TO BE SPEECH: a beat of two or more sentences, none a question, none longer than the
+    # profile's `clip_units` (「删不掉。标成撤回，因为删了就看不出。」). Measured on the Chinese scripts on disk: the
+    # two the user called machine-written 70% and 14%, their rewrites 8% and 0%, the three approved ones 0-6%,
+    # the other 21 at most 7%. A single such beat is fine (one short line for emphasis
+    # is human); the share is the signal. Chinese only: approved English films use the same staccato on purpose
+    # (Apollo 11%), so no English anchor exists. Anchored to those films, like every threshold above.
+    "telegraphic": 0.10,     # share of beats said entirely in clipped sentences ABOVE this
 }
 BALANCED_TOL = 0.30          # two clauses count as "equal length" within this fraction
 MIN_BEATS = 3                # below this there is not enough text to judge rhythm
@@ -379,6 +412,17 @@ _MSG = {
               "implied question is conversational twice and a template by the seventh. Vary how the answer "
               "arrives: fold the denial into a clause, open on the positive half, or just carry on.",
     },
+    "telegraphic": {
+        "zh": "%.0f%% 的拍整拍都是短断句(>%.0f%%)——两三句、每句十来个字以内，像字幕卡，不像人在讲：%s。"
+              "把两句并成一句带连接词的话，补回主语或「的/了」，例："
+              "「删不掉。标成撤回，因为删了就看不出。」→「删是删不掉的。只能标成撤回，因为删了就看不出来。」",
+        "en": "%.0f%% of beats are said entirely in clipped sentences (>%.0f%%) — subtitle cards, not speech: %s. "
+              "Join two into one sentence with a connective and give it back its subject or particle.",
+    },
+    "written": {
+        "zh": "书面语 第 %s 拍「%s」(%s)——%s",
+        "en": "written register, beat %s \"%s\" (%s) — %s",
+    },
     "note": {
         "zh": "提示：以上都是「去看一眼」的位置，不是要压到零。规则用过头会产生新的规则腔——"
               "一段触发了检查却读着自然的话，不用改。",
@@ -460,11 +504,17 @@ def evaluate(narrations, dropped=None, universe=None):
     mp = [(i, m.group(0)) for i, t, sc in beats if sc == "han" for m in re.finditer(MIXED_PUNCT, t)]
     if mp:
         warnings.append("半角标点混入中文 x%d — %s" % (len(mp), mp[0][1]))
+    # (C) written register — per line, each with its spoken form
+    # quoted with what follows up to the clause mark, so 「约」 reads as 「约 80 倍再跑」 and can be found in the line
+    written = [(i, label, re.split(r"[，、。！？；：,.!?;:]", t[m.start():max(m.end(), m.start() + 8)])[0].strip(), fix)
+               for i, t, sc in beats if sc == "han" for label, pat, fix in ZH_WRITTEN for m in re.finditer(pat, t)]
+    for i, label, hit, fix in written:
+        warnings.append(_MSG["written"][lang] % (i, hit, label, fix))
 
     # (B) rhythm — per beat, under that beat's profile
-    sent, balanced, anti, endsharp, conn = [], [], [], [], []
+    sent, balanced, anti, endsharp, conn, clipped = [], [], [], [], [], []
     per_beat = []                        # sentences in each MEASURED beat — the same universe as `sent`
-    measurable_anti, measurable_conn = 0, 0
+    measurable_anti, measurable_conn, measurable_clip = 0, 0, 0
     unsupported_beats = []
     for i, t, sc in beats:
         prof = profile_for(sc)
@@ -488,6 +538,11 @@ def evaluate(narrations, dropped=None, universe=None):
             measurable_conn += 1
             if re.search(prof["connectives"], t, re.I):
                 conn.append(i)
+        if prof.get("clip_units"):
+            measurable_clip += 1
+            # a question is spoken by nature (「凭什么是这里？」), so a beat holding one is never telegraphic
+            if len(ls) >= 2 and max(ls) <= prof["clip_units"] and not re.search(r"[？?]", t):
+                clipped.append(i)
     cv = (statistics.pstdev(sent) / statistics.mean(sent)) if len(sent) > 1 and statistics.mean(sent) else 0.0
     # The denominator is what was MEASURED, never the whole film. Dividing by every beat while skipping
     # the unsegmentable ones diluted the result by exactly the beats the code had just declared excluded:
@@ -523,6 +578,7 @@ def evaluate(narrations, dropped=None, universe=None):
         "balanced_pair_share": round(len(balanced) / n, 3),
         "same_opener_share": round(
             sum(1 for _i, t, pr in beats if _opens_on_denial(t, pr)) / float(n), 3),
+        "telegraphic_share": round(len(clipped) / float(measurable_clip), 3) if measurable_clip else None,
     }
     # ADVISORY, so a drop with no reason is a NOTE rather than a refusal — but it is never silence. M is
     # the board's own length, so a beat lost on an unrecorded path widens this gap instead of shrinking M.
@@ -556,6 +612,12 @@ def evaluate(narrations, dropped=None, universe=None):
                       "%d of %d beat(s) and connectives of %d of %d — the rest are UNAVAILABLE, and "
                       "reporting 0%% would blame the writing for a gap in this tool.")
                      % (", ".join(unsupported), measurable_anti, len(beats), measurable_conn, len(beats)))
+    if measured > measurable_clip:
+        notes.append(("「整拍短断句」只按中文量过：%d/%d 拍参与，其余文种没有锚点（认可的英文片也这样写短句）。"
+                      if lang == "zh" else
+                      "the clipped-beat check is anchored on Chinese only: %d of %d measured beat(s) — approved "
+                      "English films use the same short sentences on purpose, so there is no English anchor.")
+                     % (measurable_clip, measured))
     # Too little text to say anything about rhythm. A 0- or 1-beat film has CV 0.00 by construction, so
     # firing the thresholds on it produces confident nonsense.
     if len(sent) < MIN_SENTENCES or len(beats) < MIN_BEATS:
@@ -563,7 +625,7 @@ def evaluate(narrations, dropped=None, universe=None):
                       "only %d beat(s) / %d sentence(s) — too little text to judge rhythm; thresholds skipped.")
                      % (len(beats), len(sent)))
         return {"metrics": m, "warnings": warnings, "vocab": vocab, "notes": notes, "fired": [],
-                "antithesis_beats": anti, "language": lang, "dominant_script": dominant}
+                "antithesis_beats": anti, "language": lang, "dominant_script": dominant, "written": written}
 
     # THRESHOLDS. Set against a REAL measured case: a delivered 37-beat Chinese explainer that its author
     # found machine-sounding scored CV 0.30, balanced-pair 40%, connectives 11%, antithesis 24% — and ZERO
@@ -606,10 +668,17 @@ def evaluate(narrations, dropped=None, universe=None):
         fired.append("same_opener")
         warnings.append(_MSG["same_opener"][lang]
                         % (100 * m["same_opener_share"], 100 * THRESHOLDS["same_opener"]))
+    if m["telegraphic_share"] is not None and m["telegraphic_share"] > THRESHOLDS["telegraphic"]:
+        fired.append("telegraphic")
+        text = dict((i, t) for i, t, _sc in beats)
+        shown = ("；" if lang == "zh" else "; ").join("%s「%s」" % (i, text[i]) for i in clipped[:4])
+        warnings.append(_MSG["telegraphic"][lang] % (100 * m["telegraphic_share"], 100 * THRESHOLDS["telegraphic"],
+                                                      shown + (" …" if len(clipped) > 4 else "")))
     notes.append(_MSG["note"][lang])
     notes.append(_MSG["deaf"][lang])
     return {"metrics": m, "warnings": warnings, "vocab": vocab, "notes": notes, "fired": fired,
-            "antithesis_beats": anti, "language": lang, "dominant_script": dominant}
+            "antithesis_beats": anti, "language": lang, "dominant_script": dominant, "written": written,
+            "telegraphic_beats": clipped}
 
 
 def main(argv):
@@ -660,8 +729,9 @@ def main(argv):
           % (m["beats"], m.get("universe", m["beats"]), r["dominant_script"],
              m["sentence_len_mean"], m["sentence_len_cv"],
              _pct(m["antithesis_share"]), _pct(m["connective_share"]), _pct(m["aphorism_ending_share"])))
-    print(("           两句等长对置 %.0f%%" if r["language"] == "zh" else
-           "           balanced pairs %.0f%%") % (100 * m["balanced_pair_share"]))
+    print(("           两句等长对置 %.0f%% | 整拍短断句 %s" if r["language"] == "zh" else
+           "           balanced pairs %.0f%% | clipped beats %s")
+          % (100 * m["balanced_pair_share"], _pct(m["telegraphic_share"])))
     for w in r["warnings"]:
         print("  warn : " + w)
     for nline in r["notes"]:

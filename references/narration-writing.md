@@ -96,6 +96,12 @@ Beyond buzzwords, these patterns are the giveaway that a *model*, not a person, 
   main character → central figure); call it the SAME word so the ear can track it.
 - **Manufactured staccato** — ONE short sentence for emphasis is human; a *run* of fragments ("It
   arrived. No prior. No symmetry.") is engineered — write it as flowing speech.
+- **Written-register words (中文 书面语)** — read on a page, never said: 据X报道 → X报道过 · 与此同时 → 同一年 ·
+  其余 → 剩下的 · 由X决定 → 是X决定的 · 约 80 倍 → 大约 80 倍 · 是否 → 有没有 · 逐条 → 一条一条 · 按需 → 需要的话.
+  Every one occurred in a past film's script and in none the user approved; `voice_qa.py` names the line.
+- **Clipped beats (中文)** — a whole beat of short complete sentences is subtitle copy: 「没人再核对。抽错的要求会自洽地
+  全错。」 was heard as speech once it read 「后面就没人再核对了，抽错的要求会自洽地全错。」. One short line for emphasis
+  is fine; a script where more than one beat in ten is built this way is the job-hunt film's first cut.
 - **Generic upbeat endings** — not "exciting times lie ahead"; end on a concrete fact or the ask.
 - **Prefer plain copulas + active voice** — "X is Y" over "X serves as / stands as / represents Y";
   name the actor ("the tool checks each number", not "each number is checked").

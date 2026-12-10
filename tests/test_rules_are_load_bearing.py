@@ -525,6 +525,12 @@ def _probe_thresholds_fire_on_the_right_side(mod):
         "same_opener": ["不会。它在这里就停了。", "不能。那一块不许填。", "删不掉。只能标成撤回。",
                         "不是这样。它清点的是证据。", "没人再核对。后面全部继承它。",
                         "别急。先把地区问清楚。", "未必。要看它读到了什么。", "非也。收据拿不出来就不算。"],
+        # HALF the beats said in clipped sentences, half the same lines as they were rewritten to be heard: a share of
+        # 0.5 sits above 0.10 and below 0.99, and the rewrites are the boundary itself (longest sentence > 12 units).
+        "telegraphic": ["删不掉。标成撤回，因为删了就看不出。", "不是匹配度。它不预测结果。",
+                        "没人再核对。抽错的要求会自洽地全错。", "还真至于。地区一错，底下五样全错。",
+                        "删是删不掉的。只能标成撤回，因为删了就看不出来。", "它清点的是证据，不是匹配度，也不预测结果。",
+                        "后面就没人再核对了，抽错的要求会自洽地全错。", "还真至于。地区一错，底下五样就跟着错了。"],
     }
     quiet = ["这段代码是 AI 写的，能跑，测试全绿，但它其实是错的，而且没有任何提示。", "写崩的会当场报错。",
              "所以我们又跑了一遍，结果发现边界上差了一个等号，于是补了个用例。", "覆盖率只证明这行被执行过。",
@@ -624,6 +630,7 @@ MUTANTS["voice_qa"] = {
     "connective threshold flipped":
         ('m["connective_share"] < THRESHOLDS["connective"]', 'm["connective_share"] > THRESHOLDS["connective"]'),
     "aphorism threshold never fires": ('"aphorism": 0.30', '"aphorism": 0.99'),
+    "telegraphic threshold never fires": ('"telegraphic": 0.10', '"telegraphic": 9.9'),
     "balanced tolerance collapsed": ("BALANCED_TOL = 0.30", "BALANCED_TOL = 0.00"),
 }
 
