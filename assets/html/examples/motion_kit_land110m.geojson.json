@@ -1,0 +1,11 @@
+{
+ "source": "Natural Earth",
+ "licence": "Public domain",
+ "licence_url": "https://www.naturalearthdata.com/about/terms-of-use/",
+ "credit": "Made with Natural Earth",
+ "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson",
+ "layer": "land",
+ "scale": "110m",
+ "bbox": null,
+ "features": 127
+}
