@@ -127,3 +127,16 @@ def test_a_chinese_line_has_its_caption_drift_measured():
     heard = [(c, t - 0.4) for w in words for c, t in [(ch, w["t"]) for ch in w["w"]]]
     r = V.judge_line(line, heard, True, {})
     assert not r.get("untimed") and r["drift"] is not None and abs(r["drift"] + 0.4) < 0.05, r
+
+
+def test_an_english_scripts_names_prime_the_recogniser_and_its_sentences_do_not():
+    """Gemini 4 explainer (2026-12-11): `small` heard "which Gemini 4 is" as "what jim and i for his" — a false
+    DROPPED. The names alone (never the sentences, so a dropped phrase stays unheard) are the recogniser's prompt."""
+    lines = [{"text": "Gemini 4 isn't one model. It's four."},
+             {"text": "Google's own agent, Antigravity, works this way. Open AI Studio, pick Hydrogen."}]
+    g = v.glossary(lines)
+    assert g.startswith("Glossary: ")
+    for name in ("Gemini 4", "Antigravity", "AI Studio", "Hydrogen"):
+        assert name in g
+    assert "model" not in g and "works" not in g and "isn't" not in g
+    assert v.glossary([{"text": "plain words only, nothing named."}]) is None

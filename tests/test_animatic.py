@@ -235,7 +235,7 @@ def test_page_mode_shows_the_pages_own_caption_phrase_by_phrase(tmp_path):
     for p in list((d / "design" / "boards").glob("*")) + list((d / "design" / "keyframes").glob("*")):
         p.unlink()
     (d / "film.html").write_text("""<!doctype html><html><body style="margin:0;background:#20242a">
-<div data-caption style="position:absolute;left:0;right:0;top:960px;text-align:center;color:#00ff00;font:bold 64px sans-serif"></div>
+<div data-caption style="position:absolute;left:0;right:0;top:960px;text-align:center;color:#00ff00;font:bold 76px sans-serif"></div>
 <script>const c = document.querySelector('[data-caption]');
 window.seek = (t) => { c.textContent = t >= 0.2 && t < 0.7 ? 'The first' : t >= 0.7 && t < 1.2 ? 'line.'
   : t >= 1.8 && t < 2.8 ? 'The second line.' : ''; };</script></body></html>""")
@@ -296,3 +296,38 @@ window.seek = (t) => { if (t >= 1 && t < 2) { card.position.copy(st.screenPoint(
     assert _frame(out, 0.5).getpixel((320, 150))[2] > 150, "s01 shows its own board (blue)"
     hero = _frame(out, 1.5).getpixel((20, 20))
     assert hero[1] > 150 and hero[0] < 100, "the hero shot is the page (green), not the red keyframe: %s" % (hero,)
+
+
+def test_the_pages_caption_size_is_measured_from_its_own_layers(tmp_path):
+    """The Gemini 4 explainer (2026-12-11) found its 44 px captions under film_qc's floor only at the finished film,
+    a second full render. The page's caption layers carry the film's own caption: measured here, as caption_size_qa
+    measures the film (the ink's height in the bottom band, median over the cues)."""
+    import caption_size_qa as csq
+    layers = []
+    for k, ink in enumerate((40, 40, 60)):            # two small cues and one big: the median is the small one
+        im = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+        im.paste((255, 255, 255, 255), (700, 980 - ink, 1220, 980))
+        im.save(tmp_path / ("cap_%d.png" % k))
+        layers.append((k, k + 1, "cue", str(tmp_path / ("cap_%d.png" % k))))
+    share = animatic.caption_share(layers)
+    assert abs(share - 40 / 1080) < 0.002 and share < csq.FLOOR
+    big = [(0, 1, "cue", str(tmp_path / "cap_2.png"))]
+    assert animatic.caption_share(big) >= csq.FLOOR
+    empty = Image.new("RGBA", (1920, 1080), (0, 0, 0, 0))
+    empty.save(tmp_path / "none.png")
+    assert animatic.caption_share([(0, 1, "", str(tmp_path / "none.png"))]) is None
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_page_mode_is_red_when_the_pages_captions_are_under_the_films_floor(tmp_path):
+    d = _film(tmp_path)
+    for p in list((d / "design" / "boards").glob("*")) + list((d / "design" / "keyframes").glob("*")):
+        p.unlink()
+    (d / "film.html").write_text("""<!doctype html><html><body style="margin:0;background:#20242a">
+<div data-caption style="position:absolute;left:0;right:0;top:960px;text-align:center;color:#fff;font:bold 36px sans-serif"></div>
+<script>const c = document.querySelector('[data-caption]');
+window.seek = (t) => { c.textContent = t >= 0.2 && t < 1.2 ? 'The first line.' : t >= 1.8 && t < 2.8 ? 'The second line.' : ''; };
+</script></body></html>""")
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--width", "640", "--page", "film.html"], capture_output=True,
+                       text=True, timeout=300)
+    assert r.returncode == 1 and "CAPTIONS" in r.stdout and "floor" in r.stdout, r.stdout + r.stderr

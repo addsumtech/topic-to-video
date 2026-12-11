@@ -376,6 +376,24 @@ def physics_list(plan, shots):
     return probs, ph
 
 
+def caption_share(layers):
+    """The page's own captions' ink height as a share of the frame, read from their layers the way caption_size_qa
+    reads the finished film (the median over the cues), or None when no layer has a caption. WHY: the Gemini 4
+    explainer (2026-12-11) learned its 44 px captions were under film_qc's floor only at the finished film, and the
+    fix cost a second full render; the layers already hold the captions at the film's own size here."""
+    import numpy as np
+    from PIL import Image
+    import caption_size_qa as csq
+    heights, h = [], None
+    for _a, _b, _text, path in layers:
+        alpha = np.asarray(Image.open(path).convert("RGBA"))[:, :, 3]
+        h = alpha.shape[0]
+        v = csq.line_height(alpha)
+        if v:
+            heights.append(v)
+    return float(np.median(heights)) / h if heights else None
+
+
 def page_checks(d, page):
     """{name: findings text} of the page's fast layout checks that are not clean."""
     here = os.path.dirname(os.path.abspath(__file__))
@@ -416,7 +434,7 @@ def main(argv):
     from PIL import ImageDraw
     cache = {}
     with tempfile.TemporaryDirectory(prefix="animatic_") as td:
-        steps, touch, seen = {}, [], None
+        steps, touch, seen, cap_share = {}, [], None, None
         if vals["page"]:
             if not os.path.isfile(os.path.join(d, vals["page"])):
                 print("animatic: no page at %s" % os.path.join(d, vals["page"]), file=sys.stderr)
@@ -425,6 +443,7 @@ def main(argv):
             try:
                 steps, layers, touch, seen = page_boards(d, vals["page"], shots, bd, td, total)
                 chunks = layers or chunks          # the page's own captions, as the film draws them
+                cap_share = caption_share(layers) if layers else None
             except _fp.PageError as e:
                 print("animatic: %s" % e, file=sys.stderr)
                 return 2
@@ -483,6 +502,11 @@ def main(argv):
                       "animatic: %d page capture(s) of %d shot(s), %d frames pasted at %g fps" % (caps, len(steps), n, fps),
                       composited=n)
     found = page_checks(d, vals["page"]) if vals["page"] else {}
+    import caption_size_qa as _csq
+    if cap_share is not None and cap_share < _csq.FLOOR:
+        found["captions"] = ("the page's captions are %.1f %% of the frame high (ink), under film_qc's %.1f %% floor "
+                             "(caption_size_qa: about a 54 px font at 1080p) - set the caption size now: found at the "
+                             "finished film it costs a full re-render" % (cap_share * 100, _csq.FLOOR * 100))
     if touch:
         what = {"crosses": "cuts through", "inside": "is inside", "covers": "stands in front of the words of", "label-on": "sits on", "click-miss": "lands on bare ground of", "pointer-unchecked": "is drawn without", "penetrates": "is sunk into",
                 "stacked": "is stacked on", "corners": "shows its square backing behind"}

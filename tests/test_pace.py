@@ -140,5 +140,11 @@ def test_a_director_script_is_read_sequences_to_lines(tmp_path, capsys):
     out = capsys.readouterr().out
     assert out.count("  beat ") == len(GPS_FINAL) and "against target 80 s" in out, out
     f = pace.film(pace.load_board(str(tmp_path)))
-    assert f["total"] == pace.film(_board(GPS_FINAL, target=80, renderer=None))["total"], f
+    # the director path's clock is voice_assemble's (short gaps + an end hold), not a tier's ~1.24 s pause per beat:
+    # with that pause the Gemini 4 script (2026-12-11) was predicted at 145 s and voiced at 119.6 s
+    want = sum(pace.beat_seconds(t, "zh", first=(i == 0), tier="director") for i, t in enumerate(GPS_FINAL)) \
+        + pace.DIRECTOR_END
+    assert abs(f["total"] - want) < 1e-9, f
+    tiers = pace.film(_board(GPS_FINAL, target=80, renderer=None))["total"]
+    assert f["total"] < tiers - 0.5 * len(GPS_FINAL), (f["total"], tiers)
     assert pace.main([str(tmp_path / "nothing")]) == 2

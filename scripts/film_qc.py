@@ -2,6 +2,7 @@
 
     python3 scripts/film_qc.py <film_dir> [--only glide,seams]     # reads <film_dir>/final.mp4 and <film_dir>/_plan.json
     python3 scripts/film_qc.py <film_dir> --frames A-B [--only ...] # one builder's shots, before the film is assembled
+    python3 scripts/film_qc.py <film_dir> --page [--only ...]       # the page's own checks, before the full render
 
 The checks run SIDE BY SIDE, each with one maths thread (a check's BLAS starting a thread per core while twelve others
 did the same made a 2-minute film's checks take over an hour, 2026-11-18); a 2-minute film checks in a few minutes.
@@ -47,6 +48,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 # judged on the whole film only: one staging repeated across the film, the music under the voice, the plan itself
+# the checks that read the page and the plans, not the frames: run before the full render (`--page`), where a red
+# costs an edit instead of a render (the Gemini 4 build, 2026-12-11: copy, images and captions found after the render
+# cost a second full one; caption size is now the animatic's)
+PAGE_CHECKS = ("overlaps", "copy", "pictures", "blur", "placeholders", "images", "contacts", "voice", "shot plan")
 FILM_WIDE = ("repetition", "light", "mix", "shot plan", "voice", "images")
 
 
@@ -173,7 +178,9 @@ def _uses_stage3d(d):
 
 
 def main(argv):
-    _c.refuse_unknown(argv, valued=("only", "frames"), usage=__doc__.strip().splitlines()[2].strip())
+    _c.refuse_unknown(argv, valued=("only", "frames"), switches=("page",), usage=__doc__.strip().splitlines()[2].strip())
+    before = "--page" in argv
+    argv = [a for a in argv if a != "--page"]
     span = _c.frame_span(argv)
     only = _c.argflag_list(argv, "only")
     if any(a.split("=", 1)[0] == "--only" for a in argv) and not only:
@@ -188,10 +195,19 @@ def main(argv):
         return 2
     d = os.path.abspath(argv[0])
     plan = os.path.join(d, "_plan.json")
-    if not os.path.isfile(plan):
+    if before:
+        if span or not os.path.isfile(os.path.join(d, "film.html")):
+            print("film_qc: --page checks a film.html before its render, the whole page (no --frames)", file=sys.stderr)
+            return 2
+        todo = [(n, c) for n, c in checks(d, os.path.join(d, "final.mp4"), plan) if n in PAGE_CHECKS]
+        if only is not None:
+            todo = [(n, c) for n, c in todo if n in only]
+    elif not os.path.isfile(plan):
         print("film_qc: %s has no _plan.json — the renderer must write it (see this script's doc)" % d, file=sys.stderr)
         return 2
-    if span:
+    if before:
+        pass
+    elif span:
         n = int(json.load(open(plan, encoding="utf-8")).get("frames") or 0)
         if n and span[1] > n:
             print("film_qc: --frames %d-%d runs past the film's %d frames" % (span[0], span[1], n), file=sys.stderr)
@@ -204,7 +220,7 @@ def main(argv):
             print("film_qc: no video at %s" % video, file=sys.stderr)
             return 2
         todo = checks(d, video, plan)
-    if only is not None:
+    if only is not None and not before:
         unknown = only - {n for n, _ in todo}
         if unknown:
             print("film_qc: no check named %s (checks: %s)" % (", ".join(sorted(unknown)), ", ".join(n for n, _ in todo)),
@@ -232,8 +248,12 @@ def main(argv):
         else:
             red.append(name)
             print("RED  %s (exit %d)\n%s" % (name, r.returncode, "\n".join("     " + l for l in _findings(out))))
-    if not span:
+    if not span and not before:
         record(d, video, red, None if only is None else [n for n, _ in todo])
+    if before:
+        print("film_qc: page %s  (before the render: %s; the frames are checked once rendered)"
+              % ("CLEAN" if not red else "RED — " + ", ".join(red), ", ".join(n for n, _ in todo)))
+        return 1 if red else 0
     print("film_qc: %s%s%s" % ("CLEAN" if not red else "RED — " + ", ".join(red),
                                "" if only is None else "  (only: %s)" % ", ".join(n for n, _ in todo),
                                "" if not span else "  (frames %d-%d only; the whole film is checked once assembled)" % span))

@@ -340,7 +340,9 @@ there, and settles facing the viewer when it carries something to read. **Device
 fake, Grok Bot 2026-11-18), each showing the layout made FOR it (another screen only whole, letterboxed, never cropped);
 **a product's own screens are the REAL screens** when the film has them (a 2x capture, the user's screenshots): placed
 as pictures and made readable by the CAMERA (push in, crop onto the component, within the picture's pixels), never
-redrawn; an app screen is rebuilt as HTML (`Stage3D.screen`: the browser lays it out and the checks look inside it)
+redrawn, and never edited into a state nobody captured (a highlight moved to another option, a header over an answer
+from another run): a state the film needs is CAPTURED, and a wait and its result come from ONE run (Gemini 4,
+2026-12-11; a signed-in web app: toolbox "A signed-in web app"); an app screen is rebuilt as HTML (`Stage3D.screen`: the browser lays it out and the checks look inside it)
 only where its elements must MOVE (a morph, a press, rows landing) or no screenshot exists, built from a real reference
 in the film folder (an official screenshot, measured), never from memory, and **at the real screen's proportions**:
 every text and box keeps its measured ratio to the rest of that screen, and the whole screen is scaled as ONE object.
@@ -448,7 +450,9 @@ once, a focused opening climbing to the close, designed holds, no bare cuts, dem
 (tuned values, tested; toolbox "Moments"): use them instead of re-improvising a press, a slot or a morph per film —
 a move rewritten from its description loses the tuning that made it read.
 
-**Render** the frames with `python3 scripts/film_frames.py <film_dir>` (1920x1080, or 1080x1920 when vertical; 30
+**Render** once the page is clean: `python3 scripts/film_qc.py <film_dir> --page` runs the checks that read the page,
+not frames (copy, images, overlaps, pictures, contacts, voice, shot plan), so a red costs an edit, not a second full
+render (Gemini 4, 2026-12-11: 3.5x the film's frames rendered). Then the frames with `python3 scripts/film_frames.py <film_dir>` (1920x1080, or 1080x1920 when vertical; 30
 fps) and write `<film_dir>/_plan.json` (format in the toolbox) with the cut frames computed by **the same rule the
 page uses to switch shots**; `python3 scripts/film_deliver.py <film_dir> --encode` makes `final.mp4` (H.264 + AAC
 with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding).

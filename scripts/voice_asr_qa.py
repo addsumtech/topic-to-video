@@ -38,7 +38,7 @@ import _common as _c  # noqa: E402
 
 DRIFT = 0.35        # s; a caption this far off its word is seen (a recogniser's word times are good to ~0.1-0.2 s)
 RUN = 3             # words in a row: a dropped or extra phrase, not a misheard word
-HEARD_V = 5         # what a cached result was heard AND judged with: a change to either invalidates it (5: Chinese drift)
+HEARD_V = 7         # what a cached result was heard AND judged with: a change to either invalidates it (7: English names glossary)
 _USAGE = "usage: voice_asr_qa.py <film_dir> [--model small] [--json]"
 _CJK = re.compile(r"[㐀-鿿豈-﫿]")
 _EN_NUM = set(("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
@@ -144,8 +144,33 @@ def _decode(path):
 _MODELS = {}
 
 
-def hear(audio, zh, model="small", offset=0.0):
-    """[(word, start s)] heard in the audio, on its own clock plus `offset`."""
+def glossary(lines):
+    """An English script's proper names as a recogniser prompt ("Glossary: Gemini 4, Hydrogen, Antigravity."), or
+    None. Names only, never the script's sentences, so a dropped phrase still goes unheard. WHY: the Gemini 4 explainer
+    (2026-12-11) was red on a clean line: `small` wrote "which Gemini 4 is" as "what jim and i for his" (a brand the
+    model has not seen, its number a homophone); `medium.en` heard it right, and so does `small` told the names."""
+    name = re.compile(r"\b([A-Z][A-Za-z]+(?:\s(?:[A-Z][A-Za-z]+|\d+(?:\.\d+)?))*)")
+    mid, first = [], []                     # a name inside a sentence; a capital that only opens one ("The", "Neon")
+    for l in lines:
+        text = l.get("text") or ""
+        for m in name.finditer(text):
+            opens = m.start() == 0 or re.search(r"[.!?:]\s+$", text[:m.start()]) is not None
+            (first if opens else mid).append(m.group(1))
+    known = {w for n in mid for w in n.split()}
+    names = []
+    for k, n in enumerate(first):         # "But Carbon", "Open AI Studio": the opening word is a sentence's, not a name's
+        w = n.split()
+        if len(w) > 1 and w[0] not in known and w[1][0].isalpha():
+            first[k] = " ".join(w[1:])
+    for n in mid + [n for n in first if " " in n or n.split()[0] in known]:   # "Gemini 4", or named elsewhere
+        if n not in names and n not in ("I", "OK"):
+            names.append(n)
+    return ("Glossary: " + ", ".join(names) + ".") if names else None
+
+
+def hear(audio, zh, model="small", offset=0.0, prompt=None):
+    """[(word, start s)] heard in the audio, on its own clock plus `offset`; `prompt` (English: glossary()) primes
+    the recogniser with the script's names."""
     from faster_whisper import WhisperModel
     if model not in _MODELS:
         _MODELS[model] = WhisperModel(model, device="cpu", compute_type="int8", cpu_threads=max(2, (os.cpu_count() or 4) // 2))
@@ -153,7 +178,7 @@ def hear(audio, zh, model="small", offset=0.0):
     # false "misheard" on the Shenzhen film); a simplified sentence as the prompt keeps it in the script's own script
     segs, _ = _MODELS[model].transcribe(audio, language="zh" if zh else "en", word_timestamps=True, beam_size=5,
                                         condition_on_previous_text=False,
-                                        initial_prompt="以下是普通话的句子，使用简体中文。" if zh else None)
+                                        initial_prompt="以下是普通话的句子，使用简体中文。" if zh else prompt)
     return [(w.word.strip(), float(w.start) + offset) for s in segs for w in (s.words or []) if w.word.strip()]
 
 
@@ -312,7 +337,8 @@ def _stamp(p):
 
 def _judge_all(d, src, tl, zh, lexicon, model):
     audio = _decode(src)
-    heard = hear(audio, zh, model)
+    prompt = None if zh else glossary(tl.get("lines") or [])
+    heard = hear(audio, zh, model, prompt=prompt)
     lex = lexicon if isinstance(lexicon, dict) else {}
     rows = []
     for l in tl.get("lines") or []:
@@ -322,7 +348,7 @@ def _judge_all(d, src, tl, zh, lexicon, model):
         # before it is called dropped
         if r["dropped"] or r["extra"]:
             a0 = max(0.0, float(l["start"]) - 0.6)
-            again = hear(audio[int(a0 * 16000):int((float(l["end"]) + 0.3) * 16000)], zh, model, offset=a0)
+            again = hear(audio[int(a0 * 16000):int((float(l["end"]) + 0.3) * 16000)], zh, model, offset=a0, prompt=prompt)
             r2 = judge_line(l, again, zh, lex)
             if len(r2["dropped"]) + len(r2["extra"]) < len(r["dropped"]) + len(r["extra"]):
                 r = r2

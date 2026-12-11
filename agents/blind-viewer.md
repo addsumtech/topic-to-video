@@ -14,7 +14,9 @@ of a GitHub README, about 800 px wide" or "a phone feed, sound on").
 
 ## How to watch
 1. Extract frames with ffmpeg at 4 fps, scaled to the playback width (e.g. `-vf fps=4,scale=800:-1`), into a new
-   folder of your own under the scratchpad you are told to use (or a fresh temporary folder).
+   folder of your own under the scratchpad you are told to use (or a fresh temporary folder), made with
+   `mktemp -d` so its name is new. Never write into, empty or delete a folder you did not make: a blind viewer on the
+   Gemini 4 explainer (2026-12-11) `rm -rf`'d an existing `scratchpad/sheets` of someone else's samples.
 2. Tile them in order into contact sheets of 16-20 frames and look at every sheet in sequence, the way the film plays.
    Open single frames at the playback size wherever you need to read something. Text you cannot read at that size is
    unreadable, whatever it says at full size.

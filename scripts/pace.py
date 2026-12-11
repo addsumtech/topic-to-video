@@ -96,7 +96,9 @@ def beat_seconds(text, lang="zh", speed=1.0, first=False, tier=None):
     ("html" | "remotion", default the fit's own) sets the dissolve pad tts.py adds to the clip."""
     c, f, sp = _coef(lang), features(text), max(0.5, float(speed or 1.0))
     pad = 0.0
-    if tier and c.get("fit_tier") and tier != c["fit_tier"]:
+    if tier == "director":
+        pad = -c["beat"]                                    # voice_assemble's gaps, not a tier's pause: see DIRECTOR_END
+    elif tier and c.get("fit_tier") and tier != c["fit_tier"]:
         pad = _seam_seconds({}, tier) - _seam_seconds({}, c["fit_tier"])
     spoken = (c["cjk"] * f["cjk"] + c["digit"] * f["digit"] + c["latin_word"] * f["latin_word"]) / sp
     return spoken + c["comma"] * f["comma"] + c["colon"] * f["colon"] + c["stop"] * f["stop"] + c["beat"] + pad + \
@@ -112,8 +114,19 @@ def budget_chars(seconds, lang="zh", speed=1.0, first=False):
 
 
 def board_tier(meta):
-    """"remotion" | "html" — which tier's clip pad tts.py gives this board's beats."""
-    return "remotion" if (meta or {}).get("renderer") in ("remotion", "remotion-bespoke") else "html"
+    """"remotion" | "html" — which tier's clip pad tts.py gives this board's beats; "director" for a director-path
+    script.json, whose lines voice_assemble joins with its own short gaps instead."""
+    r = (meta or {}).get("renderer")
+    return "remotion" if r in ("remotion", "remotion-bespoke") else ("director" if r == "director" else "html")
+
+
+# The director path's clock (voice_assemble): lines joined by ~0.35 s gaps (0.7 s at a sequence seam) and an end
+# hold, not the tiers' ~1.24 s pause per beat. Measured 2026-12-11 on three director-path films (Gemini 4 en, earth
+# interior zh, Claude intro en): with the tiers' beat pause the prediction ran +14..+17 % long (the Gemini script was
+# cut against a phantom 145 s that voiced at 119.6 s); without it plus the end hold, +0.8 % and -0.4 % (en) and
+# +6.7 % (zh, one film so far: refit the Chinese term when more voice_assemble films exist). Films assembled by hand
+# before voice_assemble used longer, film-specific gaps and are not evidence for this clock.
+DIRECTOR_END = 2.0
 
 
 def _seam_seconds(meta, tier):
@@ -143,7 +156,8 @@ def film(board):
     import stage_runs as _sr                    # a beat continuing a stage run has no seam before it
     cuts = max(0, len(rows) - 1) - sum(_sr.joined_flags(slides)[1:]) if len(rows) == len(slides) else max(0, len(rows) - 1)
     seams = _seam_seconds(meta, tier) * cuts
-    total = sum(r["measured"] if r["measured"] is not None else r["predicted"] for r in rows) - seams
+    total = sum(r["measured"] if r["measured"] is not None else r["predicted"] for r in rows) - seams + \
+        (DIRECTOR_END if tier == "director" and rows else 0.0)
     measured = all(r["measured"] is not None for r in rows) and bool(rows)
     tgt = meta.get("target_seconds")
     return {"beats": rows, "total": total, "measured": measured, "target": tgt, "lang": lang,
@@ -236,7 +250,7 @@ def load_board(out_dir):
     import script_audition
     meta, slides = script_audition.load(out_dir)
     tgt = json.load(open(os.path.join(out_dir, "script.json"), encoding="utf-8")).get("target_seconds")
-    return {"meta": dict(meta, **({"target_seconds": tgt} if tgt else {})), "slides": slides}
+    return {"meta": dict(meta, renderer="director", **({"target_seconds": tgt} if tgt else {})), "slides": slides}
 
 
 def main(argv=None):

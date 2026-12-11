@@ -21,6 +21,13 @@ vocabulary SKILL.md's "Design is judgement" refers to. The classic version's oth
   ODbL; Natural Earth) go into `<stem>.credits.txt` through film_deliver.
 - **A real product page:** `python3 scripts/promo_capture.py <film_dir> <url> --name=<n>` and
   `python3 scripts/capture_page.py <page.html|url> --name <n>` capture at 2x.
+- **A signed-in web app** (the user's own account: AI Studio, a dashboard): in the user's Chrome through Claude in
+  Chrome, in a tab of its own (the user's windows untouched; a background tab captures fine). The extension's `zoom`
+  on a region returns a PNG at ~1.8-2.5x the CSS pixels (`save_to_disk`; a plain screenshot is 1x JPEG, too soft
+  for 1080p). Capture every state the film shows (a menu open, the option chosen, the run waiting, the answer), and a
+  wait with its result from ONE run; time the run with a MutationObserver on the page's text length (`performance.now`
+  from just before Run) and keep that log beside the captures as the clock of the reveal. Keep the account's name
+  and email out of every region. Record the captures in `sources.py` (`--kind image`, the strings they show).
 - **A real, licensed image of a named subject:** `python3 scripts/imagefetch.py "<query>" img/<name>.jpg` (Wikimedia
   Commons, or `--source nasa`; the record beside it, `<file>.json`, carries the credit). For a real person, place or
   event, look first: `--candidates 12` lists the relevant ones and draws them on `img/<name>.candidates.jpg`; then
