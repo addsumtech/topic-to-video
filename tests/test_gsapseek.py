@@ -27,18 +27,19 @@ except Exception:  # no Chrome on this machine
 needs_chrome = pytest.mark.skipif(not CHROME, reason="Chrome not installed")
 GSAP = os.path.join(ROOT, "assets", "html", "gsap")
 FILES = ["gsap.min.js", "SplitText.min.js", "DrawSVGPlugin.min.js", "MorphSVGPlugin.min.js"]
+PLUGINS = ["MotionPathPlugin.min.js", "CustomEase.min.js"]   # the motion kit (registered by ready() when loaded)
 SCRIPTS = "".join('<script src="gsap/%s"></script>' % f for f in FILES) + '<script src="gsapseek.js"></script>'
 
 
 def test_the_vendored_files_are_the_pinned_builds_with_their_licence():
     lic = open(os.path.join(GSAP, "LICENSE.md"), encoding="utf-8").read()
     assert "Standard \"No Charge\" GSAP License" in lic and "gsap@3.15.1" in lic
-    for f in FILES:
+    for f in FILES + PLUGINS:
         b = open(os.path.join(GSAP, f), "rb").read()
         assert hashlib.sha256(b).hexdigest() in lic, "%s differs from the pinned build (LICENSE.md)" % f
         head = b[:400].decode("utf-8")
         assert "3.15.1" in head and "gsap.com/standard-license" in head, "%s lost its banner" % f
-    assert sorted(os.listdir(GSAP)) == sorted(FILES + ["LICENSE.md"])
+    assert sorted(os.listdir(GSAP)) == sorted(FILES + PLUGINS + ["LICENSE.md"])
 
 
 def _page(d, body, script, css=""):

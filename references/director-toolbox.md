@@ -669,6 +669,53 @@ frame, `tests/test_gsapseek.py`): 0.08 px RMS against its true place with the un
 0.29 px without it (a whole-pixel staircase). A per-letter split is not judged by `film_copy_qa` (one letter per
 element); read the settled line yourself.
 
+**Data, maps and texture (D3, noise) and GSAP plugins.** `assets/html/motionkit.js` (`MotionKit`) wraps the vendored
+D3 7.9.2 (`assets/html/d3/`, ISC) and simplex-noise 4.0.3 (`assets/html/simplex-noise/`, MIT) as moves in
+explainer.js's style: pure functions of `(t, o)` returning numbers and path data, drawn by the page in the film's look.
+Copy `d3/`, `simplex-noise/` and `motionkit.js` next to the page; `<script src="d3/d3.min.js">` then
+`<script src="motionkit.js">`. Every one runs in `examples/motion_kit_gallery.html` (overview `docs/assets/motion_kit.jpg`,
+`tests/test_motion_kit.py`); options and returns in `references/explainer-moves.md` "Data, maps, texture".
+
+    window.filmReady = (async () => {
+      G.land = MotionKit.land(await (await fetch('land110m.geojson')).json());   // once: rewound for d3-geo
+      G.band = MotionKit.band(epicentre, 104, 140);                              // once: area-checked, throws if wrong
+      const field = await MotionKit.noise(23);                                   // seeded; sample it here, once
+    })();
+    window.seek = (t) => {
+      const c = MotionKit.chart(t, {values, labels, box, times: Explainer.cues(timeline, words)});  // bars on their words
+      const g = MotionKit.globe(t, {cx: 1080, cy: 590, r: 400, from, turns: [{at, to: [lon, lat]}], land: G.land,
+                                    band: G.band, arcs: [{from: BJ, to: AMS, at}], points: [BJ, AMS]});
+      sea.setAttribute('d', g.sphere); landPath.setAttribute('d', g.land); /* ... */
+    };
+
+- `chart` — bars rise to their values ending ON the word (never past them), or `kind: 'line'` draws on
+  (curveMonotoneX: no overshoot between points; give the path `pathLength="1"`, dasharray `1 1`, dashoffset
+  `1 - draw`; clip the area at `clip`). Ticks are d3's nice ticks: lay the axis out once. `trace` — a recorder
+  (seismogram, ECG) written at CONSTANT speed by a pen; marks (an arrival) named as the pen passes. `globe` —
+  orthographic, clipAngle 90, turns the shorter way to bring a place to the centre, graticule, land, great circles
+  drawn on (geoInterpolate), a ring band, points with `visible` (hide their labels with them). `rng(seed)`
+  (mulberry32) for any seeded layout. `ease(u)` is the film ease without GSAP.
+- D3 is maths only: scales, ticks, shapes, interpolators (`d3.interpolateHcl` for a ramp whose middle must not go
+  grey — the gallery's D scene measures it), geo, hierarchy. NEVER `d3-transition`, `d3-timer` or `.transition()`:
+  they run on the browser's clock, cannot be seeked, and the frames come out wherever the clock was.
+- d3-geo reads a polygon's exterior CLOCKWISE; GeoJSON (Natural Earth) winds the other way, and the globe then fills
+  "everything but" the land — the whole sphere turns land. `MotionKit.land` reverses any polygon over a hemisphere.
+  A geoCircle ring band has the same trap (a hole wound the wrong way fills the rest of the sphere, a plausible but
+  wrong picture): `MotionKit.band` checks its area against the zone's `2π (cos r0 − cos r1)` and throws.
+- simplex-noise is an ES module: `MotionKit.noise` loads it by dynamic import, which a file:// page refuses — serve
+  over http (film_frames does). Always seeded. LOW AND MID FREQUENCY ONLY: `field(x, y, px)` throws under 60 px
+  features (fine grain shimmers under a move and the encoder and reads as generated). Sample once in filmReady into a
+  canvas or geometry (a flow field's streamlines); per frame move what was built (a dash offset by t). A procedural
+  material is judged on the frame like any picture: a "polished stone" sample read as a contour map and was dropped.
+- GSAP plugins: `gsapseek.js`'s `ready()` registers `MotionPathPlugin` and `CustomEase` when their scripts are on the
+  page and makes `ease: 'film'` (constant acceleration to 30 %, then constant deceleration to rest; `GsapSeek.FILM`).
+  Land big things on it, not on `power3.out` / `expo.out`: a slow tail creeps under a pixel a frame for many frames and
+  shimmers (a globe landing on cubic-out read 24 % in `picture_glide_qa`; on 'film', 0.06 px RMS and no creep). Under
+  seek, a MotionPath tween writes both ends (`start: 0, end: 0` → `end: 1`, `immediateRender: true`) and the page is
+  laid out (not `display: none`) when it is made, since `align` measures the path; a DrawSVG trail with the same
+  duration and ease ends exactly at the moving thing (both go by arc length). Flip (fights seeking: it measures layout
+  at play time) and Physics2D (just the projectile formula — write it) are not vendored.
+
 ## macOS system UI: real, measured (`assets/html/sysui/macos.js`)
 A Mac on screen shows macOS as it is, never a desktop drawn by hand (a gradient, a flat placeholder Dock and a toy
 window read at once as "nothing like a Mac", 2026-12-03). The module is markup for `Stage3D.screen` (st.laptop's
