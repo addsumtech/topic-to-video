@@ -1,13 +1,12 @@
 <!doctype html>
-<!-- motion_kit_gallery.html — SAMPLES of three vendored animation libraries on a seek-pure film page (not wired into
-     SKILL.md): D3 7.9.2 (assets/html/d3/, only its pure parts: scales, ticks, shapes, interpolators, geo), simplex-noise
-     4.0.3 (assets/html/simplex-noise/, seeded, sampled ONCE at load) and four GSAP 3.15.1 plugins (Flip, MotionPath,
-     Physics2D, CustomEase) driven by gsapseek.js's one paused timeline. Every frame is a pure function of t: no CSS
-     transitions, no timers, no Math.random, no d3-transition / d3-timer; fonts load before anything is measured.
-     ALL numbers here are demo data, labelled so on the page; the only real facts are the two cities' coordinates, the
-     104-140 degree band's bounds (the earth film's P-wave shadow zone) and Natural Earth's 110m land
-     (motion_kit_land110m.geojson, public domain, record beside it). Served over http (film_frames): the noise module
-     loads by dynamic import, which file:// refuses. -->
+<!-- motion_kit_gallery.html — the reference demo of assets/html/motionkit.js (D3 7.9.2's pure maths and seeded
+     simplex-noise 4.0.3 as seek-pure moves: chart, trace, globe, land, band, noise, rng, ease) and of the two GSAP 3.15.1
+     plugins gsapseek.js registers (MotionPath with DrawSVG, CustomEase's 'film' ease), on one paused timeline. Every frame
+     is a pure function of t: no CSS transitions, no timers, no Math.random, no d3-transition / d3-timer; fonts load
+     before anything is measured. ALL numbers here are demo data, labelled so on the page; the only real facts are the
+     two cities' coordinates, the 104-140 degree band's bounds (the earth film's P-wave shadow zone) and Natural Earth's
+     110m land (motion_kit_land110m.geojson, public domain, record beside it). Served over http (film_frames): the noise
+     module loads by dynamic import, which file:// refuses. -->
 <html><head><meta charset="utf-8"><title>motion kit</title>
 <style>
   @font-face { font-family: "Inter"; src: url("../../fonts/Inter-VF.ttf"); font-weight: 100 900; }
@@ -29,41 +28,28 @@
   .q { position: absolute; width: 960px; height: 540px; }
   .qt { position: absolute; left: 70px; top: 54px; font-size: 30px; font-weight: 700; }
   .qs { position: absolute; left: 70px; top: 96px; font-size: 22px; font-weight: 500; color: var(--mute-d); }
-  .chip { width: 116px; height: 56px; border-radius: 12px; background: #23272e; border: 2px solid #3a3f48; box-sizing: border-box;
-          font-size: 24px; font-weight: 600; line-height: 52px; text-align: center; color: var(--ink-d); flex: none; }
-  .chip.top { border-color: var(--acc); }
-  #rowF { position: absolute; left: 70px; top: 170px; display: flex; gap: 14px; }
-  #grpF { position: absolute; left: 70px; top: 290px; width: 430px; height: 150px; box-sizing: border-box; padding: 62px 20px 0;
-          display: flex; gap: 14px; }
-  #cardF { position: absolute; left: 70px; top: 290px; width: 430px; height: 150px; border-radius: 18px; box-sizing: border-box;
-          border: 2px solid var(--acc); background: rgba(227,154,53,.08); }
-  #cardF .gl { position: absolute; left: 22px; top: 16px; font-size: 22px; font-weight: 600; color: var(--acc); }
-  .ball { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; }
 </style></head>
 <body>
 <script src="../gsap/gsap.min.js"></script>
 <script src="../gsap/DrawSVGPlugin.min.js"></script>
-<script src="../gsap/Flip.min.js"></script>
 <script src="../gsap/MotionPathPlugin.min.js"></script>
 <script src="../gsap/CustomEase.min.js"></script>
-<script src="../gsap/Physics2DPlugin.min.js"></script>
 <script src="../gsapseek.js"></script>
 <script src="../d3/d3.min.js"></script>
+<script src="../motionkit.js"></script>
 <div id="label"></div>
 <div class="scene light" id="sA"></div>
 <div class="scene dark" id="sB"></div>
 <div class="scene dark" id="sC"></div>
 <div class="scene light" id="sD"></div>
-<div class="scene dark" id="sE1"></div>
-<div class="scene light" id="sE2"></div>
+<div class="scene light" id="sE"></div>
 <div class="scene dark" id="sF"></div>
 <script>
 // [scene, start, end, tag, light ground?]
 const SC = [['sA', 0, 6, 'A  D3 · 比例尺、刻度、柱状', 1], ['sB', 6, 13.5, 'B  D3 · 曲线、面积、地震记录', 0],
   ['sC', 13.5, 21.5, 'C  D3 · 正射地球、大圆、角距环带', 0], ['sD', 21.5, 27, 'D  D3 · 感知色彩插值', 1],
-  ['sE1', 27, 31.5, 'E1  simplex-noise · 静态材质', 0], ['sE2', 31.5, 37, 'E2  simplex-noise · 流场', 1],
-  ['sF', 37, 45, 'F  GSAP · Flip / MotionPath / Physics2D / CustomEase', 0]];
-window.filmDuration = 45;
+  ['sE', 27, 32.5, 'E  simplex-noise · 流场', 1], ['sF', 32.5, 38, 'F  GSAP · MotionPath + DrawSVG / CustomEase', 0]];
+window.filmDuration = 38;
 window.motionKitScenes = SC.map(([id, start, end]) => ({id, start, end}));     // the test and the overview sheet read this
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', UNLOCK = ' skewY(0.05595)';
 function el(tag, cls, css, html, parent) { const e = document.createElement(tag); if (cls) e.className = cls; if (css) e.style.cssText = css;
@@ -71,115 +57,104 @@ function el(tag, cls, css, html, parent) { const e = document.createElement(tag)
 function sv(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
 function svg(parent) { return sv('svg', {class: 'full', viewBox: '0 0 1920 1080'}, parent); }
 const clamp01 = x => Math.max(0, Math.min(1, x)), seg = (t, a, b) => clamp01((t - a) / (b - a));
-let E = null;                                             // the film ease (CustomEase 'film'), set in filmReady
+const K = MotionKit, E = K.ease;                          // the film ease (GSAP's 'film' CustomEase is the same curve)
 const ease = (t, a, b) => E(seg(t, a, b));
-function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
-  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function heading(s, kick, title, light) { el('div', 'kick', '', kick, s); el('div', 'ttl', '', title, s);
   el('div', 'demo', '', '演示数据 · demo data', s); }
 
 // ================= A · bars landing on (fake) spoken words =========================================================
 const A = {s: $('sA'), months: ['一月', '二月', '三月', '四月', '五月'], vals: [42, 67, 31, 88, 55], words: [1.3, 2.1, 2.9, 3.7, 4.5]};
-heading(A.s, 'A · D3 比例尺 + 刻度', '每个数值，落在说出它的那个词上');
+heading(A.s, 'A · MotionKit.chart · D3 比例尺 + 刻度', '每个数值，落在说出它的那个词上');
+A.o = {values: A.vals, labels: A.months, box: {x: 440, y: 300, w: 1040, h: 550}, times: A.words};
 {
-  const g = svg(A.s);
-  A.x = d3.scaleBand(A.months, [440, 1480]).paddingInner(0.42).paddingOuter(0.25);
-  A.y = d3.scaleLinear([0, d3.max(A.vals) * 1.08], [850, 300]).nice();
-  for (const v of A.y.ticks(5)) {
-    sv('line', {x1: 400, x2: 1520, y1: A.y(v), y2: A.y(v), stroke: v ? '#ddd7ca' : '#1c1d21', 'stroke-width': v ? 1.5 : 2.5}, g);
-    sv('text', {x: 380, y: A.y(v) + 9, 'text-anchor': 'end', 'font-size': 26, 'font-weight': 500, fill: '#7d8189'}, g).textContent = v;
+  const g = svg(A.s), k = K.chart(0, A.o);                  // the axis is laid out once: ticks do not change with t
+  for (const tk of k.ticks) {
+    sv('line', {x1: 400, x2: 1520, y1: tk.y, y2: tk.y, stroke: tk.value ? '#ddd7ca' : '#1c1d21', 'stroke-width': tk.value ? 1.5 : 2.5}, g);
+    sv('text', {x: 380, y: tk.y + 9, 'text-anchor': 'end', 'font-size': 26, 'font-weight': 500, fill: '#7d8189'}, g).textContent = tk.text;
   }
-  A.bars = A.months.map((m, i) => {
-    sv('text', {x: A.x(m) + A.x.bandwidth() / 2, y: 900, 'text-anchor': 'middle', 'font-size': 30, 'font-weight': 600, fill: '#1c1d21'}, g).textContent = m;
-    return {r: sv('rect', {x: A.x(m), width: A.x.bandwidth(), fill: i === 3 ? '#e39a35' : '#1c1d21'}, g),
-            n: sv('text', {x: A.x(m) + A.x.bandwidth() / 2, 'text-anchor': 'middle', 'font-size': 40, 'font-weight': 700, fill: '#1c1d21'}, g)};
+  A.bars = k.bars.map((b, i) => {
+    sv('text', {x: b.cx, y: 900, 'text-anchor': 'middle', 'font-size': 30, 'font-weight': 600, fill: '#1c1d21'}, g).textContent = b.label;
+    return {r: sv('rect', {x: b.x, width: b.w, fill: i === 3 ? '#e39a35' : '#1c1d21'}, g),
+            n: sv('text', {x: b.cx, 'text-anchor': 'middle', 'font-size': 40, 'font-weight': 700, fill: '#1c1d21', transform: 'skewY(0.05595)'}, g)};
   });
-  sv('line', {x1: 400, x2: 1520, y1: 850, y2: 850, stroke: '#1c1d21', 'stroke-width': 2.5}, g);
+  sv('line', {x1: 400, x2: 1520, y1: k.base, y2: k.base, stroke: '#1c1d21', 'stroke-width': 2.5}, g);
   // the (fake) narration: each chunk lights on its word, the bar lands on the same word
   A.cap = el('div', 'abs', 'left:0;right:0;top:960px;text-align:center;font-size:34px;font-weight:500', '', A.s);
   A.chunks = A.months.map((m, i) => el('span', '', 'margin:0 14px', m + ' ' + A.vals[i], A.cap));
 }
 function drawA(t) {
-  A.bars.forEach((b, i) => {
-    const u = ease(t, A.words[i] - 0.6, A.words[i]), v = A.vals[i] * u, top = A.y(v);
-    b.r.setAttribute('y', top); b.r.setAttribute('height', Math.max(0, 850 - top));
-    b.n.textContent = Math.round(v); b.n.setAttribute('y', top - 20); b.n.style.opacity = seg(t, A.words[i] - 0.6, A.words[i] - 0.45);
-    b.n.setAttribute('transform', 'skewY(0.05595)');
+  K.chart(t, A.o).bars.forEach((b, i) => {
+    A.bars[i].r.setAttribute('y', b.y); A.bars[i].r.setAttribute('height', b.h);
+    A.bars[i].n.textContent = b.text; A.bars[i].n.setAttribute('y', b.y - 20); A.bars[i].n.style.opacity = b.show;
     A.chunks[i].style.color = t >= A.words[i] - 0.12 ? '#1c1d21' : '#b9b5ad';
   });
 }
 
 // ================= B · line + area drawn on, and a seismogram ======================================================
 const B = {s: $('sB')};
-heading(B.s, 'B · D3 曲线 (curveMonotoneX) + 面积', '曲线随时间画出；地震记录：预测 vs 记录');
+heading(B.s, 'B · MotionKit.chart (line) + MotionKit.trace', '曲线随时间画出；地震记录：预测 vs 记录');
 {
   const g = svg(B.s), n = 24;
   B.vals = d3.range(n).map(i => 40 + 14 * Math.sin(i / 2.6) + 1.2 * i + 5 * Math.sin(i / 1.3 + 1));
-  B.x = d3.scaleLinear([0, n - 1], [220, 1700]); B.y = d3.scaleLinear([0, d3.max(B.vals)], [520, 250]).nice();
-  for (const v of B.y.ticks(4)) { sv('line', {x1: 200, x2: 1720, y1: B.y(v), y2: B.y(v), stroke: '#2a2e35', 'stroke-width': 1.5}, g);
-    sv('text', {x: 186, y: B.y(v) + 8, 'text-anchor': 'end', 'font-size': 22, fill: '#8b9099'}, g).textContent = v; }
-  for (const i of [0, 4, 8, 12, 16, 20]) sv('text', {x: B.x(i), y: 556, 'text-anchor': 'middle', 'font-size': 22, fill: '#8b9099'}, g).textContent = '第' + (i + 1) + '周';
+  B.o = {kind: 'line', values: B.vals, box: {x: 220, y: 250, w: 1480, h: 270}, top: d3.max(B.vals), ticks: 4, at: 0.4, d: 2.4, decimals: 1};
+  const k = K.chart(0, B.o);
+  for (const tk of k.ticks) { sv('line', {x1: 200, x2: 1720, y1: tk.y, y2: tk.y, stroke: '#2a2e35', 'stroke-width': 1.5}, g);
+    sv('text', {x: 186, y: tk.y + 8, 'text-anchor': 'end', 'font-size': 22, fill: '#8b9099'}, g).textContent = tk.text; }
+  for (const i of [0, 4, 8, 12, 16, 20]) sv('text', {x: k.points[i].x, y: 556, 'text-anchor': 'middle', 'font-size': 22, fill: '#8b9099'}, g).textContent = '第' + (i + 1) + '周';
   const defs = sv('defs', {}, g), gr = sv('linearGradient', {id: 'areaB', x1: 0, x2: 0, y1: 0, y2: 1}, defs);
   sv('stop', {offset: 0, 'stop-color': '#e39a35', 'stop-opacity': 0.42}, gr); sv('stop', {offset: 1, 'stop-color': '#e39a35', 'stop-opacity': 0}, gr);
   B.clip = sv('rect', {x: 0, y: 0, height: 1080, width: 0}, sv('clipPath', {id: 'clipB'}, defs));
-  const line = d3.line(i => B.x(i), i => B.y(B.vals[i])).curve(d3.curveMonotoneX);
-  const area = d3.area(i => B.x(i), B.y(0), i => B.y(B.vals[i])).curve(d3.curveMonotoneX);
-  sv('path', {d: area(d3.range(n)), fill: 'url(#areaB)', 'clip-path': 'url(#clipB)'}, g);
-  B.line = sv('path', {d: line(d3.range(n)), fill: 'none', stroke: '#e39a35', 'stroke-width': 4, 'stroke-linejoin': 'round'}, g);
-  B.len = B.line.getTotalLength(); B.line.setAttribute('stroke-dasharray', B.len + ' ' + B.len);
+  sv('path', {d: k.area, fill: 'url(#areaB)', 'clip-path': 'url(#clipB)'}, g);
+  B.line = sv('path', {d: k.line, pathLength: 1, 'stroke-dasharray': '1 1', fill: 'none', stroke: '#e39a35', 'stroke-width': 4, 'stroke-linejoin': 'round'}, g);
   B.head = sv('circle', {r: 8, fill: '#e39a35'}, g);
-  B.peak = d3.maxIndex(B.vals);
-  B.pdot = sv('circle', {cx: B.x(B.peak), cy: B.y(B.vals[B.peak]), r: 10, fill: '#111316', stroke: '#ece8df', 'stroke-width': 3}, g);
-  B.plab = sv('text', {x: B.x(B.peak), y: B.y(B.vals[B.peak]) - 28, 'text-anchor': 'middle', 'font-size': 28, 'font-weight': 700, fill: '#ece8df'}, g);
-  B.plab.textContent = '峰值 ' + B.vals[B.peak].toFixed(1);
+  B.peak = d3.maxIndex(B.vals); const pk = k.points[B.peak];
+  B.pdot = sv('circle', {cx: pk.x, cy: pk.y, r: 10, fill: '#111316', stroke: '#ece8df', 'stroke-width': 3}, g);
+  B.plab = sv('text', {x: pk.x, y: pk.y - 28, 'text-anchor': 'middle', 'font-size': 28, 'font-weight': 700, fill: '#ece8df'}, g);
+  B.plab.textContent = '峰值 ' + pk.text;
   // the seismogram: a demo waveform (two arrivals), predicted (dashed) and "recorded" (solid, later, with noise)
-  const rng = mulberry32(7), dt = 0.05, T = d3.range(0, 60 + dt / 2, dt);
+  const rng = K.rng(7), dt = 0.05, T = d3.range(0, 60 + dt / 2, dt);
   const wav = (tt, t0, f, a, dec) => tt < t0 ? 0 : a * Math.sin(2 * Math.PI * f * (tt - t0)) * Math.exp(-(tt - t0) / dec) * (1 - Math.exp(-(tt - t0) / 0.15));
   const wn = T.map(() => rng() * 2 - 1), sm = wn.map((v, i) => (wn[Math.max(0, i - 1)] + v + wn[Math.min(wn.length - 1, i + 1)]) / 3);
-  B.arr = [{k: 'P', t: 12, tr: 12.8}, {k: 'S', t: 22, tr: 23.6}];
+  B.arr = ['P', 'S'];
   const pred = T.map(tt => wav(tt, 12, 1.2, 0.45, 2) + wav(tt, 22, 0.7, 1, 4));
   const rec = T.map((tt, i) => wav(tt, 12.8, 1.15, 0.38, 2.4) + wav(tt, 23.6, 0.66, 0.85, 4.5) + 0.05 * sm[i]);
-  B.tx = d3.scaleLinear([0, 60], [220, 1700]); const ay = d3.scaleLinear([-1, 1], [930, 690]);
+  B.so = {series: [pred, rec], span: [0, 60], box: {x: 220, y: 690, w: 1480, h: 240}, at: 2.9, d: 4.0, marks: [12, 22]};
+  const r = K.trace(0, B.so);
   sv('line', {x1: 200, x2: 1720, y1: 810, y2: 810, stroke: '#2a2e35', 'stroke-width': 1.5}, g);
-  for (const s of B.tx.ticks(6)) sv('text', {x: B.tx(s), y: 990, 'text-anchor': 'middle', 'font-size': 22, fill: '#8b9099'}, g).textContent = s + ' s';
+  for (const tk of r.ticks) sv('text', {x: tk.x, y: 990, 'text-anchor': 'middle', 'font-size': 22, fill: '#8b9099'}, g).textContent = tk.value + ' s';
   B.clip2 = sv('rect', {x: 0, y: 600, height: 480, width: 0}, sv('clipPath', {id: 'clipB2'}, defs));
-  const tl = d3.line((v, i) => B.tx(T[i]), v => ay(v));
-  sv('path', {d: tl(pred), fill: 'none', stroke: '#4f9bd6', 'stroke-width': 3, 'stroke-dasharray': '12 9', 'clip-path': 'url(#clipB2)'}, g);
-  sv('path', {d: tl(rec), fill: 'none', stroke: '#ece8df', 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'clip-path': 'url(#clipB2)'}, g);
+  sv('path', {d: r.paths[0], fill: 'none', stroke: '#4f9bd6', 'stroke-width': 3, 'stroke-dasharray': '12 9', 'clip-path': 'url(#clipB2)'}, g);
+  sv('path', {d: r.paths[1], fill: 'none', stroke: '#ece8df', 'stroke-width': 2.4, 'stroke-linejoin': 'round', 'clip-path': 'url(#clipB2)'}, g);
   B.pen = sv('line', {y1: 680, y2: 940, stroke: '#ece8df', 'stroke-width': 2, 'stroke-opacity': 0.5}, g);
-  B.marks = B.arr.map(a => { const m = sv('g', {}, g);
-    sv('line', {x1: B.tx(a.t), x2: B.tx(a.t), y1: 660, y2: 690, stroke: '#4f9bd6', 'stroke-width': 3}, m);
-    sv('text', {x: B.tx(a.t), y: 648, 'text-anchor': 'middle', 'font-size': 26, 'font-weight': 700, fill: '#4f9bd6'}, m).textContent = a.k;
-    return m; });
+  B.marks = r.marks.map((m, i) => { const e = sv('g', {}, g);
+    sv('line', {x1: m.x, x2: m.x, y1: 660, y2: 690, stroke: '#4f9bd6', 'stroke-width': 3}, e);
+    sv('text', {x: m.x, y: 648, 'text-anchor': 'middle', 'font-size': 26, 'font-weight': 700, fill: '#4f9bd6'}, e).textContent = B.arr[i];
+    return e; });
   const lg = sv('g', {}, g);
   sv('line', {x1: 1330, x2: 1380, y1: 640, y2: 640, stroke: '#4f9bd6', 'stroke-width': 3, 'stroke-dasharray': '12 9'}, lg);
   sv('text', {x: 1392, y: 648, 'font-size': 24, fill: '#ece8df'}, lg).textContent = '预测走时';
   sv('line', {x1: 1530, x2: 1580, y1: 640, y2: 640, stroke: '#ece8df', 'stroke-width': 2.4}, lg);
   sv('text', {x: 1592, y: 648, 'font-size': 24, fill: '#ece8df'}, lg).textContent = '记录';
-  B.tLine = [0.4, 2.8]; B.tSeis = [2.9, 6.9];
 }
 function drawB(t) {
-  const u = ease(t, B.tLine[0], B.tLine[1]), p = B.line.getPointAtLength(u * B.len);
-  B.line.setAttribute('stroke-dashoffset', B.len * (1 - u));
-  B.clip.setAttribute('x', 0); B.clip.setAttribute('width', p.x);
-  B.head.setAttribute('cx', p.x); B.head.setAttribute('cy', p.y); B.head.style.opacity = u > 0 && u < 1 ? 1 : 0;
-  const px = B.x(B.peak), a = clamp01((p.x - px + 2) / 60);           // the peak is named as the line arrives at it
-  B.pdot.style.opacity = a; B.plab.style.opacity = a;
-  const sx = B.tx(60 * seg(t, B.tSeis[0], B.tSeis[1]));                 // the recorder: constant speed (a flow)
-  B.clip2.setAttribute('width', sx);
-  B.pen.setAttribute('x1', sx); B.pen.setAttribute('x2', sx); B.pen.style.opacity = t > B.tSeis[0] && t < B.tSeis[1] ? 1 : 0;
-  B.marks.forEach((m, i) => m.style.opacity = clamp01((sx - B.tx(B.arr[i].t)) / 40));
+  const k = K.chart(t, B.o);
+  B.line.setAttribute('stroke-dashoffset', 1 - k.draw);
+  B.clip.setAttribute('width', k.clip);
+  B.head.setAttribute('cx', k.head.x); B.head.setAttribute('cy', k.head.y); B.head.style.opacity = k.head.on;
+  B.pdot.style.opacity = k.points[B.peak].reached; B.plab.style.opacity = k.points[B.peak].reached;   // named as the line arrives
+  const r = K.trace(t, B.so);                                           // the recorder: constant speed (a flow)
+  B.clip2.setAttribute('width', r.clip);
+  B.pen.setAttribute('x1', r.pen.x); B.pen.setAttribute('x2', r.pen.x); B.pen.style.opacity = r.pen.on;
+  B.marks.forEach((m, i) => m.style.opacity = r.marks[i].opacity);
 }
 
 // ================= C · orthographic globe ==========================================================================
 const C = {s: $('sC'), BJ: [116.40, 39.90], AMS: [4.90, 52.37], EQ: [-70, -18]};
-heading(C.s, 'C · D3 正射投影 + 大圆 + geoCircle', '转到一点；大圆航线画出；104°–140° 环带');
+heading(C.s, 'C · MotionKit.globe · 正射投影 + 大圆 + 环带', '转到一点；大圆航线画出；104°–140° 环带');
 {
   C.g = svg(C.s);
   const defs = sv('defs', {}, C.g), rg = sv('radialGradient', {id: 'seaC', cx: '42%', cy: '38%', r: '70%'}, defs);
   sv('stop', {offset: 0, 'stop-color': '#22303d'}, rg); sv('stop', {offset: 1, 'stop-color': '#121a22'}, rg);
-  C.P = d3.geoOrthographic().scale(400).translate([1080, 590]).clipAngle(90).precision(0.2);
-  C.path = d3.geoPath(C.P);
   C.sea = sv('path', {fill: 'url(#seaC)'}, C.g);
   C.grat = sv('path', {fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.09, 'stroke-width': 1.2}, C.g);
   C.landP = sv('path', {fill: '#8c8677', stroke: '#a49d8c', 'stroke-width': 0.8}, C.g);
@@ -192,36 +167,28 @@ heading(C.s, 'C · D3 正射投影 + 大圆 + geoCircle', '转到一点；大圆
   C.bandLab.innerHTML = '<span style="color:#4f9bd6;font-weight:700">104°–140°</span><br>距一个示例震中的角距环带<br><span style="color:#8b9099;font-size:24px">（震中在地球背面，示意）</span>';
   C.arcLab = el('div', 'abs', 'left:120px;top:320px;width:420px;font-size:28px;line-height:1.45;font-weight:500', '', C.s);
   C.arcLab.innerHTML = '<span style="color:#e39a35;font-weight:700">大圆</span><br>北京 → 阿姆斯特丹<br><span style="color:#8b9099;font-size:24px">d3.geoInterpolate</span>';
-  C.mid = d3.geoInterpolate(C.BJ, C.AMS)(0.5);
-  C.anti = [C.EQ[0] + 180, -C.EQ[1]];
-  C.rot = [[-20, -10], [-C.mid[0], -C.mid[1] + 18], [-C.anti[0], -C.anti[1]]];   // centre: start, the route, the band
-  C.times = {r1: [0.3, 2.0], arc: [2.1, 3.7], r2: [4.3, 6.0], band: [5.5, 6.4]};
+  const mid = d3.geoInterpolate(C.BJ, C.AMS)(0.5), anti = [C.EQ[0] + 180, -C.EQ[1]];
+  C.times = {arc: [2.1, 3.7], band: [5.5, 6.4]};
+  C.o = {cx: 1080, cy: 590, r: 400, from: [20, 10], points: [C.BJ, C.AMS],               // land and band: filmReady
+         turns: [{at: 0.3, d: 1.7, to: [mid[0], mid[1] - 18]}, {at: 4.3, d: 1.7, to: anti}],   // the route, then the band
+         arcs: [{from: C.BJ, to: C.AMS, at: C.times.arc[0], d: C.times.arc[1] - C.times.arc[0]}]};
   const rg2 = sv('radialGradient', {id: 'shadeC', cx: '40%', cy: '36%', r: '72%'}, defs);
   sv('stop', {offset: 0.55, 'stop-color': '#000', 'stop-opacity': 0}, rg2); sv('stop', {offset: 1, 'stop-color': '#000', 'stop-opacity': 0.38}, rg2);
   C.shade = sv('path', {fill: 'url(#shadeC)'}, C.g);
 }
-function rewind(f) {                       // d3-geo wants a polygon's exterior clockwise: a ring read the other way is "everything but"
-  if (d3.geoArea(f) <= 2 * Math.PI) return f;
-  const g = f.geometry, rev = p => p.map(r => r.slice().reverse());
-  return {type: 'Feature', properties: {}, geometry: {type: g.type, coordinates: g.type === 'Polygon' ? rev(g.coordinates) : g.coordinates.map(rev)}};
-}
 function drawC(t) {
-  const u1 = ease(t, ...C.times.r1), u2 = ease(t, ...C.times.r2), R = C.rot;
-  const r = [0, 1].map(k => R[0][k] + (R[1][k] - R[0][k]) * u1 + (R[2][k] - R[1][k]) * u2);
-  C.P.rotate(r);
-  const sphere = C.path({type: 'Sphere'});
-  C.sea.setAttribute('d', sphere); C.limb.setAttribute('d', sphere); C.shade.setAttribute('d', sphere);
-  C.grat.setAttribute('d', C.path(C.gratGeo)); C.landP.setAttribute('d', C.path(C.land) || '');
-  C.bandP.setAttribute('d', C.path(C.band) || ''); C.bandP.style.opacity = ease(t, ...C.times.band);
+  const g = K.globe(t, C.o);
+  C.sea.setAttribute('d', g.sphere); C.limb.setAttribute('d', g.sphere); C.shade.setAttribute('d', g.sphere);
+  C.grat.setAttribute('d', g.graticule); C.landP.setAttribute('d', g.land);
+  C.bandP.setAttribute('d', g.band); C.bandP.style.opacity = ease(t, ...C.times.band);
   C.bandLab.style.opacity = ease(t, C.times.band[0] + 0.2, C.times.band[1] + 0.2);
-  const ua = ease(t, ...C.times.arc), ip = d3.geoInterpolate(C.BJ, C.AMS);
-  C.arcP.setAttribute('d', ua > 0 ? C.path({type: 'LineString', coordinates: d3.range(0, 65).map(i => ip(ua * i / 64))}) || '' : '');
+  C.arcP.setAttribute('d', g.arcs[0].d);
   C.arcLab.style.opacity = seg(t, C.times.arc[0], C.times.arc[0] + 0.4);
-  [C.BJ, C.AMS].forEach((c, i) => {
-    const vis = d3.geoDistance(c, [-r[0], -r[1]]) < Math.PI / 2 - 0.05, [x, y] = C.P(c), on = seg(t, C.times.arc[0] + i * 1.5, C.times.arc[0] + i * 1.5 + 0.25);
-    C.dots[i].setAttribute('cx', x); C.dots[i].setAttribute('cy', y); C.dots[i].style.opacity = vis ? on : 0;
-    C.labs[i].setAttribute('x', x + (i ? -16 : 16)); C.labs[i].setAttribute('y', y - 18); C.labs[i].setAttribute('text-anchor', i ? 'end' : 'start');
-    C.labs[i].style.opacity = vis ? on : 0;
+  g.points.forEach((p, i) => {
+    const on = seg(t, C.times.arc[0] + i * 1.5, C.times.arc[0] + i * 1.5 + 0.25);
+    C.dots[i].setAttribute('cx', p.x); C.dots[i].setAttribute('cy', p.y); C.dots[i].style.opacity = p.visible ? on : 0;
+    C.labs[i].setAttribute('x', p.x + (i ? -16 : 16)); C.labs[i].setAttribute('y', p.y - 18); C.labs[i].setAttribute('text-anchor', i ? 'end' : 'start');
+    C.labs[i].style.opacity = p.visible ? on : 0;
   });
 }
 
@@ -268,54 +235,25 @@ function drawD(t) {
   }
 }
 
-// ================= E1 · simplex-noise material (stone), generated once =============================================
-const E1 = {s: $('sE1'), W: 2048, H: 1152};
+// ================= E · flow field: streamlines once, dashes travel with t ==========================================
+const FL = {s: $('sE')};
 {
-  E1.cv = el('canvas', 'abs', `left:${(1920 - E1.W) / 2}px;top:${(1080 - E1.H) / 2}px;transform-origin:50% 50%`, null, E1.s);
-  E1.cv.width = E1.W; E1.cv.height = E1.H;
-  el('div', 'kick', 'color:#ece8df', 'E1 · simplex-noise（种子 11），加载时生成一次', E1.s);
-  el('div', 'ttl', 'color:#ece8df', '抛光石材：只有低频与中频，没有高频颗粒', E1.s);
-  el('div', 'demo', 'color:#ece8df', '程序纹理 · 推镜头落定后静止', E1.s);
+  FL.paper = el('canvas', 'full', '', null, FL.s); FL.paper.width = 1920; FL.paper.height = 1080;
+  FL.cv = el('canvas', 'full', '', null, FL.s); FL.cv.width = 1920; FL.cv.height = 1080;
+  heading(FL.s, 'E · MotionKit.noise 流场（种子 23）', '流线在加载时积分一次；虚线随 t 沿线流动');
+  FL.s.querySelector('.demo').textContent = '程序生成 · 非真实风场';
 }
-function buildStone(noise2D) {
-  const W = E1.W, H = E1.H, img = E1.cv.getContext('2d').createImageData(W, H), d = img.data;
-  const fbm = (x, y, oct) => { let s = 0, a = 0.5, f = 1; for (let o = 0; o < oct; o++) { s += a * noise2D(x * f, y * f); f *= 2.03; a *= 0.5; } return s; };
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const nx = x / 820, ny = y / 820;                                  // lowest octave ~820 px, highest (5th) ~50 px
-    const q = fbm(nx + 3.1, ny - 1.7, 4), cloud = fbm(nx * 0.7 - 5, ny * 0.7 + 2, 5);
-    const band = Math.sin((nx * 0.9 + ny * 0.45) * Math.PI * 2 + 7.0 * q + 2.0 * cloud);   // domain-warped veins
-    const vein = Math.pow(1 - Math.abs(band), 9);                          // soft: ~10-20 px wide, no hairline
-    const lit = 0.5 + 0.5 * Math.cos((x / W * 0.9 - y / H * 0.5) * Math.PI); // a broad polish highlight
-    const base = 0.5 + 0.5 * cloud;
-    const r = 26 + 16 * base + 80 * vein * (0.6 + 0.4 * base) + 10 * lit, gg = r + 5 + 3 * base, b = r + 2;
-    const i = 4 * (y * W + x); d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255;
-  }
-  E1.cv.getContext('2d').putImageData(img, 0, 0);
-}
-function drawE1(t) {          // a push that LANDS and holds: drawn at <= 1 canvas px per screen px (0.9375 -> 1.0)
-  const k = 0.9375 + 0.0625 * ease(t, 0.5, 2.3);
-  E1.cv.style.transform = `scale(${k.toFixed(5)})`;
-}
-
-// ================= E2 · flow field: streamlines once, dashes travel with t =========================================
-const E2 = {s: $('sE2')};
-{
-  E2.paper = el('canvas', 'full', '', null, E2.s); E2.paper.width = 1920; E2.paper.height = 1080;
-  E2.cv = el('canvas', 'full', '', null, E2.s); E2.cv.width = 1920; E2.cv.height = 1080;
-  heading(E2.s, 'E2 · simplex-noise 流场（种子 23）', '流线在加载时积分一次；虚线随 t 沿线流动');
-  E2.s.querySelector('.demo').textContent = '程序生成 · 非真实风场';
-}
-function buildFlow(noise2D, paperNoise) {
-  // paper: very low-frequency tone, nothing finer than ~60 px
-  const pc = E2.paper.getContext('2d'), img = pc.createImageData(1920, 1080), d = img.data;
+function buildFlow(field, paper) {
+  // paper: very low-frequency tone, nothing finer than ~60 px (MotionKit.noise refuses finer)
+  const pc = FL.paper.getContext('2d'), img = pc.createImageData(1920, 1080), d = img.data;
   for (let y = 0; y < 1080; y++) for (let x = 0; x < 1920; x++) {
-    const n = 0.6 * paperNoise(x / 700, y / 700) + 0.3 * paperNoise(x / 240 + 9, y / 240) + 0.1 * paperNoise(x / 70 - 4, y / 70);
+    const n = 0.6 * paper(x, y, 700) + 0.3 * paper(x + 2160, y, 240) + 0.1 * paper(x - 280, y, 70);
     const i = 4 * (y * 1920 + x); d[i] = 242 + 5 * n; d[i + 1] = 239 + 5 * n; d[i + 2] = 232 + 5 * n; d[i + 3] = 255;
   }
   pc.putImageData(img, 0, 0);
-  const ang = (x, y) => noise2D(x / 620, y / 620) * Math.PI * 1.1 + 0.25;
+  const ang = (x, y) => field(x, y, 620) * Math.PI * 1.1 + 0.25;
   const X0 = 80, X1 = 1840, Y0 = 230, Y1 = 990, CELL = 15, gw = Math.ceil((X1 - X0) / CELL), gh = Math.ceil((Y1 - Y0) / CELL);
-  const occ = new Uint8Array(gw * gh), rng = mulberry32(23), lines = [];
+  const occ = new Uint8Array(gw * gh), rng = K.rng(23), lines = [];
   const cell = (x, y) => Math.floor((y - Y0) / CELL) * gw + Math.floor((x - X0) / CELL);
   const inside = (x, y) => x >= X0 && x < X1 && y >= Y0 && y < Y1;
   const seeds = [];
@@ -337,16 +275,16 @@ function buildFlow(noise2D, paperNoise) {
     const p = new Path2D(); pts.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y));
     lines.push({p, phase: rng() * 120, hot: rng() < 0.12});
   }
-  E2.lines = lines;
+  FL.lines = lines;
 }
-function drawE2(t) {
-  const c = E2.cv.getContext('2d');
+function drawE(t) {
+  const c = FL.cv.getContext('2d');
   c.clearRect(0, 0, 1920, 1080); c.lineCap = 'round';
   const fade = ease(t, 0.2, 1.2);
   c.setLineDash([]); c.lineWidth = 1.3; c.strokeStyle = `rgba(28,29,33,${0.16 * fade})`;
-  for (const l of E2.lines) c.stroke(l.p);
+  for (const l of FL.lines) c.stroke(l.p);
   c.setLineDash([30, 90]);
-  for (const l of E2.lines) {
+  for (const l of FL.lines) {
     c.lineDashOffset = -(l.phase + 80 * t);                   // dashes move at a constant 80 px/s along their own line
     c.lineWidth = l.hot ? 3 : 2.2; c.strokeStyle = l.hot ? `rgba(227,154,53,${fade})` : `rgba(28,29,33,${0.8 * fade})`;
     c.stroke(l.p);
@@ -354,75 +292,36 @@ function drawE2(t) {
 }
 
 // ================= F · GSAP plugins ===============================================================================
-const F = {s: $('sF'), S: 37};
+const F = {s: $('sF'), S: 32.5};
 {
   const s = F.s;
-  el('div', 'abs', 'left:959px;top:40px;width:2px;height:1000px;background:#2a2e35', '', s);
-  el('div', 'abs', 'left:40px;top:539px;width:1840px;height:2px;background:#2a2e35', '', s);
-  // Flip
-  F.q1 = el('div', 'q', 'left:0;top:0', '', s);
-  el('div', 'qt', '', 'Flip', F.q1); el('div', 'qs', '', '排序，再把前三名合并成一组（布局测量交给 Flip）', F.q1);
-  F.row = el('div', '', '', '', F.q1); F.row.id = 'rowF';
-  F.card = el('div', '', '', '<div class="gl">前三名</div>', F.q1); F.card.id = 'cardF';   // the card fades in; the chips' own
-  F.grp = el('div', '', '', '', F.q1); F.grp.id = 'grpF';                                 // container is never hidden
-  F.items = [['甲', 32], ['乙', 71], ['丙', 18], ['丁', 56], ['戊', 64]].map(([n, v]) => {
-    const c = el('div', 'chip', '', n + ' ' + v, F.row); c.dataset.v = v; return c; });
-  // MotionPath
-  F.q2 = el('div', 'q', 'left:960px;top:0', '', s);
-  el('div', 'qt', '', 'MotionPath', F.q2); el('div', 'qs', '', '沿曲线前进，autoRotate 让箭头朝向切线', F.q2);
+  el('div', 'abs', 'left:959px;top:140px;width:2px;height:800px;background:#2a2e35', '', s);
+  // MotionPath + DrawSVG
+  F.q2 = el('div', 'q', 'left:0;top:270px', '', s);
+  el('div', 'qt', '', 'MotionPath + DrawSVG', F.q2); el('div', 'qs', '', '沿曲线前进，autoRotate 让箭头朝向切线；轨迹同步画出', F.q2);
   const g2 = sv('svg', {width: 960, height: 540, style: 'position:absolute;left:0;top:0'}, F.q2);
   const d2 = 'M 90 430 C 230 140, 400 470, 520 330 S 760 150, 870 250';
   sv('path', {d: d2, fill: 'none', stroke: '#2f343c', 'stroke-width': 3, 'stroke-dasharray': '8 10'}, g2);
   F.trail = sv('path', {d: d2, fill: 'none', stroke: '#4f9bd6', 'stroke-width': 4, 'stroke-linecap': 'round'}, g2);
   F.mp = sv('path', {id: 'mpF', d: d2, fill: 'none', stroke: 'none'}, g2);
   F.arrow = sv('path', {d: 'M -20 -13 L 22 0 L -20 13 L -11 0 Z', fill: '#ece8df'}, g2);
-  // Physics2D
-  F.q3 = el('div', 'q', 'left:0;top:540px', '', s);
-  el('div', 'qt', '', 'Physics2D', F.q3); el('div', 'qs', '', '抛出 → 重力下的抛物线（无摩擦 = 闭式解，可 seek）', F.q3);
-  el('div', 'abs', 'left:70px;top:470px;width:840px;height:2px;background:#3a3f48', '', F.q3);
-  F.launch = [110, 470];
-  F.throws = [[760, 64], [840, 54], [900, 45], [880, 34], [820, 24]].map(([v, a], i) =>
-    ({v, a, ball: el('div', 'ball', `left:${F.launch[0]}px;top:${F.launch[1]}px;background:${i === 2 ? '#e39a35' : '#ece8df'}`, '', F.q3)}));
   // CustomEase
-  F.q4 = el('div', 'q', 'left:960px;top:540px', '', s);
+  F.q4 = el('div', 'q', 'left:960px;top:270px', '', s);
   el('div', 'qt', '', 'CustomEase', F.q4); el('div', 'qs', '', '一条命名的 "film" 缓动（匀加速 → 匀减速落定），整页共用', F.q4);
   F.g4 = sv('svg', {width: 960, height: 540, style: 'position:absolute;left:0;top:0'}, F.q4);
 }
 function buildF(film) {
   const S = F.S;
-  // ---- Flip: three layouts, each measured by Flip; every move is a fromTo between two measured layouts, all relative
-  // to the FINAL layout (the DOM stays there), so any seek order draws the same frame
-  const st0 = F.items.map(c => Flip.getState(c));
-  [...F.items].sort((a, b) => b.dataset.v - a.dataset.v).forEach(c => F.row.appendChild(c));
-  const st1 = F.items.map(c => Flip.getState(c));
-  const sorted = [...F.items].sort((a, b) => b.dataset.v - a.dataset.v);
-  sorted.slice(0, 3).forEach(c => { c.classList.add('top'); F.grp.appendChild(c); });
-  const fit = (c, st) => { const v = Flip.fit(c, st, {getVars: true, scale: true}); return {x: v.x || 0, y: v.y || 0}; };
-  const v0 = F.items.map((c, i) => fit(c, st0[i])), v1 = F.items.map((c, i) => fit(c, st1[i]));
-  F.items.forEach((c, i) => {
-    film.fromTo(c, v0[i], {...v1[i], duration: 0.8, ease: 'film', immediateRender: true}, S + 1.0 + 0.04 * i);
-    film.fromTo(c, v1[i], {x: 0, y: 0, duration: 0.9, ease: 'film', immediateRender: false}, S + 3.1 + 0.05 * i);
-  });
-  film.fromTo(F.card, {autoAlpha: 0}, {autoAlpha: 1, duration: 0.3, ease: 'none', immediateRender: true}, S + 2.9);
-  // the top three chips' accent border shows only once they are in the group
-  film.fromTo(sorted.slice(0, 3), {borderColor: '#3a3f48'}, {borderColor: '#e39a35', duration: 0.3, ease: 'none', immediateRender: true}, S + 3.7);
   // ---- MotionPath + the trail (DrawSVG): both by arc length, same ease and time, so the trail ends at the arrow
   film.fromTo(F.arrow, {motionPath: {path: '#mpF', align: '#mpF', alignOrigin: [0.5, 0.5], autoRotate: true, start: 0, end: 0}},
               {motionPath: {path: '#mpF', align: '#mpF', alignOrigin: [0.5, 0.5], autoRotate: true, start: 0, end: 1},
                duration: 2.8, ease: 'film', immediateRender: true}, S + 0.8);
   film.fromTo(F.trail, {drawSVG: '0% 0%'}, {drawSVG: '0% 100%', duration: 2.8, ease: 'film', immediateRender: true}, S + 0.8);
-  // ---- Physics2D: no friction (closed form); each flight lasts exactly until it is back on the floor (2 v sin a / g)
-  const G = 980;
-  F.throws.forEach((th, i) => {
-    const T = 2 * th.v * Math.sin(th.a * Math.PI / 180) / G;
-    film.fromTo(th.ball, {x: 0, y: 0}, {physics2D: {velocity: th.v, angle: -th.a, gravity: G}, duration: T, ease: 'none',
-                                         immediateRender: true}, S + 1.0 + 0.4 * i);
-  });
-  // ---- CustomEase: the curve itself, a dot riding it, and a block moved by it beside a linear one
-  const g = F.g4, bx = d3.scaleLinear([0, 1], [90, 400]), by = d3.scaleLinear([0, 1], [460, 170]);
+  // ---- CustomEase: the curve itself (GSAP's own parse of 'film'), a dot riding it, a block moved by it beside a linear one
+  const g = F.g4, bx = d3.scaleLinear([0, 1], [90, 400]), by = d3.scaleLinear([0, 1], [460, 170]), fe = gsap.parseEase('film');
   sv('rect', {x: 90, y: 170, width: 310, height: 290, fill: 'none', stroke: '#2f343c', 'stroke-width': 2}, g);
   sv('line', {x1: bx(0), y1: by(0), x2: bx(1), y2: by(1), stroke: '#3a3f48', 'stroke-width': 2, 'stroke-dasharray': '6 8'}, g);
-  sv('path', {d: d3.line(u => bx(u), u => by(E(u)))(d3.range(0, 1.0001, 1 / 80)), fill: 'none', stroke: '#e39a35', 'stroke-width': 4}, g);
+  sv('path', {d: d3.line(u => bx(u), u => by(fe(u)))(d3.range(0, 1.0001, 1 / 80)), fill: 'none', stroke: '#e39a35', 'stroke-width': 4}, g);
   F.edot = sv('circle', {r: 9, fill: '#e39a35'}, g);
   for (const [y, lab] of [[270, 'film'], [380, 'linear']]) {
     sv('line', {x1: 480, x2: 880, y1: y, y2: y, stroke: '#2f343c', 'stroke-width': 2}, g);
@@ -441,26 +340,15 @@ let film = null;
 window.filmReady = (async () => {
   await GsapSeek.ready();
   await Promise.all(['700 40px Inter', '500 20px Inter', '700 40px NotoSC', '500 20px NotoSC'].map(f => document.fonts.load(f, '演示数据 0123')));
-  gsap.registerPlugin(Flip, MotionPathPlugin, CustomEase, Physics2DPlugin);
-  // the film's one named ease: constant acceleration for 30 % of the move, then constant DECELERATION to rest (two exact
-  // quadratics). No overshoot and no creeping tail: a cubic-out tail crawled under 0.9 px a frame for ~15 frames as the
-  // globe landed and picture_glide_qa read 24 % shimmer; this one crosses that band in ~2 frames.
-  CustomEase.create('film', 'M0,0 C0.1,0 0.2,0.1 0.3,0.3 0.5333,0.7667 0.7667,1 1,1');
-  E = gsap.parseEase('film');
-  const {createNoise2D} = await import('../simplex-noise/simplex-noise.js');   // ESM: a dynamic import, rejects loudly
+  // GsapSeek.ready registered MotionPath and CustomEase and made the 'film' ease (GsapSeek.FILM)
   const land = await (await fetch('motion_kit_land110m.geojson')).json();
-  C.land = {type: 'FeatureCollection', features: land.features.map(rewind)};
-  C.gratGeo = d3.geoGraticule10();
-  const cap = r => d3.geoCircle().center(C.EQ).radius(r).precision(1)().coordinates[0];
-  C.band = {type: 'Polygon', coordinates: [cap(140), cap(104).slice().reverse()]};
-  const want = 2 * Math.PI * (Math.cos(104 * Math.PI / 180) - Math.cos(140 * Math.PI / 180));
-  if (Math.abs(d3.geoArea(C.band) - want) > 0.02) throw new Error('band area ' + d3.geoArea(C.band) + ' != ' + want);
-  buildStone(createNoise2D(mulberry32(11)));
-  buildFlow(createNoise2D(mulberry32(23)), createNoise2D(mulberry32(31)));
-  for (const s of document.querySelectorAll('.scene')) s.style.display = 'block';   // Flip measures laid-out boxes
+  C.o.land = K.land(land);                                        // rewound once: GeoJSON winds the other way from d3-geo
+  C.o.band = K.band(C.EQ, 104, 140);                               // area-checked: a reversed ring would fill the sphere
+  buildFlow(await K.noise(23), await K.noise(31));
   film = GsapSeek.film();
+  F.s.style.display = 'block';                                     // MotionPath's align measures the laid-out path
   buildF(film);
-  for (const s of document.querySelectorAll('.scene')) s.style.display = 'none';
+  F.s.style.display = 'none';
   return 'ok';
 })();
 
@@ -472,7 +360,7 @@ function show(T) { let cur = SC[SC.length - 1];
 window.seek = function (T) {
   const cur = show(T), t = T - cur[1];
   GsapSeek.seek(film, T);
-  ({sA: drawA, sB: drawB, sC: drawC, sD: drawD, sE1: drawE1, sE2: drawE2, sF: () => drawF(T)})[cur[0]](t);
+  ({sA: drawA, sB: drawB, sC: drawC, sD: drawD, sE: drawE, sF: () => drawF(T)})[cur[0]](t);
 };
 </script>
 </body></html>

@@ -27,7 +27,7 @@ except Exception:  # no Chrome on this machine
 needs_chrome = pytest.mark.skipif(not CHROME, reason="Chrome not installed")
 GSAP = os.path.join(ROOT, "assets", "html", "gsap")
 FILES = ["gsap.min.js", "SplitText.min.js", "DrawSVGPlugin.min.js", "MorphSVGPlugin.min.js"]
-PLUGINS = ["Flip.min.js", "MotionPathPlugin.min.js", "CustomEase.min.js", "Physics2DPlugin.min.js"]   # motion kit samples
+PLUGINS = ["MotionPathPlugin.min.js", "CustomEase.min.js"]   # the motion kit (registered by ready() when loaded)
 SCRIPTS = "".join('<script src="gsap/%s"></script>' % f for f in FILES) + '<script src="gsapseek.js"></script>'
 
 

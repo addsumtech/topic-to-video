@@ -162,7 +162,8 @@ either learned from a reference (named) or departs from it on purpose (one line 
 `references/promo-moves.md` — compose from them in this film's own look before improvising new ones. An explainer's
 recurring moves (a process lit on its words, a value landing on its word, a time line, a powers-of-ten zoom, before |
 after, cause → effect, a flow, labelled parts, split / merge, a cutaway) are `assets/html/explainer.js`, catalogue
-`references/explainer-moves.md`, overview `docs/assets/explainer_moves.jpg`. A reference
+`references/explainer-moves.md`, overview `docs/assets/explainer_moves.jpg`; charts, recorder traces, globes and seeded
+noise are `assets/html/motionkit.js` (director-toolbox "Data, maps and texture"). A reference
 is studied, never copied: no frame, asset or brand of it enters the film.
 **Every element earns its place.** For each object, label and line on a frame, say what it tells the viewer and what
 is lost without it; nothing is lost, so remove it. Screens that carry content face the viewer when they settle.

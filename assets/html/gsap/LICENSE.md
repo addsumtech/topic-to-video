@@ -1,6 +1,6 @@
 # GSAP 3.15.1 — vendored, unmodified
 
-These eight files are GSAP's own minified UMD builds, copied byte for byte from the npm package `gsap@3.15.1`
+These six files are GSAP's own minified UMD builds, copied byte for byte from the npm package `gsap@3.15.1`
 (published 2026-11-04; tarball shasum `593af220d8bec874b30c4f4b2f459057bf6fe5a1`, the registry's own), `dist/`:
 
 | file | sha256 |
@@ -9,16 +9,14 @@ These eight files are GSAP's own minified UMD builds, copied byte for byte from 
 | SplitText.min.js | 7b299a6b26b36fd5ce1c0712f31d6d25f98f9a9860778c2d3a78ce8f880f2edf |
 | DrawSVGPlugin.min.js | e950c5fb54281dcc8b17212b6e5d2b1dc225c1f7e214192a804ca83a8a8ef2e6 |
 | MorphSVGPlugin.min.js | 94274c58a52c17643cedcd08144e3d8dc5b05dde975c39abf7069f9ee5884fe3 |
-| Flip.min.js | 6e9434933eb2b67373947cdb30e70fdba59b68bb8fa480df4251917c71574199 |
 | MotionPathPlugin.min.js | 695284c76e8a558f37ffd45a98ea790ccc6769d636e53a86406e457b248108d4 |
 | CustomEase.min.js | 2cf6fd7afab6c4b24b32d233430026c74748dc9af7f0f56b1959cd8a03598028 |
-| Physics2DPlugin.min.js | ed882572b63a76ea81b6132ec2ef13dfe19c0d2c50825f2c854469dc51175e1e |
 
 Each file keeps its copyright banner (the licence forbids removing it): "Copyright 2026, GreenSock. All rights
 reserved. Subject to the terms at https://gsap.com/standard-license." GSAP is not covered by this project's MIT
 licence. `tests/test_gsapseek.py` pins the hashes above, so an upgrade is a deliberate change (re-copy, re-hash,
-re-run the tests). The last four (Flip, MotionPath, CustomEase, Physics2D) were added 2026-12-11 from the same
-tarball for the motion-kit samples (assets/html/examples/motion_kit_gallery.html).
+re-run the tests). The last two (MotionPath, CustomEase) were added 2026-12-11 from the same tarball for the motion
+kit (gsapseek.js registers them; assets/html/examples/motion_kit_gallery.html runs them).
 
 What follows is the licence's text as published at https://gsap.com/standard-license (retrieved 2026-11-26; effective
 date April 30, 2025, last modified May 30, 2025), copied for reference. The page itself is authoritative.

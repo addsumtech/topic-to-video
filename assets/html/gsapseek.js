@@ -39,6 +39,18 @@
  *   trace(film, paths, o)  strokes draw themselves on (DrawSVG), one after another, and stop at the shape they name
  *   reshape(film, path, to, o)  one shape becomes another in one continuous motion (MorphSVG): a mark becomes the
  *                          icon it means, keeping its identity (the morph, not a cross-fade)
+ *
+ * TWO MORE PLUGINS, registered by ready() when their <script> is on the page: CustomEase (gsap/CustomEase.min.js)
+ * gives the film's named ease, `ease: 'film'` — constant acceleration for 30 %, then constant DECELERATION to rest
+ * (GsapSeek.FILM; MotionKit.ease is the same curve without GSAP). Prefer it to GSAP's power*.out / expo.out on
+ * anything big that lands: their long creeping tail shimmers (a globe landing on cubic-out read 24 % in
+ * picture_glide_qa). MotionPathPlugin (gsap/MotionPathPlugin.min.js) moves a thing along an SVG path; under seek
+ * write both ends:
+ *   film.fromTo(el, {motionPath: {path: '#route', align: '#route', alignOrigin: [0.5, 0.5], autoRotate: true, start: 0, end: 0}},
+ *                   {motionPath: {path: '#route', align: '#route', alignOrigin: [0.5, 0.5], autoRotate: true, start: 0, end: 1},
+ *                    duration: 2.8, ease: 'film', immediateRender: true}, at);
+ *   film.fromTo(trail, {drawSVG: '0% 0%'}, {drawSVG: '0% 100%', duration: 2.8, ease: 'film', immediateRender: true}, at);
+ * Both go by arc length, so a trail drawn with the same duration and ease ends exactly at the moving thing.
  */
 (function (root) {
   'use strict';
@@ -53,6 +65,8 @@
   var UNLOCK = 'matrix(1,0.0009765625,0,1,0,0)';         // a skewY of 1/1024 (base.css), as CSS
   var UNLOCK_DEG = 0.05595;                                 // the same skew in degrees, for GSAP's skewY (atan(1/1024))
   var films = [], isReady = false;
+  // the film ease as a CustomEase path: two exact quadratics (accelerate to 30 %, then decelerate to rest), MotionKit.ease
+  var FILM = 'M0,0 C0.1,0 0.2,0.1 0.3,0.3 0.5333,0.7667 0.7667,1 1,1';
 
   // ---- ready, then the film timeline -----------------------------------------------------------------------------
   // ready() -> a promise, resolved once every FontFace the page declares is loaded (a face first used mid-film stays
@@ -68,7 +82,8 @@
         var bad = faces.filter(function (f) { return f.status === 'error'; })
                        .map(function (f) { return f.family + ' ' + f.weight; });
         if (bad.length) throw new Error('GsapSeek.ready: font(s) failed to load: ' + bad.join(', '));
-        ['SplitText', 'DrawSVGPlugin', 'MorphSVGPlugin'].forEach(function (n) { if (root[n]) gsap.registerPlugin(root[n]); });
+        ['SplitText', 'DrawSVGPlugin', 'MorphSVGPlugin', 'MotionPathPlugin', 'CustomEase'].forEach(function (n) { if (root[n]) gsap.registerPlugin(root[n]); });
+        if (root.CustomEase) root.CustomEase.create('film', FILM);
         isReady = true;
       });
   }
@@ -245,5 +260,5 @@
   }
 
   root.GsapSeek = { ready: ready, film: film, seek: seek, draw: draw, assemble: assemble, roll: roll, trace: trace, reshape: reshape,
-                    UNLOCK: UNLOCK };
+                    UNLOCK: UNLOCK, FILM: FILM };
 })(this);

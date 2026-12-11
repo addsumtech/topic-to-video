@@ -25,7 +25,7 @@ merged parts land exactly in place). Digits: lining figures everywhere, tabular 
 **Not here, because it exists:** a map route (`geo.js` + `Moments.carry`), maths that moves (`math.js`), a keyword
 that performs or a number counting while ONE word is spoken (`Moments.perform`), a screen's two real states
 (`Moments.morph`), an odometer roll and SVG draw-on / shape morph (`GsapSeek.roll`, `trace`, `reshape`), a page camera
-(`Promo.pageCam`), a photo moving in 3D (`depthphoto.js`), particles (`accents.js`).
+(`Promo.pageCam`), a photo moving in 3D (`depthphoto.js`), particles (`accents.js`); charts, a recorder trace, a globe and seeded noise are `motionkit.js` (last section).
 
 ## Sequence
 | move | for | call (defaults) | length · energy | pitfalls |
@@ -58,3 +58,18 @@ Helpers: `Explainer.cues(timeline, words)` (word starts; `[word, n]` for the n-t
 {bend})` → `{d, length, at(u)}` (a route measured by length: a head moves on it at the speed it is given),
 `Explainer.edge(rect, toward)` (where a ray from a box's centre leaves it). `Promo.apply(el, s)` writes a state with
 the baseline unlock; `Promo.UNLOCK` goes on moving type.
+
+## Data, maps, texture (`motionkit.js`)
+`assets/html/motionkit.js` (module `MotionKit`; load `d3/d3.min.js` first) — the same contract, built on D3's pure maths
+and seeded simplex noise. Demo: `examples/motion_kit_gallery.html`, overview `docs/assets/motion_kit.jpg`; commands and
+gotchas: director-toolbox "Data, maps and texture".
+
+| move | for | call (defaults) | length · energy | pitfalls |
+|---|---|---|---|---|
+| `chart` | numbers said aloud: bars, or a trend line | bars `{values, box {x,y,w,h}, times [word starts], labels, d 0.6, ticks 5, top, decimals 0, padding 0.42}` → ticks {value, y, text}, base, bars {x, w, cx, y, h, value, text, label, show, landed}; line `{kind 'line', values, box, at, d 2.4, ramp 60}` → ticks, base, line, area, draw, clip, head {x, y, on}, points {x, y, value, text, reached} | 0.6 s a bar · 2.4 s a line · mid | each bar ends its rise ON its word and never passes its value; axis laid out once from `ticks`; the line is curveMonotoneX (no bump between points) — draw it with `pathLength="1"` and dashoffset `1 - draw`, clip the area at `clip`; name a point when `reached` |
+| `trace` | a recording: a seismogram, an ECG, a sound wave, predicted vs recorded | `{series [[samples]], span [s0, s1], box, at, d, range [-1, 1], marks [data times], ticks 6, ramp 40}` → paths, pen {x, on}, clip, ticks {value, x}, marks {x, opacity} | the pen's run · low | the pen moves at CONSTANT speed (the record is time); clip every trace at `clip`; marks are named after the pen passes them, never before; demo data says so on screen |
+| `globe` | where on Earth: turn to a place, a route, a zone round a point | `{cx, cy, r, from [lon, lat], turns [{at, d 1.7, to}], land, band, arcs [{from, to, at, d 1.6}], points, precision 0.2}` → centre, sphere, graticule, land, band, arcs {d, draw, head}, points {x, y, visible} | 1.7 s a turn · mid | land from `MotionKit.land` (rewound once) and band from `MotionKit.band(center, r0, r1)` (area-checked, throws) in filmReady; turns go the short way and land on the film ease (no creeping tail); hide a point's label when `visible` is false; a flat regional map is `geo.js` |
+
+Helpers: `MotionKit.ease(u)` (the film ease: GSAP's `'film'`, without GSAP), `MotionKit.rng(seed)` (mulberry32: any
+seeded layout; never `Math.random`), `MotionKit.noise(seed)` → `Promise<field(x, y, px)>` (simplex; px ≥ 60, sample once
+in filmReady, move what was built per frame; http only — an ES module).

@@ -107,6 +107,7 @@ the voice's word clock; the subject's own moment, found by looking at it, beats 
 An explainer's recurring shot moves (steps lit on their words, a value landing on its word, a time line, a
 powers-of-ten zoom, before | after, cause → effect, labelled parts, split / merge, a cutaway) are tuned in
 `assets/html/explainer.js` (`references/explainer-moves.md`).
+Charts on the word, recorder traces, globes and seeded noise: `assets/html/motionkit.js` (toolbox "Data, maps and texture").
 Kinetic type and SVG draw-on/morph moves use GSAP through `assets/html/gsapseek.js`, driven by seek (toolbox "Moments").
 
 ### 1. Ask — once, plainly, with options
