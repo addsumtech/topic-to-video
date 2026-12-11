@@ -21,7 +21,7 @@
 
 ## 用它做的片子
 
-下面每一部都起于聊天里的一句话。点击即可观看，全部二十一部在 **[video.addsum.top](https://video.addsum.top/cn/)**。
+下面每一部都起于聊天里的一句话。点击即可观看，全部二十三部在 **[video.addsum.top](https://video.addsum.top/cn/)**。
 
 <table>
   <tr>
@@ -37,7 +37,7 @@
   <tr>
     <td width="33%"><a href="https://video.addsum.top/cn/#qr-torn-corner"><img src="docs/assets/films/qr-torn-corner.jpg" alt="二维码撕掉一角为什么还能扫"></a><br/><sub><strong>二维码撕掉一角为什么还能扫</strong> · 中文 · 1:45<br/>一张真实的二维码，每一种撕法都用真实解码器验证</sub></td>
     <td width="33%"><a href="https://video.addsum.top/cn/#grok-bot-promo-38s"><img src="docs/assets/films/grok-bot-promo-38s.jpg" alt="Grok Bot 38 秒宣传片"></a><br/><sub><strong>Grok Bot 38 秒宣传片</strong> · 英文 · 0:38<br/>只有文字和配乐，全程在应用的官方截图里</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/cn/#workbuddy-promo-30s"><img src="docs/assets/films/workbuddy-promo-30s.jpg" alt="WorkBuddy 30 秒宣传片"></a><br/><sub><strong>WorkBuddy 30 秒宣传片</strong> · 英文 · 0:30<br/>只有文字和配乐，全程在真实应用里；小助手做成 3D 模型</sub></td>
+    <td width="33%"><a href="https://video.addsum.top/cn/#gemini-4-models"><img src="docs/assets/films/gemini-4-models.jpg" alt="Gemini 4：哪一款适合你？"></a><br/><sub><strong>Gemini 4：哪一款适合你？</strong> · 英文 · 1:55<br/>带旁白的产品讲解片，全程是真实的 Google AI Studio 界面；真实问题按真实速度作答</sub></td>
   </tr>
   <tr>
     <td width="33%"><a href="https://video.addsum.top/cn/#meta-muse-promo-52s"><img src="docs/assets/films/meta-muse-promo-52s.jpg" alt="Meta Muse 52 秒宣传片"></a><br/><sub><strong>Meta Muse 52 秒宣传片</strong> · 英文 · 0:52<br/>只有文字和配乐，全程在 Meta 自己的界面里；点下 Allow 正落在重拍上</sub></td>
@@ -72,9 +72,9 @@
 | **调研** | 读你给的材料或上网查，每个日期和数字都钉在它抓到的原文上 |
 | **编剧和配音** | 为耳朵写稿，先让你试听，再配音（默认免费的 edge-tts，可选 MiniMax 或 OpenAI），逐词计时，并把配音转写回来，查出漏读或读错的句子 |
 | **设计** | 三个方向、一个招牌创意和完成度很高的关键帧；再按真实配音把整部片做成粗剪 |
-| **制作** | 物件用 Blender 和带光影的 3D 舞台，文字用排版动效，真实的照片、地图和卫星影像，应用和终端录自真实程序 |
+| **制作** | 物件用 Blender 和带光影的 3D 舞台，文字用排版动效，真实的照片、地图和卫星影像，应用、网页应用和终端取自真实程序 |
 | **声音** | 音效只配在真实发生的动作上；只有发布片才配乐，并压在人声之下 |
-| **质检** | 对渲染出来的成片跑最多 22 项自动检查（闪帧、运镜一顿一顿、色带、文字被截断或重叠、物体穿模、点击没落在按钮上），再把每个镜头放到原尺寸逐一查看 |
+| **质检** | 对渲染出来的成片跑最多 23 项自动检查（闪帧、运镜一顿一顿、色带、文字被截断或重叠、物体穿模、点击没落在按钮上），再把每个镜头放到原尺寸逐一查看 |
 
 ## 两条路径
 

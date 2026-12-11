@@ -21,7 +21,7 @@ A skill for Claude Code and Codex that turns your agent into a small film studio
 
 ## Made with it
 
-Each of these began as one sentence in a chat. Click one to watch it, or see all twenty-one on **[video.addsum.top](https://video.addsum.top)**.
+Each of these began as one sentence in a chat. Click one to watch it, or see all twenty-three on **[video.addsum.top](https://video.addsum.top)**.
 
 <table>
   <tr>
@@ -37,7 +37,7 @@ Each of these began as one sentence in a chat. Click one to watch it, or see all
   <tr>
     <td width="33%"><a href="https://video.addsum.top/#qr-torn-corner"><img src="docs/assets/films/qr-torn-corner.jpg" alt="Why a torn QR code still scans"></a><br/><sub><strong>Why a torn QR code still scans</strong> · Chinese · 1:45<br/>One real code; every tear checked with a real decoder</sub></td>
     <td width="33%"><a href="https://video.addsum.top/#grok-bot-promo-38s"><img src="docs/assets/films/grok-bot-promo-38s.jpg" alt="Grok Bot in 38 seconds"></a><br/><sub><strong>Grok Bot in 38 seconds</strong> · English · 0:38<br/>Type and music, set in the app’s official screenshots</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/#workbuddy-promo-30s"><img src="docs/assets/films/workbuddy-promo-30s.jpg" alt="WorkBuddy in 30 seconds"></a><br/><sub><strong>WorkBuddy in 30 seconds</strong> · English · 0:30<br/>Type and music inside the real app; its companion as a 3D model</sub></td>
+    <td width="33%"><a href="https://video.addsum.top/#gemini-4-models"><img src="docs/assets/films/gemini-4-models.jpg" alt="Gemini 4: which one is yours?"></a><br/><sub><strong>Gemini 4: which one is yours?</strong> · English · 1:55<br/>A narrated product film on real Google AI Studio screens; a real prompt answered at its real speed</sub></td>
   </tr>
   <tr>
     <td width="33%"><a href="https://video.addsum.top/#meta-muse-promo-52s"><img src="docs/assets/films/meta-muse-promo-52s.jpg" alt="Meta Muse in 52 seconds"></a><br/><sub><strong>Meta Muse in 52 seconds</strong> · English · 0:52<br/>Type and music on Meta’s own screens; the tap on Allow lands on the beat</sub></td>
@@ -72,9 +72,9 @@ And every film gets a **signature idea** only its subject could have: a brain sl
 | **Researcher** | Reads your material or the web and pins every date and figure to a quote from a source it fetched |
 | **Writer and voice** | Writes for the ear, lets you hear it, then voices it (edge-tts free; MiniMax or OpenAI optional) with word-level timing, and transcribes it back to catch a dropped or misread line |
 | **Designer** | Three concepts, a signature idea and finished hero keyframes; then the whole film as a rough cut on the real voice |
-| **Builders** | Blender and a lit 3D stage for objects, typed motion for text, real photos, maps and satellite images, apps and terminals recorded from the real programs |
+| **Builders** | Blender and a lit 3D stage for objects, typed motion for text, real photos, maps and satellite images, apps, web apps and terminals captured from the real programs |
 | **Sound** | Effects on real events; a score only for launch films, held under the voice |
-| **Checker** | Up to 22 automatic checks on the rendered film (flashes, steps in a camera move, banding, clipped or overlapping text, objects passing through each other, a click that misses its button), then every shot opened at full size |
+| **Checker** | Up to 23 automatic checks on the rendered film (flashes, steps in a camera move, banding, clipped or overlapping text, objects passing through each other, a click that misses its button), then every shot opened at full size |
 
 ## Two paths
 
