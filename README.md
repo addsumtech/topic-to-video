@@ -1,5 +1,7 @@
 # topic-to-video
 
+<p align="center"><img src="docs/assets/banner.jpg" alt="topic-to-video: one sentence in, a finished film out. Researched, narrated, designed and fact-checked; every frame built in code. Beside it, a wall of real frames from films it made, one tied to the sentence it began as: Why does a diamond sparkle?"></p>
+
 <p align="center">
   <a href="README_CN.md"><strong>简体中文</strong></a> ·
   <a href="https://video.addsumtech.com"><strong>Watch the films</strong></a> ·

@@ -1,5 +1,7 @@
 # topic-to-video
 
+<p align="center"><img src="docs/assets/banner-cn.jpg" alt="topic-to-video：一句话进去，一部成片出来。调研、解说、设计、事实核查一条龙，每一帧都用代码搭出来。旁边是它做过的片子的真实画面，其中一部连着它最初的那句话：钻石为什么会闪？"></p>
+
 <p align="center">
   <a href="README.md"><strong>English</strong></a> ·
   <a href="https://video.addsumtech.com/cn/"><strong>看成片</strong></a> ·
