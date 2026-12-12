@@ -63,8 +63,8 @@ Work in one folder per film, `<film_dir>` (ask nothing about it; make one next t
 the current directory). Steps 1-8 run to the finished film. **A film whose folder already has work in it (a run
 stopped at a usage limit or a crash) is resumed, never started over:** `python3 scripts/film_status.py <film_dir>`
 reads what is done, what is stale (code edited after its frames, frames after the encode, the encode after the check)
-and what comes next, with the command for it. The user decides at FOUR moments and nowhere else:
-the intake (step 1), the script and voice they HEAR (step 4), the design (step 5) and the animatic (step 5b) — a
+and what comes next, with the command for it. The user decides at FIVE moments and nowhere else:
+the intake (step 1), the understanding (step 2), the script and voice they HEAR (step 4), the design (step 5) and the animatic (step 5b) — a
 small studio's sign-offs, each where the user can actually judge (the user, 2026-11-18: "there should be some info
 collection stages to let user decide"). Non-interactive: take the recommended option at each, record it in
 `NOTES.md`, and do the checkpoint's own check yourself (listen, look) before going on. **A non-interactive run
@@ -180,6 +180,15 @@ Do it exactly as `references/research-and-plan.md` specifies:
   introduces/builds_on/stage, the climax). Gate: `python3 scripts/pedagogy_qa.py <film_dir>`.
 
 The plan's beats are IDEAS, not shots. Several may live in one continuous sequence; one may need two shots.
+
+**Checkpoint 0: the understanding, one screen, before a line is written.** Show the user, in plain words and in
+their language: who watches and what they will do with it; how the thing works, in three or four sentences as the
+sources say it (a link that is our inference is marked as such); the one thing the viewer leaves with; the
+misconception the film corrects; and the key terms it will use, each with a one-line meaning. Then one
+`AskUserQuestion`: right, write the script (recommended) · something is off (they say what in Other). A
+correction goes into `brief.json` and the plan before step 3. WHY: the Gemini 4 brief already said the models were
+split by thinking depth; the user first met that understanding as a finished script and film, and a viewer caught
+it (2026-12-12). The user asked for this screen; a misunderstanding is cheapest here.
 
 ### 3. Script — for the ear
 

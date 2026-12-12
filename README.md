@@ -50,7 +50,7 @@ Each of these began as one sentence in a chat. Click one to watch it, or see all
 
 <p align="center"><img src="docs/assets/how-it-works.jpg" alt="One sentence goes in; research, script, voice, design, build, sound and checks run in order; you make four calls; a film comes out"></p>
 
-You make four calls: what to make, the voice (after hearing the script), the design, and the rough cut. Everything else runs on its own, and the finished MP4 and captions land on your Desktop.
+You make five calls: what to make, whether it understood the topic right (one screen, before the script), the voice (after hearing the script), the design, and the rough cut. Everything else runs on its own, and the finished MP4 and captions land on your Desktop.
 
 ## Why it's different
 
