@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="README.md"><strong>English</strong></a> ·
-  <a href="https://video.addsum.top/cn/"><strong>看成片</strong></a> ·
+  <a href="https://video.addsumtech.com/cn/"><strong>看成片</strong></a> ·
   <a href="#快速开始"><strong>快速开始</strong></a>
 </p>
 
@@ -21,28 +21,28 @@
 
 ## 用它做的片子
 
-下面每一部都起于聊天里的一句话。点击即可观看，全部二十三部在 **[video.addsum.top](https://video.addsum.top/cn/)**。
+下面每一部都起于聊天里的一句话。点击即可观看，全部二十三部在 **[video.addsumtech.com](https://video.addsumtech.com/cn/)**。
 
 <table>
   <tr>
-    <td width="33%"><a href="https://video.addsum.top/cn/#claude-getting-started"><img src="docs/assets/films/claude-getting-started.jpg" alt="Claude 与 Claude Code 上手讲解"></a><br/><sub><strong>Claude 与 Claude Code 上手讲解</strong> · 英文 · 2:34<br/>真实的 App 界面和真实的 Claude Code 会话，录自一个演示项目</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/cn/#titanic-sinking"><img src="docs/assets/films/titanic-sinking.jpg" alt="泰坦尼克号为什么用了 2 小时 40 分钟才沉没"></a><br/><sub><strong>泰坦尼克号为什么用了 2 小时 40 分钟才沉没</strong> · 英文 · 1:49<br/>船按 1911 年图纸在 Blender 里建模；进水过程依据 1912 年的调查报告</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/cn/#sky-blue-sunset"><img src="docs/assets/films/sky-blue-sunset.jpg" alt="天空为什么是蓝的，晚霞为什么是红的"></a><br/><sub><strong>天空为什么是蓝的，晚霞为什么是红的</strong> · 中文 · 1:38<br/>每一片天空都按片中讲的瑞利散射算出来</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#claude-getting-started"><img src="docs/assets/films/claude-getting-started.jpg" alt="Claude 与 Claude Code 上手讲解"></a><br/><sub><strong>Claude 与 Claude Code 上手讲解</strong> · 英文 · 2:34<br/>真实的 App 界面和真实的 Claude Code 会话，录自一个演示项目</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#titanic-sinking"><img src="docs/assets/films/titanic-sinking.jpg" alt="泰坦尼克号为什么用了 2 小时 40 分钟才沉没"></a><br/><sub><strong>泰坦尼克号为什么用了 2 小时 40 分钟才沉没</strong> · 英文 · 1:49<br/>船按 1911 年图纸在 Blender 里建模；进水过程依据 1912 年的调查报告</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#sky-blue-sunset"><img src="docs/assets/films/sky-blue-sunset.jpg" alt="天空为什么是蓝的，晚霞为什么是红的"></a><br/><sub><strong>天空为什么是蓝的，晚霞为什么是红的</strong> · 中文 · 1:38<br/>每一片天空都按片中讲的瑞利散射算出来</sub></td>
   </tr>
   <tr>
-    <td width="33%"><a href="https://video.addsum.top/cn/#diamond-sparkle-3d"><img src="docs/assets/films/diamond-sparkle-3d.jpg" alt="钻石为什么会闪闪发光"></a><br/><sub><strong>钻石为什么会闪闪发光</strong> · 中文 · 1:44<br/>每颗钻石都用 Blender 渲染，火彩是真实的色散</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/cn/#mri-explainer"><img src="docs/assets/films/mri-explainer.jpg" alt="MRI 是怎么拍出身体内部的"></a><br/><sub><strong>MRI 是怎么拍出身体内部的</strong> · 英文 · 2:07<br/>一张真实脑切片由它自己的和弦重建；扫描仪用 Blender 渲染</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/cn/#shenzhen-border-town"><img src="docs/assets/films/shenzhen-border-town.jpg" alt="深圳是怎么变成超大城市的"></a><br/><sub><strong>深圳是怎么变成超大城市的</strong> · 中文 · 2:10<br/>用 1979 到 2025 年真实的 Landsat 卫星影像讲述</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#diamond-sparkle-3d"><img src="docs/assets/films/diamond-sparkle-3d.jpg" alt="钻石为什么会闪闪发光"></a><br/><sub><strong>钻石为什么会闪闪发光</strong> · 中文 · 1:44<br/>每颗钻石都用 Blender 渲染，火彩是真实的色散</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#mri-explainer"><img src="docs/assets/films/mri-explainer.jpg" alt="MRI 是怎么拍出身体内部的"></a><br/><sub><strong>MRI 是怎么拍出身体内部的</strong> · 英文 · 2:07<br/>一张真实脑切片由它自己的和弦重建；扫描仪用 Blender 渲染</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#shenzhen-border-town"><img src="docs/assets/films/shenzhen-border-town.jpg" alt="深圳是怎么变成超大城市的"></a><br/><sub><strong>深圳是怎么变成超大城市的</strong> · 中文 · 2:10<br/>用 1979 到 2025 年真实的 Landsat 卫星影像讲述</sub></td>
   </tr>
   <tr>
-    <td width="33%"><a href="https://video.addsum.top/cn/#qr-torn-corner"><img src="docs/assets/films/qr-torn-corner.jpg" alt="二维码撕掉一角为什么还能扫"></a><br/><sub><strong>二维码撕掉一角为什么还能扫</strong> · 中文 · 1:45<br/>一张真实的二维码，每一种撕法都用真实解码器验证</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/cn/#grok-bot-promo-38s"><img src="docs/assets/films/grok-bot-promo-38s.jpg" alt="Grok Bot 38 秒宣传片"></a><br/><sub><strong>Grok Bot 38 秒宣传片</strong> · 英文 · 0:38<br/>只有文字和配乐，全程在应用的官方截图里</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/cn/#gemini-4-models"><img src="docs/assets/films/gemini-4-models.jpg" alt="Gemini 4：哪一款适合你？"></a><br/><sub><strong>Gemini 4：哪一款适合你？</strong> · 英文 · 1:55<br/>带旁白的产品讲解片，全程是真实的 Google AI Studio 界面；真实问题按真实速度作答</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#qr-torn-corner"><img src="docs/assets/films/qr-torn-corner.jpg" alt="二维码撕掉一角为什么还能扫"></a><br/><sub><strong>二维码撕掉一角为什么还能扫</strong> · 中文 · 1:45<br/>一张真实的二维码，每一种撕法都用真实解码器验证</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#grok-bot-promo-38s"><img src="docs/assets/films/grok-bot-promo-38s.jpg" alt="Grok Bot 38 秒宣传片"></a><br/><sub><strong>Grok Bot 38 秒宣传片</strong> · 英文 · 0:38<br/>只有文字和配乐，全程在应用的官方截图里</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#gemini-4-models"><img src="docs/assets/films/gemini-4-models.jpg" alt="Gemini 4：哪一款适合你？"></a><br/><sub><strong>Gemini 4：哪一款适合你？</strong> · 英文 · 1:55<br/>带旁白的产品讲解片，全程是真实的 Google AI Studio 界面；真实问题按真实速度作答</sub></td>
   </tr>
   <tr>
-    <td width="33%"><a href="https://video.addsum.top/cn/#meta-muse-promo-52s"><img src="docs/assets/films/meta-muse-promo-52s.jpg" alt="Meta Muse 52 秒宣传片"></a><br/><sub><strong>Meta Muse 52 秒宣传片</strong> · 英文 · 0:52<br/>只有文字和配乐，全程在 Meta 自己的界面里；点下 Allow 正落在重拍上</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/cn/#slide-maker-promo-45s"><img src="docs/assets/films/slide-maker-promo-45s.jpg" alt="slide-maker 45 秒宣传片"></a><br/><sub><strong>slide-maker 45 秒宣传片</strong> · 英文 · 0:45<br/>取材于这个工具的一次真实运行，从请求到做好的课件</sub></td>
-    <td width="33%"><a href="https://video.addsum.top/cn/#excalidraw-promo-45s"><img src="docs/assets/films/excalidraw-promo-45s.jpg" alt="Excalidraw 45 秒宣传片"></a><br/><sub><strong>Excalidraw 45 秒宣传片</strong> · 英文 · 0:45<br/>在真实编辑器里现场画出；整个场景变成它真实的密文</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#meta-muse-promo-52s"><img src="docs/assets/films/meta-muse-promo-52s.jpg" alt="Meta Muse 52 秒宣传片"></a><br/><sub><strong>Meta Muse 52 秒宣传片</strong> · 英文 · 0:52<br/>只有文字和配乐，全程在 Meta 自己的界面里；点下 Allow 正落在重拍上</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#slide-maker-promo-45s"><img src="docs/assets/films/slide-maker-promo-45s.jpg" alt="slide-maker 45 秒宣传片"></a><br/><sub><strong>slide-maker 45 秒宣传片</strong> · 英文 · 0:45<br/>取材于这个工具的一次真实运行，从请求到做好的课件</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#excalidraw-promo-45s"><img src="docs/assets/films/excalidraw-promo-45s.jpg" alt="Excalidraw 45 秒宣传片"></a><br/><sub><strong>Excalidraw 45 秒宣传片</strong> · 英文 · 0:45<br/>在真实编辑器里现场画出；整个场景变成它真实的密文</sub></td>
   </tr>
 </table>
 
