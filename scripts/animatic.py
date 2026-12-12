@@ -387,8 +387,8 @@ def caption_share(layers):
     heights, h = [], None
     for _a, _b, _text, path in layers:
         alpha = np.asarray(Image.open(path).convert("RGBA"))[:, :, 3]
-        h = alpha.shape[0]
-        v = csq.line_height(alpha)
+        h = min(alpha.shape)                        # the short side: what a phone shows across (caption_size_qa)
+        v = csq.line_height(alpha, (0.0, 1.0))      # a layer holds only the caption: wherever the page puts it
         if v:
             heights.append(v)
     return float(np.median(heights)) / h if heights else None

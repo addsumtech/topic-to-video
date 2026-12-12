@@ -77,7 +77,7 @@ when the film is delivered or a red it cannot fix is reported. A headless slide-
 in this file BIND every film: the facts are sourced, every drawn thing is correct and looks real at 100 % (a doubt
 about licence, privacy or cost is put to the user as options, never settled by drawing a fake or coarse stand-in;
 the user, 2026-12-03), everything is readable,
-captions sit on the picture's own ground and cover nothing, rasters stay within their pixels, real brands stay real, and `film_qc` is clean
+captions sit on the picture's own ground and cover nothing, rasters stay within their pixels, every frame size is composed for its own shape (never another size's picture shrunk into it), real brands stay real, and `film_qc` is clean
 (or a red is proved wrong). Everything else (the looks and their palettes, components and kit pieces, accents, the
 launch grammar, sequence counts, the craft principles, every example here) is a VOCABULARY: use it, combine it,
 bend it, or leave it, by what this subject, this audience and this moment need, and invent what the vocabulary
@@ -515,7 +515,8 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
 4. Write `<film_dir>/NOTES.md`: what was made, the look and why, what the checks found and how it was fixed,
    anything not done. `python3 scripts/film_deliver.py <film_dir>` writes `final.srt` and the cover (the final
    film's hero shot, captions hidden — mark the page's caption element `data-caption`) and copies them with the film
-   to the Desktop. Say where it is, its length, and the one thing it says. Offer: a vertical cut, a different look, a
+   to the Desktop. Say where it is, its length, and the one thing it says. Offer: another size — vertical, square, 3:4,
+   or landscape from a vertical film (re-composed for that shape, toolbox "A second aspect" — never this picture in a band), a different look, a
    change to any line (re-voice that line, re-time, re-render).
 5. **What the user teaches, the skill keeps**: each correction they give on the film goes into
    `python3 scripts/taste_ledger.py add --said "<their words>" --rule "<the rule>" --stage design|build|render`, so

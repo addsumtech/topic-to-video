@@ -76,7 +76,8 @@ def checks(d, video, plan, span=None, page_dir=None):
         ("glide", [py, os.path.join(HERE, "picture_glide_qa.py"), d, "--video=" + video, "--jobs=%d" % max(2, (os.cpu_count() or 4) // 4)]),
         ("empty", [py, os.path.join(HERE, "empty_frame_qa.py"), video]),
         ("shake", [py, os.path.join(HERE, "shake_qa.py"), video]),
-        ("captions", [py, os.path.join(HERE, "caption_size_qa.py"), video]),
+        ("captions", [py, os.path.join(HERE, "caption_size_qa.py"), video]
+         + (["--page", os.path.join(page_dir, "film.html")] if os.path.isfile(os.path.join(page_dir, "film.html")) else [])),
         ("colour", [py, os.path.join(HERE, "check_av.py"), "--colour", video]),
     ]
     page = os.path.isfile(os.path.join(page_dir, "film.html"))

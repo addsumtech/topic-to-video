@@ -977,6 +977,21 @@ A starting point measured on 20 official launch films (`references/craft-standar
   caption element `data-caption` (the cover hides it). A vertical page declares its size in its `<head>`:
   `<meta name="film-size" content="1080x1920">`; without it the page is opened at 1920x1080 and a 9:16 film is
   captured as its top half.
+- **A second aspect** (ANY other frame size of a film: 9:16 or 3:4 or 4:5 from landscape, square, landscape from a
+  vertical film, a feed post of it): the page RE-COMPOSED for the new frame, never one size's picture scaled into
+  another with blur or a flat ground around it (the user, 2026-12-12, on the Gemini 4 TikTok post: a 1080x508 band —
+  "缩小16:9，然后其余空着 … 这是不行的"; then "其余的size也都是同理，不只是16:9 9:16"). Copy `film.html` to e.g.
+  `film_9x16.html` / `film_1x1.html` with its film-size, same clock, captures, voice and moments; then re-think each
+  shot for the shape — what this moment must show, how large, in what order: a row
+  may become a column (or a column a row, going wider), side by side may become over and under, type beside a
+  picture may go under it, a pan may become a travel, a world with depth may get the room it lacked — or none of
+  these; judge each shot. The frame's
+  text-safe area comes from the platform (video-producer `platforms/<p>.md` §3): readable text and the caption home
+  inside it; picture fills the whole frame, the world itself doing something below the text zone, never empty ground.
+  Captures grow up to 1:1 of their pixels (a phone shows 1080 px across). Look as a sequence (`film_frames.py --page
+  film_9x16.html --at …`), render with `--page`, encode with the landscape final's audio track (same clock), and judge
+  the captions with `caption_size_qa.py <mp4> --page <film_dir>/film_9x16.html` (it reads the page's caption box; a
+  vertical film is measured against its width). First done on the Gemini 4 explainer (2026-12-12).
 - `python3 scripts/film_deliver.py <film_dir> --encode [--grain 3]`: the frames + `audio/mix.wav` -> `final.mp4`
   (CRF 17, aq-mode 3, a fine temporal luma grain against banding; the delivered true peak measured and, when the AAC
   encode put it over the mix's ceiling, the mix limited by the overshoot and the audio alone re-encoded once), `final.srt` (the captions the page's
