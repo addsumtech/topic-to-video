@@ -918,6 +918,17 @@ the opacity cap — together these once let five PAID generated images ship cont
 - `scripts/progress.py <out_dir>` — one line: where a long step is (plates, the per-beat render, the delivery gates
   write `_progress.json` and a self-reloading `_progress.html` as they go), with an ETA from the items done so far.
   Why: the ANC render sat 1 h 35 min on one beat behind an empty, block-buffered log.
+- `scripts/sources.py fetch <out_dir> --sid <slug> --url <url> [--tier …] [--fetched …] [--as-of …]` — captures a
+  web page WHOLE in its own words (urllib; a page whose text is under 1,500 characters, a JS shell, is rendered with
+  headless Chrome `--dump-dom`), marked `"captured": "fetched"` in the index; exit 1 naming why when no readable page
+  came back. `add` with a web URL warns: hand-entered page text must be the page's words. Why: the Gemini 4 film's
+  sources were the researcher's 600-character notes, so every ref resolved against a paraphrase (2026-12-11).
+- `scripts/fact_qa.py <film_dir> [--texts FILE] [--json]` — the gate on `fact_check.json` (written by
+  `agents/fact-checker.md`): every spoken line of `script.json`, every non-demo label in `copy_ok.json` and every line
+  of `--texts` (post copy, recompose titles) must be an item, matched character for character (an edit after the
+  check reads UNCHECKED), with verdict `ok` and each claim `supported` by a `source_ref` that resolves in `sources/`.
+  Exit 1 on any finding, 2 nothing to judge. Part of film_qc (`facts`, also in `--page`). Why: the Gemini 4 explainer
+  said "What changes is how deep they think"; every number traced, the framing did not, and nothing checked framing.
 - `scripts/sources.py add|list|verify <out_dir>` — capture the SOURCE TEXT behind each claim into
   `<out_dir>/sources/` (extract verbatim + origin + kind + fetch date), so `source_ref` becomes a
   pointer a critic can follow rather than a string nobody reads. Refs are `<sid>#<literal quote>`;

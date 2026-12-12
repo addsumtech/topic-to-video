@@ -88,6 +88,9 @@ vocabulary SKILL.md's "Design is judgement" refers to. The classic version's oth
 - `agents/scriptwriter.md` can draft the narration from the plan; one round of `agents/critic-narrative.md` on the draft
   catches what the ear misses. `references/narration-writing.md`, `references/anti-ai-voice.md`.
 - `python3 scripts/pace.py --budget <seconds> --lang <lang>`: how much narration a span holds.
+- The fact check (SKILL.md step 3): `agents/fact-checker.md` writes `fact_check.json`; `python3 scripts/fact_qa.py
+  <film_dir> [--texts post_texts.txt]` gates it (and runs in film_qc as `facts`). Any later change to a line, a label
+  or the post copy goes back to the checker, changed items only, before it is voiced or shipped.
 
 ## Voice (step 4)
 `python3 scripts/say.py --lines script.txt --out-dir <film_dir>/voice --voice edge:zh-CN-YunyangNeural [--speed 1.08]

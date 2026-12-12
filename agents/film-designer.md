@@ -276,6 +276,11 @@ WHOLE character or mark on a transparent background: cut it out of a screenshot 
 cropped by a phone frame), every character from the one official image that pairs it with its role.
 
 ## 5. The treatment — `design/treatment.md` and a draft `shot_plan.json`
+
+A picture's encoding is a claim: what an axis means, the order things stand in, their sizes, what hangs from what.
+It says only what `fact_check.json` passed (its `mental_model` is what the film may leave a viewer believing). The
+Gemini 4 film hung its three models at three depths on a "thinking" line and pushed Hydrogen down the same line with
+its thinking dial: the picture said the models differ by how deeply they think, which Google does not say.
 Movement by movement: EVERY shot's picture in a line or two (what we see, what it says, why each element is there),
 its technique and seam, the camera, the light, the motion voice; where the three hero moments sit; the signature
 idea. The shots between the heroes are designed here too: left to the build, they fill with labels and tilts.

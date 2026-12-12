@@ -169,8 +169,9 @@ install line, the licence and the brand, the film's last word.
 
 Do it exactly as `references/research-and-plan.md` specifies:
 - **Research and the brief** — its §1 ("Understand the material
-  DEEPLY"). Read the material properly, or research the topic up to today; capture every passage a claim rests
-  on with `scripts/sources.py add` (tier the source; date time-sensitive facts with `--as-of`); write
+  DEEPLY"). Read the material properly, or research the topic up to today; capture every source a claim rests
+  on: a web page whole with `scripts/sources.py fetch` (its own words, never notes or a summary tool's answer), a
+  file with `sources.py add` (tier the source; date time-sensitive facts with `--as-of`); write
   `<film_dir>/brief.json` (thesis, mechanism, evidence with `source_ref`, why_it_matters, the_one_thing,
   misconceptions, unknowns, coverage, source_health, self_check). Gate: `python3 scripts/brief_qa.py <film_dir>`.
   A deck, PDF or image folder given as material is read through `scripts/ingest.py` (toolbox).
@@ -187,6 +188,18 @@ close), each line one idea, in the order of the content plan, covering all of it
 that SHOWS a tension; short sentences; numbers said the way people say them; every fact traceable to the brief; no
 filler, no AI voice tics. Fit the length with `scripts/pace.py <film_dir>` (`--budget` per line); over length → cut lines, never speed the
 voice past natural.
+
+**Fact-check before a word is voiced.** Dispatch `agents/fact-checker.md` (fresh context, the film_dir, the purpose):
+the subject's most knowledgeable viewer reads the script, writes what a viewer will believe after it, and checks
+every claim, including the unspoken ones (what a thing IS, how two things DIFFER, WHY something was done, a word
+like each / all / only / the same), against the passage in a primary source that asserts it. It writes
+`fact_check.json`; apply every fix (its smallest true wording), send back only the changed lines, and repeat until
+`python3 scripts/fact_qa.py <film_dir>` is OK. A line edited later reads as unchecked: re-check it before it is
+re-voiced. WHY: the Gemini 4 explainer (2026-12-11) traced every number to Google and still said "What changes is
+how deep they think" and "each has a dial, from low to extra high". The three are separate models of different
+strength, the thinking level is a per-request setting, and Carbon's stops at high. A positioning phrase had been read
+as the mechanism and one model's fact said of all three, and a viewer who knew the models called the film "straight
+ai slop". In a product or explainer film, being right about how the thing works is the content.
 
 ### 4. Hear the script, choose the voice — then lock the cut
 
@@ -508,7 +521,9 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
    caption over a picture, an empty hold, a sequence that drops the look or flips its light warm/cool (`light`
    in film_qc lists those cuts): fix before delivering.
 3. **Accuracy, of words AND pictures**: every number, name and quote on screen or in the voice traces to the
-   brief's sources; and every drawn subject is checked on a close settled frame against its real reference: count
+   brief's sources, and every claim, framing and cause too: `fact_qa` (in film_qc) is OK on the words as they ship,
+   and a picture's encoding (an axis, an order, a size: models hung at three depths say they differ by depth) says
+   only what the fact check passed; and every drawn subject is checked on a close settled frame against its real reference: count
    its parts (legs, fingers, wheels, keys), check proportions, direction and labels. A wrong drawing is a factual
    error, fixed before delivery like a wrong number; so is a picture that contradicts its narration (a simulation
    missing the phenomenon its line claims: add the missing term from the sources, or show the real one, credited).
@@ -530,6 +545,9 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
 
 - **Never fabricate.** No invented statistics, quotes, dates, features or sources, on screen or in the voice.
   Unsure → say it as reported, keep it qualitative, or cut it. A demo value printed on screen is a claim.
+- **Say how it works only as the source says it.** A maker's positioning ("built for deep reasoning") is not a
+  mechanism; one member's fact is not every member's; a "because" the source does not state is our inference, and
+  it is checked or cut, never voiced as the maker's reason (`agents/fact-checker.md`).
 - **Real brand assets only.** A product film uses the product's real logo, colours and screens; never redraw a
   logo, never invent UI. Render a logo and look at it before deriving colours from it.
 - **Imagery is faithful:** a generated image never stands in for a real object, place, person or data. A real one

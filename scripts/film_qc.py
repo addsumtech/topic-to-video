@@ -20,7 +20,8 @@ against the plan's cuts), picture_glide_qa (a picture stepping instead of glidin
 empty_frame_qa (a blank hold of a second or more), shake_qa (the whole frame vibrating instead of travelling) and
 caption_size_qa (burned captions too small to read on a phone); with a film.html, page_overlap_qa (words or
 controls colliding on the page over time, or a readable line cut by the frame's edge), film_copy_qa (every word shown
-comes from the sources or is declared), picture_legibility_qa (a picture on screen that shows almost nothing), blur_qa (a real picture
+comes from the sources or is declared), fact_qa (every spoken line and stated label passed agents/fact-checker.md as
+it reads now), picture_legibility_qa (a picture on screen that shows almost nothing), blur_qa (a real picture
 held out of focus), placeholder_qa (a screen showing empty bars or blocks where its content should be) and imagefetch --check (every picture the page names says where it came from, under a licence a film may carry);
 with a stage3d page, stage_contacts_qa (nothing passes through anything); pan_speed_qa (no camera whip that strobes);
 repetition_qa (advisory: one staging repeated as the film's device); with a shot_plan.json or timeline.json, light_match_qa (advisory:
@@ -51,8 +52,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # the checks that read the page and the plans, not the frames: run before the full render (`--page`), where a red
 # costs an edit instead of a render (the Gemini 4 build, 2026-12-11: copy, images and captions found after the render
 # cost a second full one; caption size is now the animatic's)
-PAGE_CHECKS = ("overlaps", "copy", "pictures", "blur", "placeholders", "images", "contacts", "voice", "shot plan")
-FILM_WIDE = ("repetition", "light", "mix", "shot plan", "voice", "images")
+PAGE_CHECKS = ("overlaps", "copy", "facts", "pictures", "blur", "placeholders", "images", "contacts", "voice", "shot plan")
+FILM_WIDE = ("repetition", "light", "mix", "shot plan", "voice", "images", "facts")
 
 
 def _type_clock(d):
@@ -85,6 +86,7 @@ def checks(d, video, plan, span=None, page_dir=None):
     if page:
         out += [("overlaps", [py, os.path.join(HERE, "page_overlap_qa.py"), page_dir] + pspan),
                 ("copy", [py, os.path.join(HERE, "film_copy_qa.py"), page_dir] + pspan),
+                ("facts", [py, os.path.join(HERE, "fact_qa.py"), page_dir]),     # what it says passed a fact check
                 ("pictures", [py, os.path.join(HERE, "picture_legibility_qa.py"), page_dir] + pspan),
                 ("blur", [py, os.path.join(HERE, "blur_qa.py"), page_dir] + pspan),
                 ("placeholders", [py, os.path.join(HERE, "placeholder_qa.py"), page_dir] + pspan),

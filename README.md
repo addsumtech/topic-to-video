@@ -57,7 +57,7 @@ You make four calls: what to make, the voice (after hearing the script), the des
 | | Video-generating AI models | **topic-to-video** |
 | --- | --- | --- |
 | **On screen** | Pixels guessed by a model; text and numbers often come out garbled | Built in code and rendered: exact type, real 3D, real data, real app screens |
-| **Facts** | Whatever sounds right | Every figure traced to a quoted source; an unsourced one is said in words instead |
+| **Facts** | Whatever sounds right | Every figure traced to a quoted source; an unsourced one is said in words instead. Before a word is voiced, an independent fact-checker reads every line as the subject's sharpest expert would and checks how it says things work, not just the numbers |
 | **Physics** | Looks plausible | Computed: the diamond's fire from its real dispersion, the Titanic's flooding from the 1912 inquiry |
 | **Length** | Short clips | A 1–3 minute narrated film with word-synced captions, in any language |
 | **One change** | Re-roll and hope | Say it in plain words; only the shots it touches are rebuilt |
@@ -69,7 +69,8 @@ And every film gets a **signature idea** only its subject could have: a brain sl
 
 | Role | What it does |
 | --- | --- |
-| **Researcher** | Reads your material or the web and pins every date and figure to a quote from a source it fetched |
+| **Researcher** | Reads your material or the web and pins every date and figure to a quote from the page it fetched |
+| **Fact-checker** | Checks every spoken line, on-screen label and post caption against the primary sources: framing, causes and "each/all" claims as well as figures. A line it has not passed cannot ship |
 | **Writer and voice** | Writes for the ear, lets you hear it, then voices it (edge-tts free; MiniMax or OpenAI optional) with word-level timing, and transcribes it back to catch a dropped or misread line |
 | **Designer** | Three concepts, a signature idea and finished hero keyframes; then the whole film as a rough cut on the real voice |
 | **Builders** | Blender and a lit 3D stage for objects, typed motion for text, real photos, maps and satellite images, apps, web apps and terminals captured from the real programs |

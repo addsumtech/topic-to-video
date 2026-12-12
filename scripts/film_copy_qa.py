@@ -15,6 +15,8 @@ WHY. brief_qa checks the SPOKEN claims; nothing checked the words drawn on scree
 contacts", "1 of 5" and invented terminal commands on its product UI; every gate was green (2026-11-18).
 Strings of fewer than two letters (a "$" prompt, a digit) are not judged; a letter in its own inline element (a query
 typed a <span> per letter, the Airbnb film 2026-11-25) is judged as the line it belongs to.
+The page's own strings (not a captured app screen's) are written to `<film_dir>/_copy_seen.json` (by page) on a whole-film
+run, so `fact_qa.py` can hold every label to the fact check: sourced is not the same as true.
 Exit 0 every shown string sourced or declared, 1 unsourced strings, 2 usage error or the page failed to load.
 """
 import glob
@@ -183,6 +185,14 @@ def main(argv):
     finally:
         srv.shutdown()
     bad, bad_ok = judge(strings, corp, ok)
+    if not span:   # the whole page's own words, for fact_qa: a sourced label is still a claim the fact check must pass
+        seen_p = os.path.join(d, "_copy_seen.json")
+        try:
+            seen = json.load(open(seen_p, encoding="utf-8"))
+        except (OSError, ValueError):
+            seen = {}
+        seen[page] = sorted(k for k, (w, _) in strings.items() if not w.startswith("screen "))
+        json.dump(seen, open(seen_p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     if "--json" in argv:
         print(json.dumps({"unsourced": [{"text": s, "where": w, "t": t} for s, w, t in bad], "ok_without_reason": bad_ok},
                          ensure_ascii=False))

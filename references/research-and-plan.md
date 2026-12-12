@@ -21,7 +21,10 @@ don't carry. This step is what makes the script good.
   - `thesis` — the ONE claim the material argues, a full sentence **with a verb + object** ("X cuts Y by Z via
     M"), never a topic label ("about X").
   - `mechanism` — the causal **how/why**: ≥1 because/therefore chain, the load-bearing reason it works, in your
-    OWN words (not copied verbatim off one slide — that's paraphrase, not understanding).
+    OWN words (not copied verbatim off one slide — that's paraphrase, not understanding). Your words, the
+    SOURCE's causes: each because/therefore link cites the passage that states it, or is marked `(our inference)`
+    and goes to the fact-checker as such — the Gemini 4 brief's "Google therefore ships three models … each with a
+    thinking dial" was an inference, became the film's spine, and was wrong.
   - `evidence` — array: each thesis/contribution → the specific figure/table/number/result that proves it, each
     with a `source_ref`.
   - `why_it_matters` — the stakes the hook will use · `the_one_thing` — a **single** sentence the viewer must
@@ -32,8 +35,12 @@ don't carry. This step is what makes the script good.
     of `{what, resolution}`.
   `python3 scripts/brief_qa.py <film_dir>` gates this structurally before planning; `agents/critic-content.md`
   **C0** audits it for DEPTH.
-- **CAPTURE THE SOURCE TEXT as you read — `scripts/sources.py`.** For every passage a claim will rest on, persist
-  the extract verbatim:
+- **CAPTURE THE SOURCE TEXT as you read — `scripts/sources.py`.** A web page is captured WHOLE, in its own words:
+  `python scripts/sources.py fetch <film_dir> --sid <slug> --url <url> --tier primary|secondary|community --fetched <today> [--as-of <date>]`
+  (a JS-rendered docs page goes through headless Chrome). Never your notes on it, and never a summary tool's answer
+  (WebFetch summarises): the Gemini 4 film's "sources" were 600-character notes, so its refs resolved against the
+  researcher's paraphrase and a framing Google never wrote shipped (2026-12-11). A page that will not fetch is copied
+  by hand from the page itself (browser page text). A file, deck or transcript passage is persisted verbatim with:
   `python scripts/sources.py add <film_dir> --sid <slug> --origin <url|path> --kind web|pdf|doc|code|notes|transcript --title … --tier primary|secondary|community|self --fetched <today> [--as-of <date>] --text-file <extract>`
   Then write each evidence `source_ref` as **`<sid>#<a literal quote from that extract>`** — or a **list** of such
   refs when a claim is cross-sourced.
@@ -52,7 +59,8 @@ don't carry. This step is what makes the script good.
   quote lifted out of a negation still resolves), and not that the source is RIGHT. The mechanical gates stop
   fabrication and surface weak sourcing; whether the source actually claims the thing, and whether it deserved to
   be believed, remain `critic-content`'s judgement — which is why the extract, not just the citation, is what gets
-  persisted. When a hardness warning fires and you cannot find a primary source, the honest fix is usually to
+  persisted. In the director path that judgement is `agents/fact-checker.md`'s, on the script (SKILL.md step 3),
+  gated by `scripts/fact_qa.py`. When a hardness warning fires and you cannot find a primary source, the honest fix is usually to
   **say it as reported** ("据报道…") or cut the number, not to silence the warning.
 - **Record `coverage`** in the brief: `read_in_full` / `sampled` / `skipped`. `unknowns` says what you could not
   determine; coverage says what you never opened — the more dangerous of the two, because nothing else in the

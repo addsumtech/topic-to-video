@@ -37,6 +37,7 @@ where `<anchor>` is a literal substring of that extract — so `brief_qa` can co
 claim's support EXISTS in the captured text, not merely that a citation was typed.
 
 Usage
+  python scripts/sources.py fetch <out_dir> --sid neon-blog --url https://… --tier primary --as-of 2026-11-18
   python scripts/sources.py add <out_dir> --sid tencent-overview \\
         --origin https://… --kind web --title "WorkBuddy 简介" --text-file extract.txt
   python scripts/sources.py add <out_dir> --sid paper --origin ./paper.pdf --kind pdf \\
@@ -109,6 +110,76 @@ def add(out_dir, sid, text, origin, kind="web", title="", extra=None, fetched=No
     with open(_index_path(out_dir), "w", encoding="utf-8") as fh:
         json.dump(idx, fh, ensure_ascii=False, indent=1, sort_keys=True)
     return meta
+
+
+# A web page is captured by FETCHING it, never by writing down what it said. The Gemini 4 explainer (2026-12-11)
+# stored ~600-character notes per Google page ("Carbon and Argon are the frontier models for deep reasoning; Hydrogen
+# is the fast execution model" — the researcher's paraphrase, not Google's sentence); every source_ref then resolved
+# against the notes, and a framing the pages never state ("what changes is how deep they think") shipped. A summary
+# tool's answer (WebFetch) is a summary too. `fetch` stores the page's own text, marked "captured": "fetched".
+_BLOCK = re.compile(r"(?i)</?(?:p|div|br|li|ul|ol|h[1-6]|tr|td|th|table|section|article|header|footer|pre|blockquote"
+                    r"|dt|dd|figcaption)\b[^>]*>")
+_MIN_PAGE_CHARS = 1500      # below this a fetched page is a script shell (a JS-rendered docs site): render it instead
+
+
+def page_text(html):
+    """The readable text of an HTML page: scripts, styles and tags dropped, one line per block, entities decoded."""
+    import html as _html
+    s = re.sub(r"(?is)<(script|style|noscript|svg|template)\b[^>]*>.*?</\1\s*>", " ", html or "")
+    s = re.sub(r"(?s)<!--.*?-->", " ", s)
+    s = _BLOCK.sub("\n", s)
+    s = _html.unescape(re.sub(r"<[^>]+>", " ", s))
+    lines = (re.sub(r"[ \t ]+", " ", l).strip() for l in s.splitlines())
+    return "\n".join(l for l in lines if l)
+
+
+def _get(url, timeout=30):
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Macintosh) topic-to-video sources"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode(r.headers.get_content_charset() or "utf-8", "replace")
+
+
+def _rendered(url, timeout=90):
+    """The DOM after the page's scripts ran (headless Chrome --dump-dom), or '' when Chrome is missing or fails."""
+    import subprocess, tempfile, shutil
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import _common
+    chrome = _common.find_chrome()
+    if not chrome:
+        return ""
+    prof = tempfile.mkdtemp(prefix="ttv-fetch-")
+    try:
+        r = subprocess.run([chrome, "--headless=new", "--disable-gpu", "--virtual-time-budget=10000",
+                            "--user-data-dir=" + prof, "--dump-dom", url], capture_output=True, text=True,
+                           timeout=timeout)
+        return r.stdout or ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    finally:
+        shutil.rmtree(prof, ignore_errors=True)
+
+
+def fetch(out_dir, sid, url, title="", fetched=None, tier="secondary", as_of=None, kind="web"):
+    """Fetch `url` and capture its full readable text verbatim (a JS-rendered page through headless Chrome). Raises
+    RuntimeError, naming why, when no readable page came back: then capture it by hand from the page itself
+    (browser get_page_text, copy-paste) and say so — never from a summary."""
+    text, how = "", ""
+    try:
+        text, how = page_text(_get(url)), "http"
+    except Exception as e:      # noqa: BLE001 — any network failure falls through to the browser, then is named
+        how = "http failed: %s" % e
+    if len(text) < _MIN_PAGE_CHARS:
+        dom = page_text(_rendered(url))
+        if len(dom) > len(text):
+            text, how = dom, "headless chrome"
+    if len(text) < 200:
+        raise RuntimeError("no readable page at %s (%s; %d chars) — capture it by hand from the page itself"
+                           % (url, how, len(text)))
+    if not title:
+        m = re.search(r"^(.{5,120})$", text, re.M)
+        title = m.group(1) if m else url
+    return add(out_dir, sid, text, url, kind, title, {"captured": "fetched", "via": how}, fetched, tier, as_of)
 
 
 # Separators BETWEEN DIGITS carry the number: '3.5' is not '35', '2-3' is not '23'. They used to be stripped with all
@@ -243,6 +314,10 @@ def main():
     a.add_argument("--pages", default="", help="page range, for a pdf/doc extract")
     src = a.add_mutually_exclusive_group(required=True)
     src.add_argument("--text-file"); src.add_argument("--text")
+    f = sub.add_parser("fetch", help="fetch a web page and capture its full text verbatim (the way to capture a page)")
+    f.add_argument("out_dir"); f.add_argument("--sid", required=True); f.add_argument("--url", required=True)
+    f.add_argument("--title", default=""); f.add_argument("--fetched", default="")
+    f.add_argument("--tier", default="secondary", choices=list(TIERS)); f.add_argument("--as-of", dest="as_of", default="")
     l = sub.add_parser("list", help="what has been captured"); l.add_argument("out_dir")
     v = sub.add_parser("verify", help="resolve one source_ref"); v.add_argument("out_dir"); v.add_argument("--ref", required=True)
     args = ap.parse_args()
@@ -253,6 +328,15 @@ def main():
         m = add(args.out_dir, args.sid, text, args.origin, args.kind, args.title, extra,
                 args.fetched or None, args.tier, args.as_of or None)
         print(f"[sources] captured '{args.sid}' [{m['tier']}] ({m['chars']} chars) from {args.origin}")
+        if args.kind == "web" and args.origin.startswith("http"):
+            print("[sources] WARN a web page added by hand: it must be the page's own words, copied, never notes or "
+                  "a summary tool's answer — `sources.py fetch` captures it whole", file=sys.stderr)
+    elif args.cmd == "fetch":
+        try:
+            m = fetch(args.out_dir, args.sid, args.url, args.title, args.fetched or None, args.tier, args.as_of or None)
+        except RuntimeError as e:
+            print(f"[sources] {e}", file=sys.stderr); return 1
+        print(f"[sources] fetched '{args.sid}' [{m['tier']}] ({m['chars']} chars, {m['via']}) from {args.url}")
     elif args.cmd == "list":
         idx = load(args.out_dir)
         if not idx:
