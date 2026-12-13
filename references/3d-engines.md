@@ -144,6 +144,43 @@ and not even at opacity 1 — so the curves themselves are not reaching the pict
 GN output or OIDN on sub-pixel tubes). Until a bench frame shows streaks near the lamps, do not ship a rain shot on
 `rain()` without looking at it at 100 %. Ripples on puddles render; splashes are unverified for the same reason.
 
+## Rocks, scatter, terrain (blender/kit: rocks, scatter, terrain)
+
+Ground for a photoreal shot. Why: the astra trial's blind judge called its ground CG mainly for cone-shaped rocks with
+needle shadows, ground speckle repeating in rows, and terrain built by one-off code (2026-12-13).
+
+- `rocks.make(kind, seed)` makes one seated clast: breccia, basalt, granite or sandstone (`rocks.TYPES`). Each is a
+  lumpy ellipsoid cut by fracture planes, one of them the face it rests on, then lightly displaced and rounded at the
+  edges, buried 5-30 % and given a soil skirt (material 1). A draw that would read as a cone or a spike is measured and
+  drawn again. `rocks.library(kind, n)` puts n variants in a collection that is not linked to the scene.
+  `rocks.power_law` draws the sizes.
+- `scatter.points(bbox, density, seed, camera=scatter.Camera.from_bpy(cam, scene), zfn=T, weight=, keep=)`, then
+  `scatter.instance(name, pts, library)`: one point mesh and a Geometry Nodes Instance on Points, with no Python
+  object per rock. Sizes follow N(>D) = density x D^-alpha per m^2. Nothing is placed behind the camera, off the frame
+  (beyond the margin) or under `min_px` (1.5) pixels. `weight` comes from `near`, `along` and `steeper`. Each rock is
+  tilted onto the ground's plane under it and sunk by the deepest dip below it, and none is placed above `max_slope`.
+  A draw over `max_n` is refused.
+- `terrain.open_tiff(url)` and `terrain.window(info, x, y, half)` read a window of any GeoTIFF DEM by HTTP range
+  requests: classic or BigTIFF, strips or tiles, none / LZW / Deflate, predictors 1-3, overview levels.
+  `terrain.Terrain(z, x0, y0, d, fine_cell=, fine_extent=, fine_center=)` gives the heights: bicubic, an edge-padded
+  continuation, and relief below the data spacing calibrated to the DEM's own structure function. For airless bodies,
+  `crater_sites` and `crater_layer` feed `T.layers`. `terrain.build(name, T, cam, r_max, radius=)` builds the
+  camera-adaptive fan mesh, optionally on a sphere. Work in local coordinates (subtract the window's centre): float32
+  vertices at UTM eastings are only good to about 6 cm.
+- Measured on the M4 (2026-12-13, 1080p, 64 spp, Cycles on the GPU) over 1 km of USGS 3DEP 1 m lidar at Hidden
+  Valley, Joshua Tree (`USGS_one_meter_x57y377_CA_SE_Fault_Zone_2017`, public domain):
+  - reading the window (25 LZW tiles): 16 s;
+  - the fan mesh (1.9 M vertices): 3 s;
+  - the boulder instances (121 k): 11 s;
+  - rendering: 19 s a frame, or 36-61 s with 320-840 k instances facing a slope;
+  - no seam showed at the window's edge.
+  The sheets are in `~/code_project/film_work/kit_bench/rocks/`.
+- Limits:
+  - A bare-earth DEM drapes a boulder pile as a smooth spire with vertical streaks on its faces. Scatter big boulders
+    over those cells rather than trust the drape.
+  - That tile's overview levels read as all nodata (the cause was not traced). Read level 0.
+  - The bench materials are placeholders: `kit.lookdev` owns the look.
+
 ## Photoreal shots: the cinematography spec and the realism loop
 **When:** a 3D shot whose look must read as FILMED — a real place, terrain, weather, a vehicle, a real object in its
 world. Not a diagram, a stylized look (ink, clay, paper), type or UI: those are designed, not photographed. Mark the shot
