@@ -78,6 +78,9 @@ the shutter sees the motion; a transform set only in Python renders unblurred.
   - `screen_point`, `frame_at`;
 - `k.anchors`: `project`, and `sphere_limb_crossing` (the near crossing of a ray toward a sphere's limb).
 
+Ground (a DEM terrain, rocks, scattered instances) is imported by the scene script itself:
+`from blender.kit import terrain, rocks, scatter` (references/3d-engines.md, "Rocks, scatter, terrain").
+
 **Compose in camera space.** On the first plate, guessing in world space put the Earth off the frame and the satellite
 edge-on. Placing things by where they should fall in the picture fixed both.
 
