@@ -199,3 +199,96 @@ def test_rain_pass_alpha_is_the_physical_opacity(tmp_path):
     r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
                        capture_output=True, text=True, timeout=900)
     assert r.returncode == 0 and "FX-PASS-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
+
+
+DROP_LIGHT = r'''
+import sys, math, bpy
+import numpy as np
+from bpy_extras.object_utils import world_to_camera_view
+sys.path.insert(0, %r)
+from blender.kit import fx, render
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+sc = bpy.context.scene
+sc.render.fps, sc.frame_start, sc.frame_end = 30, 1, 4
+W, H = 192, 108
+render.configure(sc, "cycles", "rgb", W, H, samples=16)
+sc.render.use_motion_blur = False
+sc.world = bpy.data.worlds.new("w")
+sc.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.01, 0.01, 0.012, 1)
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
+cam.location = (0, 0, 1.6); cam.rotation_euler = (math.radians(90), 0, 0)
+bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 20, 0))
+g = bpy.data.materials.new("ground"); g.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.03,) * 3 + (1,)
+bpy.context.object.data.materials.append(g)
+bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 10, 6))        # a bright patch of "sky" up ahead
+e = bpy.data.materials.new("sky"); e.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1, 1, 1, 1)
+e.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 30.0
+bpy.context.object.data.materials.append(e)
+bpy.context.view_layer.update()
+# the probe's equirect layout is equirect_dirs': its brightest texel points at the patch
+env = fx._light_probe(sc, (0, 0, 1.6), [], 64, 4)
+k = np.unravel_index(np.argmax(env.sum(-1)), env.shape[:2])
+want = np.array([0, 10, 4.4]) / np.linalg.norm([0, 10, 4.4])
+assert fx.equirect_dirs(64, 32)[k] @ want > math.cos(math.radians(8)), (k, fx.equirect_dirs(64, 32)[k])
+# a spot down the street aimed at the lens, unseen itself: streak A sits in front of it, streak B low over the dark
+# ground outside its cone
+lamp = bpy.data.objects.new("lamp", bpy.data.lights.new("lamp", "SPOT")); sc.collection.objects.link(lamp)
+lamp.location, lamp.rotation_euler = (0.6, 12, 1.6), (math.radians(-90), 0, 0)      # shines along -Y
+lamp.data.energy, lamp.data.spot_size, lamp.data.spot_blend = 3000, math.radians(10), 0.1
+lamp.visible_camera = False
+bpy.context.view_layer.update()
+r, v, t = 0.05, 8.0, 2 / 30
+heads = np.array([[0.15, 3.0, 1.6], [-0.5, 3.0, 0.5]])
+ob = fx._points(sc.collection, "fx_rain", heads + [0, 0, v * t], fx.water_material(), cam,
+                v0=np.array([[0, 0, -v]] * 2), vt=np.array([[0, 0, -v]] * 2), tau=np.ones(2), t0=np.zeros(2),
+                life=-np.ones(2), r=np.array([r, r]))
+fx.rain_pass(sc, [ob])
+sc.frame_set(2)
+sc.render.image_settings.file_format = "OPEN_EXR"
+def shot(name):
+    sc.render.filepath = %r + "/" + name + ".exr"
+    bpy.ops.render.render(write_still=True)
+    return np.array(bpy.data.images.load(sc.render.filepath).pixels[:]).reshape(H, W, 4)[..., :3].mean(-1)
+comp = shot("comp")
+sc.view_layers["fx_rain"].use = False
+bg = shot("bg")
+def px(p):
+    u = world_to_camera_view(sc, cam, __import__("mathutils").Vector(p))
+    return int(u[1] * H), int(u[0] * W)
+ya, xa = px(heads[0] + [0, 0, 0.06]); yb, xb = px(heads[1] + [0, 0, 0.06])
+a, a_bg = comp[ya - 1:ya + 2, xa - 1:xa + 2].max(), bg[ya, xa]
+assert a > 2 * a_bg + 0.02, ("streak in front of the lamp not brighter than its background", a, a_bg)
+dm = np.array(bpy.data.images["fx_rain_drop_env"].pixels[:]).reshape(32 * 2, 128, 4)[..., :3].mean(-1)
+d = heads[1] - [0, 0, 1.6] + [0, 0, 0.06]
+u = (np.pi - math.atan2(d[1], d[0])) / (2 * np.pi) * 128 - 0.5; w = (1 - math.acos(d[2] / np.linalg.norm(d)) / np.pi) * 64 - 0.5
+L_b = dm[int(w):int(w) + 2, int(u):int(u) + 2].max()          # the probe-weighted drop radiance (bilinear <= this)
+b, b_bg = comp[yb - 1:yb + 2, xb - 1:xb + 2], bg[yb - 1:yb + 2, xb - 1:xb + 2]
+assert (b <= np.maximum(b_bg, L_b) * 1.05 + 0.003).all(), ("streak over dark ground above the probe value", b, b_bg, L_b)
+assert a > 5 * b.max(), (a, b.max())
+# the composite is premultiplied over: out = A x L_drop + (1 - A) x background (once, not A^2: the streak's pixels
+# are fully covered, so the rain layer's colour is L_drop)
+ng = sc.compositing_node_group
+out = next(n for n in ng.nodes if n.bl_idname == "NodeGroupOutput")
+src = out.inputs[0].links[0].from_socket
+sc.view_layers["fx_rain"].use = True
+ng.links.new(ng.nodes["fx_rain_alpha"].outputs[0], out.inputs[0])
+A = shot("alpha")
+ng.links.new(next(n for n in ng.nodes if n.bl_idname == "CompositorNodeRLayers" and n.layer == "fx_rain").outputs["Image"],
+             out.inputs[0])
+L = shot("rainlayer")
+want = A[ya, xa] * L[ya, xa] + (1 - A[ya, xa]) * a_bg
+assert A[ya, xa] > 0.05 and abs(comp[ya, xa] - want) < 0.03 * want + 0.002, (comp[ya, xa], want, A[ya, xa], L[ya, xa])
+print("FX-DROP-OK", a, a_bg, b.max(), b_bg.max(), L_b)
+'''
+
+
+@needs_blender
+def test_rain_pass_drops_carry_their_environment(tmp_path):
+    """Garg & Nayar drop optics in the rain pass: a streak in front of a lamp composites brighter than its background;
+    one over dark ground, outside the lamp's cone, stays within the probe-weighted drop radiance; the light probe's
+    layout is equirect_dirs'."""
+    f = tmp_path / "d.py"
+    f.write_text(DROP_LIGHT % (ROOT, str(tmp_path)))
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0 and "FX-DROP-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]

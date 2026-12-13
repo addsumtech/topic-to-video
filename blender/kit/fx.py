@@ -9,7 +9,9 @@ Cost per frame on the bench and when to use which: references/3d-engines.md, "Ef
 
 The physics helpers at the top are plain Python (numpy only) and are tested on the host without Blender; the builders
 need bpy and are meant for Cycles. Drops are water (clear, IOR 1.333) and nothing else: a drop is seen only where
-a light reflects or refracts in it, never by an emission or a fake catch-light (the astra trial's runway rain was called CG for exactly that)."""
+a light reflects or refracts in it, never by an emission or a fake catch-light (the astra trial's runway rain was called CG for exactly that).
+In `rain_pass` the drop's colour is that refraction and reflection computed (`drop_phase`: Garg & Nayar's drop optics
+over a light probe of the scene and its lamps), not a look choice."""
 import math
 
 import numpy as np
@@ -147,6 +149,66 @@ def puff_radius(r0, age, diffusivity):
 
 
 # ----------------------------------------------------------------------------------------------- Blender plumbing
+# ----------------------------------------------------------------------------------------------- drop optics (no bpy)
+WATER_IOR = 1.333
+
+
+def _fresnel(ci, n=WATER_IOR):
+    """Unpolarised Fresnel reflectance from air into index n at incidence cosine ci."""
+    ci = np.clip(ci, 0.0, 1.0)
+    ct = np.sqrt(1 - (1 - ci ** 2) / n ** 2)
+    rs = (ci - n * ct) / (ci + n * ct)
+    rp = (n * ci - ct) / (n * ci + ct)
+    return 0.5 * (rs ** 2 + rp ** 2)
+
+
+def drop_phase(bins=180, ior=WATER_IOR, n=400_000):
+    """How a raindrop smaller than a pixel turns its environment into its own radiance (Garg & Nayar, "Vision and
+    Rain", IJCV 2007, doi:10.1007/s11263-006-0028-6, sec. 4.2; used to light streaks in Garg & Nayar, "Photorealistic
+    Rendering of Rain Streaks", SIGGRAPH 2006). A camera ray hitting the spherical drop at impact parameter
+    b = sin i (r = asin(b / ior)) leaves it
+      - reflected at the surface: Fresnel weight k(i), turned pi - 2i (their L_s);
+      - refracted in and out: (1 - k)^2, turned 2 (i - r) <= 82.8 deg (L_r, their eq. 9): the drop's ~165 deg field of
+        view (they quote 94 % transmitted; (1 - k)^2 is 96 % at the centre, 88 % averaged over the disc);
+      - after N = 1, 2 internal reflections: (1 - k)^2 k^N, turned 2 (i - r) + N (pi - 2r) (L_p);
+    and carries the environment radiance from the direction it leaves in. Averaged over the drop's disc (all a
+    sub-pixel drop shows): L_drop(v) = integral K(angle(v, w)) L_env(w) dw, v the camera ray. So a drop is a wide-angle
+    average of its surroundings, usually much brighter than the background it hides, and a lamp anywhere in its field
+    lights it. Returns (bin centres theta in rad on [0, pi], K in 1/sr); integral K dw ~ 0.99."""
+    b = np.sqrt((np.arange(n) + 0.5) / n)             # uniform over the disc's area
+    i, r = np.arcsin(b), np.arcsin(b / ior)
+    k = _fresnel(np.cos(i), ior)
+    t = (1 - k) ** 2
+    turns = [(np.pi - 2 * i, k), (2 * (i - r), t)] + [(2 * (i - r) + N * (np.pi - 2 * r), t * k ** N) for N in (1, 2)]
+    edges = np.linspace(0.0, np.pi, bins + 1)
+    K = sum(np.histogram(np.arccos(np.cos(d)), edges, weights=w / n)[0] for d, w in turns)
+    return 0.5 * (edges[:-1] + edges[1:]), K / (2 * np.pi * (np.cos(edges[:-1]) - np.cos(edges[1:])))
+
+
+def equirect_dirs(w, h):
+    """Unit world directions (h, w, 3) of an equirect map's texel centres, row 0 at the bottom (Blender's pixel order):
+    u = (pi - atan2(y, x)) / 2 pi, v = 1 - acos(z) / pi (+X at the centre, +Y left of it, +Z the top row)."""
+    phi = np.pi - 2 * np.pi * (np.arange(w) + 0.5) / w
+    th = np.pi * (1 - (np.arange(h) + 0.5) / h)
+    T, P = np.meshgrid(th, phi, indexing="ij")
+    return np.stack([np.sin(T) * np.cos(P), np.sin(T) * np.sin(P), np.cos(T)], -1)
+
+
+def drop_radiance(env, view, phase=None):
+    """L_drop for camera rays `view` (m, 3; camera -> drop) from an equirect radiance map `env` (h, w, c) laid out
+    as `equirect_dirs`: the sum over texels of K(angle) L dOmega (`drop_phase`)."""
+    th, K = phase or drop_phase()
+    h, w = env.shape[:2]
+    D = equirect_dirs(w, h).reshape(-1, 3)
+    L = env.reshape(h * w, -1) * ((2 * np.pi / w) * (np.pi / h) * np.sqrt(1 - D[:, 2] ** 2))[:, None]
+    view = np.asarray(view, float)
+    view = view / np.linalg.norm(view, axis=1, keepdims=True)
+    out = np.empty((len(view), L.shape[1]))
+    for s in range(0, len(view), 512):
+        out[s:s + 512] = np.interp(np.arccos(np.clip(view[s:s + 512] @ D.T, -1, 1)), th, K) @ L
+    return out
+
+
 def _fps(sc):
     return sc.render.fps / sc.render.fps_base
 
@@ -469,9 +531,65 @@ def _is_solid(ob):
                            for m in mats for n in m.node_tree.nodes)
 
 
-def _opaque_streaks(m):
-    """The rain-pass version of a `_streak_opacity` material: opaque, its opacity written to the AOV fx_opac and its
-    coverage (1) to fx_cov instead of mixed with see-through."""
+def _light_probe(sc, at, hide, res=128, samples=32):
+    """The scene's radiance around `at` as an equirect map (res x res/2, `equirect_dirs` layout, scene-linear numpy):
+    one small beauty render with the `hide` objects hidden and the lamps themselves not seen (their light reaches the
+    drops analytically, `_drop_shader`, with the right direction for every drop instead of the probe's)."""
+    import os
+    import tempfile
+    from mathutils import Matrix
+    r, cy = sc.render, sc.cycles
+    lamps = [o for o in sc.objects if o.type == "LIGHT"]
+    saved = [(o, a, getattr(o, a)) for o, a in [
+        (sc, "camera"), (r, "resolution_x"), (r, "resolution_y"), (r, "resolution_percentage"), (r, "pixel_aspect_x"),
+        (r, "pixel_aspect_y"), (r, "use_compositing"), (r, "use_motion_blur"), (r, "filepath"), (r, "film_transparent"),
+        (r.image_settings, "file_format"), (r.image_settings, "color_depth"), (cy, "samples"), (cy, "film_exposure")]
+        + [(o, "visible_camera") for o in lamps] + [(o, "hide_render") for o in hide]]
+    cam = bpy.data.objects.new("fx_probe", bpy.data.cameras.new("fx_probe"))
+    sc.collection.objects.link(cam)
+    cam.data.type, cam.data.panorama_type = "PANO", "EQUIRECTANGULAR"
+    # Cycles' equirect: image centre = the camera's view (-Z local), up = +Y local; this pose maps it to +X / +Z world
+    cam.matrix_world = Matrix(((0, 0, -1, at[0]), (-1, 0, 0, at[1]), (0, 1, 0, at[2]), (0, 0, 0, 1)))
+    path = os.path.join(tempfile.mkdtemp(prefix="fx_probe"), "probe.exr")
+    try:
+        sc.camera = cam
+        r.resolution_x, r.resolution_y, r.resolution_percentage = res, res // 2, 100
+        r.pixel_aspect_x = r.pixel_aspect_y = 1.0
+        r.use_compositing = r.use_motion_blur = r.film_transparent = False
+        r.image_settings.file_format, r.filepath = "OPEN_EXR", path
+        cy.samples, cy.film_exposure = samples, 1.0
+        for o in lamps:
+            o.visible_camera = False
+        for o in hide:
+            o.hide_render = True
+        bpy.ops.render.render(write_still=True)
+        img = bpy.data.images.load(path)
+        env = np.array(img.pixels[:], np.float32).reshape(res // 2, res, 4)[..., :3].copy()
+        bpy.data.images.remove(img)
+    finally:
+        for o, a, v in saved:
+            setattr(o, a, v)
+        bpy.data.cameras.remove(cam.data)
+    assert np.isfinite(env).all() and env.max() > 0, "rain_pass: the light probe rendered black"
+    return env
+
+
+def _float_image(name, rgb):
+    """A float image holding `rgb` (h, w, 3), read raw by image texture nodes."""
+    h, w = rgb.shape[:2]
+    img = bpy.data.images.new(name, w, h, alpha=False, float_buffer=True)
+    img.colorspace_settings.name = "Non-Color"
+    img.pixels.foreach_set(np.concatenate([rgb, np.ones((h, w, 1))], -1).astype(np.float32).ravel())
+    return img
+
+
+def _drop_shader(m, env, phase, lamps):
+    """The rain-pass version of a `_streak_opacity` material: opaque emission of the drop's own radiance (Garg &
+    Nayar, `drop_phase`), its opacity written to the AOV fx_opac and its coverage (1) to fx_cov instead of mixed
+    with see-through. Radiance = the probe convolved with the drop's kernel (`env`: an equirect image, looked up
+    along the camera ray) + for each lamp K(angle between the camera ray and the drop->lamp direction) x the lamp's
+    irradiance at the drop (point / spot: power / 4 pi d^2 inside the cone; area: power cos / pi d^2; sun: strength:
+    Cycles' own units, measured). Lamps are not shadowed by scene objects here."""
     nt = m.node_tree
     if any(n.bl_idname == "ShaderNodeOutputAOV" for n in nt.nodes):
         return
@@ -482,22 +600,66 @@ def _opaque_streaks(m):
     opac = mix.inputs["Fac"].links[0].from_socket
     nt.links.remove(mix.inputs["Fac"].links[0])
     mix.inputs["Fac"].default_value = 1.0
-    for name, v in (("fx_opac", opac), ("fx_cov", 1.0)):
+    b = _Nodes(nt)
+    geo = b.new("ShaderNodeNewGeometry")
+    P, v = geo.outputs["Position"], b.vec("SCALE", geo.outputs["Incoming"], scale=-1.0)      # v: camera -> drop
+
+    def tex(img, u, w):
+        t = b.new("ShaderNodeTexImage", interpolation="Linear", extension="EXTEND")
+        t.image = img
+        b.put(t.inputs["Vector"], b.combine(u, w, 0.0))
+        return t.outputs["Color"]
+    x = b.xyz(v)
+    col = tex(env, b.math("SUBTRACT", 0.5, b.math("DIVIDE", b.math("ARCTAN2", x[1], x[0]), 2 * math.pi)),
+              b.math("SUBTRACT", 1.0, b.math("DIVIDE", b.math("ARCCOSINE", x[2]), math.pi)))
+    for ob in lamps:
+        L, mw = ob.data, ob.matrix_world
+        axis = tuple(-mw.col[2].xyz.normalized())                  # where the lamp shines
+        power = L.energy * 2.0 ** getattr(L, "exposure", 0.0)
+        if L.type == "SUN":
+            ldir, E = tuple(-np.array(axis)), power
+        else:
+            d = b.vec("SUBTRACT", tuple(mw.translation), P)
+            ldir = b.vec("NORMALIZE", d)
+            inv_d2 = b.math("DIVIDE", 1.0, b.vec("DOT_PRODUCT", d, d))
+            t = b.math("MULTIPLY", b.vec("DOT_PRODUCT", ldir, axis), -1.0)          # cos from the lamp's axis
+            if L.type == "POINT":
+                E = b.math("MULTIPLY", inv_d2, power / (4 * math.pi))
+            elif L.type == "SPOT":
+                c0 = math.cos(L.spot_size / 2)
+                mr = b.new("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP", clamp=True)
+                b.put(mr.inputs["Value"], t)
+                mr.inputs["From Min"].default_value = c0
+                mr.inputs["From Max"].default_value = c0 + max((1 - c0) * L.spot_blend, 1e-6)
+                E = b.math("MULTIPLY", b.math("MULTIPLY", inv_d2, power / (4 * math.pi)), mr.outputs["Result"])
+            elif L.type == "AREA":
+                E = b.math("MULTIPLY", b.math("MULTIPLY", inv_d2, power / math.pi), b.math("MAXIMUM", t, 0.0))
+            else:
+                raise ValueError("rain_pass: lamp %r of type %s" % (ob.name, L.type))
+        k = tex(phase, b.math("DIVIDE", b.math("ARCCOSINE", b.vec("DOT_PRODUCT", ldir, v)), math.pi), 0.5)
+        col = b.vec("ADD", col, b.vec("MULTIPLY", b.vec("SCALE", k, scale=E), tuple(L.color)))
+    em = b.new("ShaderNodeEmission")
+    b.put(em.inputs["Color"], col)
+    nt.links.new(em.outputs[0], mix.inputs[2])
+    for name, val in (("fx_opac", opac), ("fx_cov", 1.0)):
         o = nt.nodes.new("ShaderNodeOutputAOV")
         o.aov_name = name
-        _Nodes(nt).put(o.inputs["Value"], v)
+        b.put(o.inputs["Value"], val)
 
 
-def rain_pass(scene, objects, *, samples=8, name="fx_rain"):
+def rain_pass(scene, objects, *, samples=8, name="fx_rain", probe_at=None, probe_res=128, probe_samples=32):
     """Render the `rain` / `splashes` objects as their own view layer and composite them with deterministic opacity
     (how production renders rain). In the beauty render a streak is a ~1 % see-through hair, and Cycles' stochastic
     transparency needs hundreds of spp before that coverage stops reading as sparkle (bench 2026-12-13). Here:
 
-    - view layer `name`: the streaks OPAQUE (coverage converges through pixel filtering at normal spp), lit by the
-      scene's own lights, every solid held out (rain sits behind and in front of objects; drops still refract and
-      reflect the scene, haze and all; drops cast no shadow, so lamps behind them light their refraction: backlit
-      rain glows), no world in camera rays, no denoiser (OIDN erases sub-pixel streaks). The
-      streak material writes AOVs fx_cov (coverage) and fx_opac (coverage x D / (D + L) x true / drawn width).
+    - view layer `name`: the streaks OPAQUE (coverage converges through pixel filtering at normal spp), every solid
+      held out (rain sits behind and in front of objects), no world in camera rays, no denoiser (OIDN erases sub-pixel
+      streaks). A streak's colour is the drop's radiance by Garg & Nayar's drop optics (`drop_phase`, `_drop_shader`):
+      a ~165 deg wide-angle average of a light probe rendered once at `probe_at` (default: the camera; rain hidden,
+      `probe_res` x probe_res/2, `probe_samples` spp) plus every lamp, by its direction from each drop. Shading a thin
+      refractive hair in Cycles did not reproduce it (the rain came out within ~1 code value of the background, bench
+      2026-12-13). The probe is fixed at build time: a camera or lamps that move far need a new pass. The streak
+      material writes AOVs fx_cov (coverage) and fx_opac (coverage x D / (D + L) x true / drawn width).
     - the beauty layer(s) no longer see the rain and keep their denoiser.
     - the compositor (no extra samples): out = rain x fx_opac / fx_cov + beauty x (1 - A), A = fx_opac (the rain's
       alpha, node `fx_rain_alpha`). An existing compositor tree gets this spliced in before its output.
@@ -513,6 +675,14 @@ def rain_pass(scene, objects, *, samples=8, name="fx_rain"):
     if name in sc.view_layers:
         raise ValueError("rain_pass: scene already has a view layer %r" % name)
     mats = set()
+    cam = sc.camera
+    env = _light_probe(sc, tuple(probe_at or cam.matrix_world.translation), objects, probe_res, probe_samples)
+    th, K = drop_phase()
+    h, w = env.shape[:2]
+    env_img = _float_image(name + "_drop_env",
+                           drop_radiance(env, equirect_dirs(w, h).reshape(-1, 3), (th, K)).reshape(h, w, 3))
+    phase_img = _float_image(name + "_drop_phase", np.repeat(K[None, :, None], 3, -1))
+    lamps = [o for o in sc.objects if o.type == "LIGHT" and not o.hide_render]
     rc = bpy.data.collections.new(name)
     sc.collection.children.link(rc)
     for ob in objects:
@@ -524,9 +694,9 @@ def rain_pass(scene, objects, *, samples=8, name="fx_rain"):
         for c in list(ob.users_collection):
             c.objects.unlink(ob)
         rc.objects.link(ob)
-        ob.visible_shadow = False       # shadow rays pass drops: a lamp behind a drop reaches its refraction lobe by
-    for m in mats:                      # light sampling (forward scatter: backlit rain glows), not as fireflies
-        _opaque_streaks(m)
+        ob.visible_shadow = False       # rain casts no shadow on the scene
+    for m in mats:
+        _drop_shader(m, env_img, phase_img, lamps)
     loose = list(sc.collection.objects)
     if loose:
         cs, cl = bpy.data.collections.new("fx_solids"), bpy.data.collections.new("fx_lit")
@@ -574,8 +744,9 @@ def rain_pass(scene, objects, *, samples=8, name="fx_rain"):
     b.put(a_in, rl.outputs["Image"])
     b.put(b_in, b.math("DIVIDE", rl.outputs["fx_opac"], rl.outputs["fx_cov"]))     # 0 / 0 -> 0 in Blender
     sa = b.new("CompositorNodeSetAlpha")
+    sa.inputs["Type"].default_value = "Replace Alpha"         # the colour is premultiplied already ("Apply
     b.put(sa.inputs["Image"], next(s for s in mul.outputs if s.type == "RGBA"))
-    b.put(sa.inputs["Alpha"], alpha)
+    b.put(sa.inputs["Alpha"], alpha)                                # Mask", the default, made it A^2 x rain: unseen)
     over = b.new("CompositorNodeAlphaOver")
     b.put(over.inputs["Background"], src)
     b.put(over.inputs["Foreground"], sa.outputs["Image"])

@@ -83,3 +83,33 @@ def test_whitecaps_and_plumes():
     assert fx.plume_radius(10.0, 0.0, 0.1) == pytest.approx(1.2)
     assert fx.puff_radius(0.3, 0.0, 0.05) == pytest.approx(0.3)
     assert fx.puff_radius(0.3, 2.0, 0.05) == pytest.approx(math.sqrt(0.09 + 0.4))
+
+
+def test_drop_phase_is_garg_nayar_drop_optics():
+    """A drop transmits most light through refraction inside a ~165 deg field (2 (i - r) <= 82.8 deg), the rainbow
+    caustic of one internal reflection sits near 138 deg, and the drop loses almost nothing (no absorption)."""
+    th, K = fx.drop_phase()
+    dw = 2 * np.pi * (np.cos(th - np.pi / 360) - np.cos(th + np.pi / 360))
+    assert (K * dw).sum() == pytest.approx(1.0, abs=0.01)
+    deg = np.degrees(th)
+    forward = (K * dw)[deg < 83].sum()
+    assert 0.90 < forward < 0.96              # refraction (88 % of the disc) + the rim's surface glint: their ~94 %
+    assert (K * dw)[(deg > 84) & (deg < 136)].sum() < 0.025          # past the field of view: surface reflection only
+    assert deg[np.argmax(np.where(deg > 100, K, 0))] == pytest.approx(138, abs=2)       # the rainbow
+    paraxial = (1 - fx._fresnel(1.0)) ** 2 / (np.pi * (2 - 2 / fx.WATER_IOR) ** 2)    # 2 (i - r) ~ 2 b (1 - 1/n)
+    assert paraxial < K[0] < paraxial + 0.1                         # + the grazing rim's reflection
+
+
+def test_drop_radiance_weights_the_environment():
+    env = np.ones((32, 64, 3))
+    v = np.array([[1.0, 0, 0], [0, 0.6, -0.8], [0.2, -0.3, 0.9]])
+    assert np.allclose(fx.drop_radiance(env, v), 1.0, atol=0.02)     # uniform world: the drop is that world
+    lamp = np.zeros((32, 64, 1))
+    lamp[16, 32] = 1000.0                                            # one bright texel just above +X
+    d = fx.equirect_dirs(64, 32)[16, 32]
+    assert d[0] > 0.99
+    behind, side, back = fx.drop_radiance(lamp, [d, [np.cos(1.9), np.sin(1.9), 0.0], -d])[:, 0]
+    assert behind > 20 * side and behind > 20 * back                  # the lamp behind the drop lights it most
+    th, K = fx.drop_phase()
+    dOmega = (2 * np.pi / 64) * (np.pi / 32) * np.sqrt(1 - d[2] ** 2)
+    assert behind == pytest.approx(K[0] * 1000.0 * dOmega, rel=0.05)
