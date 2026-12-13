@@ -114,35 +114,41 @@ Group Output, `scene.node_tree` is gone); EEVEE's id is `BLENDER_EEVEE`; a UV-la
 `uv_layers.new()`; with `--factory-startup` no GPU is enabled unless set (the kit's `render.configure` enables it and
 refuses to fall back to the CPU).
 
-## Effects (blender/kit/fx.py, scripts/fx_bench.py)
+## Look development (blender/kit/lookdev.py, scripts/lookdev_bench.py)
+**What:** parameterised Principled-BSDF recipes for the surfaces a photoreal shot is made of — `lunar_regolith`,
+`desert_sand`, `granite`, `basalt`, `concrete`, `asphalt` (dry to wet, puddles, tyre polish), `painted_metal`
+(panels, rivets, edge wear, crevice dirt, clearcoat), `steel` (bare to rusted), `aluminium` (brushed), `glass`,
+`rubber`, `plastic`, `fabric` — each with wear/age/wetness params documented in its docstring; and `pbr_set` for a
+Poly Haven texture set from `asset_fetch.py`. **When:** every surface of a `"look": "photoreal"` shot, before writing
+a material from scratch (the astra trial's from-scratch regolith, wet asphalt and aircraft skin all read as CG).
+**The call:**
 
-**What:** seeded, metre-scaled effects on the scene clock (GN Scene Time, `frame / fps` drivers, linear keys; the
-runner's frame reuse switches itself off for them). Physics helpers are host-testable (`tests/test_fx_physics.py`).
+    m = lookdev.asphalt(wetness=0.6, puddles=0.5, tyre_polish=0.4)        # lookdev.RECIPES[name](**params)
+    m = lookdev.pbr_set("<film>/assets/polyhaven/asphalt_02", tile_m=3.0, disp_m=0.01)   # stochastic box tiling
+    python3 scripts/lookdev_bench.py <dir> --recipes asphalt --refs <dir with asphalt_near.jpg, asphalt_far.jpg> \
+        --sky <clear HDRI> --overcast <overcast HDRI> [--pbr <folder>=<tile_m>,<disp_m>,<ref key>]
 
-| Call | Physics | When |
-|---|---|---|
-| `rain(col, cam, rate)` | Marshall-Palmer sizes at the real number density in the camera's view to `far` (beyond: `rain_extinction` into the haze), each drop at its Gunn-Kinzer/Atlas terminal speed + wind; water only, no emission | any rain shot |
-| `splashes(col, cam, rate)` | impacts at the physical drop flux; ejecta on drag-ballistic arcs (ejecta speed/size are a look choice) | wet ground near the lens |
-| `puddle_surface(mat, rain_rate=)` | wet darkening + film roughness, flat puddles, rain rings at the impact rate (0.23 m/s capillary ring) | any wet surface |
-| `lens_drops(cam)` | clear domes on a filter plane; needs DOF to read | rain on the lens |
-| `burst`, `puff`, `dust_kickup`, `water_splash` | linear drag (tau = v_terminal / g), puff r^2 = r0^2 + 4Kt, density (r0/r)^3 | spray, mist, dust, breach |
-| `haze`, `ground_fog` | beta = 3.912 / visibility (Koschmieder), g 0.7; fog beta0 exp(-z/H) | distance, god-rays (beta 0.01-0.05), low fog |
-| `ocean(col, wind=)` | Ocean modifier spectrum; foam thresholded to the Monahan whitecap fraction | open water |
-| `plume`, `smoke_sim` | MTT plume b = b0 + 1.2 alpha z, noise advected at the rise speed; Mantaflow bake to a cache dir | steam, smoke |
+**Scan first, procedural on top (measured, 2026-12-13).** On the lookdev bench, beside real photos at 100 %, 13 of
+the 14 looks were procedural recipes and read as CG; the one that read as its material was a Poly Haven SCAN
+(`pbr_set`, asphalt). For a photoreal surface start from a CC0 scan of that material (`asset_fetch.py`, stochastic
+tiling), and use the recipes' layers for what a scan cannot carry — wetness, puddles, dust, wear, rust spread, per-shot
+tint — or where no scan exists (another body's regolith), then hold it to the bench. Bench sheets:
+`~/code_project/film_work/kit_bench/lookdev/`.
 
-**Particles are streaks, not motion blur.** Cycles (5.2, Metal) rendered Scene-Time-driven GN points as sharp dots
-with motion blur on, with or without a `velocity` attribute; each particle is therefore a segment of length
-v x shutter / fps (`streak_length`), opacity D / (D + L), motion blur off on that object.
-
-**Measured (M4, 960x540, 64 spp, GPU shared with two other renders, 2026-12-13):** rain scene (1.0 M drops, 34 k
-impacts / 271 k ejecta, puddles + rings, haze) 15-22 s a frame, build 5-27 s. The first render of a new feature set
-(point clouds, curves, volumes) pays a Metal kernel compile of 2-10 min, once per machine: bench a look on a second
-frame. Other panels: `bench.json` / `sheet.jpg` in `~/code_project/film_work/kit_bench/fx/` when the bench has run.
-
-**Open (the call):** at physical density and opacity the rain streaks did not show on the bench, side- or backlit,
-and not even at opacity 1 — so the curves themselves are not reaching the picture (suspect: curve rendering of the
-GN output or OIDN on sub-pixel tubes). Until a bench frame shows streaks near the lamps, do not ship a rain shot on
-`rain()` without looking at it at 100 %. Ripples on puddles render; splashes are unverified for the same reason.
+Rules (each from the trial):
+- **Multi-scale** — macro albedo patches (m), meso breakup (cm), micro grain (mm): a real surface varies at every
+  distance the camera stands at; one noise reads as a CG fill at all but one.
+- **No repetition** — every layer samples its own rotated, offset domain at a non-integer size ratio, with a domain
+  warp; a texture set gets box projection plus a 180°-turned offset second sample blended by noise: the trial's
+  regolith speckle repeated in rows.
+- **Measured values** — base colour (linear luminance = albedo) and roughness inside published ranges, cited in each
+  recipe (EPA pavements, Oke, Lucey, Hoffman's F0); where no table exists the code says the value came from the
+  reference photos: a guessed albedo is the first thing that reads CG beside a photo.
+- **References** — accept a look only on the bench sheet, beside real photos of the material at both scales (a Poly
+  Haven scan for near, a licensed Commons/NASA photo for far); a sheet seen alone flatters every look.
+- Heights are metres (bump by default; `displace=True` on a dense mesh); `space="world"` for ground, `"object"` +
+  `units` for props. Edge wear and crevice dirt use Cycles' Bevel and AO nodes: the first frame with them compiles
+  extra kernels (~5 min once on the M4), later frames are normal.
 
 ## Rocks, scatter, terrain (blender/kit: rocks, scatter, terrain)
 
@@ -181,34 +187,58 @@ needle shadows, ground speckle repeating in rows, and terrain built by one-off c
   - That tile's overview levels read as all nodata (the cause was not traced). Read level 0.
   - The bench materials are placeholders: `kit.lookdev` owns the look.
 
-## Look development (blender/kit/lookdev.py, scripts/lookdev_bench.py)
-**What:** parameterised Principled-BSDF recipes for the surfaces a photoreal shot is made of — `lunar_regolith`,
-`desert_sand`, `granite`, `basalt`, `concrete`, `asphalt` (dry to wet, puddles, tyre polish), `painted_metal`
-(panels, rivets, edge wear, crevice dirt, clearcoat), `steel` (bare to rusted), `aluminium` (brushed), `glass`,
-`rubber`, `plastic`, `fabric` — each with wear/age/wetness params documented in its docstring; and `pbr_set` for a
-Poly Haven texture set from `asset_fetch.py`. **When:** every surface of a `"look": "photoreal"` shot, before writing
-a material from scratch (the astra trial's from-scratch regolith, wet asphalt and aircraft skin all read as CG).
-**The call:**
+## Effects (blender/kit/fx.py, scripts/fx_bench.py)
 
-    m = lookdev.asphalt(wetness=0.6, puddles=0.5, tyre_polish=0.4)        # lookdev.RECIPES[name](**params)
-    m = lookdev.pbr_set("<film>/assets/polyhaven/asphalt_02", tile_m=3.0, disp_m=0.01)   # stochastic box tiling
-    python3 scripts/lookdev_bench.py <dir> --recipes asphalt --refs <dir with asphalt_near.jpg, asphalt_far.jpg> \
-        --sky <clear HDRI> --overcast <overcast HDRI> [--pbr <folder>=<tile_m>,<disp_m>,<ref key>]
+**What:** seeded, metre-scaled effects on the scene clock (GN Scene Time, `frame / fps` drivers, linear keys; the
+runner's frame reuse switches itself off for them). Physics helpers are host-testable (`tests/test_fx_physics.py`).
 
-Rules (each from the trial):
-- **Multi-scale** — macro albedo patches (m), meso breakup (cm), micro grain (mm): a real surface varies at every
-  distance the camera stands at; one noise reads as a CG fill at all but one.
-- **No repetition** — every layer samples its own rotated, offset domain at a non-integer size ratio, with a domain
-  warp; a texture set gets box projection plus a 180°-turned offset second sample blended by noise: the trial's
-  regolith speckle repeated in rows.
-- **Measured values** — base colour (linear luminance = albedo) and roughness inside published ranges, cited in each
-  recipe (EPA pavements, Oke, Lucey, Hoffman's F0); where no table exists the code says the value came from the
-  reference photos: a guessed albedo is the first thing that reads CG beside a photo.
-- **References** — accept a look only on the bench sheet, beside real photos of the material at both scales (a Poly
-  Haven scan for near, a licensed Commons/NASA photo for far); a sheet seen alone flatters every look.
-- Heights are metres (bump by default; `displace=True` on a dense mesh); `space="world"` for ground, `"object"` +
-  `units` for props. Edge wear and crevice dirt use Cycles' Bevel and AO nodes: the first frame with them compiles
-  extra kernels (~5 min once on the M4), later frames are normal.
+| Call | Physics | When |
+|---|---|---|
+| `rain(col, cam, rate)` | Marshall-Palmer sizes at the real number density in the camera's view to `far` (beyond: `rain_extinction` into the haze), each drop at its Gunn-Kinzer/Atlas terminal speed + wind; water only, no emission | any rain shot |
+| `splashes(col, cam, rate)` | impacts at the physical drop flux; ejecta on drag-ballistic arcs (ejecta speed/size are a look choice) | wet ground near the lens |
+| `puddle_surface(mat, rain_rate=)` | wet darkening + film roughness, flat puddles, rain rings at the impact rate (0.23 m/s capillary ring) | any wet surface |
+| `lens_drops(cam)` | clear domes on a filter plane; needs DOF to read | rain on the lens |
+| `burst`, `puff`, `dust_kickup`, `water_splash` | linear drag (tau = v_terminal / g), puff r^2 = r0^2 + 4Kt, density (r0/r)^3 | spray, mist, dust, breach |
+| `haze`, `ground_fog` | beta = 3.912 / visibility (Koschmieder), g 0.7; fog beta0 exp(-z/H) | distance, god-rays (beta 0.01-0.05), low fog |
+| `ocean(col, wind=)` | Ocean modifier spectrum; foam thresholded to the Monahan whitecap fraction | open water |
+| `plume`, `smoke_sim` | MTT plume b = b0 + 1.2 alpha z, noise advected at the rise speed; Mantaflow bake to a cache dir | steam, smoke |
+
+**Particles are streaks, not motion blur.** Cycles (5.2, Metal) rendered Scene-Time-driven GN points as sharp dots
+with motion blur on, with or without a `velocity` attribute; each particle is therefore a segment of length
+v x shutter / fps (`streak_length`), opacity D / (D + L), motion blur off on that object.
+
+**Measured (M4, 960x540, 64 spp, GPU shared with two other renders, 2026-12-13):** rain scene (1.0 M drops, 34 k
+impacts / 271 k ejecta, puddles + rings, haze) 15-22 s a frame, build 5-27 s. The first render of a new feature set
+(point clouds, curves, volumes) pays a Metal kernel compile of 2-10 min, once per machine: bench a look on a second
+frame. Other panels: `bench.json` / `sheet.jpg` in `~/code_project/film_work/kit_bench/fx/` when the bench has run.
+
+**Fixed (2026-12-13; was: no streak in any render):** the streaks were curves made by a Mesh object's GN modifier,
+which Cycles drops (a bevel-less legacy CURVE instance: opaque 1 cm streaks changed 0 px); they are a hair Curves
+object now. Each is drawn >= 1 px wide at its distance (opacity x true / drawn width: same energy) and shaded with a
+random sphere normal (the shutter-averaged round drop, roughness 0.1) so it catches the lamps. Rain reads as lit dashes
+and sparkles near lamps; OIDN erases them as noise, and at ~1 % coverage a pixel they
+read as sparkle at 100 % short of hundreds of spp: superseded by the rain pass below. Splash ejecta share the drawing.
+
+**Rain is a separate opaque pass (`rain_pass(scene, [rain, splashes])`, 2026-12-13).** In the beauty render a
+streak is a ~1 % see-through hair and Cycles' stochastic transparency needs hundreds of spp before it stops reading as
+sparkle. `rain_pass` renders the streaks OPAQUE in their own view layer (coverage converges through pixel filtering
+at normal spp), every solid held out, no world in camera rays, no denoiser; the compositor lays them over the beauty
+layer (which keeps OIDN and no longer sees the rain) premultiplied: out = A x L_drop + (1 - A) x beauty, A = coverage
+x D / (D + L) x true / drawn width (AOVs `fx_cov`, `fx_opac`): deterministic, no extra samples. It moves objects linked
+straight to the scene collection into `fx_solids` / `fx_lit` (a view layer can hold out only collections).
+**The streak's colour L_drop is the drop optics of Garg & Nayar** ("Vision and Rain", IJCV 2007,
+doi:10.1007/s11263-006-0028-6, sec. 4.2; "Photorealistic Rendering of Rain Streaks", SIGGRAPH 2006): a drop is a
+~165 deg wide-angle lens, its radiance a weighted average of the environment (refraction (1-k)^2 turned 2(i-r), surface
+reflection k, 1-2 internal reflections; `drop_phase` gives the kernel K(theta) in 1/sr, `drop_radiance` applies it),
+so it is usually brighter than the background it hides. `rain_pass` renders one small equirect light probe at the
+camera (rain hidden, lamps not seen directly; 128x64, 32 spp, ~3 s), convolves it with K into a map looked up along
+each camera ray, and adds every lamp analytically by its direction from each drop (K(angle) x irradiance, Cycles units
+measured: point/spot P/4pi d^2 in the cone, area P cos/pi d^2, sun = strength; no lamp shadowing). Splash ejecta
+share it. The emission shading replaced lit hair (rain came out within ~1 code value of the haze: the refractive hair,
+and a compositor Set Alpha "Apply Mask" that made the rain A^2 x L, now "Replace Alpha"). Measured (bench street,
+1080p, 64 spp beauty + 8 spp rain, M4, 2026-12-13): 58 s a frame vs 34 s beauty alone (1.7x); thin streaks clearly
+visible against the dark sky and lamp-lit haze, faint over the lit asphalt (frame mean +1.8 code values, 20 % of
+pixels > +3). The probe is fixed at build time: a camera or lamp that moves far needs a new pass.
 
 ## Photoreal shots: the cinematography spec and the realism loop
 **When:** a 3D shot whose look must read as FILMED — a real place, terrain, weather, a vehicle, a real object in its
