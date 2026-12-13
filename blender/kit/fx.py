@@ -457,6 +457,133 @@ def splashes(collection, cam, rate=5.0, *, ground=0.0, far=12.0, d_min=1.5, ejec
     return ob
 
 
+_SOLID = {"MESH", "CURVE", "SURFACE", "META", "FONT", "CURVES", "POINTCLOUD"}
+
+
+def _is_solid(ob):
+    """An object the camera sees as a surface (a volume-only mesh, a light or an empty is not)."""
+    if ob.type not in _SOLID:
+        return False
+    mats = [s.material for s in ob.material_slots if s.material]
+    return not mats or any(n.bl_idname == "ShaderNodeOutputMaterial" and n.inputs["Surface"].is_linked
+                           for m in mats for n in m.node_tree.nodes)
+
+
+def _opaque_streaks(m):
+    """The rain-pass version of a `_streak_opacity` material: opaque, its opacity written to the AOV fx_opac and its
+    coverage (1) to fx_cov instead of mixed with see-through."""
+    nt = m.node_tree
+    if any(n.bl_idname == "ShaderNodeOutputAOV" for n in nt.nodes):
+        return
+    mix = next((n for n in nt.nodes if n.bl_idname == "ShaderNodeMixShader" and n.inputs[1].is_linked
+                and n.inputs[1].links[0].from_node.bl_idname == "ShaderNodeBsdfTransparent"), None)
+    if mix is None or not mix.inputs["Fac"].is_linked:
+        raise ValueError("rain_pass: material %r is not a streak material (no _streak_opacity mix)" % m.name)
+    opac = mix.inputs["Fac"].links[0].from_socket
+    nt.links.remove(mix.inputs["Fac"].links[0])
+    mix.inputs["Fac"].default_value = 1.0
+    for name, v in (("fx_opac", opac), ("fx_cov", 1.0)):
+        o = nt.nodes.new("ShaderNodeOutputAOV")
+        o.aov_name = name
+        _Nodes(nt).put(o.inputs["Value"], v)
+
+
+def rain_pass(scene, objects, *, samples=8, name="fx_rain"):
+    """Render the `rain` / `splashes` objects as their own view layer and composite them with deterministic opacity
+    (how production renders rain). In the beauty render a streak is a ~1 % see-through hair, and Cycles' stochastic
+    transparency needs hundreds of spp before that coverage stops reading as sparkle (bench 2026-12-13). Here:
+
+    - view layer `name`: the streaks OPAQUE (coverage converges through pixel filtering at normal spp), lit by the
+      scene's own lights, every solid held out (rain sits behind and in front of objects; drops still refract and
+      reflect the scene, haze and all; drops cast no shadow, so lamps behind them light their refraction: backlit
+      rain glows), no world in camera rays, no denoiser (OIDN erases sub-pixel streaks). The
+      streak material writes AOVs fx_cov (coverage) and fx_opac (coverage x D / (D + L) x true / drawn width).
+    - the beauty layer(s) no longer see the rain and keep their denoiser.
+    - the compositor (no extra samples): out = rain x fx_opac / fx_cov + beauty x (1 - A), A = fx_opac (the rain's
+      alpha, node `fx_rain_alpha`). An existing compositor tree gets this spliced in before its output.
+
+    Streak length stays speed x shutter (render.motion_blur_shutter = the camera's shutter angle / 360) and rain
+    beyond `far` stays in the haze; haze in front of a drop dims it in the rain layer as in the beauty. `samples`: the
+    rain layer's (coverage converges through the pixel filter and a streak's own noise is scaled by its opacity,
+    a few %, so 8 is enough; 0 = the scene's).
+    Scene edits: objects linked straight to the scene collection move into child collections fx_solids / fx_lit (a
+    view layer can hold out only collections); every other top-level collection with a solid in it is held out in
+    the rain layer, so keep volumes and lights out of those. Returns the rain view layer."""
+    sc = scene
+    if name in sc.view_layers:
+        raise ValueError("rain_pass: scene already has a view layer %r" % name)
+    mats = set()
+    rc = bpy.data.collections.new(name)
+    sc.collection.children.link(rc)
+    for ob in objects:
+        sm = [n for md in ob.modifiers if md.type == "NODES" for n in md.node_group.nodes
+              if n.bl_idname == "GeometryNodeSetMaterial"]
+        if not sm:
+            raise ValueError("rain_pass: %r is not an fx streak object" % ob.name)
+        mats.update(n.inputs["Material"].default_value for n in sm)
+        for c in list(ob.users_collection):
+            c.objects.unlink(ob)
+        rc.objects.link(ob)
+        ob.visible_shadow = False       # shadow rays pass drops: a lamp behind a drop reaches its refraction lobe by
+    for m in mats:                      # light sampling (forward scatter: backlit rain glows), not as fireflies
+        _opaque_streaks(m)
+    loose = list(sc.collection.objects)
+    if loose:
+        cs, cl = bpy.data.collections.new("fx_solids"), bpy.data.collections.new("fx_lit")
+        sc.collection.children.link(cs)
+        sc.collection.children.link(cl)
+        for ob in loose:
+            sc.collection.objects.unlink(ob)
+            (cs if _is_solid(ob) else cl).objects.link(ob)
+    beauty = [vl for vl in sc.view_layers if vl.use]
+    lay = sc.view_layers.new(name)
+    for vl in beauty + [lay]:
+        for lc in vl.layer_collection.children:
+            if lc.collection == rc:
+                lc.exclude = vl != lay
+            elif vl == lay and any(_is_solid(o) for o in lc.collection.all_objects):
+                lc.holdout = True
+    lay.use_sky = False
+    lay.samples = samples
+    lay.cycles.use_denoising = False
+    for a in ("fx_opac", "fx_cov"):
+        aov = lay.aovs.add()
+        aov.name, aov.type = a, "VALUE"
+    # compositor
+    ng = sc.compositing_node_group
+    if ng is None:
+        ng = bpy.data.node_groups.new("fx_compositor", "CompositorNodeTree")
+        ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        sc.compositing_node_group = ng
+    out = next((n for n in ng.nodes if n.bl_idname == "NodeGroupOutput"), None) or ng.nodes.new("NodeGroupOutput")
+    if out.inputs[0].is_linked:
+        src = out.inputs[0].links[0].from_socket
+        ng.links.remove(out.inputs[0].links[0])
+    else:
+        rb = ng.nodes.new("CompositorNodeRLayers")
+        rb.scene, rb.layer = sc, beauty[0].name
+        src = rb.outputs["Image"]
+    rl = ng.nodes.new("CompositorNodeRLayers")
+    rl.scene, rl.layer = sc, name
+    b = _Nodes(ng)
+    alpha = b.math("MINIMUM", rl.outputs["fx_opac"], 1.0)
+    alpha.node.name = "fx_rain_alpha"
+    mul = b.new("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+    a_in, b_in = [s for s in mul.inputs if s.type == "RGBA"]
+    mul.inputs[0].default_value = 1.0
+    b.put(a_in, rl.outputs["Image"])
+    b.put(b_in, b.math("DIVIDE", rl.outputs["fx_opac"], rl.outputs["fx_cov"]))     # 0 / 0 -> 0 in Blender
+    sa = b.new("CompositorNodeSetAlpha")
+    b.put(sa.inputs["Image"], next(s for s in mul.outputs if s.type == "RGBA"))
+    b.put(sa.inputs["Alpha"], alpha)
+    over = b.new("CompositorNodeAlphaOver")
+    b.put(over.inputs["Background"], src)
+    b.put(over.inputs["Foreground"], sa.outputs["Image"])
+    b.put(out.inputs[0], over.outputs["Image"])
+    sc.render.use_compositing = True
+    return lay
+
+
 def lens_drops(cam, n=12, *, size=(0.002, 0.006), dist=0.06, seed=2):
     """Water drops on a filter in front of the lens: a plane parented to the camera, clear water where a drop sits,
     nothing elsewhere. They read as drops only out of focus: give the camera depth of field on the subject."""

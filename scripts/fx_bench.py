@@ -92,7 +92,6 @@ def build(panel, sc, cam, out):
     col = sc.collection
     if panel == "rain":
         sc.cycles.max_bounces, sc.cycles.transmission_bounces, sc.cycles.transparent_max_bounces = 8, 8, 8
-        sc.cycles.use_denoising = False          # OIDN erases sub-pixel rain glints as noise (2026-12-13)
         _world(sc, (0.004, 0.005, 0.007), 1.0)
         _aim(cam, (0, 0, 1.6), -6)
         bpy.context.view_layer.update()
@@ -124,6 +123,7 @@ def build(panel, sc, cam, out):
         fx.haze(col, (-40, -5, -1), (40, 80, 20), beta=fx.rain_extinction(RAIN) + fx.koschmieder(3000.0))
         r = fx.rain(col, cam, RAIN, far=22.0, seed=1)
         s = fx.splashes(col, cam, RAIN, far=12.0, seed=2)
+        fx.rain_pass(sc, [r, s])                 # opaque rain layer, composited at its physical opacity
         return 15, {"drops": r["fx"]["drops"], "impacts": s["fx"]["impacts"], "ejecta": s["fx"]["ejecta"],
                     "rate_mm_h": RAIN}
     if panel == "spray":
@@ -215,6 +215,12 @@ def blender_main(argv):
         t = time.time()
         bpy.ops.render.render(write_still=True)
         times.append(round(time.time() - t, 2))
+    if a.panel == "rain" and not a.clip:         # the same frame without the rain layer: what the rain costs
+        sc.view_layers["fx_rain"].use = False
+        sc.render.filepath = os.path.join(a.out, "rain_beauty.png")
+        t = time.time()
+        bpy.ops.render.render(write_still=True)
+        notes["beauty_s"] = round(time.time() - t, 2)
     print("FX-BENCH " + json.dumps({"panel": a.panel, "w": a.w, "h": a.h, "samples": a.samples, "frame": frame,
                                     "build_s": round(built, 1), "render_s": times, "notes": notes}))
 

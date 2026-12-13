@@ -150,3 +150,52 @@ def test_rain_streaks_reach_the_rendered_pixels(tmp_path):
     r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
                        capture_output=True, text=True, timeout=900)
     assert r.returncode == 0 and "FX-RENDER-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
+
+
+RAIN_PASS = r'''
+import sys, math, bpy
+import numpy as np
+sys.path.insert(0, %r)
+from blender.kit import fx, render
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+sc = bpy.context.scene
+sc.render.fps, sc.frame_start, sc.frame_end = 30, 1, 4
+render.configure(sc, "cycles", "rgb", 192, 108, samples=16)
+sc.render.use_motion_blur = False                   # shutter 0.5 frame
+sc.world = bpy.data.worlds.new("w")
+sc.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.5, 0.5, 0.5, 1)
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
+cam.location = (0, 0, 1.6); cam.rotation_euler = (math.radians(90), 0, 0)
+bpy.context.view_layer.update()
+# one wide streak 3 m ahead (10 cm drop, wider than a pixel: drawn = true width), falling 8 m/s; head at eye level
+r, v, t = 0.05, 8.0, 2 / 30
+ob = fx._points(sc.collection, "fx_rain", np.array([[0.0, 3.0, 1.6 + v * t]]), fx.water_material(), cam,
+                v0=np.array([[0, 0, -v]]), vt=np.array([[0, 0, -v]]), tau=np.ones(1), t0=np.zeros(1),
+                life=-np.ones(1), r=np.array([r]))
+fx.rain_pass(sc, [ob])
+ng = sc.compositing_node_group
+out = next(n for n in ng.nodes if n.bl_idname == "NodeGroupOutput")
+ng.links.new(ng.nodes["fx_rain_alpha"].outputs[0], out.inputs[0])     # look at the composite's rain alpha
+sc.frame_set(2)
+sc.render.image_settings.file_format = "OPEN_EXR"
+sc.render.filepath = %r + "/a.exr"
+bpy.ops.render.render(write_still=True)
+A = np.array(bpy.data.images.load(sc.render.filepath).pixels[:]).reshape(-1, 4)[:, 0]
+lag = max(0.5 / 30, 2 * r / v)
+opac = 2 * r / (2 * r + v * lag)                    # D / (D + L): the shutter spreads the drop over the streak
+full = A[A > 0.98 * A.max()]
+assert abs(A.max() - opac) < 0.01 and len(full) >= 6, (A.max(), opac, len(full))
+assert A.min() >= 0 and (A > 0.01).sum() < 400, "rain alpha outside the streak"
+print("FX-PASS-OK", A.max(), opac, len(full))
+'''
+
+
+@needs_blender
+def test_rain_pass_alpha_is_the_physical_opacity(tmp_path):
+    """The rain layer is opaque and composited: where a streak covers a whole pixel the composite's rain alpha is the
+    streak's physical opacity D / (D + L), deterministic (no stochastic transparency, no denoiser)."""
+    f = tmp_path / "p.py"
+    f.write_text(RAIN_PASS % (ROOT, str(tmp_path)))
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0 and "FX-PASS-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
