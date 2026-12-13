@@ -24,14 +24,17 @@ cam.location = (0, 0, 1.6); cam.rotation_euler = (math.radians(88), 0, 0)
 bpy.context.view_layer.update()
 
 def pts(ob, frame, sub=0.0):
-    """Streak heads (every other curve point): positions and radii."""
+    """Streak heads (every other curve point): positions and true radii (0 where not drawn: unborn or landed)."""
     sc.frame_set(frame, subframe=sub)
     ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
     gs = ev.evaluated_geometry()        # keep the set alive while its curves are read
     cu = gs.curves
     n = len(cu.attributes["position"].data)
     p = np.zeros(n * 3, np.float32); cu.attributes["position"].data.foreach_get("vector", p)
-    r = np.zeros(n, np.float32); cu.attributes["radius"].data.foreach_get("value", r)
+    r = np.zeros(n, np.float32); cu.attributes["r"].data.foreach_get("value", r)
+    rd = np.zeros(n, np.float32); cu.attributes["radius"].data.foreach_get("value", rd)
+    assert (rd >= r - 1e-9)[rd > 0].all(), "a drawn streak thinner than its drop"
+    r = np.where(rd > 0, r, 0.0)
     p = p.reshape(-1, 3)
     return p[0::2], r[0::2], p[1::2]
 
@@ -99,3 +102,51 @@ def test_fx_builders_move_on_the_scene_clock(tmp_path):
     r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
                        capture_output=True, text=True, timeout=600)
     assert r.returncode == 0 and "FX-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
+
+
+RENDER = r'''
+import sys, math, bpy
+import numpy as np
+sys.path.insert(0, %r)
+from blender.kit import fx, render
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+sc = bpy.context.scene
+sc.render.fps, sc.frame_start, sc.frame_end = 30, 1, 4
+render.configure(sc, "cycles", "rgb", 240, 135, samples=8)
+sc.cycles.use_denoising = False
+sc.world = bpy.data.worlds.new("w")
+sc.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.6, 0.6, 0.6, 1)
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
+cam.location = (0, 0, 1.6); cam.rotation_euler = (math.radians(90), 0, 0)
+bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 20, 0))      # clear water against a uniform world is invisible:
+g = bpy.data.materials.new("g"); g.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.03, 0.03, 0.03, 1)
+bpy.context.active_object.data.materials.append(g)                    # the drops must refract a dark ground and a bright sky
+sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sc.collection.objects.link(sun)
+sun.rotation_euler = (math.radians(60), 0, math.radians(160)); sun.data.energy = 4.0
+bpy.context.view_layer.update()
+rain = fx.rain(sc.collection, cam, 10.0, far=6.0, seed=1)
+sc.frame_set(2)
+def shot(name):
+    sc.render.filepath = %r + "/" + name + ".png"
+    bpy.ops.render.render(write_still=True)
+    im = bpy.data.images.load(sc.render.filepath)
+    a = np.array(im.pixels[:]).reshape(-1, 4)[:, :3]
+    return a
+rain.hide_render = True
+a = shot("none")
+rain.hide_render = False
+b = shot("rain")
+changed = int((np.abs(a - b).max(1) > 0.02).sum())
+assert changed > 200, "rain streaks left the picture unchanged (%%d px)" %% changed
+print("FX-RENDER-OK", changed)
+'''
+
+
+@needs_blender
+def test_rain_streaks_reach_the_rendered_pixels(tmp_path):
+    """Regression: the streaks were curves on a Mesh object, which Cycles does not draw (no streak in any render)."""
+    f = tmp_path / "r.py"
+    f.write_text(RENDER % (ROOT, str(tmp_path)))
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0 and "FX-RENDER-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]

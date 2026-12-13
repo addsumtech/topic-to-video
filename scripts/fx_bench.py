@@ -92,6 +92,7 @@ def build(panel, sc, cam, out):
     col = sc.collection
     if panel == "rain":
         sc.cycles.max_bounces, sc.cycles.transmission_bounces, sc.cycles.transparent_max_bounces = 8, 8, 8
+        sc.cycles.use_denoising = False          # OIDN erases sub-pixel rain glints as noise (2026-12-13)
         _world(sc, (0.004, 0.005, 0.007), 1.0)
         _aim(cam, (0, 0, 1.6), -6)
         bpy.context.view_layer.update()

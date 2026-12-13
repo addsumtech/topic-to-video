@@ -221,7 +221,10 @@ class _Nodes:
 def _ballistic_group():
     """Drag-ballistic streaks on the scene clock. Each particle is a two-vertex segment: its head at the closed-form
     position now, its tail where it was `lag` s earlier (the shutter). Per-vertex attributes x0 (position), v0, vt,
-    tau, t0, life, r, lag. Converted to a curve and rendered as a tube.
+    tau, t0, life, r, lag, on a hair Curves object: Cycles renders a Curves object's curves as hair, but drops the
+    curves a Mesh object's modifier makes (a legacy CURVE instance with no bevel: the 2026-12-13 bench showed no streak).
+    Drawn width: a streak thinner than a pixel is drawn `fx_pixel` (radians per pixel) wide at its distance from the
+    `fx_camera` object (both set by `_points`)     and its opacity scaled by true / drawn width, so it carries the light of the real sub-pixel drop (no aliasing).
 
     WHY geometry and not motion blur: Cycles (Blender 5.2, Metal) rendered Scene-Time-driven Geometry Nodes points
     as sharp dots with motion blur on, with or without a `velocity` attribute (bench 2026-12-13). The segment is the
@@ -252,31 +255,37 @@ def _ballistic_group():
     sp = b.new("GeometryNodeSetPosition")
     b.L.new(gi.outputs["Geometry"], sp.inputs["Geometry"])
     b.L.new(off, sp.inputs["Offset"])
-    cu = b.new("GeometryNodeMeshToCurve")
-    b.L.new(sp.outputs["Geometry"], cu.inputs["Mesh"])
+    cam = b.new("GeometryNodeObjectInfo", name="fx_camera")
+    px = b.new("ShaderNodeValue", name="fx_pixel")
+    px.outputs[0].default_value = 0.0
+    dist = b.vec("DISTANCE", b.new("GeometryNodeInputPosition").outputs[0], cam.outputs["Location"])
+    rd = b.math("MAXIMUM", r, b.math("MULTIPLY", dist, b.math("MULTIPLY", px.outputs[0], 0.5)))
+    so = b.new("GeometryNodeStoreNamedAttribute", data_type="FLOAT", domain="POINT")
+    so.inputs["Name"].default_value = "opac"
+    b.L.new(sp.outputs["Geometry"], so.inputs["Geometry"])
+    b.L.new(b.math("MULTIPLY", attr("opac"), b.math("DIVIDE", r, rd)), so.inputs["Value"])
     rad = b.new("GeometryNodeSetCurveRadius")
-    b.L.new(cu.outputs["Curve"], rad.inputs["Curve"])
-    b.L.new(b.math("MULTIPLY", r, alive), rad.inputs["Radius"])
+    b.L.new(so.outputs["Geometry"], rad.inputs["Curve"])
+    b.L.new(b.math("MULTIPLY", rd, alive), rad.inputs["Radius"])
     sm = b.new("GeometryNodeSetMaterial")
     b.L.new(rad.outputs["Curve"], sm.inputs["Geometry"])
     b.L.new(sm.outputs["Geometry"], go.inputs["Geometry"])
     return ng
 
 
-def _points(collection, name, x0, material, **attrs):
+def _points(collection, name, x0, material, cam=None, **attrs):
     """One object of drag-ballistic streaks: attrs v0, vt (n,3), tau, t0, life, r (n,). The streak length is the
-    scene's shutter (render.motion_blur_shutter / fps, 0.5 frames if motion blur is off) and at least the drop."""
+    scene's shutter (render.motion_blur_shutter / fps, 0.5 frames if motion blur is off) and at least the drop.
+    With `cam`, a streak is drawn at least one pixel wide at the scene's resolution (see `_ballistic_group`)."""
     sc = bpy.context.scene
     n = len(x0)
     shutter = (sc.render.motion_blur_shutter if sc.render.use_motion_blur else 0.5) / _fps(sc)
     speed = np.linalg.norm(np.asarray(attrs["v0"], float), axis=1)
     lag = np.maximum(shutter, 2 * np.asarray(attrs["r"], float) / np.maximum(speed, 1e-6))
     opac = 2 * attrs["r"] / (2 * attrs["r"] + speed * lag)
-    me = bpy.data.meshes.new(name)
-    me.vertices.add(2 * n)
-    me.vertices.foreach_set("co", np.repeat(np.asarray(x0, np.float32), 2, 0).ravel())
-    me.edges.add(n)
-    me.edges.foreach_set("vertices", np.arange(2 * n, dtype=np.int32))
+    me = bpy.data.hair_curves.new(name)
+    me.add_curves([2] * n)
+    me.position_data.foreach_set("vector", np.repeat(np.asarray(x0, np.float32), 2, 0).ravel())
     cols = dict(attrs, lag=np.column_stack([np.zeros(n), lag]).ravel(), opac=np.repeat(opac, 2))
     for k in ("v0", "vt", "tau", "t0", "life", "r", "lag", "opac"):
         a = np.ascontiguousarray(cols[k], dtype=np.float32)
@@ -285,7 +294,6 @@ def _points(collection, name, x0, material, **attrs):
         vec = a.ndim == 2
         at = me.attributes.new(k, "FLOAT_VECTOR" if vec else "FLOAT", "POINT")
         at.data.foreach_set("vector" if vec else "value", a.ravel())
-    me.update()
     ob = bpy.data.objects.new(name, me)
     collection.objects.link(ob)
     mod = ob.modifiers.new("fx", "NODES")
@@ -293,6 +301,13 @@ def _points(collection, name, x0, material, **attrs):
     mod.node_group.name = name + "_nodes"
     sm = next(n for n in mod.node_group.nodes if n.bl_idname == "GeometryNodeSetMaterial")
     sm.inputs["Material"].default_value = material
+    if cam is not None:
+        _, th, _ = _camera_frame(cam, sc)
+        mod.node_group.nodes["fx_camera"].inputs["Object"].default_value = cam
+        mod.node_group.nodes["fx_pixel"].outputs[0].default_value = (
+            2 * th / (sc.render.resolution_x * sc.render.resolution_percentage / 100))
+    if hasattr(sc, "cycles"):   # a ray crosses many see-through streaks; at the bounce limit Cycles ends it black
+        sc.cycles.transparent_max_bounces = max(sc.cycles.transparent_max_bounces, 64)
     if hasattr(ob, "cycles"):
         ob.cycles.use_motion_blur = False        # the streak IS the shutter; blurring it again would double it
     return ob
@@ -314,10 +329,23 @@ def water_material(name="fx_water"):
 
 
 def _streak_opacity(m):
-    """Mix a streak material with see-through by the streak's `opac` (D / (D + L)): the shutter's averaging."""
+    """Mix a streak material with see-through by the streak's `opac` (D / (D + L)): the shutter's averaging. Over the
+    shutter a point of the streak sees every side of the round drop, so each hit is shaded with a random sphere normal
+    (facing the ray): the lamp glint a drop throws from any side, which a straight tube's normals cannot (they are all
+    horizontal). Roughness 0.1 lets light sampling find the small lamps instead of leaving glints to fireflies."""
     nt = m.node_tree
     out = nt.nodes["Material Output"]
     surf = out.inputs["Surface"].links[0].from_socket
+    b = _Nodes(nt)
+    geo = b.new("ShaderNodeNewGeometry")
+    wn = b.new("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+    b.put(wn.inputs["Vector"], b.vec("SCALE", geo.outputs["Position"], scale=4000.0))
+    n = b.vec("NORMALIZE", b.vec("SUBTRACT", b.vec("SCALE", wn.outputs["Color"], scale=2.0), (1.0, 1.0, 1.0)))
+    n = b.vec("SCALE", n, scale=b.math("SIGN", b.vec("DOT_PRODUCT", n, geo.outputs["Incoming"])))
+    p = surf.node
+    if p.bl_idname == "ShaderNodeBsdfPrincipled":
+        b.put(p.inputs["Normal"], n)
+        p.inputs["Roughness"].default_value = max(p.inputs["Roughness"].default_value, 0.1)
     a = nt.nodes.new("ShaderNodeAttribute")
     a.attribute_name = "opac"
     mix = nt.nodes.new("ShaderNodeMixShader")
@@ -382,7 +410,7 @@ def rain(collection, cam, rate=5.0, *, far=25.0, near=0.3, d_min=1.0, d_max=6.0,
         raise ValueError("rain: %d drops in view > max_drops %d; lower `far`/`density_scale` or raise `d_min`"
                          % (len(P), max_drops))
     k = len(P)
-    ob = _points(collection, "fx_rain", P, material or water_material(), v0=V, vt=V, tau=np.full(k, 1.0),
+    ob = _points(collection, "fx_rain", P, material or water_material(), cam, v0=V, vt=V, tau=np.full(k, 1.0),
                  t0=np.full(k, ta), life=np.full(k, -1.0), r=D * 0.5e-3)
     ob["fx"] = {"drops": k, "rate_mm_h": rate, "far_m": far, "d_min_mm": d_min}
     return ob
@@ -423,7 +451,7 @@ def splashes(collection, cam, rate=5.0, *, ground=0.0, far=12.0, d_min=1.5, ejec
     tau = relaxation_time(de)
     vt = np.column_stack([np.zeros(m), np.zeros(m), -G * tau])
     x0 = np.repeat(H, ejecta, 0) + [0, 0, 1e-4]
-    ob = _points(collection, "fx_splashes", x0, material or water_material(), v0=v0, vt=vt, tau=tau,
+    ob = _points(collection, "fx_splashes", x0, material or water_material(), cam, v0=v0, vt=vt, tau=tau,
                  t0=np.repeat(th_hit, ejecta), life=landing_time(1e-4, v0[:, 2], tau), r=de * 0.5e-3)
     ob["fx"] = {"impacts": n, "ejecta": m}
     return ob
