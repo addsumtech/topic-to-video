@@ -114,6 +114,70 @@ Group Output, `scene.node_tree` is gone); EEVEE's id is `BLENDER_EEVEE`; a UV-la
 `uv_layers.new()`; with `--factory-startup` no GPU is enabled unless set (the kit's `render.configure` enables it and
 refuses to fall back to the CPU).
 
+## Photoreal shots: the cinematography spec and the realism loop
+**When:** a 3D shot whose look must read as FILMED — a real place, terrain, weather, a vehicle, a real object in its
+world. Not a diagram, a stylized look (ink, clay, paper), type or UI: those are designed, not photographed. Mark the shot
+`"look": "photoreal"` in `shot_plan.json` and give it a `cine` spec (below) before anything is modelled.
+
+**Why (measured):** the Astra trial (2026-12-13, `~/code_project/film_work/astra_trial/NOTES.md`) already rendered in
+Cycles with AgX, and still three material rounds were called CG at 85-97 % by a blind judge. The tells were never the
+engine: craters that repeat like a stamp, a near field with no geometry, shadows that are a black void, a frame too
+clean, an untextured hero, rain that reads as a post layer. Each is something a written spec names before building
+and a judge on stills catches before a clip is rendered. Adapted from a published Blender realism brief (Khazix, X,
+2026-12) and the trial's judge findings.
+
+### The spec — `cine`, every field, written from real reference photos
+- `reference` — 2+ real photos of this kind of scene (paths under `input/`, licence recorded via `asset_fetch.py` or
+  `imagefetch.py`) and what each one is for (material, light, composition). The shot is matched to these, never to an
+  idea of "cinematic". Pick references that show the same thing in the same light (a wet asphalt runway at night, not a
+  snowy grass strip).
+- `scale` — real sizes in metres: the hero, the world around it, camera height, distance to the subject. Model at true
+  scale: light falloff, depth of field and motion blur all follow scale; a world at the wrong scale reads as a model.
+- `camera` — sensor (e.g. Super 35, 24.9 mm wide), focal length (mm), aperture (f/), focus distance (m), shutter angle
+  (180° by default: motion blur over half the frame time), noise level, ONE move (dolly, crane, track, slow push,
+  handheld drift with its amplitude), speed in m/s and its ease. A real rig's limits: no impossible acceleration, no swim.
+- `light` — key source and direction (sun elevation/azimuth, or the practical), colour temperature in K per source,
+  key:fill ratio in stops, the fill's physical source (sky, bounce, earthshine, wet ground), atmosphere (aerial
+  perspective distance, volumetric density and colour), practicals in frame.
+- `detail` — an inventory per depth band, each with its size range and density: near (what real GEOMETRY lies within
+  ~20 m of the lens: rocks 5-50 cm, 3 per m², clustered where physics puts them), mid, far (silhouette, haze). Near-field
+  relief that catches grazing light must be geometry: a normal or bump map goes flat at a low angle (the trial's Moon
+  foreground).
+- `wear` — the traces of time and use this subject really carries (dust, water stains, scuffs, tyre marks, rust,
+  fabric creases, damp edges, smoke or steam, wind), each placed where physics leaves it (dust in crevices, wear on edges
+  and contact points), never uniform. Brand-new plastic is the first CG tell; a scene can be empty of people and still
+  show that someone was just there.
+- `variation` — how repetition is broken: power-law sizes, clustered placement, per-instance rotation, scale and
+  material shifts, no tile period visible at any framing. A procedural stamp that reads as a pattern IS a repeated asset.
+- `optics` — depth of field, shutter motion blur, a little lens softness, slight chromatic aberration and vignetting,
+  flare only from bright sources in frame, noise by brightness, an AgX look chosen to match the references' contrast.
+  No pure black and no pure white unless the references have them.
+- `budget` — target seconds per frame on this machine, samples, preview size, and the 2-3 frames to judge as stills.
+
+### Rules (each from a trial failure)
+- No cartoon or game look: no smooth low-poly blocks, no copy-pasted assets, no one-angle fake perspective, no 2D
+  cards standing in for 3D.
+- A shadow is never a void: a physical fill (sky, bounce, earthshine) keeps shadowed relief faintly readable, unless
+  the references show true black.
+- Reflections, refractions and volumes are rendered (Cycles), not painted on afterwards: a zoom-blur "rain" layer and
+  smeared streaks read as post effects.
+- The camera behaves like a real cinema camera: restrained, one purposeful move, blur from the shutter.
+- Realism is the world's, not the words': captions, labels and a HUD over the shot stay crisp.
+
+### The loop — on stills, light on tokens, never endless
+1. **Blockout**: simple shapes at low resolution with the real camera move on the film's clock; settle framing and
+   rhythm before any detail.
+2. **Detail** to the spec: geometry, materials, wear, light, atmosphere.
+3. **Judge stills only** — never re-render the clip per round: render the spec's 2-3 frames (720p-1080p), give them
+   with the reference photos, shuffled and unlabeled, to `agents/realism-judge.md` (a fresh context, images only; a
+   lighter model is fine). It answers "filmed or game?" and names only the 3-5 most fatal flaws.
+4. **Fix exactly those.** At most 3 substantive rounds; stop as soon as it passes. Each round is written to
+   `design/realism/<shot>.json`: `{"rounds": [{"stills", "verdict", "confidence", "flaws", "fixes"}], "result":
+   "pass" | "accepted-loss", "why"}`.
+5. **Only after the stills pass, render the clip once**, and save the `.blend` beside it. Still failing after 3
+   rounds: keep the best round and tell the user plainly what still reads as CG (an `accepted-loss` with its why), or
+   change the shot (closer, night, haze, a stylized look) — never loop on.
+
 ## Pitfalls found on the bench (each cost a wrong picture first)
 
 - **glTF drops Sheen Weight.** Blender's exporter writes Sheen Tint (white) as sheenColorFactor: a 0.25 sheen became a

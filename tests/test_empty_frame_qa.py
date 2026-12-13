@@ -116,7 +116,7 @@ def test_film_qc_adds_the_plan_and_seam_checks_with_a_shot_plan(tmp_path):
     assert "shot plan" not in names and "seams" not in names
     (tmp_path / "shot_plan.json").write_text("{}")
     names = [n for n, _c in film_qc.checks(str(tmp_path), str(tmp_path / "final.mp4"), str(tmp_path / "_plan.json"))]
-    assert names[-2:] == ["shot plan", "seams"]
+    assert names[-3:] == ["shot plan", "seams", "realism"]
 
 
 def _rendered_film(tmp_path, n=60):

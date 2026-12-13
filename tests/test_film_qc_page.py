@@ -4,6 +4,8 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import film_qc  # noqa: E402
@@ -28,3 +30,54 @@ def test_page_mode_needs_a_page_and_no_frame_span(tmp_path):
     r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--page", "--frames", "0-10"], capture_output=True,
                        text=True)
     assert r.returncode == 2
+
+
+# --- photoreal shots: the realism loop ran before the clip (references/3d-engines.md, "Photoreal shots") ---
+import json  # noqa: E402
+
+PLAN_QA = os.path.join(ROOT, "scripts", "shot_plan_qa.py")
+
+
+def _realism_film(tmp_path, record=None):
+    (tmp_path / "film.html").write_text("<!doctype html>")
+    (tmp_path / "shot_plan.json").write_text(json.dumps({"shots": [
+        {"id": "s01", "start": 0, "end": 4, "look": "photoreal"}, {"id": "s02", "start": 4, "end": 8}]}))
+    if record is not None:
+        (tmp_path / "design" / "realism").mkdir(parents=True)
+        (tmp_path / "design" / "realism" / "s01.json").write_text(json.dumps(record))
+    return tmp_path
+
+
+def test_realism_is_a_page_check_registered_with_the_shot_plan(tmp_path):
+    d = _realism_film(tmp_path)
+    assert "realism" in film_qc.PAGE_CHECKS and "realism" in film_qc.FILM_WIDE
+    cmd = dict(film_qc.checks(str(d), str(d / "final.mp4"), str(d / "_plan.json")))["realism"]
+    assert cmd[1:] == [PLAN_QA, str(d), "--realism"]
+
+
+ROUND = {"stills": [30, 90], "verdict": "CG", "confidence": 90, "flaws": ["void shadow"], "fixes": ["earthshine fill"]}
+
+
+@pytest.mark.parametrize("record, ok", [
+    (None, False),                                                                   # the loop never ran
+    ({"rounds": [ROUND], "result": "pass"}, True),
+    ({"rounds": [], "result": "pass"}, False),                                       # a pass nobody judged
+    ({"result": "pass"}, False),
+    ({"rounds": [ROUND], "result": "accepted-loss", "why": ""}, False),
+    ({"rounds": [ROUND] * 3, "result": "accepted-loss", "why": "near field still reads CG; user told"}, True),
+    ({"rounds": [ROUND], "result": "in progress"}, False),
+    ([ROUND], False),
+])
+def test_a_photoreal_shot_needs_a_judged_realism_record(tmp_path, record, ok):
+    d = _realism_film(tmp_path, record)
+    r = subprocess.run([sys.executable, PLAN_QA, str(d), "--realism"], capture_output=True, text=True)
+    assert r.returncode == (0 if ok else 1), r.stdout + r.stderr
+    if not ok:
+        errs = [l for l in r.stdout.splitlines() if l.startswith("ERROR")]
+        assert len(errs) == 1 and "s01" in errs[0] and "realism-judge" in errs[0] and "s02" not in errs[0]
+
+
+def test_film_qc_page_reports_the_missing_loop_red(tmp_path):
+    d = _realism_film(tmp_path)
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--page", "--only", "realism"], capture_output=True, text=True)
+    assert r.returncode == 1 and "RED  realism" in r.stdout and "design/realism/s01.json" in r.stdout, r.stdout

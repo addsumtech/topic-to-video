@@ -239,6 +239,8 @@ and photos (Blender for a physical object, the stage's kit for devices), and lis
 `[{"name", "reference": "<real photo/plan in the film folder>", "render": "<the model at a comparable angle>"}]`.
 `animatic.py` refuses a plan without them and sets each reference beside its render in `design/objects.jpg`, which
 the user sees with the keyframes. A film with no recurring object says why in `"objects_note"`.
+A shot meant to read as filmed carries `"look": "photoreal"` and its `cine` spec in `shots` (`references/3d-engines.md`,
+"Photoreal shots"), written from real reference photos before it is modelled.
 Every physical process the film shows (water flooding a hull, light refracting, heat flowing, a gear train turning)
 is written down before it is animated, in `shot_plan.json` `physics`: `[{"phenomenon", "behaviour", "basis",
 "shots"}]`. `behaviour` says how it really happens: the direction it moves, what drives it, its levels and rates,

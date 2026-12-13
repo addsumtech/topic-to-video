@@ -30,7 +30,8 @@ a straight cut inside one sequence that flips the light warm <-> cool); banding_
 encode; scripts/film_deliver.py --encode adds the grain finish that fixes it); mix (a film with music in audio/ ships
 the mix scripts/mix.py made and measured, the music held under the voice); with a voiced timeline.json, voice_asr_qa (the voice heard
 back by a recogniser: a dropped or doubled phrase, captions off the voice); with a shot_plan.json, also shot_plan_qa (the craft
-plan is sound) and seam_qa (every seam the plan says is hidden really is).
+plan is sound), seam_qa (every seam the plan says is hidden really is) and shot_plan_qa --realism (each photoreal shot's
+realism loop ended in design/realism/<shot>.json: a judged round and a pass, or an accepted loss with its why).
 Prints one line per check — OK, or the check's own findings — and exits 1 if any check is red, so "clean" is a
 fact the caller can test, not a reading of the log.
 
@@ -53,8 +54,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # the checks that read the page and the plans, not the frames: run before the full render (`--page`), where a red
 # costs an edit instead of a render (the Gemini 4 build, 2026-12-11: copy, images and captions found after the render
 # cost a second full one; caption size is now the animatic's)
-PAGE_CHECKS = ("overlaps", "copy", "facts", "pictures", "blur", "placeholders", "images", "contacts", "voice", "shot plan")
-FILM_WIDE = ("repetition", "light", "mix", "shot plan", "voice", "images", "facts")
+PAGE_CHECKS = ("overlaps", "copy", "facts", "pictures", "blur", "placeholders", "images", "contacts", "voice", "shot plan",
+               "realism")
+FILM_WIDE = ("repetition", "light", "mix", "shot plan", "voice", "images", "facts", "realism")
 
 
 def _type_clock(d):
@@ -105,7 +107,8 @@ def checks(d, video, plan, span=None, page_dir=None):
         out.append(("voice", [py, os.path.join(HERE, "voice_asr_qa.py"), page_dir]))
     if os.path.isfile(os.path.join(d, "shot_plan.json")):
         out += [("shot plan", [py, os.path.join(HERE, "shot_plan_qa.py"), d]),
-                ("seams", [py, os.path.join(HERE, "seam_qa.py"), d])]
+                ("seams", [py, os.path.join(HERE, "seam_qa.py"), d]),
+                ("realism", [py, os.path.join(HERE, "shot_plan_qa.py"), d, "--realism"])]   # photoreal: loop ran
     return [c for c in out if not span or c[0] not in FILM_WIDE]
 
 

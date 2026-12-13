@@ -5,6 +5,8 @@ import json
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import shot_plan_qa as sq  # noqa: E402
 
@@ -150,3 +152,91 @@ def test_coverage_of_one_technique_at_two_framings_is_not_sameness():
     # s01 and s01b share job and technique on purpose; the framing change is what makes them two shots
     _, warn = sq.evaluate(_covered())
     assert not any("same job and technique" in w for w in warn)
+
+
+# --- photoreal shots: the `cine` spec (references/3d-engines.md, "Photoreal shots"; the Astra trial, 2026-12-13) ---
+def _cine():
+    return {"reference": [{"path": "input/ref_a.jpg", "purpose": "material"},
+                          {"path": "input/ref_b.jpg", "purpose": "light"}],
+            "scale": {"hero_m": 40, "camera_height_m": 1.6},
+            "camera": {"sensor": "Super 35", "focal_mm": 35, "aperture": 4, "focus_m": 12, "shutter_deg": 180,
+                       "move": "slow push 0.3 m/s"},
+            "light": {"key": "sun 8 deg", "key_K": 5600, "fill": "earthshine"},
+            "detail": {"near": "rocks 5-50 cm", "mid": "craters", "far": "ridge silhouette"},
+            "wear": ["dust in crevices"], "variation": "power-law sizes, clustered", "optics": "f/4 DoF, AgX",
+            "budget": {"seconds_per_frame": 20, "stills": [130, 200]}}
+
+
+def _photoreal(tmp_path, cine=None):
+    (tmp_path / "input").mkdir(exist_ok=True)
+    for n in ("ref_a.jpg", "ref_b.jpg"):
+        (tmp_path / "input" / n).write_bytes(b"x")
+    p = copy.deepcopy(GOOD)
+    p["shots"][1]["look"] = "photoreal"
+    if cine is not None:
+        p["shots"][1]["cine"] = cine
+    return p
+
+
+def test_a_photoreal_shot_with_a_full_cine_spec_passes(tmp_path):
+    assert sq.evaluate(_photoreal(tmp_path, _cine()), str(tmp_path)) == ([], [])
+
+
+def test_a_photoreal_shot_without_cine_is_an_error(tmp_path):
+    err, _ = sq.evaluate(_photoreal(tmp_path), str(tmp_path))
+    assert len(err) == 1 and "s02" in err[0] and "cine" in err[0]
+
+
+@pytest.mark.parametrize("path", ["reference", "scale", "camera", "light", "detail", "wear", "variation", "optics",
+                                  "budget", "camera.sensor", "camera.focal_mm", "camera.aperture", "camera.focus_m",
+                                  "camera.shutter_deg", "camera.move", "detail.near", "detail.mid", "detail.far",
+                                  "budget.stills"])
+@pytest.mark.parametrize("how", ["missing", "empty"])
+def test_every_cine_field_is_required(tmp_path, path, how):
+    c = _cine()
+    *outer, key = path.split(".")
+    d = c[outer[0]] if outer else c
+    if how == "missing":
+        del d[key]
+    else:
+        d[key] = {} if isinstance(d[key], dict) else [] if isinstance(d[key], list) else ""
+    err, _ = sq.evaluate(_photoreal(tmp_path, c), str(tmp_path))
+    assert err and all("s02" in e for e in err) and any(path.split(".")[-1] in e for e in err), err
+
+
+@pytest.mark.parametrize("refs", [
+    [{"path": "input/ref_a.jpg", "purpose": "material"}],                                  # one photo is not a match
+    [{"path": "input/ref_a.jpg", "purpose": "material"}, {"path": "input/nope.jpg", "purpose": "light"}],
+    [{"path": "input/ref_a.jpg", "purpose": "material"}, {"path": "../outside.jpg", "purpose": "light"}],
+    [{"path": "input/ref_a.jpg", "purpose": "material"}, {"path": "input/ref_b.jpg", "purpose": ""}],
+    [{"path": "input/ref_a.jpg", "purpose": "material"}, "input/ref_b.jpg"],
+])
+def test_references_are_two_real_files_in_the_film_folder_each_with_a_purpose(tmp_path, refs):
+    (tmp_path.parent / "outside.jpg").write_bytes(b"x")
+    c = _cine()
+    c["reference"] = refs
+    err, _ = sq.evaluate(_photoreal(tmp_path, c), str(tmp_path))
+    assert err and all("reference" in e for e in err), err
+
+
+@pytest.mark.parametrize("stills", [[130], [130, 140, 150, 160], [130, 300], [119, 130], [130, 270], [130, "200"],
+                                    [130, True]])
+def test_stills_are_two_or_three_frames_inside_the_shot(tmp_path, stills):
+    c = _cine()
+    c["budget"]["stills"] = stills                     # s02 runs 4.0-9.0 s at 30 fps: frames 120-269
+    err, _ = sq.evaluate(_photoreal(tmp_path, c), str(tmp_path))
+    assert err and "stills" in err[0], err
+
+
+def test_stills_follow_the_plans_fps(tmp_path):
+    p = _photoreal(tmp_path, _cine())
+    p["fps"] = 24                                      # frames 96-215
+    p["shots"][1]["cine"]["budget"]["stills"] = [100, 210]
+    assert sq.evaluate(p, str(tmp_path)) == ([], [])
+
+
+def test_the_cli_reads_reference_paths_against_the_film_folder(tmp_path):
+    (tmp_path / "shot_plan.json").write_text(json.dumps(_photoreal(tmp_path, _cine())))
+    assert sq.main([str(tmp_path)]) == 0
+    (tmp_path / "input" / "ref_b.jpg").unlink()
+    assert sq.main([str(tmp_path)]) == 1

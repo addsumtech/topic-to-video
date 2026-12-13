@@ -390,6 +390,13 @@ light transport (glass through glass, caustics, subsurface, volumes, simulation)
 screen as a tilted panel on a dark floor turns into a visible device (rejected on Grok Bot twice, 2026-11-12 and
 -17); alternate grounds (light UI shots, dark 3D shots) for rhythm. Commands in the toolbox. Pieces made elsewhere (a
 Blender clip, a library shot rendered through the workshop) are placed as frames the page draws by frame number.
+**A 3D shot meant to read as filmed** (terrain, weather, a vehicle, a real place: `"look": "photoreal"` in its
+`shot_plan.json` entry) gets a `cine` spec before it is modelled (real reference photos, true scale, lens and shutter,
+light ratios and colour temperatures, a near/mid/far detail inventory, wear, variation, optics) and is judged on 2-3
+stills by `agents/realism-judge.md`, blind and fresh, before its clip is rendered once; at most 3 rounds, each in
+`design/realism/<shot>.json` (`references/3d-engines.md`, "Photoreal shots"). Cycles and AgX were not enough: the
+Astra trial's renders were called CG at 85-97 % for a void-black shadow, a stamped crater field and a near field
+without geometry (2026-12-13).
 Lit displays and night scenes can take the stage's lens finish (`st.finish`: bloom only from emitters, never over a picture or text; one grade per film), and a real place or object a legal scan exists for can be a Gaussian splat (`st.splat`).
 
 **The kit, where the look calls for it** (commands in the toolbox): light and material from the Remotion runtime;
