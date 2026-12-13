@@ -152,11 +152,18 @@ and a judge on stills catches before a clip is rendered. Adapted from a publishe
 - `optics` — depth of field, shutter motion blur, a little lens softness, slight chromatic aberration and vignetting,
   flare only from bright sources in frame, noise by brightness, an AgX look chosen to match the references' contrast.
   No pure black and no pure white unless the references have them.
-- `budget` — target seconds per frame on this machine, samples, preview size, and the 2-3 frames to judge as stills.
+- `budget` — the delivery resolution and frame rate (the plan's `fps`; a 24 fps element in a 30/60 fps film stutters,
+  `cadence` in film_qc), target seconds per frame on this machine, samples, preview size, and the 2-3 frames to judge
+  as stills.
 
 ### Rules (each from a trial failure)
 - No cartoon or game look: no smooth low-poly blocks, no copy-pasted assets, no one-angle fake perspective, no 2D
   cards standing in for 3D.
+- The world holds beyond the frame: complete and explorable for the whole move, so no edge, seam, tile border or
+  hollow back ever shows (the trial's Moon showed its terrain's edge on the horizon).
+- Frame the shot in the regime real photographs of it are taken in. A physically true picture nobody has seen a
+  photo of (a camera 4 km up staring into a permanently shadowed crater at a 1.8° sun) reads as CG however exact:
+  two material rounds did not move a 93 % CG verdict; the framing did the damage. Keep the physics, move the camera.
 - A shadow is never a void: a physical fill (sky, bounce, earthshine) keeps shadowed relief faintly readable, unless
   the references show true black.
 - Reflections, refractions and volumes are rendered (Cycles), not painted on afterwards: a zoom-blur "rain" layer and
@@ -169,7 +176,8 @@ and a judge on stills catches before a clip is rendered. Adapted from a publishe
    rhythm before any detail.
 2. **Detail** to the spec: geometry, materials, wear, light, atmosphere.
 3. **Judge stills only** — never re-render the clip per round: render the spec's 2-3 frames (720p-1080p), give them
-   with the reference photos, shuffled and unlabeled, to `agents/realism-judge.md` (a fresh context, images only; a
+   with the reference photos, shuffled, unlabeled and in one format (a PNG beside JPEGs is a tell; so are three
+   near-identical framings beside three different photos: send one still per framing), to `agents/realism-judge.md` (a fresh context, images only; a
    lighter model is fine). It answers "filmed or game?" and names only the 3-5 most fatal flaws.
 4. **Fix exactly those.** At most 3 substantive rounds; stop as soon as it passes. Each round is written to
    `design/realism/<shot>.json`: `{"rounds": [{"stills", "verdict", "confidence", "flaws", "fixes"}], "result":
