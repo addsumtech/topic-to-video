@@ -212,7 +212,7 @@ def main(argv):
         _rl.log(d, _rl.PAGE_TOOL, len(frames), _fp.page_size(os.path.join(d, page)),
                 "%s %d-%d -> %s" % ("full film" if full else ("%d moments" % len(frames) if vals["at"] else "frames"),
                                     a, b - 1, os.path.relpath(out, d)),
-                range=[a, b], seconds=round(time.time() - t0))
+                range=[a, b], seconds=round(time.time() - t0, 1))
         if total:
             s = _rl.summary(_rl.read(d), total)
             n = sum(r["page"] for r in s["rows"].values())

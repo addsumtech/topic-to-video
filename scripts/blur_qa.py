@@ -19,6 +19,9 @@ or more (at 1080p) by no more than it moves in a frame — a DOM picture's speed
 while it moves fast, and its depth of field blurs one only with userData.blurOk); a blurred element that holds no
 picture (a soft shadow, a glow); a <canvas> that is not a stage (its drawing is not a photograph this can recognise). A blur the film truly means — a picture whose softness IS the point, said so — is
 marked on the element or an ancestor with `data-blur-ok="<why>"`; it is listed, never red; an empty reason is red.
+A CG RENDER is not a real picture: a picture whose file is a Blender clip the film rendered (blender_clip.py's
+clips/<name>/ with the runner's run.json, or its clips/<name>.mp4) may carry motion blur and depth of field, on the
+page as in its frames, and is never judged (the astra trial, 2026-12-13: its shots blur and defocus on purpose).
 Exit 0 none, 1 a held blur or a blur-ok without a reason, 2 usage error or the page failed to load.
 """
 import json
@@ -53,8 +56,9 @@ _BLURRED = r"""
       op *= parseFloat(c.opacity); blur += px(c.filter);
       if (ok === null && e.hasAttribute('data-blur-ok')) ok = e.getAttribute('data-blur-ok');
     }
+    const u = tag === 'image' ? el.href.baseVal : (el.currentSrc || el.src || (/url\(["']?([^"')]+)/.exec(cs.backgroundImage) || [])[1]);
     if (shown && op >= 0.05 && blur >= %(BLUR)s) out.push({el: name(el), blur: +blur.toFixed(2), ok, i: [...document.querySelectorAll('body *')].indexOf(el),
-      at: [r.left + r.width / 2, r.top + r.height / 2], k: 1080 / H});
+      at: [r.left + r.width / 2, r.top + r.height / 2], k: 1080 / H, src: u ? new URL(u, location.href).pathname : null});
   }
   for (const s of (window.Stage3D && Stage3D.stages) || []) for (const b of (s.blurs ? s.blurs() : []))
     if (b.blur >= %(BLUR)s) out.push(b);
@@ -63,6 +67,20 @@ _BLURRED = r"""
 # where those DOM pictures are one frame later (their centres), for their speed
 _AT = r"""(ix) => { const all = document.querySelectorAll('body *');
   return ix.map((i) => { const r = all[i] && all[i].getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; }); }"""
+
+
+def cg_render(d, src):
+    """True when the page path `src` is a frame or the preview of a Blender clip this film rendered (blender_clip.py:
+    clips/<name>/rgba/NNNN.png and clips/<name>.mp4, beside the runner's clips/<name>/run.json)."""
+    from urllib.parse import unquote
+    parts = unquote(src or "").lstrip("/").split("/")
+    if len(parts) < 2 or parts[0] != "clips":
+        return False
+    run = os.path.join(d, "clips", parts[1][:-4] if len(parts) == 2 and parts[1].endswith(".mp4") else parts[1], "run.json")
+    try:
+        return "blender" in json.load(open(run, encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
 
 
 def moving(h):
@@ -120,7 +138,7 @@ def main(argv):
             t, t_end = (span[0] / 30.0, min(n, span[1]) / 30.0) if span else (0.0, n / 30.0)
             while t < t_end:
                 p.seek(t)
-                hits = p.ev(_BLURRED) or []
+                hits = [h for h in p.ev(_BLURRED) or [] if not cg_render(d, h.get("src"))]
                 dom = [h for h in hits if "i" in h]
                 if dom:     # a blurred DOM picture: where is it one frame later
                     p.seek(t + 1.0 / FPS)

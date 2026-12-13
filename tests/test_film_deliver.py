@@ -114,7 +114,7 @@ def test_without_a_page_the_cover_says_it_carries_a_caption(tmp_path):
 
 def test_missing_inputs_are_refused(tmp_path):
     r = subprocess.run([sys.executable, SCRIPT, str(tmp_path)], capture_output=True, text=True)
-    assert r.returncode == 2 and "needs _plan.json and timeline.json" in r.stderr
+    assert r.returncode == 2 and "no video at" in r.stderr     # no plan and no timeline: a stand-alone shot, unencoded
 
 
 def test_a_share_copy_is_made_beside_the_master_and_capped(tmp_path):
@@ -194,3 +194,34 @@ def test_stale_frames_are_verified_against_the_page_not_taken_on_trust(tmp_path)
                        capture_output=True, text=True, timeout=300)
     assert r.returncode == 1 and not (d / "final.mp4").exists(), r.stdout + r.stderr
     assert "f_00050 (1.67 s)" in r.stderr and "f_00040" not in r.stderr.split("differently")[1], r.stderr
+
+
+def test_a_silent_stand_alone_shot_is_delivered_without_a_plan_a_timeline_or_a_mix(tmp_path):
+    """The astra trial (2026-12-13) encoded its three Blender shots by hand: film_deliver needed _plan.json,
+    timeline.json and frames named f_NNNNN.jpg, and a stand-alone shot has none of them."""
+    rgba = tmp_path / "clips" / "shot" / "rgba"
+    rgba.mkdir(parents=True)
+    for i in range(1, 46):                                       # blender_clip.py --env: opaque, numbered from 1
+        Image.new("RGB", (320, 180), (10 + 4 * i, 40, 90)).save(rgba / ("%04d.png" % i))
+    hdr = tmp_path / "assets" / "polyhaven" / "forest_slope" / "forest_slope_2k.hdr"   # asset_fetch.py's record
+    hdr.parent.mkdir(parents=True)
+    hdr.write_bytes(b"x")
+    (tmp_path / "assets" / "polyhaven" / "forest_slope" / "forest_slope_2k.hdr.json").write_text(json.dumps(
+        {"title": "Forest Slope", "license": "CC0", "artist": "Andreas Mischok", "provider": "Poly Haven",
+         "source": "https://polyhaven.com/a/forest_slope", "fetched_by": "asset_fetch"}))
+    r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--encode", "--frames", "clips/shot/rgba", "--no-copy"],
+                       capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stdout + r.stderr
+    probe = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries", "stream=codec_type,nb_read_frames",
+                            "-of", "csv=p=0", str(tmp_path / "final.mp4")], capture_output=True, text=True).stdout.split()
+    assert probe == ["video,45"], probe                          # every frame, from the first, and no audio stream
+    assert "no subtitles" in r.stdout and not (tmp_path / "final.srt").exists()
+    assert (tmp_path / "final.credits.txt").read_text() == (
+        "Assets\nForest Slope — Andreas Mischok · CC0 · Poly Haven. https://polyhaven.com/a/forest_slope\n")
+    assert (tmp_path / "out.cover.png").exists() and (tmp_path / "final.share.mp4").exists()
+    import deliver_check
+    assert deliver_check.film_video(str(tmp_path)) == str(tmp_path / "final.mp4")
+    (tmp_path / "audio").mkdir()                                 # a mix without its timeline is still refused
+    (tmp_path / "audio" / "mix.wav").write_bytes(b"RIFF")
+    r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--no-copy"], capture_output=True, text=True)
+    assert r.returncode == 2 and "needs its timeline.json" in r.stderr

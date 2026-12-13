@@ -4,7 +4,8 @@
 Each renderer the director path ships appends one line per run: film_frames.py (page frames), animatic.py (page
 captures, plus the composited animatic frames it only pastes together), blender_clip.py (a still or a clip) and
 workshop.py clip. A line is {"time" (UTC), "tool", "frames", "size", "purpose", ...}: `frames` is what was RENDERED
-(drawn by a browser page or a renderer), never a frame merely composited or copied.
+(drawn by a browser page or a renderer), never a frame merely composited or copied. A run that passes its wall
+`seconds` also gets `s_per_frame`; the table sums both per stage.
 
 film_status.py reads it as a table by stage, against the film's own frames (_plan.json "frames", else the timeline):
   design    the runs before the first animatic.py run
@@ -36,6 +37,8 @@ def log(film_dir, tool, frames, size, purpose, **extra):
          "frames": int(frames), "size": "%dx%d" % tuple(size) if isinstance(size, (tuple, list)) else str(size),
          "purpose": purpose}
     e.update(extra)
+    if e.get("seconds") is not None and e["frames"] > 0:
+        e["s_per_frame"] = round(float(e["seconds"]) / e["frames"], 3)
     try:
         with open(os.path.join(film_dir, LEDGER), "a", encoding="utf-8") as fh:
             fh.write(json.dumps(e, ensure_ascii=False) + "\n")
@@ -62,10 +65,14 @@ def read(film_dir):
 def summary(entries, film_frames):
     """{"rows": {stage: {...}}, "flags": [text], "animatic_runs": n, "film_frames": n} for the ledger's runs."""
     anim = [i for i, e in enumerate(entries) if e.get("tool") == ANIMATIC_TOOL]
-    rows = {s: {"page": 0, "animatic": 0, "composited": 0, "other": 0, "full": []} for s in STAGES}
+    rows = {s: {"page": 0, "animatic": 0, "composited": 0, "other": 0, "full": [], "seconds": 0.0, "timed": 0}
+            for s in STAGES}
     for i, e in enumerate(entries):
         st = "design" if not anim or i < anim[0] else ("animatic" if i <= anim[-1] else "build")
         r, n = rows[st], int(e.get("frames") or 0)
+        if e.get("seconds") is not None:
+            r["seconds"] += float(e["seconds"])
+            r["timed"] += n
         if e.get("tool") == PAGE_TOOL:
             r["page"] += n
             if film_frames and n >= FULL_SHARE * film_frames:
@@ -96,13 +103,15 @@ def table(s):
     out = ["renders (%s; the film is %s frames%s):" % (LEDGER, "{:,}".format(f) if f else "?",
                                                        "" if s["animatic_runs"] else "; no animatic run yet, so every "
                                                        "run counts as design")]
-    out.append("    %-9s %12s %7s %24s %13s %10s" % ("stage", "page frames", "x film", "animatic captures",
-                                                    "other frames", "full-film"))
+    out.append("    %-9s %12s %7s %24s %13s %10s %9s %8s" % ("stage", "page frames", "x film", "animatic captures",
+                                                              "other frames", "full-film", "wall s", "s/frame"))
     for st in STAGES:
         r = s["rows"][st]
         caps = "{:,}".format(r["animatic"]) + (" (+{:,} pasted)".format(r["composited"]) if r["composited"] else "")
-        out.append("    %-9s %12s %7s %24s %13s %10d" % (st, "{:,}".format(r["page"]),
-                                                       "%.2fx" % r["x_film"] if r["x_film"] is not None else "-",
-                                                       caps, "{:,}".format(r["other"]), len(r["full"])))
+        out.append("    %-9s %12s %7s %24s %13s %10d %9s %8s" % (st, "{:,}".format(r["page"]),
+                                                               "%.2fx" % r["x_film"] if r["x_film"] is not None else "-",
+                                                               caps, "{:,}".format(r["other"]), len(r["full"]),
+                                                               "{:,.0f}".format(r["seconds"]) if r["timed"] else "-",
+                                                               "%.2f" % (r["seconds"] / r["timed"]) if r["timed"] else "-"))
     out += ["  RENDERS  " + fl for fl in s["flags"]]
     return out

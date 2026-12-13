@@ -106,6 +106,38 @@ def _done(p):
     return os.path.exists(p) and os.path.getsize(p) > 0
 
 
+def _bake_pose(sc, mod, k, frames, fps):
+    """Key every transform pose() moves at these frames, so motion blur sees the motion.
+
+    WHY. Cycles and EEVEE blur only motion Blender can evaluate between frames (fcurves); a transform pose() sets in
+    Python is the same at every subframe of the shutter, so a pose()-animated scene rendered with no blur at all
+    (astra trial, 2026-12-13). Keys are linear between the sampled frames; an object the scene keyed itself is left
+    alone. The render still calls pose() per frame, which sets the same values."""
+    obs = [o for o in sc.objects if not (o.animation_data and o.animation_data.action)]
+
+    def chans(o):
+        rot = {"QUATERNION": "rotation_quaternion", "AXIS_ANGLE": "rotation_axis_angle"}.get(o.rotation_mode,
+                                                                                            "rotation_euler")
+        return ("location", rot, "scale")
+    seen = {o.name: [] for o in obs}
+    for f in frames:
+        sc.frame_set(f)
+        mod.pose(k, (f - 1) / fps)
+        bpy.context.view_layer.update()
+        for o in obs:
+            seen[o.name].append((f, [tuple(getattr(o, c)) for c in chans(o)]))
+    moved = [o for o in obs if len({tuple(v) for _, v in seen[o.name]}) > 1]
+    edit = bpy.context.preferences.edit
+    keep, edit.keyframe_new_interpolation_type = edit.keyframe_new_interpolation_type, "LINEAR"
+    for o in moved:
+        for f, vals in seen[o.name]:
+            for c, v in zip(chans(o), vals):
+                setattr(o, c, v)
+                o.keyframe_insert(c, frame=f)
+    edit.keyframe_new_interpolation_type = keep
+    return [o.name for o in moved]
+
+
 def main(argv):
     a = _args(argv)
     t0 = time.time()
@@ -159,6 +191,9 @@ def main(argv):
         res = _glb.export(list(objects.values()), a.glb, ao=a.ao)
         print("RUNNER-DONE " + json.dumps(dict(res, seconds=round(time.time() - t0, 1))))
         return
+    if sc.render.use_motion_blur:        # one frame either side: the shutter opens before and closes after a frame
+        span = range(a.still - 1, a.still + 2) if a.still else range(0, a.frames + 2)
+        print("RUNNER-BLUR-KEYED " + json.dumps(_bake_pose(sc, mod, k, span, a.fps)))
     if a.still:
         sc.frame_set(a.still)
         mod.pose(k, (a.still - 1) / a.fps)

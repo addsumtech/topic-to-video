@@ -765,6 +765,15 @@ def check_film(film_dir):
     return [prob for rel in film_pictures(film_dir) for _k, _m, prob in [provenance(film_dir, rel, decl)] if prob]
 
 
+def credit_line(meta):
+    """The film's credit line for one record (a picture's sidecar here, an asset's from asset_fetch.py)."""
+    title = re.sub(r"(?i)^file:", "", meta.get("title") or "")
+    line = meta.get("credit_line") or "%s — %s. %s" % (title, attribution_line(meta), meta.get("source") or "")
+    if meta.get("license_url") and meta["license_url"] not in line:
+        line += " Licence: %s" % meta["license_url"]
+    return line
+
+
 def credit_lines(film_dir):
     """One attribution line per sourced picture the film shows (a crop's credit is its original's), each once."""
     decl, out, seen = _declared(film_dir), [], set()
@@ -772,11 +781,7 @@ def credit_lines(film_dir):
         _k, meta, prob = provenance(film_dir, rel, decl)
         if meta and not prob and meta.get("source") not in seen:
             seen.add(meta.get("source"))
-            title = re.sub(r"(?i)^file:", "", meta.get("title") or "")
-            line = meta.get("credit_line") or "%s — %s. %s" % (title, attribution_line(meta), meta.get("source") or "")
-            if meta.get("license_url") and meta["license_url"] not in line:
-                line += " Licence: %s" % meta["license_url"]
-            out.append(line)
+            out.append(credit_line(meta))
     return out
 
 

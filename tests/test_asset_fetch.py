@@ -1,0 +1,121 @@
+"""asset_fetch: 3D assets from sources whose licence is on record, the licence and credit written beside each file for
+the film's credits, a refusal where no free licence is on record, and ranged reads of huge rasters (the astra trial,
+2026-12-13: all of it was done by hand). The network is mocked."""
+import io
+import json
+import os
+import sys
+
+import numpy as np
+import pytest
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import asset_fetch as af  # noqa: E402
+
+DL = "https://dl.polyhaven.org/file/ph-assets/"
+
+
+def _web(monkeypatch, pages):
+    """Serve `pages` {url: json-able or bytes}; any other URL is a test failure."""
+    def get(url):
+        assert url in pages, "unexpected request %s" % url
+        v = pages[url]
+        return v if isinstance(v, bytes) else json.dumps(v).encode()
+    monkeypatch.setattr(af, "_fetch", get)
+
+
+def test_poly_haven_hdri_and_texture_set_are_fetched_at_a_resolution_with_their_licence(tmp_path, monkeypatch):
+    hdr = {r: {"hdr": {"url": DL + "HDRIs/hdr/%s/forest_slope_%s.hdr" % (r, r)}} for r in ("1k", "2k", "4k", "8k")}
+    tex = {m: {r: {"jpg": {"url": DL + "Textures/jpg/%s/asphalt_02/asphalt_02_%s_%s.jpg" % (r, m, r)}}
+               for r in ("1k", "2k", "4k")} for m in ("Diffuse", "Rough", "nor_gl", "Displacement", "AO")}
+    pages = {af.PH + "/info/forest_slope": {"type": 0, "name": "Forest Slope", "authors": {"Andreas Mischok": "All"}},
+             af.PH + "/files/forest_slope": {"hdri": hdr, "tonemapped": {}},
+             af.PH + "/info/asphalt_02": {"type": 1, "name": "Asphalt 02", "authors": {"Rob Tuytel": "All"}},
+             af.PH + "/files/asphalt_02": tex}
+    for url in [hdr["2k"]["hdr"]["url"]] + [tex[m]["4k"]["jpg"]["url"] for m in ("Diffuse", "Rough", "nor_gl", "Displacement")]:
+        pages[url] = b"x" * 2048
+    _web(monkeypatch, pages)
+    got = af.fetch(str(tmp_path), "polyhaven", ["forest_slope"], res="3k")        # 3k is not served: the 2k under it
+    assert [os.path.relpath(p, tmp_path) for p in got] == ["assets/polyhaven/forest_slope/forest_slope_2k.hdr"]
+    rec = json.load(open(got[0] + ".json"))
+    assert (rec["license"], rec["artist"], rec["source"], rec["resolution"]) == (
+        "CC0", "Andreas Mischok", "https://polyhaven.com/a/forest_slope", "2k")
+    got = af.fetch(str(tmp_path), "polyhaven", ["asphalt_02"], res="8k")          # 8k is not served: the 4k under it
+    assert sorted(os.path.basename(p) for p in got) == sorted(
+        "asphalt_02_%s_4k.jpg" % m for m in ("Diffuse", "Rough", "nor_gl", "Displacement"))
+    lines = af.credit_lines(str(tmp_path))                                      # one line per asset, not per file
+    assert len(lines) == 2 and all("CC0 · Poly Haven" in ln for ln in lines), lines
+    assert "Rob Tuytel" in lines[0] and "https://polyhaven.com/a/asphalt_02" in lines[0], lines
+
+
+def test_a_source_or_an_asset_without_a_free_licence_on_record_is_refused_and_nothing_is_written(tmp_path, monkeypatch):
+    k = af.KHRONOS
+    _web(monkeypatch, {
+        k + "DamagedHelmet/metadata.json": {"legal": [{"license": "CC-BY-4.0", "artist": "ctxwing"},
+                                                      {"license": "CC-BY-NC-4.0", "artist": "theblueturtle_"}]},
+        k + "Duck/metadata.json": {"legal": [{"license": "SCEA", "artist": "Sony"}]},
+        k + "Avocado/metadata.json": {"legal": [{"license": "CC0-1.0", "artist": "Microsoft", "what": "Everything",
+                                                 "licenseUrl": "../../LICENSES/CC0-1.0.txt"}]},
+        k + "model-index.json": [{"name": "Avocado", "variants": {"glTF-Binary": "Avocado.glb"}}],
+        k + "Avocado/glTF-Binary/Avocado.glb": b"g" * 4096,
+        af.NASA_IMAGES + "?nasa_id=eso1": {"collection": {"items": [{"href": "c.json", "data": [
+            {"title": "Kilonova", "description": "An artist's impression. Image credit: ESO/L. Calçada"}]}]}}})
+    for src, args in (("khronos", ["DamagedHelmet"]), ("khronos", ["Duck"]), ("nasa-image", ["eso1"]),
+                      ("sketchfab", ["anything"])):
+        with pytest.raises(af.Refused):
+            af.fetch(str(tmp_path), src, args)
+    assert not (tmp_path / "assets").exists()
+    assert af.main([str(tmp_path), "khronos", "Duck"]) == 1
+    got = af.fetch(str(tmp_path), "khronos", ["Avocado"])
+    rec = json.load(open(got[0] + ".json"))
+    assert os.path.basename(got[0]) == "Avocado.glb" and rec["license"] == "CC0-1.0"
+    assert rec["license_url"] == "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/LICENSES/CC0-1.0.txt"
+
+
+def _tiff(arr):
+    b = io.BytesIO()
+    Image.fromarray(arr).save(b, "TIFF")                         # uncompressed, in strips
+    return b.getvalue()
+
+
+def test_a_huge_raster_is_read_by_rows_over_http_ranges_only(tmp_path, monkeypatch):
+    arr = (np.arange(400 * 300, dtype=np.uint32) % 65521).astype(np.uint16).reshape(400, 300)
+    blob, asked = _tiff(arr), []
+    url = "https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/ldem_64_uint.tif"
+
+    def rng(u, a, b):
+        assert u == url and 0 <= a < b <= len(blob)
+        asked.append(b - a)
+        return blob[a:b]
+    monkeypatch.setattr(af, "read_range", rng)
+    _web(monkeypatch, {af.SVS + "4720": {"title": "CGI Moon Kit", "url": "http://svs.gsfc.nasa.gov/4720/",
+                                         "credits": [{"role": "Visualizer", "people": [{"name": "Ernie Wright"}]}],
+                                         "media_groups": [{"items": [{"type": "media", "instance": {
+                                             "filename": "ldem_64_uint.tif", "url": url.replace("https", "http")}}]}]}})
+    assert af.main([str(tmp_path), "svs", "4720", "ldem_64_uint.tif", "--rows", "150-290"]) == 0
+    out = tmp_path / "assets" / "svs" / "4720" / "ldem_64_uint_rows150_290.npy"
+    assert np.array_equal(np.load(out), arr[150:290])
+    assert sum(asked) < 0.4 * len(blob), (sum(asked), len(blob))        # the rows and the header, not the file
+    rec = json.load(open(str(out) + ".json"))
+    assert rec["license"] == "Public domain (NASA)" and rec["rows"] == [150, 290] and "Ernie Wright" in rec["artist"]
+    assert "NASA's Scientific Visualization Studio" in af.credit_lines(str(tmp_path))[0]
+    compressed = io.BytesIO()
+    Image.fromarray(arr).save(compressed, "TIFF", compression="tiff_lzw")
+    with pytest.raises(ValueError, match="uncompressed"):
+        af.tiff_rows(url, 0, 10, rng=lambda a, b: compressed.getvalue()[a:b])
+
+
+def test_a_server_that_ignores_the_range_is_an_error_not_a_whole_download(monkeypatch):
+    class Whole(io.BytesIO):
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+    monkeypatch.setattr(af.urllib.request, "urlopen", lambda req, timeout: Whole(b"x" * 100))
+    with pytest.raises(ValueError, match="ignored the range"):
+        af.read_range("https://example.org/big.tif", 0, 10)

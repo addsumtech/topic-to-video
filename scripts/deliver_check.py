@@ -56,7 +56,8 @@ def gates_for(meta, tier="fast", path=None):
 
 
 def film_video(out_dir):
-    """The film's delivered video: out.mp4, or for a promo film the file its _plan.json names (promo_film --out)."""
+    """The film's delivered video: out.mp4, or for a promo film the file its _plan.json names (promo_film --out), or a
+    stand-alone shot's final.mp4 (film_deliver's default when no plan names the video)."""
     mp4 = os.path.join(out_dir, "out.mp4")
     plan = os.path.join(out_dir, "_plan.json")
     if not os.path.isfile(mp4) and os.path.isfile(plan):
@@ -66,6 +67,8 @@ def film_video(out_dir):
             v = None
         if isinstance(v, str) and v:
             return v if os.path.isabs(v) else os.path.join(out_dir, v)
+    if not os.path.isfile(mp4) and os.path.isfile(os.path.join(out_dir, "final.mp4")):
+        return os.path.join(out_dir, "final.mp4")
     return mp4
 
 

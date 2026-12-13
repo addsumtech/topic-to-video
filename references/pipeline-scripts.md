@@ -186,6 +186,11 @@ finding it prints that you do not understand.
   `broll.py conform <film_dir> <clip> [--from S] [--dur D] [--size WxH] [--grade JSON]` — real b-roll footage: a named
   subject from Commons video only, a generic scene from Mixkit stock video (no key); the record
   is imagefetch's shape, and conform writes native-fps frames declared in images_ok.json (toolbox, "B-roll").
+- `scripts/asset_fetch.py <film_dir> polyhaven <id> [--res 2k] | svs <page> <file> [--rows R0-R1] | nasa-image <id> |
+  nasa-3d <folder> | khronos <Model>` — HDRIs, textures, models and rasters for 3D shots from sources whose licence is on
+  record (Poly Haven CC0, NASA public domain, Khronos per-model `legal`), each file's licence and credit in imagefetch's
+  sidecar shape under `<film_dir>/assets/` (film_deliver credits them as "Assets"); anything else is refused. `--rows`
+  reads rows of a huge uncompressed TIFF by HTTP range only.
 - `scripts/imagefetch.py <query> <out_path> [--source commons|nasa] [--candidates N | --pick K] [--prefer W] [--min-width PX]
   [--require TERM...] [--duotone SHADOW HIGHLIGHT]`, and `imagefetch.py --check <film_dir>` / `--credits <film_dir>` — the
   **`documentary` (REAL-image) tier**, FREE + no key: search **Wikimedia Commons** for a
@@ -1178,7 +1183,7 @@ agent on the beats it points at.
 ## Director path (SKILL.md, the default since 2026-11-16)
 - `scripts/film_qc.py <film_dir>` — the director path's picture checks in one command: flash_qa, rewind_qa (against
   `_plan.json`'s cuts), picture_glide_qa (`--video=` the plan's video) and empty_frame_qa on `<film_dir>/final.mp4`,
-  plus shake, captions, pan_speed; with a film.html page_overlap and film_copy; on a stage3d page stage_contacts; with
+  plus shake, cadence (moving content stepped below the film's fps), captions, pan_speed; with a film.html page_overlap and film_copy; on a stage3d page stage_contacts; with
   a shot plan shot_plan and seam (which also fails a plain cross-dissolve passed off as a planned travel/push/light).
   One line per check; exit 1 on any red, 2 when `_plan.json` or the video is missing. A whole-film run writes
   `<film_dir>/_qc.json` (the reds against the video's mtime; an `--only` run re-judges on top of it) for film_status. `--frames A-B`: a builder's

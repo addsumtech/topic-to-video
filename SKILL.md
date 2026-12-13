@@ -431,7 +431,8 @@ moves (`assets/html/math.js`: a derivation written on and carried form to form, 
 - Real pictures are shown sharp. A product screen or photo blurred for depth, a focus pull or a texture reads as a
   blurry original, not as an effect (Airbnb 2026-11-25; the user: "anyone who doesn't know would think the original picture is blurry"). Push one back by size,
   dimming or overlap; blur only as motion inside a whip (under 0.5 s). `blur` in film_qc (`blur_qa.py`) is red on a
-  picture held out of focus; a blur that IS the point says why in `data-blur-ok="<why>"`.
+  picture held out of focus; a blur that IS the point says why in `data-blur-ok="<why>"`. A CG render (a Blender clip)
+  is not a real picture: it may carry motion blur and depth of field.
 - Text on screen is labels, keywords and numbers, never the narration as body text.
 - **Text is either read or texture.** Words meant to be read are big enough on a phone: captions ≥ ~56 px at 1080p
   (about 5 % of the frame height; `caption_size_qa` measures it), labels ≥ ~32 px, counted on the rendered frame
@@ -506,7 +507,7 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
 
 ### 8. Check, fix, deliver
 
-1. `python3 scripts/film_qc.py <film_dir>` runs flash, rewind, picture-glide, empty-frame, shake, caption-size, pan-speed,
+1. `python3 scripts/film_qc.py <film_dir>` runs flash, rewind, picture-glide, empty-frame, shake, cadence, caption-size, pan-speed,
    (with a film page) word/control overlap, a line cut by the frame's edge, a picture that shows almost nothing, a screen of empty
    placeholder bars or blocks, and
    on-screen copy (every word sourced or declared in `copy_ok.json`),

@@ -20,7 +20,8 @@ a cover image, and the copy to the user's Desktop.
            (visible past 5) on 9 of 26 shots; with grain 3 the worst was 4.1 and the median 0.13, UI text unchanged.
 Always:    `<video stem>.share.mp4`, the film small enough to send or host (CRF 23, under 95 MB; `share()`), delivered
            beside the master as "<name> - share.mp4"; `<video stem>.credits.txt`, the credit every sourced picture the
-           page shows and its map data are owed (imagefetch.credit_lines, geo.credit_lines), delivered beside it.
+           page shows, its map data and the assets its 3D shots fetched are owed (imagefetch.credit_lines,
+           geo.credit_lines, asset_fetch.credit_lines), delivered beside it.
 Always:    `final.srt` beside the video: the captions film.html shows (its `[data-caption]` read through the film,
            `page_cues`), else from timeline.json (each line chunked by the classic renderer's caption rule, every
            chunk starting on its first word); `out.cover.png`, the film's cover — the final film's first hero shot at its
@@ -31,6 +32,9 @@ Always:    `final.srt` beside the video: the captions film.html shows (its `[dat
            overrides): the films this skill delivered, which the next designer must not repeat; and
            scripts/user_profile.py `record` adds the film's choices (purpose, language, length, voice, music, aspect)
            to the user's profile, so the next intake offers them first.
+A stand-alone shot (no timeline.json and no mix; _plan.json optional) is delivered the same way, silent and without
+subtitles: the video is the plan's, else final.mp4, and --frames may name a Blender clip's frames (blender_clip.py rgba/NNNN.png,
+rendered --env so they are opaque) as well as film_frames.py's f_NNNNN.jpg.
 Exit 0 done, 1 a step failed (named), 2 usage error / missing inputs.
 """
 import glob
@@ -179,9 +183,21 @@ def verify_stale(d, frames, ranges, page="film.html", fps=30):
     return picks, changed
 
 
+FRAME_PATTERNS = (("f_%05d.jpg", 0), ("%04d.png", 1))   # film_frames.py's (from 0); blender_clip.py's rgba/ (from 1)
+
+
+def frame_pattern(frames):
+    """(the frames' file pattern, its first number), or None when the folder holds neither kind."""
+    for pat, first in FRAME_PATTERNS:
+        if os.path.isfile(os.path.join(frames, pat % first)):
+            return pat, first
+    return None
+
+
 def encode(d, frames, audio, video, grain, start=0, count=None):
     """`start` / `count`: a stretch of the frames only (film_qc --frames encodes a builder's shots the way the film is)."""
-    cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", "30", "-start_number", str(start), "-i", os.path.join(frames, "f_%05d.jpg")]
+    pat, first = frame_pattern(frames) or FRAME_PATTERNS[0]
+    cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", "30", "-start_number", str(first + start), "-i", os.path.join(frames, pat)]
     if count:
         cmd += ["-frames:v", str(count)]
     if audio:
@@ -354,16 +370,16 @@ def main(argv):
         return 2
     d = os.path.abspath(args[0])
     pp, tp = os.path.join(d, "_plan.json"), os.path.join(d, "timeline.json")
-    if not (os.path.isfile(pp) and os.path.isfile(tp)):
-        print("film_deliver: needs _plan.json and timeline.json in %s" % d, file=sys.stderr)
+    audio = os.path.join(d, vals["audio"] or os.path.join("audio", "mix.wav"))
+    if os.path.isfile(audio) and not os.path.isfile(tp):
+        print("film_deliver: a film with a mix needs its timeline.json in %s (its subtitles)" % d, file=sys.stderr)
         return 2
-    plan = json.load(open(pp, encoding="utf-8"))
+    plan = json.load(open(pp, encoding="utf-8")) if os.path.isfile(pp) else {}
     video = os.path.join(d, plan.get("video", "final.mp4"))
     try:
         if "--encode" in argv:
             frames = os.path.join(d, vals["frames"] or os.path.join("work", "frames"))
-            audio = os.path.join(d, vals["audio"] or os.path.join("audio", "mix.wav"))
-            if not glob.glob(os.path.join(frames, "f_*.jpg")):
+            if not frame_pattern(frames):
                 print("film_deliver: no frames in %s (render them with scripts/film_frames.py)" % frames, file=sys.stderr)
                 return 2
             newest, old = stale_frames(d, frames)
@@ -423,21 +439,28 @@ def main(argv):
         sh = share(video)
         print("[film_deliver] %s  %.1f MB (to send or host; the master is %.1f MB)"
               % (os.path.relpath(sh, d), os.path.getsize(sh) / 1e6, os.path.getsize(video) / 1e6))
+        import asset_fetch
         import geo
         import imagefetch
         pics, maps = imagefetch.credit_lines(d), geo.credit_lines(d)
-        if pics or maps:
+        assets = [ln for ln in asset_fetch.credit_lines(d) if ln not in pics]     # a fetched asset the page shows: once
+        if pics or maps or assets:
             cp = os.path.splitext(video)[0] + ".credits.txt"
-            open(cp, "w", encoding="utf-8").write("".join("%s\n%s\n" % (h, "\n".join(x)) for h, x in (("Pictures", pics), ("Maps", maps)) if x))
-            print("[film_deliver] %s  %d picture and %d map-data credit(s)" % (os.path.relpath(cp, d), len(pics), len(maps)))
-        tl = json.load(open(tp, encoding="utf-8"))
-        cues = page_captions(d, "film.html", float(tl.get("duration") or max(
-            [float(ln["end"]) for ln in tl.get("lines") or []] or [0])))
-        s = srt_text(cues) if cues else srt(tl)
-        sp = os.path.splitext(video)[0] + ".srt"
-        open(sp, "w", encoding="utf-8").write(s)
-        print("[film_deliver] %s  %d caption(s), %s" % (os.path.relpath(sp, d), s.count(" --> "), "the page's own" if cues
-              else "the classic chunker (no [data-caption] text on film.html)"))
+            open(cp, "w", encoding="utf-8").write("".join("%s\n%s\n" % (h, "\n".join(x)) for h, x in (
+                ("Pictures", pics), ("Maps", maps), ("Assets", assets)) if x))
+            print("[film_deliver] %s  %d picture, %d map-data and %d asset credit(s)" % (
+                os.path.relpath(cp, d), len(pics), len(maps), len(assets)))
+        if os.path.isfile(tp):
+            tl = json.load(open(tp, encoding="utf-8"))
+            cues = page_captions(d, "film.html", float(tl.get("duration") or max(
+                [float(ln["end"]) for ln in tl.get("lines") or []] or [0])))
+            s = srt_text(cues) if cues else srt(tl)
+            sp = os.path.splitext(video)[0] + ".srt"
+            open(sp, "w", encoding="utf-8").write(s)
+            print("[film_deliver] %s  %d caption(s), %s" % (os.path.relpath(sp, d), s.count(" --> "), "the page's own"
+                  if cues else "the classic chunker (no [data-caption] text on film.html)"))
+        else:
+            print("[film_deliver] no subtitles: a stand-alone shot (no timeline.json)")
         how = cover(d, video, plan, os.path.join(d, "out.cover.png"))
         print("[film_deliver] out.cover.png  (%s)" % how)
         if "--no-copy" not in argv:

@@ -121,3 +121,21 @@ def test_screen_point_right_after_the_camera_is_made(tmp_path):
     assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
     x, y, _d, vis = json.load(open(out / "anchors.json"))["anchors"]["c"][0]
     assert vis and abs(x - 80) < 2 and abs(y - 45) < 2
+
+
+@needs_blender
+def test_pose_motion_is_blurred_when_motion_blur_is_on(tmp_path):
+    """pose() moves the cube in Python; with motion blur on, its leading and trailing edges must smear (a half-
+    transparent band about a frame's travel wide), not stay hard as they did before pose() was keyed."""
+    out = tmp_path / "run"
+    cmd = [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python",
+           os.path.join(ROOT, "blender", "runner.py"), "--", "--scene",
+           os.path.join(ROOT, "tests", "fixtures", "blender", "moving_cube_scene.py"), "--out", str(out),
+           "--frames", "10", "--fps", "30", "--w", "160", "--h", "90", "--engine", "eevee", "--mode", "rgba",
+           "--cues", "{}", "--still", "5"]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    assert 'RUNNER-BLUR-KEYED ["mover"]' in r.stdout
+    row = [Image.open(out / "still_0005.png").getpixel((x, 45))[3] for x in range(160)]
+    soft = sum(1 for v in row if 25 < v < 230)
+    assert soft >= 6, "only %d half-transparent pixels across the moving cube: no motion blur (%s)" % (soft, row)

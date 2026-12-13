@@ -28,6 +28,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -103,6 +104,7 @@ def main(argv):
     os.makedirs(out, exist_ok=True)
     frames = max(1, int(round(a.seconds * a.fps)))
     cmd = command(blender, a.scene, out, frames, a.fps, w, h, a.engine, a.samples, a.env, a.params, a.still, a.screen)
+    t0 = time.time()
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0 or "RUNNER-DONE" not in r.stdout:
         print("blender_clip: Blender failed (exit %d)\n%s" % (r.returncode, "\n".join((r.stdout + r.stderr).splitlines()[-30:])),
@@ -110,7 +112,8 @@ def main(argv):
         return 1
     import render_ledger
     render_ledger.log(os.path.abspath(a.film_dir), "blender_clip.py", 1 if a.still else frames, (w, h),
-                      "%s %s (%s, %d samples)" % ("still %d of" % a.still if a.still else "clip", name, a.engine, a.samples))
+                      "%s %s (%s, %d samples)" % ("still %d of" % a.still if a.still else "clip", name, a.engine, a.samples),
+                      seconds=round(time.time() - t0, 1))
     if a.still:
         print("[blender_clip] still -> %s" % os.path.join(out, "still_%04d.png" % a.still))
         return 0

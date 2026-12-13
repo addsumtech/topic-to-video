@@ -17,7 +17,8 @@ its own frames first finds the same defects while the shot is still open. The wh
 
 Runs, in order: flash_qa (a frame unlike both neighbours), rewind_qa (the picture going back after a cut, read
 against the plan's cuts), picture_glide_qa (a picture stepping instead of gliding under a moving camera),
-empty_frame_qa (a blank hold of a second or more), shake_qa (the whole frame vibrating instead of travelling) and
+empty_frame_qa (a blank hold of a second or more), shake_qa (the whole frame vibrating instead of travelling),
+cadence_qa (moving content stepped on a lower cadence than the film's fps: a 24 fps clip in a 30 fps film) and
 caption_size_qa (burned captions too small to read on a phone); with a film.html, page_overlap_qa (words or
 controls colliding on the page over time, or a readable line cut by the frame's edge), film_copy_qa (every word shown
 comes from the sources or is declared), fact_qa (every spoken line and stated label passed agents/fact-checker.md as
@@ -77,6 +78,7 @@ def checks(d, video, plan, span=None, page_dir=None):
         ("glide", [py, os.path.join(HERE, "picture_glide_qa.py"), d, "--video=" + video, "--jobs=%d" % max(2, (os.cpu_count() or 4) // 4)]),
         ("empty", [py, os.path.join(HERE, "empty_frame_qa.py"), video]),
         ("shake", [py, os.path.join(HERE, "shake_qa.py"), video]),
+        ("cadence", [py, os.path.join(HERE, "cadence_qa.py"), video]),
         ("captions", [py, os.path.join(HERE, "caption_size_qa.py"), video]
          + (["--page", os.path.join(page_dir, "film.html")] if os.path.isfile(os.path.join(page_dir, "film.html")) else [])),
         ("colour", [py, os.path.join(HERE, "check_av.py"), "--colour", video]),

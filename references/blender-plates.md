@@ -64,7 +64,9 @@ Rules for choosing:
 `build(k)` returns `{"objects": {name: obj}, "anchors": {name: (obj, (x, y, z) local) | fn(k)}}`. A computed
 anchor `fn(k)` returns `[x, y, depth, visible]` in frame pixels, for a point found on the picture each frame, such as
 the near crossing of a sphere's limb. `pose(k, t)` sets the scene
-at `t` seconds into the beat (plate time 0 is the beat's first frame, which is when its voice starts).
+at `t` seconds into the beat (plate time 0 is the beat's first frame, which is when its voice starts). With motion blur on
+(`render.use_motion_blur`), the runner keys every transform `pose` moves (linear, one frame either side of the clip) so
+the shutter sees the motion; a transform set only in Python renders unblurred.
 
 `k` carries:
 - `scene`, `camera` (made by the runner: at the origin, looking +Y; right = +X, up = +Z), `cue`, `fps`, `frames`, `w`,

@@ -17,7 +17,7 @@ def test_the_page_checks_are_the_ones_that_need_no_frames(tmp_path):
     (tmp_path / "shot_plan.json").write_text('{"shots": []}')
     names = {n for n, _ in film_qc.checks(str(tmp_path), str(tmp_path / "final.mp4"), str(tmp_path / "_plan.json"))}
     assert set(film_qc.PAGE_CHECKS) - {"contacts"} <= names      # contacts only on a stage3d page
-    frames_only = {"flash", "rewind", "glide", "empty", "shake", "captions", "colour", "banding", "pan speed"}
+    frames_only = {"flash", "rewind", "glide", "empty", "shake", "cadence", "captions", "colour", "banding", "pan speed"}
     assert not frames_only & set(film_qc.PAGE_CHECKS)
 
 

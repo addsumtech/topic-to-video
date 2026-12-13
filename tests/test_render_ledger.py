@@ -65,3 +65,19 @@ def test_a_bad_line_is_said_and_skipped_and_an_unwritable_ledger_never_stops_a_r
     assert "line 2 is not JSON" in capsys.readouterr().err
     rl.log(str(tmp_path / "missing"), "film_frames.py", 3, (1920, 1080), "x")
     assert "this render is not counted" in capsys.readouterr().err
+
+
+def test_render_time_is_kept_in_seconds_and_per_frame_and_film_status_shows_it(tmp_path, capsys):
+    """The astra trial (2026-12-13) had to time its Blender clips with wrappers: the ledger counted frames only."""
+    (tmp_path / "NOTES.md").write_text("x")
+    (tmp_path / "_plan.json").write_text(json.dumps({"video": "final.mp4", "fps": 30, "frames": 90}))
+    rl.log(str(tmp_path), "film_frames.py", 3, (1920, 1080), "old run, no time")
+    rl.log(str(tmp_path), "blender_clip.py", 85, (1920, 1080), "clip shell", seconds=510.0)
+    rl.log(str(tmp_path), "film_frames.py", 90, (1920, 1080), "full film 0-89", seconds=45.0)
+    runs = rl.read(str(tmp_path))
+    assert "s_per_frame" not in runs[0] and runs[1]["s_per_frame"] == 6.0 and runs[2]["s_per_frame"] == 0.5
+    row = rl.summary(runs, 90)["rows"]["design"]
+    assert (row["seconds"], row["timed"]) == (555.0, 175)
+    assert film_status.main([str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "wall s  s/frame" in out and "555     3.17" in out, out

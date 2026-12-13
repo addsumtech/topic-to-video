@@ -90,3 +90,25 @@ def test_a_3d_stage_reports_its_own_blurred_pictures(tmp_path):
     r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--json"], capture_output=True, text=True, timeout=300)
     j = json.loads(r.stdout)
     assert r.returncode == 0 and not j["red"] and "stage:card" in [x["el"] for x in j["motion"]], j
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_a_blender_render_may_carry_its_blur_a_real_picture_still_may_not(tmp_path):
+    """The astra trial (2026-12-13): CG shots blur and defocus on purpose. A Blender clip's frames and preview (the
+    runner's run.json beside them) are not real pictures; the same blur on a photo stays red."""
+    clip = tmp_path / "clips" / "shell"
+    (clip / "rgba").mkdir(parents=True)
+    (clip / "rgba" / "0001.png").write_bytes(PNG)
+    (clip / "run.json").write_text('{"blender": "5.2.4", "frames": []}')
+    (tmp_path / "photo.png").write_bytes(PNG)
+    (tmp_path / "timeline.json").write_text('{"duration": 1.5}')
+    (tmp_path / "film.html").write_text("""<!doctype html><html><body style="margin:0;background:#fff">
+<img id="cg" src="clips/shell/rgba/0001.png" style="position:absolute;top:0;width:300px;height:200px;filter:blur(6px)">
+<div id="cgbg" style="position:absolute;top:0;left:400px;width:300px;height:200px;filter:blur(6px);
+  background-image:url('clips/shell/rgba/0001.png')"></div>
+<img id="photo" src="photo.png" style="position:absolute;top:400px;width:300px;height:200px;filter:blur(6px)">
+<script>window.seek = () => {};</script></body></html>""")
+    r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--json"], capture_output=True, text=True, timeout=300)
+    j = json.loads(r.stdout)
+    assert r.returncode == 1 and [x["el"] for x in j["red"]] == ["#photo"], j
+    assert bq.cg_render(str(tmp_path), "/clips/shell.mp4") and not bq.cg_render(str(tmp_path), "/clips/rec/rec.mp4")
