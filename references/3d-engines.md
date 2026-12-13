@@ -181,6 +181,35 @@ needle shadows, ground speckle repeating in rows, and terrain built by one-off c
   - That tile's overview levels read as all nodata (the cause was not traced). Read level 0.
   - The bench materials are placeholders: `kit.lookdev` owns the look.
 
+## Look development (blender/kit/lookdev.py, scripts/lookdev_bench.py)
+**What:** parameterised Principled-BSDF recipes for the surfaces a photoreal shot is made of — `lunar_regolith`,
+`desert_sand`, `granite`, `basalt`, `concrete`, `asphalt` (dry to wet, puddles, tyre polish), `painted_metal`
+(panels, rivets, edge wear, crevice dirt, clearcoat), `steel` (bare to rusted), `aluminium` (brushed), `glass`,
+`rubber`, `plastic`, `fabric` — each with wear/age/wetness params documented in its docstring; and `pbr_set` for a
+Poly Haven texture set from `asset_fetch.py`. **When:** every surface of a `"look": "photoreal"` shot, before writing
+a material from scratch (the astra trial's from-scratch regolith, wet asphalt and aircraft skin all read as CG).
+**The call:**
+
+    m = lookdev.asphalt(wetness=0.6, puddles=0.5, tyre_polish=0.4)        # lookdev.RECIPES[name](**params)
+    m = lookdev.pbr_set("<film>/assets/polyhaven/asphalt_02", tile_m=3.0, disp_m=0.01)   # stochastic box tiling
+    python3 scripts/lookdev_bench.py <dir> --recipes asphalt --refs <dir with asphalt_near.jpg, asphalt_far.jpg> \
+        --sky <clear HDRI> --overcast <overcast HDRI> [--pbr <folder>=<tile_m>,<disp_m>,<ref key>]
+
+Rules (each from the trial):
+- **Multi-scale** — macro albedo patches (m), meso breakup (cm), micro grain (mm): a real surface varies at every
+  distance the camera stands at; one noise reads as a CG fill at all but one.
+- **No repetition** — every layer samples its own rotated, offset domain at a non-integer size ratio, with a domain
+  warp; a texture set gets box projection plus a 180°-turned offset second sample blended by noise: the trial's
+  regolith speckle repeated in rows.
+- **Measured values** — base colour (linear luminance = albedo) and roughness inside published ranges, cited in each
+  recipe (EPA pavements, Oke, Lucey, Hoffman's F0); where no table exists the code says the value came from the
+  reference photos: a guessed albedo is the first thing that reads CG beside a photo.
+- **References** — accept a look only on the bench sheet, beside real photos of the material at both scales (a Poly
+  Haven scan for near, a licensed Commons/NASA photo for far); a sheet seen alone flatters every look.
+- Heights are metres (bump by default; `displace=True` on a dense mesh); `space="world"` for ground, `"object"` +
+  `units` for props. Edge wear and crevice dirt use Cycles' Bevel and AO nodes: the first frame with them compiles
+  extra kernels (~5 min once on the M4), later frames are normal.
+
 ## Photoreal shots: the cinematography spec and the realism loop
 **When:** a 3D shot whose look must read as FILMED — a real place, terrain, weather, a vehicle, a real object in its
 world. Not a diagram, a stylized look (ink, clay, paper), type or UI: those are designed, not photographed. Mark the shot
