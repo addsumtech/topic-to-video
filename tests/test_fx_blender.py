@@ -1,0 +1,101 @@
+"""blender/kit/fx.py inside Blender: every builder builds, is seeded, and moves on the scene clock at sub-frames (what
+motion blur samples): rain falls at its own terminal speeds, unborn splash droplets have no size, the ocean's foam
+covers the whitecap fraction, the volumes carry their coefficients."""
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+from test_blender_runner import BLENDER, needs_blender  # noqa: E402
+
+SCRIPT = r'''
+import sys, math, bpy
+import numpy as np
+sys.path.insert(0, %r)
+from blender.kit import fx
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+sc = bpy.context.scene
+sc.render.fps, sc.frame_start, sc.frame_end = 30, 1, 12
+sc.render.resolution_x, sc.render.resolution_y = 320, 180
+col = sc.collection
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); col.objects.link(cam)
+cam.location = (0, 0, 1.6); cam.rotation_euler = (math.radians(88), 0, 0)
+bpy.context.view_layer.update()
+
+def pts(ob, frame, sub=0.0):
+    """Streak heads (every other curve point): positions and radii."""
+    sc.frame_set(frame, subframe=sub)
+    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    gs = ev.evaluated_geometry()        # keep the set alive while its curves are read
+    cu = gs.curves
+    n = len(cu.attributes["position"].data)
+    p = np.zeros(n * 3, np.float32); cu.attributes["position"].data.foreach_get("vector", p)
+    r = np.zeros(n, np.float32); cu.attributes["radius"].data.foreach_get("value", r)
+    p = p.reshape(-1, 3)
+    return p[0::2], r[0::2], p[1::2]
+
+rain = fx.rain(col, cam, 10.0, far=8.0, seed=1)
+n = rain["fx"]["drops"]
+assert n > 1000, n
+a, ra, tail = pts(rain, 3); b, rb, _ = pts(rain, 3, 0.5)
+assert len(a) == len(b) == n
+dz = (b[:, 2] - a[:, 2]) / (0.5 / 30)
+v = -fx.terminal_velocity(2 * ra / 1e-3)
+assert np.allclose(dz, v, rtol=2e-3, atol=2e-3), (dz[:5], v[:5])
+assert ra.min() >= 0.5e-3 - 1e-7
+streak = np.linalg.norm(a - tail, axis=1)          # the shutter's streak: v x 0.5 frame at 30 fps
+assert np.allclose(streak, fx.streak_length(-v, 30, 0.5), rtol=2e-3, atol=1e-4), (streak[:3], v[:3])
+again = fx.rain(col, cam, 10.0, far=8.0, seed=1)
+assert again["fx"]["drops"] == n, "seeded rain must rebuild the same drops"
+try:
+    fx.rain(col, cam, 10.0, far=60.0, max_drops=1000); raise SystemExit("too many drops must be refused")
+except ValueError:
+    pass
+
+sp = fx.splashes(col, cam, 10.0, far=12.0)
+p, r, _ = pts(sp, 6)
+assert sp["fx"]["impacts"] > 10 and (r == 0).any() and (r > 0).any(), sp["fx"]
+assert p[r > 0][:, 2].min() >= -1e-3, "a live droplet below the ground"
+
+bu = fx.burst(col, (0, 5, 0), 500, t0=0.1, seed=3)
+p0, r0, _ = pts(bu, 2)                     # t = 2/30 < t0: not thrown yet
+assert (r0 == 0).all()
+p1, r1, _ = pts(bu, 9)
+assert (r1 > 0).sum() > 400 and p1[:, 2].max() > 0.2
+
+pu = fx.puff(col, (0, 5, 0.2), t0=0.1)
+g, d = fx.dust_kickup(col, (1, 6, 0), t0=0.0)
+h = fx.haze(col, (-50, -5, -1), (50, 300, 60), visibility=1000)
+assert abs(h["fx_beta"] - 3.912e-3) < 1e-9
+fg = fx.ground_fog(col, (-20, 0, 0), (20, 40, 4))
+pl = fx.plume(col, (2, 8, 0), wind=(1.0, 0), kind="smoke")
+dr, mi, fo = fx.water_splash(col, (-2, 8, 0), t0=0.05)
+ld = fx.lens_drops(cam)
+
+oc = fx.ocean(col, size=50, resolution=7, wind=14.0)
+sc.frame_set(1)
+em = oc.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+at = em.attributes.get("foam") or em.color_attributes.get("foam")
+f = np.zeros(len(at.data) * 4, np.float32); at.data.foreach_get("color", f)
+cover = float((f[0::4] > oc["fx"]["foam_threshold"]).mean())
+W = fx.whitecap_fraction(14.0)
+assert abs(cover - W) < 0.5 * W + 0.002, (cover, W, oc["fx"].to_dict(), np.unique(f[0::4], return_counts=True))
+
+m = bpy.data.materials.new("asphalt"); m.use_nodes = True
+fx.puddle_surface(m, rain_rate=10.0)
+pb = m.node_tree.nodes["Principled BSDF"]
+assert pb.inputs["Roughness"].is_linked and pb.inputs["Normal"].is_linked and pb.inputs["Base Color"].is_linked
+from blender.kit import reuse
+assert reuse.blocked(sc), "the runner must see the fx clocks and stop reusing frames"
+print("FX-OK", n, sp["fx"], round(cover, 4), round(W, 4))
+''' % ROOT
+
+
+@needs_blender
+def test_fx_builders_move_on_the_scene_clock(tmp_path):
+    f = tmp_path / "t.py"
+    f.write_text(SCRIPT)
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0 and "FX-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]

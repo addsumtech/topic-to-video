@@ -114,6 +114,36 @@ Group Output, `scene.node_tree` is gone); EEVEE's id is `BLENDER_EEVEE`; a UV-la
 `uv_layers.new()`; with `--factory-startup` no GPU is enabled unless set (the kit's `render.configure` enables it and
 refuses to fall back to the CPU).
 
+## Effects (blender/kit/fx.py, scripts/fx_bench.py)
+
+**What:** seeded, metre-scaled effects on the scene clock (GN Scene Time, `frame / fps` drivers, linear keys; the
+runner's frame reuse switches itself off for them). Physics helpers are host-testable (`tests/test_fx_physics.py`).
+
+| Call | Physics | When |
+|---|---|---|
+| `rain(col, cam, rate)` | Marshall-Palmer sizes at the real number density in the camera's view to `far` (beyond: `rain_extinction` into the haze), each drop at its Gunn-Kinzer/Atlas terminal speed + wind; water only, no emission | any rain shot |
+| `splashes(col, cam, rate)` | impacts at the physical drop flux; ejecta on drag-ballistic arcs (ejecta speed/size are a look choice) | wet ground near the lens |
+| `puddle_surface(mat, rain_rate=)` | wet darkening + film roughness, flat puddles, rain rings at the impact rate (0.23 m/s capillary ring) | any wet surface |
+| `lens_drops(cam)` | clear domes on a filter plane; needs DOF to read | rain on the lens |
+| `burst`, `puff`, `dust_kickup`, `water_splash` | linear drag (tau = v_terminal / g), puff r^2 = r0^2 + 4Kt, density (r0/r)^3 | spray, mist, dust, breach |
+| `haze`, `ground_fog` | beta = 3.912 / visibility (Koschmieder), g 0.7; fog beta0 exp(-z/H) | distance, god-rays (beta 0.01-0.05), low fog |
+| `ocean(col, wind=)` | Ocean modifier spectrum; foam thresholded to the Monahan whitecap fraction | open water |
+| `plume`, `smoke_sim` | MTT plume b = b0 + 1.2 alpha z, noise advected at the rise speed; Mantaflow bake to a cache dir | steam, smoke |
+
+**Particles are streaks, not motion blur.** Cycles (5.2, Metal) rendered Scene-Time-driven GN points as sharp dots
+with motion blur on, with or without a `velocity` attribute; each particle is therefore a segment of length
+v x shutter / fps (`streak_length`), opacity D / (D + L), motion blur off on that object.
+
+**Measured (M4, 960x540, 64 spp, GPU shared with two other renders, 2026-12-13):** rain scene (1.0 M drops, 34 k
+impacts / 271 k ejecta, puddles + rings, haze) 15-22 s a frame, build 5-27 s. The first render of a new feature set
+(point clouds, curves, volumes) pays a Metal kernel compile of 2-10 min, once per machine: bench a look on a second
+frame. Other panels: `bench.json` / `sheet.jpg` in `~/code_project/film_work/kit_bench/fx/` when the bench has run.
+
+**Open (the call):** at physical density and opacity the rain streaks did not show on the bench, side- or backlit,
+and not even at opacity 1 — so the curves themselves are not reaching the picture (suspect: curve rendering of the
+GN output or OIDN on sub-pixel tubes). Until a bench frame shows streaks near the lamps, do not ship a rain shot on
+`rain()` without looking at it at 100 %. Ripples on puddles render; splashes are unverified for the same reason.
+
 ## Photoreal shots: the cinematography spec and the realism loop
 **When:** a 3D shot whose look must read as FILMED — a real place, terrain, weather, a vehicle, a real object in its
 world. Not a diagram, a stylized look (ink, clay, paper), type or UI: those are designed, not photographed. Mark the shot
