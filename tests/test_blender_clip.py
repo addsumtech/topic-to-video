@@ -26,3 +26,13 @@ def test_usage_errors_exit_2(tmp_path, capsys):
     scene = tmp_path / "s.py"
     scene.write_text("def build(k): pass\ndef pose(k, t): pass\n")
     assert bc.main([str(tmp_path), str(scene), "--seconds", "1", "--size", "big"]) == 2
+
+
+def test_still_outside_the_clip_is_refused_before_blender_runs(tmp_path, capsys):
+    # frames are numbered from 1: --still 0 used to be falsy and rendered the whole clip (2026-12-15)
+    scene = tmp_path / "s.py"
+    scene.write_text("")
+    for f in ("0", "61"):
+        assert bc.main([str(tmp_path), str(scene), "--seconds", "2", "--still", f]) == 2
+        assert "--still" in capsys.readouterr().err
+    assert not (tmp_path / "clips").exists()

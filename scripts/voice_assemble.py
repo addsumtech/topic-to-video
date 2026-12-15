@@ -78,7 +78,8 @@ def _norm(w):
 def written_words(line, spoken, lex):
     """[(written word, its spoken start)] for one line; raises AssembleError when they do not line up."""
     text, lid = line["text"], line["id"]
-    if " " not in text.strip():                       # a Chinese (or other unspaced) line: say.py's words as written
+    # a Chinese (or other unspaced) line, even with a spaced Latin word in it ("不用 X 射线"): say.py's words as written
+    if " " not in text.strip() or re.search(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]", text):
         if _norm("".join(w["w"] for w in spoken)) != _norm(text):
             raise AssembleError("%s: the voice's words spell %r, not the line" % (lid, "".join(w["w"] for w in spoken)))
         return [(w["w"], w["t"]) for w in spoken]

@@ -262,7 +262,8 @@ Say why, and what you take from the other two.
 ## 4. Hero keyframes — `design/keyframes/*.png` + `design/keyframes.jpg`
 Render the chosen concept's three hero moments as FINISHED frames (1920x1080, real assets, real type, real light), with
 the same engine the film will use — not sketches, not mood boards — each with its spoken caption drawn at the caption
-home. Then judge each:
+home at the film's real size: about 56 px at 1080p (film_qc's floor is 4.6 % ink; the MRI baseline's designer drew 44 px,
+so the keyframes were judged with type the build then had to enlarge, 2026-12-15). Then judge each:
 - Read it cold for one second: what does it say, and is that the line? Can every word and screen on it be read?
 - Would a viewer remember it? Is there ONE big thing, with depth and placed light?
 - Is anything in it on the mediocre catalogue? Does any element collide with another or with the type?

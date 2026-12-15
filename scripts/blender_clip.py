@@ -10,7 +10,7 @@ The scene script uses the plate scene API (references/blender-plates.md "The sce
 (blender/kit: materials, studio lights, the HDRI, stage placement). This renders it with blender/runner.py, every
 frame whole, into <film_dir>/clips/<name>/rgba/NNNN.png (with alpha unless --env), and writes a viewable
 <film_dir>/clips/<name>.mp4. A page places the clip by drawing frame N at its time, so the film stays a pure
-function of time. --still F renders one frame to <film_dir>/clips/<name>/still_NNNN.png to look at first.
+function of time. --still F (1-based) renders one frame to <film_dir>/clips/<name>/still_NNNN.png to look at first.
 --glb exports the built objects (posed at t=0) to <film_dir>/models/<name>.glb for the page's three.js stage instead
 of rendering (blender/kit/glb.py: sheen kept right; --ao R bakes Cycles ambient occlusion into a second UV set,
 <name>_ao.png, which Stage3D.glb applies). Use it when the camera or the story must move in the page around an object
@@ -100,9 +100,12 @@ def main(argv):
             return 1
         print("[blender_clip] model -> %s%s" % (glb, " (+ %s_ao.png)" % glb[:-4] if a.ao else ""))
         return 0
+    frames = max(1, int(round(a.seconds * a.fps)))
+    if a.still is not None and not 1 <= a.still <= frames:
+        print("blender_clip: --still %d is outside the clip (frames are numbered 1-%d)" % (a.still, frames), file=sys.stderr)
+        return 2
     out = os.path.join(os.path.abspath(a.film_dir), "clips", name)
     os.makedirs(out, exist_ok=True)
-    frames = max(1, int(round(a.seconds * a.fps)))
     cmd = command(blender, a.scene, out, frames, a.fps, w, h, a.engine, a.samples, a.env, a.params, a.still, a.screen)
     t0 = time.time()
     r = subprocess.run(cmd, capture_output=True, text=True)

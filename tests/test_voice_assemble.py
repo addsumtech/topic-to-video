@@ -67,3 +67,13 @@ def test_the_cover_is_the_first_hero_shots_settled_moment(tmp_path):
     assert abs(film_deliver._hero_time(str(tmp_path), plan) - (6 + 0.85 * 5)) < 1e-9   # s02, not the first shot
     (tmp_path / "shot_plan.json").unlink()
     assert abs(film_deliver._hero_time(str(tmp_path), plan) - 0.85 * 180 / 30) < 1e-9  # no plan: the first segment
+
+
+def test_a_chinese_line_with_a_spaced_latin_word_is_still_a_chinese_line(tmp_path):
+    # "不用 X 射线" took the English path because it holds a space, and failed to assemble (MRI zh, 2026-12-15)
+    d = _film(tmp_path, [
+        ({"id": "l01", "text": "核磁共振不用 X 射线。"}, [(0.2, 1.6)],
+         [{"w": "核磁共振", "t": 0.2}, {"w": "不用", "t": 0.7}, {"w": "X", "t": 0.95}, {"w": "射线", "t": 1.1}]),
+        ({"id": "l02", "text": "fine"}, [(0.2, 0.8)], [{"w": "fine", "t": 0.2}])])
+    l1 = va.assemble(str(d))["lines"][0]
+    assert [w["w"] for w in l1["words"]] == ["核磁共振", "不用", "X", "射线"]
