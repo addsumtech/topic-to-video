@@ -1,0 +1,514 @@
+{
+ "about": "The kit's HDRI library: blender/kit/hdri.py reads it (path, rotation, the azimuth convention and what each measured field means are in its docstring); scripts/hdri.py lists, copies and previews it. Files are cached in ~/.topic-to-video/assets/polyhaven/<id>/, fetched by scripts/asset_fetch.py with their licence record. Poly Haven: every asset CC0 (polyhaven.com/license, read 2026-12-15).",
+ "azimuth": "world azimuth A: Blender (cos A, sin A, 0), three.js (cos A, 0, -sin A). A file column u_deg (measured.key.azimuth_u) lands at A = 180 - u_deg - R in Blender (studio.world rotation R, degrees) and A = 180 - u_deg + R in three.js (Stage3D hdri rotation R); hdri.rotation(id, A, engine) gives R.",
+ "measured_on": "2026-12-15, the 2k files",
+ "hdris": [
+  {
+   "id": "studio_small_08",
+   "title": "Studio Small 08",
+   "category": "studio / soft product",
+   "use": "a product or device plate that should read clean and catalogue-like: soft directional key from one side, wraparound fill, long strip reflections on gloss and metal",
+   "avoid": "drama or a dark ground: the white cove fills every shadow",
+   "why": "the most-downloaded soft studio on Poly Haven after the kit's own: an octabox key, strip softboxes and a white cove; neutral (key ~7300 K, the room ~7100 K)",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Sergej Majboroda",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/studio_small_08",
+   "resolution": "2k",
+   "file": "studio_small_08_2k.hdr",
+   "size_mb": 5.9,
+   "sha256": "6e677b7421f4a14f0844dece04243c4ab3f4bf1a05bf4bb79e29368b3ecc7746",
+   "measured": {
+    "key": {
+     "azimuth_u": 234.9,
+     "elevation": 18.0,
+     "solid_angle_sr": 0.0157
+    },
+    "key_to_ambient": 0.309,
+    "key_flux_share": 0.0842,
+    "mean_luminance": 0.833,
+    "key_cct_K": 7260,
+    "ambient_cct_K": 7080,
+    "key_xy": [
+     0.3032,
+     0.3125
+    ],
+    "ambient_xy": [
+     0.3046,
+     0.3188
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
+  },
+  {
+   "id": "studio_kontrast_04",
+   "title": "Studio Kontrast 04",
+   "category": "studio / high-key product",
+   "use": "high-key product and packshots, white or pale objects, glossy plastics that want one big clean window reflection",
+   "avoid": "metal that needs dark to read against (almost the whole sphere is bright), any mood",
+   "why": "two large rectangular softboxes in a white infinity cove: the broadest key of the studios (a third of a steradian), so the softest shadow and the widest clean highlight",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Grzegorz Wronkowski",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/studio_kontrast_04",
+   "resolution": "2k",
+   "file": "studio_kontrast_04_2k.hdr",
+   "size_mb": 5.9,
+   "sha256": "afb1d2afab414b9448ee081a48c51a5ea89b08207dfd6177c22e8920c38b8fea",
+   "measured": {
+    "key": {
+     "azimuth_u": 185.2,
+     "elevation": 16.8,
+     "solid_angle_sr": 0.364
+    },
+    "key_to_ambient": 1.6,
+    "key_flux_share": 0.252,
+    "mean_luminance": 0.8467,
+    "key_cct_K": 7240,
+    "ambient_cct_K": 6630,
+    "key_xy": [
+     0.3028,
+     0.3159
+    ],
+    "ambient_xy": [
+     0.3109,
+     0.3261
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
+  },
+  {
+   "id": "studio_small_05",
+   "title": "Studio Small 05",
+   "category": "studio / low-key soft",
+   "use": "premium or dramatic product shots that still want soft light, dark-ground explainers, metal and gloss that need dark to read against",
+   "avoid": "high-key, clinical or cheerful scenes; the warm cast on neutral whites",
+   "why": "a big umbrella key over a dish reflector in a room of black curtains: soft light on dark, warmer than the other studios (key ~5400 K); chosen over monochrome_studio_02, whose white cove walls rendered it as bright as studio_small_08",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Greg Zaal",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/studio_small_05",
+   "resolution": "2k",
+   "file": "studio_small_05_2k.hdr",
+   "size_mb": 6.8,
+   "sha256": "3aa7a64b60cc143e596077318977bf7876650a1f65d019a7e05b3ea165cfd398",
+   "measured": {
+    "key": {
+     "azimuth_u": 270.2,
+     "elevation": 29.9,
+     "solid_angle_sr": 0.0379
+    },
+    "key_to_ambient": 0.526,
+    "key_flux_share": 0.295,
+    "mean_luminance": 0.5619,
+    "key_cct_K": 5440,
+    "ambient_cct_K": 5680,
+    "key_xy": [
+     0.3338,
+     0.3438
+    ],
+    "ambient_xy": [
+     0.3285,
+     0.3396
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
+  },
+  {
+   "id": "studio_small_07",
+   "title": "Studio Small 07",
+   "category": "studio / hard single key",
+   "use": "a hard, top-side key with deep shadow: a hero object stated alone, a dark-ground explainer, a reveal",
+   "avoid": "soft or friendly product looks; faces and rounded objects get hard shadows",
+   "why": "one bright overhead studio lamp in a room of black curtains: the strongest single key of the studios",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Greg Zaal",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/studio_small_07",
+   "resolution": "2k",
+   "file": "studio_small_07_2k.hdr",
+   "size_mb": 6.5,
+   "sha256": "63f197b3054706a244f9a74ebbc3db2fa46ae38f2afd0d541d71db9ccc479697",
+   "measured": {
+    "key": {
+     "azimuth_u": 243.3,
+     "elevation": 37.4,
+     "solid_angle_sr": 0.00875
+    },
+    "key_to_ambient": 2.17,
+    "key_flux_share": 0.667,
+    "mean_luminance": 1.561,
+    "key_cct_K": 7930,
+    "ambient_cct_K": 9320,
+    "key_xy": [
+     0.2936,
+     0.3122
+    ],
+    "ambient_xy": [
+     0.2824,
+     0.2966
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
+  },
+  {
+   "id": "hospital_room",
+   "title": "Hospital Room",
+   "category": "interior / clinical",
+   "use": "medical, lab and clinical explainers: devices and instruments that should sit in a believable clinical room; soft even light from above",
+   "avoid": "products that want a clean studio reflection: the room's lamps and fittings show in chrome",
+   "why": "a hospital treatment room: white overheads (key ~6400 K) and white walls, the room a medical subject (MRI, clinic, lab) is seen in",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Oliksiy Yakovlyev",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/hospital_room",
+   "resolution": "2k",
+   "file": "hospital_room_2k.hdr",
+   "size_mb": 5.3,
+   "sha256": "49ec7b400fe397007515120f6c8b41026d0fc85da772a7d1bb53c41de881c059",
+   "measured": {
+    "key": {
+     "azimuth_u": 342.4,
+     "elevation": 45.4,
+     "solid_angle_sr": 0.00781
+    },
+    "key_to_ambient": 0.281,
+    "key_flux_share": 0.0733,
+    "mean_luminance": 0.4568,
+    "key_cct_K": 6390,
+    "ambient_cct_K": 5430,
+    "key_xy": [
+     0.3133,
+     0.3419
+    ],
+    "ambient_xy": [
+     0.3343,
+     0.3581
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
+  },
+  {
+   "id": "unfinished_office",
+   "title": "Unfinished Office",
+   "category": "interior / clean modern",
+   "use": "tech, software and workplace explainers, devices on a desk, a calm daylit interior; the window gives a soft side key",
+   "avoid": "night or dramatic scenes; very low contrast overall",
+   "why": "an empty white office lit by window daylight: a clean modern interior with no clutter in its reflections",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Sergej Majboroda",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/unfinished_office",
+   "resolution": "2k",
+   "file": "unfinished_office_2k.hdr",
+   "size_mb": 5.9,
+   "sha256": "1684ef00a17abe19213a20c7e58365faa1b895cb89c74201c944bfd72c7c93e7",
+   "measured": {
+    "key": {
+     "azimuth_u": 222.6,
+     "elevation": 4.8,
+     "solid_angle_sr": 0.0187
+    },
+    "key_to_ambient": 0.118,
+    "key_flux_share": 0.0327,
+    "mean_luminance": 0.7894,
+    "key_cct_K": 9360,
+    "ambient_cct_K": 6300,
+    "key_xy": [
+     0.2802,
+     0.3006
+    ],
+    "ambient_xy": [
+     0.3163,
+     0.3313
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
+  },
+  {
+   "id": "empty_warehouse_01",
+   "title": "Empty Warehouse 01",
+   "category": "interior / industrial",
+   "use": "industry, logistics, manufacturing and engineering explainers; machines and tools; the tube rows give long linear highlights on metal",
+   "avoid": "clean product shots (busy reflections) and warm or domestic subjects",
+   "why": "an empty warehouse under rows of fluorescent tubes: industrial, wide, top-lit",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Sergej Majboroda",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/empty_warehouse_01",
+   "resolution": "2k",
+   "file": "empty_warehouse_01_2k.hdr",
+   "size_mb": 6.6,
+   "sha256": "9734d30c83fe480a2a7c7521b7bdb816d869c2468d45d3794bde729d6181f830",
+   "measured": {
+    "key": {
+     "azimuth_u": 215.4,
+     "elevation": 51.4,
+     "solid_angle_sr": 0.00124
+    },
+    "key_to_ambient": 0.121,
+    "key_flux_share": 0.05,
+    "mean_luminance": 0.7751,
+    "key_cct_K": 6480,
+    "ambient_cct_K": 5970,
+    "key_xy": [
+     0.3128,
+     0.3321
+    ],
+    "ambient_xy": [
+     0.3223,
+     0.3385
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
+  },
+  {
+   "id": "kloofendal_43d_clear",
+   "title": "Kloofendal 43d Clear",
+   "category": "exterior / clear sun",
+   "use": "outdoor objects, vehicles, architecture and nature subjects in hard sunlight: crisp shadows, blue sky fill",
+   "avoid": "soft or studio looks; the ground is rocky scrub, which shows in mirror-like reflections",
+   "why": "a clear midday sky with an unclipped sun 43 degrees up over open hilly ground: the hard-sun daylight case with a real ground in its reflections",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Greg Zaal",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/kloofendal_43d_clear",
+   "resolution": "2k",
+   "file": "kloofendal_43d_clear_2k.hdr",
+   "size_mb": 6.1,
+   "sha256": "46798c546452a3af86a3fa624eb01e34c325b31702383360600a35c617c908c5",
+   "measured": {
+    "key": {
+     "azimuth_u": 216.2,
+     "elevation": 42.9,
+     "solid_angle_sr": 5.51e-05
+    },
+    "key_to_ambient": 1.41,
+    "key_flux_share": 0.466,
+    "mean_luminance": 0.8218,
+    "key_cct_K": 6070,
+    "ambient_cct_K": 7250,
+    "key_xy": [
+     0.3202,
+     0.3366
+    ],
+    "ambient_xy": [
+     0.3025,
+     0.3162
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
+  },
+  {
+   "id": "cannon",
+   "title": "Cannon",
+   "category": "exterior / overcast",
+   "use": "soft, shadow-light outdoor scenes, outdoor products and materials that should show their own colour without hard shadows",
+   "avoid": "anything that needs a sun or a strong direction",
+   "why": "an overcast midday over a coastal hill: soft light from a bright sky, with a real landscape below",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Greg Zaal",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/cannon",
+   "resolution": "2k",
+   "file": "cannon_2k.hdr",
+   "size_mb": 5.7,
+   "sha256": "8decf09d69aca7ccdd60ef5d01995eda85f1cd915ffc841dd3dd5ba4a496327f",
+   "measured": {
+    "key": {
+     "azimuth_u": 158.3,
+     "elevation": 52.9,
+     "solid_angle_sr": 2.27
+    },
+    "key_to_ambient": 2.25,
+    "key_flux_share": 0.43,
+    "mean_luminance": 0.4892,
+    "key_cct_K": 7000,
+    "ambient_cct_K": 6800,
+    "key_xy": [
+     0.3052,
+     0.3226
+    ],
+    "ambient_xy": [
+     0.3079,
+     0.3261
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
+  },
+  {
+   "id": "spruit_sunrise",
+   "title": "Spruit Sunrise",
+   "category": "exterior / golden hour",
+   "use": "warm, hopeful or ending beats; long raking shadows that draw surface texture; silhouettes and rim light",
+   "avoid": "neutral product colour (everything goes warm), midday subjects",
+   "why": "a clear sunrise with an unclipped sun 8 degrees up: warm low key (~3700 K) against a cooler sky",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Greg Zaal",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/spruit_sunrise",
+   "resolution": "2k",
+   "file": "spruit_sunrise_2k.hdr",
+   "size_mb": 5.9,
+   "sha256": "be35af1e825dc7506df48bf86568f9c05f8a8552cf57edf36beb16e54534ec57",
+   "measured": {
+    "key": {
+     "azimuth_u": 215.8,
+     "elevation": 8.0,
+     "solid_angle_sr": 4.66e-05
+    },
+    "key_to_ambient": 1.52,
+    "key_flux_share": 0.548,
+    "mean_luminance": 1.271,
+    "key_cct_K": 3690,
+    "ambient_cct_K": 4860,
+    "key_xy": [
+     0.4068,
+     0.4209
+    ],
+    "ambient_xy": [
+     0.3505,
+     0.3664
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
+  },
+  {
+   "id": "shanghai_bund",
+   "title": "Shanghai Bund",
+   "category": "exterior / night city",
+   "use": "urban, finance, nightlife and tech-city beats; gloss and metal pick up a field of small coloured highlights",
+   "avoid": "any light that should read neutral or daylit; recognisable landmarks show in large reflections",
+   "why": "the Shanghai Bund at night: a lit skyline and warm promenade lamps, many small coloured sources on dark",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Greg Zaal",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/shanghai_bund",
+   "resolution": "2k",
+   "file": "shanghai_bund_2k.hdr",
+   "size_mb": 6.5,
+   "sha256": "ed4be21489e86a915bc872072e7e6d83c163a2d2fbb1c260979f7b9224a3322b",
+   "measured": {
+    "key": {
+     "azimuth_u": 33.6,
+     "elevation": 15.3,
+     "solid_angle_sr": 6.35e-05
+    },
+    "key_to_ambient": 0.259,
+    "key_flux_share": 0.126,
+    "mean_luminance": 0.7932,
+    "key_cct_K": 8990,
+    "ambient_cct_K": 5210,
+    "key_xy": [
+     0.2801,
+     0.3109
+    ],
+    "ambient_xy": [
+     0.339,
+     0.3364
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
+  },
+  {
+   "id": "moon_lab",
+   "title": "Moon Lab",
+   "category": "special / hard sun on dark (space)",
+   "use": "space, lunar and planetary scenes; any object that wants one raking hard light and black around it",
+   "avoid": "everyday scenes; the hall shows in big reflections",
+   "why": "a lunar test facility: one simulated-sunlight lamp near the horizon in a dark hall over artificial regolith; the only one here where a single hard low key meets a black surround",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Greg Zaal",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/moon_lab",
+   "resolution": "2k",
+   "file": "moon_lab_2k.hdr",
+   "size_mb": 7.0,
+   "sha256": "239f9fce806f5ab1106c7532b64f85c5da30a6829f6f3e1d9f2cfc8d8775f59e",
+   "measured": {
+    "key": {
+     "azimuth_u": 216.1,
+     "elevation": 0.8,
+     "solid_angle_sr": 9.41e-06
+    },
+    "key_to_ambient": 0.368,
+    "key_flux_share": 0.254,
+    "mean_luminance": 1.056,
+    "key_cct_K": 7340,
+    "ambient_cct_K": 6470,
+    "key_xy": [
+     0.3017,
+     0.3139
+    ],
+    "ambient_xy": [
+     0.314,
+     0.3243
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
+  },
+  {
+   "id": "neuer_zollhof",
+   "title": "Neuer Zollhof",
+   "category": "exterior / blue hour",
+   "use": "evening, transition and city-at-dusk beats; a cinematic cool ambient with warm practical lights",
+   "avoid": "neutral daylight or clinical scenes",
+   "why": "a riverside square at twilight: a deep blue sky over a square lit by warm orange street lamps (the key, a lamp, ~3200 K)",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Greg Zaal",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/neuer_zollhof",
+   "resolution": "2k",
+   "file": "neuer_zollhof_2k.hdr",
+   "size_mb": 5.9,
+   "sha256": "e686066ea5eb9ee25f46bacf433f37d9b1083487db6105dc40616eae05485e33",
+   "measured": {
+    "key": {
+     "azimuth_u": 220.5,
+     "elevation": 35.2,
+     "solid_angle_sr": 5.38e-05
+    },
+    "key_to_ambient": 0.39,
+    "key_flux_share": 0.229,
+    "mean_luminance": 1.382,
+    "key_cct_K": 3240,
+    "ambient_cct_K": 3840,
+    "key_xy": [
+     0.4439,
+     0.4526
+    ],
+    "ambient_xy": [
+     0.3822,
+     0.3603
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
+  }
+ ]
+}

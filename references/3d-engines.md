@@ -35,13 +35,25 @@ Both in one film is normal: Cycles clips for the material heroes, the three.js s
 the voice. Match them by lighting both with the SAME HDRI (`blender/kit/hdri/studio_small_09_1k.hdr`), both under
 AgX (`Stage3D.create({toneMapping: 'agx'})`; Blender's `render.configure` sets AgX).
 
+**The HDRI library** (`blender/kit/hdri/library.json`; `blender/kit/hdri.py` says what is measured and how): 13 CC0
+Poly Haven HDRIs beyond that one studio — soft, high-key, low-key soft and hard-key studios, clinical, modern and
+industrial interiors, clear sun, overcast, golden hour, blue hour, night city, a hard sun on dark for space — so a film
+is not lit by the same studio as every other. Pick by `category` and `use` (`python3 scripts/hdri.py list`; `avoid`
+says when not to), and look at `~/code_project/film_work/kit_bench/hdri/library_sheet.jpg`. Files are cached in
+`~/.topic-to-video/assets/polyhaven/`: Blender takes the id (`studio.world(hdri="spruit_sunrise", rotation=...)`);
+`python3 scripts/hdri.py get <id> <film_dir> --key A` copies it with its licence record (credited by film_deliver)
+and prints the `st.hdri(...)` line. ONE AZIMUTH for both engines: `hdri.rotation(id, A, "blender" | "three")` puts the
+HDRI's measured key at world azimuth A (Blender (cos A, sin A, 0); three.js (cos A, 0, -sin A)). Measured by rendering:
+both engines read the file alike, but Blender's world rotation turns it the opposite way to Stage3D's `rotation`, so
+the same number never matches the two.
+
 ## three.js at its ceiling (the Stage3D kit; commands in the toolbox)
 
 In order of what moved the picture most on the bench:
 
 1. **A real HDRI, not a procedural room.** `await st.hdri('studio_small_09_1k.hdr', {intensity: 0.5})`. It is the light
    AND what every glossy surface reflects; a white plastic shell is mostly the studio it mirrors. `rotation` turns the
-   reflections (judge on the frame: Blender and three.js do not orient an equirect the same way).
+   reflections (the opposite way to Blender's world rotation: use `hdri.rotation`, above).
 2. **Area lights averaged over passes.** `Stage3D.create({passes: 64})` + `st.areaLight({pos, aim, size, power})`
    (`power` ~ Blender area-light watts). Each pass moves every area light over its square and the camera by a
    sub-pixel (Halton sequences, so any K covers them evenly and the frame stays a pure function of the state).
@@ -149,6 +161,15 @@ Rules (each from the trial):
 - Heights are metres (bump by default; `displace=True` on a dense mesh); `space="world"` for ground, `"object"` +
   `units` for props. Edge wear and crevice dirt use Cycles' Bevel and AO nodes: the first frame with them compiles
   extra kernels (~5 min once on the M4), later frames are normal.
+
+**The kit bench (cross-engine).** One fixed table-top scene (`blender/kit/scenes/kit_bench.py`: a ColorChecker and an
+18 % grey card, chrome, brushed steel, gloss and satin plastic, glazed ceramic, glass over a printed card, a scan
+swatch, a painted knot, a printed mark, on the sweep under `studio.product_light`) rendered by Cycles and by the stage
+from the GLB it exports, hero and macro cameras: `python3 scripts/kit_bench.py [<out>] --label <L>` writes both
+engines' frames, `bench_<L>.jpg` (side by side + 100 % crops) and `metrics.json` (per-patch dE2000 engine-vs-engine
+and vs X-Rite's reference, grey card, render seconds, image difference). Every kit change (HDRIs, materials, light
+rigs, cross-engine calibration) is judged on it against the baseline sheet,
+`~/code_project/film_work/kit_bench/bench/baseline_24b93c74/`: keep a change only if it is not worse there.
 
 ## Rocks, scatter, terrain (blender/kit: rocks, scatter, terrain)
 

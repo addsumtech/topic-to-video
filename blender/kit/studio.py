@@ -23,17 +23,28 @@ def _srgb(h):
     return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
 
 
-def world(strength=0.8, hdri=HDRI):
+def world(strength=0.8, hdri=HDRI, rotation=0.0):
+    """The HDRI as the world: a file path, or a library id (blender/kit/hdri.py, fetched to the cache if missing).
+    `rotation` (radians about Z) turns it; hdri.rotation(id, azimuth, "blender") puts its key at a world azimuth."""
     sc = bpy.context.scene
     w = bpy.data.worlds.new("studio")
     sc.world = w
     w.use_nodes = True
     bg = w.node_tree.nodes["Background"]
+    if os.path.sep not in hdri:
+        from . import hdri as library
+        hdri = library.path(hdri)
     if not os.path.isfile(hdri):
         raise RuntimeError("the studio HDRI %s is missing — the kit ships it (blender/kit/hdri/)" % hdri)
-    env = w.node_tree.nodes.new("ShaderNodeTexEnvironment")
+    nt = w.node_tree
+    env = nt.nodes.new("ShaderNodeTexEnvironment")
     env.image = bpy.data.images.load(hdri, check_existing=True)
-    w.node_tree.links.new(env.outputs["Color"], bg.inputs["Color"])
+    if rotation:
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Rotation"].default_value[2] = rotation
+        nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs["Generated"], mp.inputs["Vector"])
+        nt.links.new(mp.outputs["Vector"], env.inputs["Vector"])
+    nt.links.new(env.outputs["Color"], bg.inputs["Color"])
     bg.inputs["Strength"].default_value = strength
     sc.view_settings.view_transform = "Standard"
     try:
