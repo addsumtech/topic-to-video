@@ -208,8 +208,10 @@ def build(k):
         sc.render.resolution_x, sc.render.resolution_y = keep
         out = []
         for L in lights:
+            # w along the light's local X, h along its local Y (`up`, the direction of the h side)
             out.append(dict(name=L.name, pos=_yup(L.matrix_world.translation),
                             aim=_yup(L.parent.matrix_world.translation),
+                            up=_yup(L.matrix_world.to_3x3().normalized() @ Vector((0, 1, 0))),
                             w=L.data.size, h=L.data.size_y, energy=L.data.energy))
         env = sc.world.node_tree.nodes["Background"].inputs["Strength"].default_value
         with open(p["dump"], "w") as fh:

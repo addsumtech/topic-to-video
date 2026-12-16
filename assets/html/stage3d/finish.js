@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js';
 import {readable} from './blur.js';
+import {agxLut} from './agx.js';
 
 const VS = 'precision highp float; uniform mat4 modelViewMatrix; uniform mat4 projectionMatrix; attribute vec3 position;'
   + ' attribute vec2 uv; varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
@@ -137,6 +138,8 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
         t = AgXToneMapping(x);
       #elif defined(NEUTRAL_TONE_MAPPING)
         t = NeutralToneMapping(x);
+      #elif defined(CUSTOM_TONE_MAPPING)
+        t = CustomToneMapping(x);   // Blender's AgX (agx.js)
       #endif
       if (keepUntoned) t = mix(t, x, m.g);
       vec4 o = vec4(t, max(c.a, clamp(max(add.r, max(add.g, add.b)), 0.0, 1.0)));
@@ -152,7 +155,8 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
     b0: {value: levels[0].a.texture}, b1: {value: levels[1].a.texture}, b2: {value: levels[2].a.texture}, b3: {value: levels[3].a.texture}, b4: {value: levels[4].a.texture},
     f0: {value: 0}, f1: {value: 0}, f2: {value: 0}, f3: {value: 0}, f4: {value: 0}, toneMappingExposure: {value: 1}, bloom: {value: 0}, rays: {value: 0},
     lift: {value: new THREE.Vector3()}, gamma: {value: new THREE.Vector3(1, 1, 1)}, gain: {value: new THREE.Vector3(1, 1, 1)}, saturation: {value: 1}, keepUntoned: {value: false},
-    fogOn: {value: false}, fogLin: {value: new THREE.Color()}, fogOut: {value: new THREE.Color()}, tFog: {value: null}});
+    fogOn: {value: false}, fogLin: {value: new THREE.Color()}, fogOut: {value: new THREE.Color()}, tFog: {value: null},
+    stageAgxLut: {value: agxLut()}});
   outM.premultipliedAlpha = false;
   let outKey = null;
 
@@ -281,6 +285,7 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
         if (tm === THREE.LinearToneMapping) d.LINEAR_TONE_MAPPING = ''; else if (tm === THREE.ReinhardToneMapping) d.REINHARD_TONE_MAPPING = '';
         else if (tm === THREE.CineonToneMapping) d.CINEON_TONE_MAPPING = ''; else if (tm === THREE.ACESFilmicToneMapping) d.ACES_FILMIC_TONE_MAPPING = '';
         else if (tm === THREE.AgXToneMapping) d.AGX_TONE_MAPPING = ''; else if (tm === THREE.NeutralToneMapping) d.NEUTRAL_TONE_MAPPING = '';
+        else if (tm === THREE.CustomToneMapping) d.CUSTOM_TONE_MAPPING = '';
         outM.defines = d; outM.needsUpdate = true; }
       pass(outM, target || null);
       renderer.setClearColor(cc, ca); renderer.autoClear = ac; P = P0;

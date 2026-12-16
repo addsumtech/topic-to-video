@@ -159,6 +159,148 @@ def test_a_baked_occlusion_atlas_darkens_a_model_where_it_says_and_needs_a_secon
     assert r.startswith("ERR") and "second UV set" in r
 
 
+AGX_PAGE = """
+  const st = Stage3D.create({canvas: document.getElementById('c'), width: 400, height: 100, toneMapping: 'agx',
+                             passes: %d, background: '#000000'});
+  const T = st.THREE;
+  [[0.18, 0.18, 0.18], [0.05, 0.3, 0.05], [0.5, 0.1, 0.03], [1, 1, 1]].forEach((c, i) => {
+    const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({color: new T.Color().setRGB(...c, T.LinearSRGBColorSpace)}));
+    m.position.set(-1.5 + i, 0, 0); st.scene.add(m);
+  });
+  await st.ready();
+  st.render({pos: [0, 0, 10], look: [0, 0, 0], fov: 2 * Math.atan(0.5 / 10) * 180 / Math.PI});
+  return 'drawn';
+"""
+# Blender 5.2's OCIO: view AgX, look "AgX - Medium High Contrast", display sRGB (8-bit), for the linear colours above
+BLENDER_AGX_MHC = [(117.6, 117.6, 117.6), (53.8, 145.7, 44.8), (187.6, 80.8, 15.8), (207.5, 207.5, 207.5)]
+
+
+@needs_chrome
+@pytest.mark.parametrize("passes", [1, 8])
+def test_agx_is_blenders_own_view_with_the_kits_look(tmp_path, passes):
+    # kit bench 2026-12-15: three's AgX (Filament's fit) put mid grey at 127.6 and a green at (93, 149, 82) where
+    # Blender shows 117.6 and (54, 146, 45): the two engines could not match under "the same" AgX
+    assert _run(tmp_path, AGX_PAGE % passes, "f.png", W=400, H=100) == "drawn"
+    a = np.asarray(Image.open(tmp_path / "f.png").convert("RGB")).astype(float)
+    for i, want in enumerate(BLENDER_AGX_MHC):                 # four 100 px patches side by side
+        got = a[35:65, 100 * i + 35:100 * i + 65].reshape(-1, 3).mean(0)
+        assert np.abs(got - want).max() < 3, "patch %d: stage %s, Blender %s" % (i, got.round(1), want)
+
+
+AREA_PAGE = """
+  const st = Stage3D.create({canvas: document.getElementById('c'), width: 480, height: 270, background: '#000000', passes: 16});
+  const T = st.THREE;
+  const ball = new T.Mesh(new T.SphereGeometry(1, 128, 64), new T.MeshStandardMaterial({color: '#ffffff', metalness: 1, roughness: 0.03}));
+  st.scene.add(ball);
+  st.areaLight({pos: [0, 3, 6], aim: [0, 0, 0], width: 3, height: 0.12, power: 400});
+  await st.ready();
+  st.render({pos: [0, 0, 5], look: [0, 0, 0], fov: 30});
+  return 'drawn';
+"""
+
+
+@needs_chrome
+def test_a_soft_box_mirrors_as_its_own_rectangle_not_as_dots(tmp_path):
+    # kit bench 2026-12-15: chrome mirrored an area light as 64 dotted points, one per pass position of the spot that
+    # stands in for it; Cycles shows the soft box's strip
+    from scipy import ndimage
+    assert _run(tmp_path, AREA_PAGE, "f.png") == "drawn"
+    a = np.asarray(Image.open(tmp_path / "f.png").convert("L")).astype(float)
+    hot = a > 0.6 * a.max()
+    lab, n = ndimage.label(hot)
+    assert n == 1, "one highlight, not %d spots" % n
+    ys, xs = np.nonzero(hot)
+    w, h = xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
+    assert w > 2.5 * h, "a 3 m x 0.12 m strip mirrors as a strip (highlight %d x %d px)" % (w, h)
+
+
+MAPS_PAGE = """
+  const st = Stage3D.create({canvas: document.getElementById('c'), width: 480, height: 270, background: '#000000', passes: 4});
+  const T = st.THREE;
+  st.hdri('studio.hdr', {intensity: 0.5});
+  for (let i = 0; i < 5; i++) st.areaLight({pos: [Math.cos(i) * 4, 3, Math.sin(i) * 4 + 2], aim: [0, 0, 0], size: 1, power: 60});
+  const tex = () => { const t = new T.DataTexture(new Uint8Array([200, 160, 120, 255]), 1, 1); t.needsUpdate = true; return t; };
+  const m = new T.MeshStandardMaterial({map: tex(), normalMap: tex(), roughnessMap: tex(), metalnessMap: tex(), aoMap: tex(),
+                                        emissiveMap: tex(), bumpMap: tex()});
+  st.scene.add(new T.Mesh(new T.PlaneGeometry(4, 4), m));
+  await st.ready();
+  st.render({pos: [0, 0, 5], look: [0, 0, 0], fov: 40});
+  return 'drawn';
+"""
+
+
+@needs_chrome
+def test_a_material_with_many_maps_still_compiles_under_five_area_lights(tmp_path):
+    # kit bench 2026-12-15: marking each area light's spot with a light map took a texture unit per light; the leather
+    # scan (colour, normal, roughness, occlusion maps) went past WebGL's 16 and did not draw at all
+    shutil.copy(HDRI, tmp_path / "studio.hdr")
+    assert _run(tmp_path, MAPS_PAGE, "f.png") == "drawn"
+    a = np.asarray(Image.open(tmp_path / "f.png").convert("L")).astype(float)
+    assert a[100:170, 200:280].mean() > 20, "the plane did not draw (a shader that failed to compile)"
+
+
+PROBE_PAGE = """
+  const st = Stage3D.create({canvas: document.getElementById('c'), width: 480, height: 270, background: '#000000', passes: 8});
+  const T = st.THREE;
+  st.hdri('studio.hdr', {intensity: 0.05});
+  // a white wall behind the camera, lit by a soft box; the card faces it and the camera, no light reaches it directly
+  const wall = new T.Mesh(new T.PlaneGeometry(8, 6), new T.MeshStandardMaterial({color: '#ffffff', roughness: 1}));
+  wall.position.set(0, 0, 6); wall.rotation.y = Math.PI; st.scene.add(wall);
+  st.areaLight({pos: [0, 0, 1.5], aim: [0, 0, 6], size: 1, power: 300, shadows: false});
+  const card = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshStandardMaterial({color: '#808080', roughness: 1}));
+  st.scene.add(card);
+  %s
+  await st.ready();
+  st.render({pos: [0, 0, 3], look: [0, 0, 0], fov: 30});
+  return 'drawn';
+"""
+
+
+@needs_chrome
+def test_the_probe_brings_the_lit_room_onto_a_surface_and_needs_the_hdri(tmp_path):
+    # kit bench 2026-12-15: lit by the bare HDRI the grey card got 0.06 of environment light against Cycles' 0.13 (and
+    # chrome mirrored a dark studio): the white sweep's bounce was missing
+    shutil.copy(HDRI, tmp_path / "studio.hdr")
+    lum = []
+    for probe in ("", "st.probe({at: [0, 0, 0.5], room: wall});"):
+        assert _run(tmp_path, PROBE_PAGE % probe, "f.png") == "drawn"
+        lum.append(np.asarray(Image.open(tmp_path / "f.png").convert("L")).astype(float)[120:150, 225:255].mean())
+    assert lum[1] > 1.5 * lum[0] + 10, "the card facing a lit wall should take its bounce (bare HDRI %.0f, probe %.0f)" % tuple(lum)
+    r = _run(tmp_path, """
+  const st = Stage3D.create({canvas: document.getElementById('c'), width: 480, height: 270, passes: 4});
+  const wall = new st.THREE.Mesh(new st.THREE.PlaneGeometry(1, 1)); st.scene.add(wall);
+  st.probe({at: [0, 0, 0], room: wall}); await st.ready();""")
+    assert r.startswith("ERR") and "hdri" in r
+
+
+GLASS_PAGE = """
+  const st = Stage3D.create({canvas: document.getElementById('c'), width: 480, height: 270, background: '#000000'});
+  const T = st.THREE;
+  st.scene.add(new T.AmbientLight('#ffffff', 3));
+  for (const [x, c] of [[-2, '#ff0000'], [2, '#0000ff']]) {    // the backdrop: red on the left, blue on the right
+    const m = new T.Mesh(new T.PlaneGeometry(4, 8), new T.MeshBasicMaterial({color: c})); m.position.set(x, 0, -2); st.scene.add(m);
+  }
+  st.scene.add(new T.Mesh(new T.SphereGeometry(1, 96, 48),
+    new T.MeshPhysicalMaterial({color: '#ffffff', roughness: 0, metalness: 0, transmission: 1, ior: 1.47, thickness: %s})));
+  await st.ready();
+  st.render({pos: [0, 0, 8], look: [0, 0, 0], fov: 30});
+  return 'drawn';
+"""
+
+
+@needs_chrome
+def test_a_solid_glass_ball_inverts_what_is_behind_it_and_a_thin_one_does_not(tmp_path):
+    # kit bench 2026-12-15: three refracts once and samples the frame at entry + thickness: a solid ball showed blurred
+    # rings where Cycles shows the card behind it inverted; the stage now refracts out at the far surface too
+    side = {}
+    for name, thick in (("solid", "2"), ("thin", "0")):
+        assert _run(tmp_path, GLASS_PAGE % thick, "f.png") == "drawn"
+        a = np.asarray(Image.open(tmp_path / "f.png").convert("RGB")).astype(float)
+        left = a[125:145, 215:228].reshape(-1, 3).mean(0)        # left of the ball's centre (centre x 240)
+        side[name] = "blue" if left[2] > left[0] + 30 else "red" if left[0] > left[2] + 30 else "mixed %s" % left.round()
+    assert side == {"solid": "blue", "thin": "red"}, side
+
+
 @needs_blender
 def test_the_blender_export_keeps_sheen_weight_and_writes_the_occlusion_atlas(tmp_path):
     r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "blender_clip.py"), str(tmp_path),
@@ -174,6 +316,43 @@ def test_the_blender_export_keeps_sheen_weight_and_writes_the_occlusion_atlas(tm
     assert all("TEXCOORD_1" in p["attributes"] for m in doc["meshes"] for p in m["primitives"])
     ao = np.asarray(Image.open(tmp_path / "models" / "m_ao.png").convert("L")).astype(float)
     assert ao.min() < 100 < ao.max(), "the atlas should hold both open and occluded surface"
+
+
+@needs_blender
+def test_the_occlusion_bake_sees_only_the_model_it_exports(tmp_path):
+    # kit bench 2026-12-15: the bake ran on a joined copy while the originals stood visible in the same place, so every
+    # ray started on a coplanar twin: a lone ball on the ground baked to median 102/255 (near white once they're hidden).
+    # Nor may the scene's other objects (here a wall beside it) darken it: on the page their light is the probe's.
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "blender_clip.py"), str(tmp_path),
+                        os.path.join(ROOT, "tests", "fixtures", "blender", "glb_ao_open.py"), "--glb", "--ao", "256",
+                        "--name", "m"], capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+    ao = np.asarray(Image.open(tmp_path / "models" / "m_ao.png").convert("L")).astype(float)
+    painted = ao[ao > 0]
+    assert np.median(painted) > 170, "a lone ball is mostly open sky: median %.0f/255" % np.median(painted)
+
+
+@needs_blender
+def test_the_export_maps_anisotropy_coat_roughness_and_glass_thickness_as_cycles_means_them(tmp_path):
+    # kit bench 2026-12-15: the exporter copied Blender's anisotropy 0.75 into glTF's strength (three 7x rougher along
+    # the tangent: brushed steel read matte), dropped a coat roughness equal to Blender's default 0.03 (glTF's is 0),
+    # and wrote glass with no thickness (three drew a thin sheet: no refraction)
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "blender_clip.py"), str(tmp_path),
+                        os.path.join(ROOT, "tests", "fixtures", "blender", "glb_materials.py"), "--glb", "--name", "m"],
+                       capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+    b = open(tmp_path / "models" / "m.glb", "rb").read()
+    n = struct.unpack("<I", b[12:16])[0]
+    assert len(b) == struct.unpack("<I", b[8:12])[0]
+    mats = {m["name"]: m for m in json.loads(b[20:20 + n])["materials"]}
+    steel = mats["steel"]
+    alpha, aspect = 0.22 ** 2, (1 - 0.9 * 0.75) ** 0.5                       # Cycles' principled BSDF
+    r_ = steel["pbrMetallicRoughness"]["roughnessFactor"]
+    s_ = steel["extensions"]["KHR_materials_anisotropy"]["anisotropyStrength"]
+    assert r_ ** 2 == pytest.approx(alpha * aspect, rel=1e-3)                # across the tangent
+    assert r_ ** 2 + s_ ** 2 * (1 - r_ ** 2) == pytest.approx(alpha / aspect, rel=1e-3)   # along it (glTF's mix)
+    assert mats["glaze"]["extensions"]["KHR_materials_clearcoat"]["clearcoatRoughnessFactor"] == pytest.approx(0.03, abs=1e-4)
+    assert mats["glass"]["extensions"]["KHR_materials_volume"]["thicknessFactor"] == pytest.approx(0.1, rel=0.02)
 
 
 def test_glb_flags_are_checked_before_blender_runs(tmp_path, capsys):

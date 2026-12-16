@@ -5,10 +5,11 @@ Every kit change (HDRIs, materials, light rigs, cross-engine calibration) is jud
 
     python3 scripts/kit_bench.py [<out_dir>] [--label L]     # default out: ~/code_project/film_work/kit_bench/bench/<L>/
 
-The route is the documented one (references/3d-engines.md): Blender builds the scene, `blender_clip.py --glb --ao 2048`
-exports it, `--still 1 --engine cycles` renders it; the stage page loads that GLB under the same HDRI at the same
-strength, one `areaLight` per Blender area light (same watts; a square of the same area) and AgX, 64 passes at
-pixelRatio 2. Two cameras: hero (50 mm) and macro (100 mm), 1920x1080.
+The route is the documented one (references/3d-engines.md): Blender builds the scene, `blender_clip.py --glb --ao 2048
+--no-ao-ground` exports the props (the sweep is exported apart), `--still 1 --engine cycles` renders it; the stage page
+loads those GLBs under the same HDRI at the same strength, one `areaLight` per Blender area light (same watts, same
+rectangle), the sweep as the probe's room and AgX, 64 passes at pixelRatio 2. Two cameras: hero (50 mm)
+and macro (100 mm), 1920x1080.
 
 Writes cycles_<cam>.png, stage3d_<cam>.png, bench_<label>.jpg (both engines per camera, then 100 % crops of the
 chrome sphere, the glass, the scan swatch and the printed mark: Cycles left, stage right) and metrics.json: per
@@ -204,10 +205,11 @@ window.filmReady = (async () => {
   S = await (await fetch('scene.json')).json();
   st = Stage3D.create({canvas: document.getElementById('c'), toneMapping: 'agx', pixelRatio: 2, passes: 64});
   st.hdri('studio.hdr', {intensity: S.world_strength});
-  // a Blender area light (w x h m, watts) -> the stage's square soft box of the same area and the same watts
-  for (const L of S.lights) st.areaLight({pos: L.pos, aim: L.aim, size: Math.sqrt(L.w * L.h), power: L.energy});
+  // a Blender area light (w x h m, its h side along `up`, watts) -> the stage's soft box of the same shape and watts
+  for (const L of S.lights) st.areaLight({pos: L.pos, aim: L.aim, width: L.w, height: L.h, up: L.up, power: L.energy});
   st.glb('props.glb', {ao: 'props_ao.png'});
-  st.glb('sweep.glb');
+  // the sweep is the room: lit, it is what the props reflect and the light they get back (every light aims at the centre)
+  st.probe({at: S.lights[0].aim, room: st.glb('sweep.glb')});
   await st.ready();
   return 'ok';
 })();
@@ -249,7 +251,7 @@ def render(out, label):
                 swatch=swatch, size=[W, H])
     secs = {}
     _clip(work, dict(base, part="props", dump=os.path.join(web, "scene.json")), "--glb", "--ao", "2048",
-          "--name", "props")
+          "--no-ao-ground", "--name", "props")
     _clip(work, dict(base, part="sweep"), "--glb", "--name", "sweep")
     for f in ("props.glb", "props_ao.png", "sweep.glb"):
         shutil.copy(os.path.join(work, "models", f), web)

@@ -3,7 +3,7 @@
 
     python3 scripts/blender_clip.py <film_dir> <scene.py> --seconds S [--name N] [--fps 30] [--size 1920x1080]
                                     [--engine eevee|cycles] [--samples 64] [--env] [--params '{...}'] [--still F]
-    python3 scripts/blender_clip.py <film_dir> <scene.py> --glb [--ao 2048] [--name N]   # a model for Stage3D.glb
+    python3 scripts/blender_clip.py <film_dir> <scene.py> --glb [--ao 2048 [--no-ao-ground]] [--name N]   # Stage3D.glb
 
 The scene script uses the plate scene API (references/blender-plates.md "The scene-script API"): `build(k)` returns
 {"objects": {...}, "anchors": {...}} and `pose(k, t)` sets the scene at t seconds; it may import the kit
@@ -35,7 +35,8 @@ sys.path.insert(0, HERE)
 RUNNER = os.path.join(os.path.dirname(HERE), "blender", "runner.py")
 
 
-def command(blender, scene, out, frames, fps, w, h, engine, samples, env, params, still=None, screen=None, glb=None, ao=0):
+def command(blender, scene, out, frames, fps, w, h, engine, samples, env, params, still=None, screen=None, glb=None, ao=0,
+            ao_ground=True):
     cmd = [blender, "-b", "--factory-startup", "--python-exit-code", "1", "--python", RUNNER, "--",
            "--scene", os.path.abspath(scene), "--out", out, "--frames", str(frames), "--fps", str(fps),
            "--w", str(w), "--h", str(h), "--engine", engine, "--samples", str(samples),
@@ -45,7 +46,7 @@ def command(blender, scene, out, frames, fps, w, h, engine, samples, env, params
     if screen:
         cmd += ["--screen", os.path.abspath(screen)]   # a device scene's screen: one picture per frame
     if glb:
-        cmd += ["--glb", glb, "--ao", str(int(ao))]
+        cmd += ["--glb", glb, "--ao", str(int(ao))] + ([] if ao_ground else ["--no-ao-ground"])
     return cmd
 
 
@@ -56,6 +57,8 @@ def main(argv):
     ap.add_argument("--seconds", type=float)
     ap.add_argument("--glb", action="store_true", help="export a .glb for Stage3D.glb instead of rendering")
     ap.add_argument("--ao", type=int, default=0, help="with --glb: bake AO at this size (2048 or 4096)")
+    ap.add_argument("--no-ao-ground", action="store_true",
+                    help="with --ao: no floor under the model in the bake (its floor is in the page's Stage3D.probe room)")
     ap.add_argument("--name")
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--size", default="1920x1080")
@@ -72,6 +75,9 @@ def main(argv):
         return 2
     if a.ao and not a.glb:
         print("blender_clip: --ao goes with --glb", file=sys.stderr)
+        return 2
+    if a.no_ao_ground and not a.ao:
+        print("blender_clip: --no-ao-ground goes with --ao", file=sys.stderr)
         return 2
     import blender_plate
     blender = blender_plate.blender_bin()
@@ -92,7 +98,7 @@ def main(argv):
         glb = os.path.join(os.path.abspath(a.film_dir), "models", name + ".glb")
         os.makedirs(os.path.dirname(glb), exist_ok=True)
         cmd = command(blender, a.scene, os.path.dirname(glb), 1, a.fps, 64, 64, "eevee", 1, False, a.params,
-                      glb=glb, ao=a.ao)
+                      glb=glb, ao=a.ao, ao_ground=not a.no_ao_ground)
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0 or "RUNNER-DONE" not in r.stdout or not os.path.isfile(glb):
             print("blender_clip: Blender failed (exit %d)\n%s" % (r.returncode, "\n".join((r.stdout + r.stderr).splitlines()[-30:])),

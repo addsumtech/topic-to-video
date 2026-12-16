@@ -1,0 +1,964 @@
+{
+ "physicallybased": {
+  "what": "Physically Based (physicallybased.info), a CC0 database of measured material values",
+  "license": "CC0-1.0",
+  "license_url": "https://github.com/AntonPalmqvist/physically-based-api/blob/main/LICENSE",
+  "origin": "https://api.physicallybased.info/v2/materials",
+  "file": "https://raw.githubusercontent.com/AntonPalmqvist/physically-based-api/main/deploy/v2/materials.json",
+  "schema_version": 2.2,
+  "updated": 202611031901,
+  "fetched": "2026-12-15",
+  "color_space": "srgb-linear (linear Rec.709 primaries, no transfer curve: Blender's scene-linear). The v2 API also gives acescg; the v1 /materials 'color' is this srgb-linear value.",
+  "f82_tint": "metals' edge colour in the F82 format (OpenPBR specular_color; Blender Principled 'Specular Tint' on a metal). The v1 /materials 'specularColor' is the Gulbrandsen edge tint instead, which is NOT Blender's Specular Tint (Cycles check 2026-12-15: F82 matches a complex-IOR conductor at grazing angles, Gulbrandsen does not).",
+  "complex_ior": "per-channel n, k (srgb-linear) from the spectral data, kept to check the F82 route against Blender's physical-conductor BSDF",
+  "note": "Values exactly as the database gives them. Gold's red F0 (1.059) and some F82 tints exceed 1 in srgb-linear (outside the sRGB gamut); materials.measured clamps them to 1. A dielectric IOR of exactly 1.5 (porcelain, car paint, tire) is the database's stated value, not a per-material measurement of that product."
+ },
+ "materials": {
+  "chrome": {
+   "physicallybased": "Chromium",
+   "color": [
+    0.654,
+    0.685,
+    0.701
+   ],
+   "roughness": 0,
+   "metal": 1,
+   "f82_tint": [
+    0.688,
+    0.728,
+    0.798
+   ],
+   "complex_ior": {
+    "n": [
+     4.19382,
+     3.53806,
+     2.91521
+    ],
+    "k": [
+     4.85545,
+     4.89986,
+     4.25568
+    ]
+   },
+   "sources": [
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=main&book=Cr&page=Sytchkova",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "OpenPBR: Novel Features and Implementation Details",
+     "author": "Portsmouth, J., Kutz, P., & Hill, S.",
+     "doi": "https://doi.org/10.48550/arXiv.2512.23696",
+     "year": "2025",
+     "url": "https://arxiv.org/pdf/2512.23696#appendix.D",
+     "accessed": "2025-12-30"
+    },
+    {
+     "title": "Density",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Density&oldid=1271894167",
+     "accessed": "2025-01-26"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "stainless_steel": {
+   "physicallybased": "Stainless Steel",
+   "color": [
+    0.669,
+    0.639,
+    0.598
+   ],
+   "roughness": 0,
+   "metal": 1,
+   "f82_tint": [
+    0.789,
+    0.823,
+    0.87
+   ],
+   "complex_ior": {
+    "n": [
+     2.22981,
+     2.04109,
+     2.15682
+    ],
+    "k": [
+     4.21948,
+     3.64081,
+     3.07445
+    ]
+   },
+   "sources": [
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=3d&book=metals&page=stainless_steel",
+     "accessed": "2025-02-05"
+    },
+    {
+     "title": "OpenPBR: Novel Features and Implementation Details",
+     "author": "Portsmouth, J., Kutz, P., & Hill, S.",
+     "doi": "https://doi.org/10.48550/arXiv.2512.23696",
+     "year": "2025",
+     "url": "https://arxiv.org/pdf/2512.23696#appendix.D",
+     "accessed": "2025-12-30"
+    },
+    {
+     "title": "Stainless Steel",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Stainless_steel&oldid=1274079682",
+     "accessed": "2025-02-05"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "aluminium": {
+   "physicallybased": "Aluminum",
+   "color": [
+    0.916,
+    0.923,
+    0.924
+   ],
+   "roughness": 0,
+   "metal": 1,
+   "f82_tint": [
+    0.91,
+    0.936,
+    0.959
+   ],
+   "complex_ior": {
+    "n": [
+     0.728978,
+     0.588215,
+     0.78354
+    ],
+    "k": [
+     6.45971,
+     5.19646,
+     4.37746
+    ]
+   },
+   "sources": [
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=main&book=Al&page=Cheng",
+     "accessed": "2025-06-26"
+    },
+    {
+     "title": "OpenPBR: Novel Features and Implementation Details",
+     "author": "Portsmouth, J., Kutz, P., & Hill, S.",
+     "doi": "https://doi.org/10.48550/arXiv.2512.23696",
+     "year": "2025",
+     "url": "https://arxiv.org/pdf/2512.23696#appendix.D",
+     "accessed": "2025-12-30"
+    },
+    {
+     "title": "Aluminium",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Aluminium&oldid=1271633189",
+     "accessed": "2025-01-25"
+    },
+    {
+     "title": "Density",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Density&oldid=1271894167",
+     "accessed": "2025-01-25"
+    },
+    {
+     "title": "Mirror",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Mirror&oldid=1268984936",
+     "accessed": "2025-01-25"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "titanium": {
+   "physicallybased": "Titanium",
+   "color": [
+    0.441,
+    0.4,
+    0.361
+   ],
+   "roughness": 0,
+   "metal": 1,
+   "f82_tint": [
+    0.865,
+    0.906,
+    0.946
+   ],
+   "complex_ior": {
+    "n": [
+     1.9345,
+     1.86761,
+     2.05863
+    ],
+    "k": [
+     2.33987,
+     2.05312,
+     1.74518
+    ]
+   },
+   "sources": [
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=main&book=Ti&page=Palm",
+     "accessed": "2025-06-26"
+    },
+    {
+     "title": "OpenPBR: Novel Features and Implementation Details",
+     "author": "Portsmouth, J., Kutz, P., & Hill, S.",
+     "doi": "https://doi.org/10.48550/arXiv.2512.23696",
+     "year": "2025",
+     "url": "https://arxiv.org/pdf/2512.23696#appendix.D",
+     "accessed": "2025-12-30"
+    },
+    {
+     "title": "Density",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Density&oldid=1271894167",
+     "accessed": "2025-01-26"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "gold": {
+   "physicallybased": "Gold",
+   "color": [
+    1.059,
+    0.773,
+    0.307
+   ],
+   "roughness": 0,
+   "metal": 1,
+   "f82_tint": [
+    0.971,
+    1.018,
+    0.994
+   ],
+   "complex_ior": {
+    "n": [
+     0,
+     0.351563,
+     1.85894
+    ],
+    "k": [
+     6.59401,
+     2.08143,
+     1.49631
+    ]
+   },
+   "sources": [
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=main&book=Au&page=Babar",
+     "accessed": "2025-06-26"
+    },
+    {
+     "title": "OpenPBR: Novel Features and Implementation Details",
+     "author": "Portsmouth, J., Kutz, P., & Hill, S.",
+     "doi": "https://doi.org/10.48550/arXiv.2512.23696",
+     "year": "2025",
+     "url": "https://arxiv.org/pdf/2512.23696#appendix.D",
+     "accessed": "2025-12-30"
+    },
+    {
+     "title": "Density",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Density&oldid=1271894167",
+     "accessed": "2025-01-26"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "copper": {
+   "physicallybased": "Copper",
+   "color": [
+    0.932,
+    0.623,
+    0.522
+   ],
+   "roughness": 0,
+   "metal": 1,
+   "f82_tint": [
+    0.982,
+    0.947,
+    0.945
+   ],
+   "complex_ior": {
+    "n": [
+     0.133762,
+     1.05661,
+     1.68637
+    ],
+    "k": [
+     3.10615,
+     2.63095,
+     2.42655
+    ]
+   },
+   "sources": [
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=main&book=Cu&page=Johnson",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "OpenPBR: Novel Features and Implementation Details",
+     "author": "Portsmouth, J., Kutz, P., & Hill, S.",
+     "doi": "https://doi.org/10.48550/arXiv.2512.23696",
+     "year": "2025",
+     "url": "https://arxiv.org/pdf/2512.23696#appendix.D",
+     "accessed": "2025-12-30"
+    },
+    {
+     "title": "Density",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Density&oldid=1271894167",
+     "accessed": "2025-01-26"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "brass": {
+   "physicallybased": "Brass",
+   "color": [
+    0.91,
+    0.778,
+    0.423
+   ],
+   "roughness": 0,
+   "metal": 1,
+   "f82_tint": [
+    0.952,
+    0.979,
+    1.021
+   ],
+   "complex_ior": {
+    "n": [
+     0.341048,
+     0.53349,
+     1.42749
+    ],
+    "k": [
+     4.14088,
+     2.67993,
+     1.87543
+    ]
+   },
+   "description": "Brass is an alloy of copper and zinc, with a bright and gold-like appearance. It is similar to bronze, another alloy containing copper that uses tin instead of zinc. Historically, the distinction between the two alloys has been less consistent and clear, and modern practice in museums and archaeology increasingly avoids both terms for historical objects in favor of the more general \"copper alloy\".",
+   "sources": [
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=3d&book=metals&page=brass",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "OpenPBR: Novel Features and Implementation Details",
+     "author": "Portsmouth, J., Kutz, P., & Hill, S.",
+     "doi": "https://doi.org/10.48550/arXiv.2512.23696",
+     "year": "2025",
+     "url": "https://arxiv.org/pdf/2512.23696#appendix.D",
+     "accessed": "2025-12-30"
+    },
+    {
+     "title": "Brass",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Brass&oldid=1270509985",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "Density",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Density&oldid=1271894167",
+     "accessed": "2025-01-26"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "silver": {
+   "physicallybased": "Silver",
+   "color": [
+    0.991,
+    0.985,
+    0.974
+   ],
+   "roughness": 0,
+   "metal": 1,
+   "f82_tint": [
+    0.994,
+    0.995,
+    0.998
+   ],
+   "complex_ior": {
+    "n": [
+     0,
+     0.0626977,
+     0.382178
+    ],
+    "k": [
+     8.06675,
+     3.62828,
+     3.80086
+    ]
+   },
+   "sources": [
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=main&book=Ag&page=Babar",
+     "accessed": "2025-06-26"
+    },
+    {
+     "title": "OpenPBR: Novel Features and Implementation Details",
+     "author": "Portsmouth, J., Kutz, P., & Hill, S.",
+     "doi": "https://doi.org/10.48550/arXiv.2512.23696",
+     "year": "2025",
+     "url": "https://arxiv.org/pdf/2512.23696#appendix.D",
+     "accessed": "2025-12-30"
+    },
+    {
+     "title": "Density",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Density&oldid=1271894167",
+     "accessed": "2025-01-25"
+    },
+    {
+     "title": "Mirror",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Mirror&oldid=1273933448",
+     "accessed": "2025-01-25"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "mercury": {
+   "physicallybased": "Mercury",
+   "color": [
+    0.781,
+    0.78,
+    0.778
+   ],
+   "roughness": 0,
+   "metal": 1,
+   "f82_tint": [
+    0.813,
+    0.852,
+    0.902
+   ],
+   "complex_ior": {
+    "n": [
+     1.86932,
+     1.53811,
+     1.4963
+    ],
+    "k": [
+     5.36989,
+     4.60484,
+     3.92685
+    ]
+   },
+   "description": "Mercury is the only metallic element that is known to be liquid at standard conditions.",
+   "sources": [
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=3d&book=metals&page=mercury",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "OpenPBR: Novel Features and Implementation Details",
+     "author": "Portsmouth, J., Kutz, P., & Hill, S.",
+     "doi": "https://doi.org/10.48550/arXiv.2512.23696",
+     "year": "2025",
+     "url": "https://arxiv.org/pdf/2512.23696#appendix.D",
+     "accessed": "2025-12-30"
+    },
+    {
+     "title": "Density",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Density&oldid=1271894167",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "List of Viscosities",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=List_of_viscosities&oldid=1256671906",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "Surface tension",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Surface_tension&oldid=1304099149#Values",
+     "accessed": "2025-08-30"
+    },
+    {
+     "title": "Liquids - Dynamic Viscosities",
+     "url": "https://www.engineeringtoolbox.com/absolute-viscosity-liquids-d_1259.html",
+     "accessed": "2025-01-26"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "porcelain": {
+   "physicallybased": "Porcelain",
+   "color": [
+    0.745,
+    0.745,
+    0.723
+   ],
+   "roughness": 0,
+   "ior": 1.5,
+   "sources": [
+    {
+     "title": "Spectrophotometer Measurement",
+     "author": "Palmqvist, A.",
+     "url": "https://github.com/AntonPalmqvist/physically-based-api/tree/main/data/materials/porcelain/",
+     "accessed": "2025-12-15"
+    },
+    {
+     "title": "Spectral Materials Database",
+     "author": "Jakubiec, J. A.",
+     "url": "https://spectraldb.com/measurements/00061/",
+     "accessed": "2026-02-02"
+    },
+    {
+     "title": "Vitreous China",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Vitreous_china&oldid=1291896907",
+     "accessed": "2025-12-15"
+    },
+    {
+     "title": "Porcelain",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Porcelain&oldid=1320984472",
+     "accessed": "2025-12-15"
+    },
+    {
+     "title": "Ceramic",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Ceramic&oldid=1326921651",
+     "accessed": "2025-12-15"
+    },
+    {
+     "title": "Ceramic Materials - Properties",
+     "url": "https://www.engineeringtoolbox.com/ceramics-properties-d_1227.html",
+     "accessed": "2025-12-15"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "glass": {
+   "physicallybased": "Glass (Soda-lime)",
+   "color": [
+    0.984,
+    0.995,
+    0.995
+   ],
+   "roughness": 0,
+   "ior": 1.52,
+   "transmission": 1,
+   "abbe": 64,
+   "description": "Soda-lime glass is the most prevelant type of glass made, and accounts for about 90% of manufactured glass. It's used for windowpanes and glass containers (bottles and jars) for beverages, food, and some commodity items.",
+   "sources": [
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=3d&book=glass&page=soda-lime-clear",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "Soda-lime Glass",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Soda%E2%80%93lime_glass&oldid=1262726109",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "Density",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Density&oldid=1271894167",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "Absorption coefficients of common building materials and finishes",
+     "author": "JCW Acoustic Supplies",
+     "url": "https://web.archive.org/web/20260510175255/https://www.acoustic-supplies.com/absorption-coefficient-chart/",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "Absorption Coefficients",
+     "author": "Acoustic Materials & Technologies Ltd.",
+     "url": "https://www.acoustic.ua/st/web_absorption_data_eng.pdf",
+     "accessed": "2025-01-26"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "diamond": {
+   "physicallybased": "Diamond",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "roughness": 0,
+   "ior": 2.4168,
+   "transmission": 1,
+   "abbe": 55.3,
+   "sources": [
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=3d&book=crystals&page=diamond",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=main&book=C&page=Peter",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "Density",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Density&oldid=1271894167",
+     "accessed": "2025-01-26"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "car_paint": {
+   "physicallybased": "Car Paint",
+   "color": [
+    0.1,
+    0.1,
+    0.1
+   ],
+   "roughness": 0,
+   "ior": 1.5,
+   "description": "Modern car paints are nearly always an acrylic polyurethane \"enamel\" with a pigmented basecoat and a clear topcoat. It may be described as \"acrylic\", \"acrylic enamel\", \"urethane\", etc. and the clearcoat in particular may be described as a lacquer. The size of the metal flakes in metallic paints is typically between 100 to 400 microns in diameter. Modern automobile paint is applied in several layers, with a total thickness of around 100 μm (0.1mm).",
+   "sources": [
+    {
+     "title": "Automotive Paint",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Automotive_paint&oldid=1270250557",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "Acrylic Lacquers",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Lacquer&oldid=1269195190#Acrylic_lacquers",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "BRDF and gloss computation of polyurethane coatings from roughness measurements: Modelling and experimental validation",
+     "author": "Wittmann, B., Montmitonnet, P., Burr, A., Gauthier, C., Agassant, J-F. & Casoli, A.",
+     "url": "https://www.sciencedirect.com/science/article/abs/pii/S0300944021001181?via%3Dihub",
+     "year": "2021",
+     "doi": "https://doi.org/10.1016/j.porgcoat.2021.106247"
+    },
+    {
+     "title": "High Refractive Index Aqueous Polyurethane Dispersion Coating Compositions",
+     "author": "Iwazumi, M., Schneider, A.",
+     "url": "https://patentscope.wipo.int/search/en/detail.jsf?docId=WO2011163461",
+     "year": "2011"
+    },
+    {
+     "title": "Metal Flake for Cars: History & 15 Things You Didn't Know",
+     "author": "Cande Shop",
+     "url": "https://thecandeshop.com/metal-flake-for-cars/",
+     "accessed": "2025-01-26"
+    },
+    {
+     "title": "Understanding Modern Automotive Paintwork",
+     "author": "Ultimate Finish The Detailing Company",
+     "url": "https://www.theultimatefinish.co.uk/car-care-blog/featured/paintwork/",
+     "accessed": "2025-01-26"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "plastic_pc": {
+   "physicallybased": "Plastic (PC)",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "roughness": 0,
+   "ior": 1.5848,
+   "transmission": 1,
+   "abbe": 27.86,
+   "sources": [
+    {
+     "title": "Polycarbonate",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Polycarbonate&oldid=1274180661",
+     "accessed": "2025-02-05"
+    },
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=3d&book=plastics&page=pc",
+     "accessed": "2025-02-05"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "plastic_pmma": {
+   "physicallybased": "Plastic (Acrylic)",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "roughness": 0,
+   "ior": 1.4905,
+   "transmission": 1,
+   "abbe": 53.18,
+   "sources": [
+    {
+     "title": "Poly(methyl Methacrylate)",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Poly(methyl_methacrylate)&oldid=1273782938",
+     "accessed": "2025-02-05"
+    },
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=3d&book=plastics&page=pmma",
+     "accessed": "2025-02-05"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "plastic_pp": {
+   "physicallybased": "Plastic (PP)",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "roughness": 0,
+   "ior": 1.492,
+   "transmission": 1,
+   "sources": [
+    {
+     "title": "Polypropylene",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Polypropylene&oldid=1267543837",
+     "accessed": "2025-02-05"
+    },
+    {
+     "title": "Far-Infrared Laser Measurement of the Refractive Index of Polypropylene",
+     "author": "Flores-Mijangos, J., & Beltrán-López, V.",
+     "url": "https://opg.optica.org/ao/abstract.cfm?uri=ao-42-3-592",
+     "year": "2003",
+     "doi": "https://doi.org/10.1364/AO.42.000592"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "plastic_pet": {
+   "physicallybased": "Plastic (PET)",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "roughness": 0,
+   "ior": 1.575,
+   "transmission": 1,
+   "sources": [
+    {
+     "title": "Polyethylene Terephthalate",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Polyethylene_terephthalate&oldid=1273501664",
+     "accessed": "2025-02-05"
+    },
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=organic&book=polyethylene_terephthalate&page=Zhang",
+     "accessed": "2025-02-05"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "plastic_pvc": {
+   "physicallybased": "Plastic (PVC)",
+   "color": [
+    1,
+    1,
+    1
+   ],
+   "roughness": 0,
+   "ior": 1.542,
+   "transmission": 1,
+   "sources": [
+    {
+     "title": "Polyvinyl Chloride",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Polyvinyl_chloride&oldid=1331881676",
+     "accessed": "2026-01-09"
+    },
+    {
+     "title": "Refractive index database",
+     "author": "Polyanskiy, M. N.",
+     "url": "https://refractiveindex.info/?shelf=organic&book=polyvinil_chloride&page=Zhang",
+     "accessed": "2025-02-05"
+    }
+   ],
+   "license": "CC0-1.0"
+  },
+  "rubber": {
+   "physicallybased": "Tire",
+   "color": [
+    0.023,
+    0.023,
+    0.023
+   ],
+   "roughness": 0.7,
+   "ior": 1.5,
+   "description": "Car tire.",
+   "sources": [
+    {
+     "title": "Spectrophotometer Measurement",
+     "author": "Palmqvist, A.",
+     "url": "https://github.com/AntonPalmqvist/physically-based-api/tree/main/data/materials/tire/",
+     "accessed": "2025-01-25"
+    },
+    {
+     "title": "Tire",
+     "author": "Wikipedia contributors",
+     "url": "https://en.wikipedia.org/w/index.php?title=Tire&oldid=1274266449",
+     "accessed": "2025-02-05"
+    }
+   ],
+   "license": "CC0-1.0"
+  }
+ },
+ "carbon_fibre": {
+  "what": "2/2 twill carbon-fibre laminate under a clear coat; values assembled from the sources below (no single database entry exists)",
+  "fibre_complex_ior": {
+   "wavelength_um": [
+    0.63,
+    0.532,
+    0.465
+   ],
+   "n": [
+    2.832,
+    2.691,
+    2.623
+   ],
+   "k": [
+    1.591,
+    1.456,
+    1.331
+   ],
+   "note": "graphite, ordinary ray (in the basal plane), Djurisic & Li 1999 Lorentz-Drude fit, sampled at the three wavelengths (no spectral integration); a PAN carbon fibre is turbostratic carbon, less ordered than graphite: graphite is the nearest measured optical constant, not a fibre measurement. Its normal-incidence reflectance in air, ((n-1)^2+k^2)/((n+1)^2+k^2), is the fibre's F0."
+  },
+  "tow_pitch_m": 0.002,
+  "tow_pitch_note": "3K 200 g/m2 2/2 twill: 5.0 ends/cm warp and 5.0 picks/cm weft (Compositesplaza TDS CAWFINTW200-120, AKS HS 3K 200 tex) -> one tow every 2.0 mm",
+  "coat_ior": 1.5,
+  "coat_note": "the clear lacquer over a visible-weave part: the database's Car Paint entry (acrylic polyurethane clear topcoat, IOR 1.5, roughness 0). No measured value found for the laminating epoxy itself.",
+  "unmeasured": "fibre roughness, anisotropy and the tow's surface profile have no published value: set on the material sheet against reference photos (materials.py says which)",
+  "sources": [
+   {
+    "title": "Optical properties of graphite",
+    "author": "Djurisic, A. B. & Li, E. H.",
+    "doi": "https://doi.org/10.1063/1.369370",
+    "year": "1999",
+    "url": "https://refractiveindex.info/?shelf=main&book=C&page=Djurisic-o",
+    "accessed": "2026-12-15"
+   },
+   {
+    "title": "Technical data sheet, twill woven carbon fabric 200 g/m2, CAWFINTW200-120",
+    "author": "Compositesplaza BV",
+    "url": "https://compositesplaza.com/wp-content/uploads/product-downloads/technical_data_sheet_twill_woven_filament_fabric_ind._carbon_200g-m2_120_cm_cp_0.pdf",
+    "accessed": "2026-12-15"
+   },
+   {
+    "title": "Car Paint (physicallybased.info)",
+    "url": "https://api.physicallybased.info/v2/materials",
+    "accessed": "2026-12-15"
+   }
+  ],
+  "license": "CC0-1.0 (refractiveindex.info database: 'copyright and related rights waived via CC0 1.0'; physicallybased.info CC0); the weave count is a datasheet fact"
+ },
+ "imperfections": {
+  "_about": "ambientCG maps used over a clean measured base (materials.wear); cached by scripts/asset_fetch.py in ~/.topic-to-video/assets/ambientcg/<id>/ with a licence record beside each file. lo/hi: the map's 1st (dust: 50th) / 99th percentile at 2k, measured on the cached file (2026-12-15). A roughness layer raises roughness by up to hi - lo at amount 1: the scan's own range (fingerprints: its Roughness map as shipped), not roughness 1.",
+  "fingerprints": {
+   "id": "Fingerprints005",
+   "map": "Roughness",
+   "res": "2k",
+   "lo": 0.0,
+   "hi": 0.18,
+   "tile_m": 0.3,
+   "tile_from": "ambientCG's stated size, 30 x 30 cm",
+   "method": "PBRProcedural: the prints themselves are photographs (Texture.ninja, CC0) arranged procedurally",
+   "source": "https://ambientcg.com/a/Fingerprints005",
+   "license": "CC0-1.0"
+  },
+  "smudges": {
+   "id": "Smear002",
+   "map": "Roughness",
+   "res": "2k",
+   "lo": 0.024,
+   "hi": 0.537,
+   "tile_m": 0.45,
+   "tile_from": "ambientCG gives no size: set so a wipe stroke (~3.5 % of the map) is ~1.5 cm, a fingertip; the 4:3 map is stretched square by the box projection",
+   "method": "PBRApproximated: maps approximated from a photograph",
+   "source": "https://ambientcg.com/a/Smear002",
+   "license": "CC0-1.0"
+  },
+  "dust": {
+   "id": "SurfaceImperfections013",
+   "map": "Opacity",
+   "res": "2k",
+   "lo": 0.078,
+   "hi": 0.616,
+   "tile_m": 0.15,
+   "tile_from": "ambientCG gives no size: set so its specks (~1 % of the map) are ~1.5 mm, dust and dried residue; lo is the map's median (not its 1st percentile) so the clean half of the surface stays clean",
+   "method": "PBRApproximated: maps approximated from a photograph",
+   "source": "https://ambientcg.com/a/SurfaceImperfections013",
+   "license": "CC0-1.0"
+  },
+  "scratches": {
+   "id": "Scratches004",
+   "map": "Opacity",
+   "res": "2k",
+   "lo": 0.0,
+   "hi": 0.384,
+   "tile_m": 0.25,
+   "tile_from": "ambientCG gives no size: set on the material sheet",
+   "method": "PBRProcedural (Substance): no CC0 photo-derived scratch map exists on ambientCG or Poly Haven (searched 2026-12-15)",
+   "source": "https://ambientcg.com/a/Scratches004",
+   "license": "CC0-1.0"
+  }
+ },
+ "grain": {
+  "brushed": {
+   "id": "Metal009",
+   "map": "Roughness",
+   "res": "2k",
+   "median": 0.467,
+   "p1": 0.361,
+   "p99": 0.596,
+   "stats": "measured on the cached 2k file 2026-12-15: roughness 1st/50th/99th percentile; a hairline's half-correlation length is 2 px across the rows and 69 px along them (~35:1); its Displacement map is the same pattern (r = 0.99), so the one map gives roughness and the groove bump",
+   "tile_m": 0.2,
+   "depth_m": 2e-06,
+   "set_on_sheet": "tile_m (0.1 mm per map pixel: hairlines ~0.2 mm across, clusters ~1 mm) and depth_m (groove bump height per unit of the map) have no published value: set beside refs/brushed.jpg, kit_bench/materials, 2026-12-15",
+   "method": "PBRProcedural (Substance): every brushed-metal set on ambientCG (Metal009-012, MetalPlates001-003, Metal051A-C circular) is procedural and Poly Haven has none (searched 2026-12-15); no CC0 photo scan of brushed metal was found",
+   "source": "https://ambientcg.com/a/Metal009",
+   "license": "CC0-1.0"
+  }
+ }
+}

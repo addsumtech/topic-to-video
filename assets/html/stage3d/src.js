@@ -32,8 +32,10 @@ import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {TexturePass} from 'three/examples/jsm/postprocessing/TexturePass.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js';
+import {RectAreaLightUniformsLib} from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import {ExtrudeGeometry} from './extrude_r169.js';
 import {makeFinish} from './finish.js';
+import {agxLut} from './agx.js';
 import {makeMotion, picture} from './blur.js';
 import * as DEV from './devices.js';
 import * as SCR from './screens.js';
@@ -65,6 +67,118 @@ function keepR169Blending(scene) {
   });
 }
 
+// THE ENVIRONMENT'S DIFFUSE LIGHT FROM SPHERICAL HARMONICS. three lights a diffuse surface by the environment's
+// roughest PMREM level, a Gaussian lobe narrower than the cosine one: on the kit bench the grey card got 20 % less
+// light from the same probe than its exact (SH9) irradiance gives. With an environment, a LightProbe in the scene now
+// IS that environment's diffuse irradiance (probe() puts one there; scaled by envMapIntensity like the map was) in
+// place of the PMREM level, and is not added a second time; with no LightProbe nothing changes.
+{
+  const C = THREE.ShaderChunk, ENV = 'defined( USE_ENVMAP ) && defined( STANDARD ) && defined( ENVMAP_TYPE_CUBE_UV )';
+  const ibl = '\t\tiblIrradiance += getIBLIrradiance( geometryNormal );';
+  const lp = '\tirradiance += getLightProbeIrradiance( lightProbe, geometryNormal );';
+  if (!C.lights_fragment_maps.includes(ibl) || !C.lights_fragment_begin.includes(lp)) throw new Error('stage3d: three\'s lighting chunks changed; re-check the light-probe patch');
+  C.lights_fragment_maps = C.lights_fragment_maps.replace(ibl, '\t\t#if defined( USE_LIGHT_PROBES )\n'
+    + '\t\tiblIrradiance += any( notEqual( lightProbe[ 0 ], vec3( 0.0 ) ) ) ? '
+    + 'getLightProbeIrradiance( lightProbe, geometryNormal ) * envMapIntensity : getIBLIrradiance( geometryNormal );\n'
+    + '\t\t#else\n' + ibl + '\n\t\t#endif');
+  C.lights_fragment_begin = C.lights_fragment_begin.replace(lp, '\t#if !( ' + ENV + ' )\n' + lp + '\n\t#endif');
+}
+
+// AN AREA LIGHT'S TWO HALVES. areaLight() is a spot light moved over the soft box pass by pass (passes > 1: a real
+// penumbra) for the shadowed DIFFUSE light, and a RectAreaLight (LTC, Heitz et al. 2016: the exact GGX integral over
+// the rectangle) of the box's real width and height for the SPECULAR: chrome on the kit bench mirrored 64 dotted points
+// (one per pass position) where Cycles shows the strip of the soft box. The shader knows an area light's spot by its
+// decay, 2 + 2^-20 (AREA_DECAY: the falloff differs from 2's by d^1e-6; a light map marked it first, and cost every
+// material a texture unit per light: the bench's leather ran out of its 16). render() refuses a rect light the stage
+// did not make. LTC is isotropic: an anisotropic surface gets the soft box at its lobe's isotropic equal, sqrt(aT aB)
+// (its environment light keeps the stretch); the spot's own stretched highlights left brushed steel without the strip
+// reflections Cycles shows on it.
+const AREA_DECAY = 2 + Math.pow(2, -20);
+{
+  const C = THREE.ShaderChunk;
+  const fns = `
+#define RE_Direct_AreaSpot RE_Direct_AreaSpot_Physical
+void RE_Direct_AreaSpot_Physical( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+	vec3 irradiance = saturate( dot( geometryNormal, directLight.direction ) ) * directLight.color;
+	#ifdef USE_SHEEN
+		sheenSpecularDirect += irradiance * BRDF_Sheen( directLight.direction, geometryViewDir, geometryNormal, material.sheenColor, material.sheenRoughness );
+	#endif
+	reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
+}
+#if NUM_RECT_AREA_LIGHTS > 0
+#define RE_Direct_AreaRect RE_Direct_AreaRect_Physical
+vec3 stageLtc( const in vec3 n, const in vec3 v, const in vec3 p, const in float roughness, const in vec3 f0, const in float f90, const in vec3 rc[ 4 ] ) {
+	vec2 uv = LTC_Uv( n, v, roughness );
+	vec4 t1 = texture2D( ltc_1, uv ), t2 = texture2D( ltc_2, uv );
+	mat3 mInv = mat3( vec3( t1.x, 0, t1.y ), vec3( 0, 1, 0 ), vec3( t1.z, 0, t1.w ) );
+	return ( f0 * t2.x + ( f90 - f0 ) * t2.y ) * LTC_Evaluate( n, v, p, mInv, rc );
+}
+void RE_Direct_AreaRect_Physical( const in RectAreaLight rectAreaLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+	vec3 lp = rectAreaLight.position, hw = rectAreaLight.halfWidth, hh = rectAreaLight.halfHeight;
+	vec3 rc[ 4 ];
+	rc[ 0 ] = lp + hw - hh; rc[ 1 ] = lp - hw - hh; rc[ 2 ] = lp - hw + hh; rc[ 3 ] = lp + hw + hh;
+	#ifdef USE_ANISOTROPY
+		float roughness = sqrt( sqrt( material.alphaT * pow2( material.roughness ) ) );   // the lobe's isotropic equal
+	#else
+		float roughness = material.roughness;
+	#endif
+	reflectedLight.directSpecular += rectAreaLight.color * stageLtc( geometryNormal, geometryViewDir, geometryPosition, roughness, material.specularColor, 1.0, rc );
+	#ifdef USE_CLEARCOAT
+		clearcoatSpecularDirect += rectAreaLight.color * stageLtc( geometryClearcoatNormal, geometryViewDir, geometryPosition, material.clearcoatRoughness, material.clearcoatF0, material.clearcoatF90, rc );
+	#endif
+}
+#endif
+`;
+  const begin = C.lights_fragment_begin, a = begin.indexOf('#if ( NUM_SPOT_LIGHTS > 0 )'), b = begin.indexOf('#if ( NUM_DIR_LIGHTS > 0 )');
+  const call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  const rect = 'RE_Direct_RectArea( rectAreaLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  let spot = begin.slice(a, b);
+  if (a < 0 || b < a || !spot.includes(call) || !begin.includes(rect)
+      || !C.lights_physical_pars_fragment.includes('#define RE_Direct_RectArea\t\tRE_Direct_RectArea_Physical')) {
+    throw new Error('stage3d: three\'s lighting chunks changed; re-check the area-light patch');
+  }
+  spot = spot.replace(call, '#ifdef RE_Direct_AreaSpot\n\t\tif ( abs( spotLight.decay - ' + AREA_DECAY.toFixed(20) + ' ) < 2e-7 ) RE_Direct_AreaSpot'
+    + call.slice(9) + '\n\t\telse ' + call + '\n\t\t#else\n\t\t' + call + '\n\t\t#endif');
+  C.lights_fragment_begin = (begin.slice(0, a) + spot + begin.slice(b)).replace(rect,
+    '#ifdef RE_Direct_AreaRect\n\t\tRE_Direct_AreaRect' + rect.slice(18) + '\n\t\t#else\n\t\t' + rect + '\n\t\t#endif');
+  C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replace('#define RE_Direct_RectArea\t\tRE_Direct_RectArea_Physical',
+    '#define RE_Direct_RectArea\t\tRE_Direct_RectArea_Physical\n' + fns);
+}
+// GLASS WITH TWO SURFACES. three refracts once where the ray enters a volume and samples the frame at entry +
+// thickness along that ray: a solid glass ball on the kit bench showed blurred rings, where Cycles shows the card behind
+// it inverted and sharp. Here the ray crosses the part's own local sphere (its curvature radius from the screen
+// derivatives, at least half the thickness; a flat face is a slab), refracts out again at the far surface and goes on
+// half a thickness, where the frame is sampled. The frame holds no depth, so that distance is a guess, calibrated on
+// the bench (a ball 0.1 m before the card: half a thickness gave Cycles' image size, a whole one shrank it to half).
+// A glass panel shifts what is behind it; a ball inverts it, sharp where the frame is, as in Cycles.
+{
+  const C = THREE.ShaderChunk, a = C.transmission_pars_fragment.indexOf('\tvec3 getVolumeTransmissionRay('),
+    b = C.transmission_pars_fragment.indexOf('\tfloat applyIorToRoughness(');
+  if (a < 0 || b < a || !C.transmission_pars_fragment.includes('varying vec3 vWorldPosition;')) throw new Error('stage3d: three\'s transmission chunk changed; re-check the glass patch');
+  C.transmission_pars_fragment = C.transmission_pars_fragment.slice(0, a) + `	vec3 getVolumeTransmissionRay( const in vec3 n, const in vec3 v, const in float thickness, const in float ior, const in mat4 modelMatrix ) {
+		vec3 modelScale = vec3( length( modelMatrix[ 0 ].xyz ), length( modelMatrix[ 1 ].xyz ), length( modelMatrix[ 2 ].xyz ) );
+		float T = thickness * ( modelScale.x + modelScale.y + modelScale.z ) / 3.0;
+		vec3 N = normalize( n ), r1 = normalize( refract( - v, N, 1.0 / ior ) );
+		float dn = length( dFdx( N ) ) + length( dFdy( N ) ), dp = length( dFdx( vWorldPosition ) ) + length( dFdy( vWorldPosition ) );
+		float R = max( dp / max( dn, 1e-6 ), 0.5 * T );
+		float c1 = max( - dot( r1, N ), 1e-3 );
+		vec3 crossed = r1 * min( 2.0 * R * c1, T / c1 );
+		vec3 n2 = normalize( crossed + N * R );
+		vec3 r2 = refract( r1, - n2, ior );
+		if ( dot( r2, r2 ) < 1e-6 ) r2 = reflect( r1, - n2 );
+		return T > 0.0 ? crossed + normalize( r2 ) * 0.5 * T : vec3( 0.0 );
+	}
+
+` + C.transmission_pars_fragment.slice(b);
+}
+function checkLights(scene) {
+  scene.traverse((o) => {
+    if (o.isRectAreaLight && !o.userData.stageArea) {
+      throw new Error('Stage3D: a page\'s own RectAreaLight would light only reflections (the stage reads it as half of an area light); use st.areaLight({pos, aim, width, height, power})');
+    }
+  });
+}
+
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const ease = (x) => { x = clamp01(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
 const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
@@ -89,10 +203,12 @@ function create(o) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // ACES (default) is filmic and desaturates bright colours; 'neutral' keeps brand colours true (product films, a cast
   // of coloured characters, logos)
-  // 'agx' matches a Blender (AgX) reference and keeps highlights from clipping on white products (measured on an MRI
-  // scanner against Cycles, references/3d-engines.md)
+  // 'agx' is Blender's own AgX view with the kit's Medium High Contrast look (agx.js: a table sampled from Blender's
+  // OCIO config), so a stage shot matches a Cycles clip of the same light, and highlights on white products do not clip
   renderer.toneMapping = o.toneMapping === 'neutral' ? THREE.NeutralToneMapping
-    : o.toneMapping === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+    : o.toneMapping === 'agx' ? THREE.CustomToneMapping : THREE.ACESFilmicToneMapping;
+  // an output pass that tone-maps: Blender's AgX reads its table from this uniform
+  const toned = (pass) => { pass.uniforms.stageAgxLut = {value: agxLut()}; return pass; };
   renderer.toneMappingExposure = o.exposure == null ? 1.0 : o.exposure;
   renderer.shadowMap.enabled = o.shadows !== false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -113,17 +229,17 @@ function create(o) {
     composer.addPass(new RenderPass(scene, camera));
     bokeh = new BokehPass(scene, camera, {focus: 10, aperture: o.dof.aperture || 0.002, maxblur: o.dof.maxblur || 0.008});
     composer.addPass(bokeh);
-    composer.addPass(dofOut = new OutputPass());
+    composer.addPass(dofOut = toned(new OutputPass()));
   }
 
   // OFFLINE ACCUMULATION (passes > 1): every frame is rendered `passes` times and averaged in a half-float buffer, each
   // pass with the area lights moved over their surfaces, the camera moved by a sub-pixel and (render({lens})) over its
   // lens. Soft area shadows, supersampled edges and true depth of field, at K x the raster cost: a film is captured
-  // offline, so a frame may take a second (64 passes of the scanner bench: 0.3 s against Cycles' ~45 s).
+  // offline, so a frame may take seconds (64 passes at pixelRatio 2: the kit bench 3.2 s on an M4, 8 s with a glass part).
   const K = o.passes || 1;
   if (K > 1 && o.dof) throw new Error('Stage3D.create: passes and dof together — under accumulation depth of field is the lens: render({lens: 0.02, focus})');
   const areas = [];
-  let acc = null;
+  let acc = null, world = null, probe = null, probeGen = null, probeRT = null, ltcReady = false;
   if (K > 1) {
     const RW = Math.round(W * PR), RH = Math.round(H * PR);
     const one = new THREE.WebGLRenderTarget(RW, RH, {type: THREE.HalfFloatType});
@@ -138,7 +254,7 @@ function create(o) {
     const out = new EffectComposer(renderer, new THREE.WebGLRenderTarget(RW, RH, {type: THREE.HalfFloatType}));
     out.setPixelRatio(PR); out.setSize(W, H);
     out.addPass(new TexturePass(sum.texture));
-    out.addPass(new OutputPass());          // tone mapping + sRGB, once, at the end
+    out.addPass(toned(new OutputPass()));   // tone mapping + sRGB, once, at the end
     acc = {one, sum, qs, qc: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), out, RW, RH};
   }
   const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -178,30 +294,66 @@ function create(o) {
         pm.dispose();
         scene.environmentIntensity = h.intensity == null ? 0.5 : h.intensity;
         scene.environmentRotation.set(0, h.rotation || 0, 0);
+        // the probe (below) draws the HDRI behind the room it captures
+        world = {env: scene.environment, tex, intensity: scene.environmentIntensity, rotation: h.rotation || 0};
         if (h.background) {
           scene.background = tex; scene.backgroundBlurriness = h.blur == null ? 0.25 : h.blur;
           scene.backgroundIntensity = scene.environmentIntensity; scene.backgroundRotation.set(0, h.rotation || 0, 0);
-        } else tex.dispose();
+        }
       }, () => { throw new Error('stage3d.hdri: cannot load ' + url); });
       pending.push(p); return p;
     },
-    // a soft box: `power` in watts like a Blender area light (the scanner bench matched Cycles at the same watts under
-    // AgX with hdri intensity 0.5), `size` its side in metres. With passes > 1 its shadow is a real penumbra (the
-    // light moves over its square pass by pass); with one pass it is a soft spot at its centre.
+    // THE ROOM IN THE ENVIRONMENT. Cycles lights a product by the HDRI and by the room around it: the white sweep, lit
+    // by the soft boxes, bounces light onto everything and is what chrome mirrors. The stage's environment is the bare
+    // HDRI, so on the kit bench its grey card got 0.06 of environment light against Cycles' 0.13 and its chrome sphere
+    // mirrored a dark studio. probe({at, room, bounces}) captures the `room` objects (the sweep, a floor: glb()/mesh, or
+    // their promises), lit by the stage's lights and the HDRI, over the HDRI, from `at` (the subject's centre) and
+    // makes that the environment: the lit room in every reflection (a PMREM) and on every diffuse surface (its exact
+    // irradiance, SH9, as a LightProbe). `bounces` (default 3, Cycles' kit setting) captures again with the room lit
+    // by the last capture: light between sweep and floor. Everything else is hidden from the probe (a subject would
+    // mirror itself from the wrong place; its own occlusion is the baked atlas). Captured again at every render
+    // (bounces x six 128 px views, a few ms), so a frame stays a function of the state.
+    probe(pr) {
+      pr = pr || {};
+      if (!pr.at || !pr.room) throw new Error('Stage3D.probe: give at [x, y, z] (the subject\'s centre) and room (the objects around it)');
+      const at = new THREE.Vector3(...pr.at), bounces = pr.bounces == null ? 3 : pr.bounces;
+      if (!(bounces >= 1 && bounces <= 6)) throw new Error('Stage3D.probe: bounces is 1 to 6');
+      const before = pending.slice();      // the HDRI and lights given before it
+      const p = Promise.all([].concat(pr.room)).then(async (room) => {
+        await Promise.all(before);
+        if (!world) throw new Error('Stage3D.probe: light the stage with hdri() first (the probe draws the HDRI behind the room)');
+        probe = {at, room, bounces};
+      });
+      pending.push(p); return p;
+    },
+    // a soft box like a Blender area light: `power` in watts (same watts, same light: the kit bench's direct light on
+    // its grey card was 0.083 here, 0.081 in Cycles), `width` x `height` metres (or `size` for a square), `up` the
+    // direction of its height side (default: the world's up, as seen from the light). Diffuse light and shadow come
+    // from a spot moved over the box pass by pass (passes > 1: a real penumbra; one pass: a soft spot at its centre);
+    // reflections show the box's real shape (an LTC rect light, see the shading patch above). Returns the spot.
     areaLight(a) {
       a = a || {};
       if (!a.pos) throw new Error('Stage3D.areaLight: give pos [x, y, z] (and aim, the point it faces)');
+      const w = a.width == null ? (a.size == null ? 1 : a.size) : a.width, h = a.height == null ? w : a.height;
+      if (!(w > 0 && h > 0)) throw new Error('Stage3D.areaLight: width and height (or size) are metres > 0');
       const pos = new THREE.Vector3(...a.pos), aim = new THREE.Vector3(...(a.aim || [0, 1, 0]));
-      const L = new THREE.SpotLight(a.color || '#ffffff', (a.power == null ? 300 : a.power) / Math.PI, 0, a.angle || 1.2, 1, 2);
-      L.position.copy(pos); L.target.position.copy(aim);
+      const power = a.power == null ? 300 : a.power, color = a.color || '#ffffff';
+      const L = new THREE.SpotLight(color, power / Math.PI, 0, a.angle || 1.2, 1, AREA_DECAY);
+      L.position.copy(pos); L.target.position.copy(aim); L.userData.stageArea = true;
       L.castShadow = a.shadows !== false;
       L.shadow.mapSize.set(2048, 2048); L.shadow.bias = -0.0002; L.shadow.normalBias = 0.01; L.shadow.radius = 2;
       L.shadow.camera.near = 0.1; L.shadow.camera.far = pos.distanceTo(aim) * 4;
-      scene.add(L, L.target);
+      if (!ltcReady) { RectAreaLightUniformsLib.init(); ltcReady = true; }
+      // radiance P / (pi A): what a Blender area light of P watts emits (RectAreaLight.power is exactly that)
+      const R = new THREE.RectAreaLight(color, 1, w, h); R.power = power; R.userData.stageArea = true;
       const fwd = aim.clone().sub(pos).normalize();
-      const ref = Math.abs(fwd.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+      const ref = a.up ? new THREE.Vector3(...a.up) : (Math.abs(fwd.y) > 0.99 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0));
       const u = new THREE.Vector3().crossVectors(fwd, ref).normalize(), v = new THREE.Vector3().crossVectors(u, fwd).normalize();
-      areas.push({L, pos, u, v, size: a.size == null ? 1 : a.size});
+      if (!(u.lengthSq() > 0.5)) throw new Error('Stage3D.areaLight: up must not point along the light\'s aim');
+      R.position.copy(pos); R.up.copy(v); R.lookAt(aim);
+      scene.add(L, L.target, R);
+      // u: the width side, v: the height side (RectAreaLight's local x and y)
+      areas.push({L, R, pos, u, v, w, h});
       return L;
     },
     // a model made in Blender (scripts/blender_clip.py --glb [--ao 2048]): its own materials (glTF PBR: clearcoat,
@@ -808,7 +960,7 @@ function create(o) {
     },
     shoot(t, pose) {
       if (!mo || !mo.on) return st.render(pose(t));
-      keepR169Blending(scene);
+      keepR169Blending(scene); checkLights(scene);
       mo.shoot(t, pose, aim, draw, (src, target) => {
         if (!fin) fin = makeFinish(renderer, scene, camera, W, H, PR);
         fin.run(src, true, target); });
@@ -881,7 +1033,7 @@ function create(o) {
       c = c || {};
       aim(c);
       if (c.lens && !acc) throw new Error('Stage3D.render: lens (depth of field by the lens) needs Stage3D.create({passes: 32 or more})');
-      keepR169Blending(scene);
+      keepR169Blending(scene); checkLights(scene);
       if (!spark) return draw(c);
       camera.updateMatrixWorld();
       return spark.update({scene, camera}).then(() => draw(c));
@@ -913,7 +1065,65 @@ function create(o) {
     const layout = (p) => [((p.x - bb.min.x) / fw - (1 - dw) / 2) / dw * size[0], ((bb.max.y - p.y) / fh - (1 - dh) / 2) / dh * size[1]];
     return {mesh, size: [size[0], size[1]], local, layout};
   };
+  // the probe: the room, lit, over the HDRI, captured from probe.at; everything else hidden meanwhile
+  const PROBE_PX = 128;
+  // the SH9 projection of a cube render target (three's LightProbeGenerator, synchronous: a frame waits for nothing)
+  const shOf = (rt, sh) => {
+    const n = rt.width, buf = new Uint16Array(n * n * 4), basis = new Array(9), dir = new THREE.Vector3();
+    const flip = renderer.coordinateSystem === THREE.WebGLCoordinateSystem ? -1 : 1, px = 2 / n, c = sh.coefficients;
+    let total = 0;
+    for (const v of c) v.set(0, 0, 0);
+    for (let face = 0; face < 6; face++) {
+      renderer.readRenderTargetPixels(rt, 0, 0, n, n, buf, face);
+      for (let i = 0; i < n * n; i++) {
+        const col = (1 - (i % n + 0.5) * px) * flip, row = 1 - (Math.floor(i / n) + 0.5) * px;
+        if (face === 0) dir.set(-flip, row, col * flip); else if (face === 1) dir.set(flip, row, -col * flip);
+        else if (face === 2) dir.set(col, 1, -row); else if (face === 3) dir.set(col, -1, row);
+        else if (face === 4) dir.set(col, row, 1); else dir.set(-col, row, -1);
+        const l2 = dir.lengthSq(), w = 4 / (Math.sqrt(l2) * l2);
+        total += w; THREE.SphericalHarmonics3.getBasisAt(dir.normalize(), basis);
+        const r = THREE.DataUtils.fromHalfFloat(buf[4 * i]) * w, g = THREE.DataUtils.fromHalfFloat(buf[4 * i + 1]) * w, b = THREE.DataUtils.fromHalfFloat(buf[4 * i + 2]) * w;
+        for (let j = 0; j < 9; j++) { c[j].x += basis[j] * r; c[j].y += basis[j] * g; c[j].z += basis[j] * b; }
+      }
+    }
+    for (const v of c) v.multiplyScalar(4 * Math.PI / total);
+  };
+  const capture = () => {
+    if (!probeGen) {
+      probeGen = new THREE.PMREMGenerator(renderer);
+      const cube = new THREE.WebGLCubeRenderTarget(PROBE_PX, {type: THREE.HalfFloatType});
+      probe.cam = new THREE.CubeCamera(0.01, 1000, cube); probe.lp = new THREE.LightProbe(); scene.add(probe.lp);
+    }
+    probe.cam.position.copy(probe.at); probe.cam.updateMatrixWorld();
+    for (const o of probe.room) if (o.parent !== scene) throw new Error('Stage3D.probe: each room object must stand in the scene itself (what glb() resolves to, a mesh added to st.scene), not inside a group: ' + (o.name || o.type));
+    const hidden = [];
+    for (const o of scene.children) {
+      if (o.isLight || o === probe.cam || !o.visible || probe.room.includes(o)) continue;
+      o.visible = false; hidden.push(o);
+    }
+    const bg = [scene.background, scene.backgroundIntensity, scene.backgroundBlurriness, scene.backgroundRotation.clone()];
+    scene.background = world.tex; scene.backgroundIntensity = world.intensity; scene.backgroundBlurriness = 0;
+    scene.backgroundRotation.set(0, world.rotation, 0);
+    // bounce 1: the room lit by the lights and the HDRI; bounce k: lit by capture k - 1 (light between sweep and floor)
+    scene.environment = world.env; scene.environmentIntensity = world.intensity; scene.environmentRotation.set(0, world.rotation, 0);
+    probe.lp.intensity = 0;
+    const au = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;   // once: the lights stand still
+    for (let k = 0; k < probe.bounces; k++) {
+      probe.cam.update(renderer, scene);
+      const old = probeRT;
+      probeRT = probeGen.fromCubemap(probe.cam.renderTarget.texture);
+      if (old) old.dispose();
+      shOf(probe.cam.renderTarget, probe.lp.sh); probe.lp.intensity = 1;
+      // the capture is in world space at its true radiance
+      scene.environment = probeRT.texture; scene.environmentIntensity = 1; scene.environmentRotation.set(0, 0, 0);
+    }
+    renderer.shadowMap.autoUpdate = au;
+    [scene.background, scene.backgroundIntensity, scene.backgroundBlurriness] = bg; scene.backgroundRotation.copy(bg[3]);
+    for (const o of hidden) o.visible = true;
+  };
   const draw = (c) => {
+      if (probe) capture();
       if (fin) fin.focus = c.focus == null ? camera.position.distanceTo(new THREE.Vector3(...(c.look || [0, 2, 0]))) : c.focus;
       if (acc) {
         // K passes, averaged. Pass k (Halton, so any K covers the square, the pixel and the lens evenly): the area
@@ -930,7 +1140,7 @@ function create(o) {
         renderer.setRenderTarget(acc.sum); renderer.setClearColor(0x000000, 0); renderer.clear();
         for (let k = 1; k <= K; k++) {
           const a = halton(k, 2) - 0.5, b = halton(k, 3) - 0.5;
-          for (const r of areas) r.L.position.copy(r.pos).addScaledVector(r.u, a * r.size).addScaledVector(r.v, b * r.size);
+          for (const r of areas) r.L.position.copy(r.pos).addScaledVector(r.u, a * r.w).addScaledVector(r.v, b * r.h);
           camera.setViewOffset(acc.RW, acc.RH, halton(k, 5) - 0.5, halton(k, 7) - 0.5, acc.RW, acc.RH);
           if (c.lens) {
             const rr = Math.sqrt(halton(k, 11)) * c.lens, th = 2 * Math.PI * halton(k, 13);
@@ -955,7 +1165,10 @@ function create(o) {
         dofOut.enabled = !on; composer.renderToScreen = !on;
         composer.render();
         if (on) fin.run(composer.readBuffer.texture, false);
-      } else if (fin && fin.on) {
+      } else if ((fin && fin.on) || renderer.toneMapping === THREE.CustomToneMapping) {
+        // Blender's AgX is a table only the output passes carry: the plain frame goes through the finish (at no
+        // strength it only tone-maps, and keeps a display the renderer would not tone-map untoned)
+        if (!fin) fin = makeFinish(renderer, scene, camera, W, H, PR);
         renderer.setRenderTarget(fin.hdr); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
         fin.run(fin.hdr.texture, true);
       } else {

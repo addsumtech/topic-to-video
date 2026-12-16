@@ -13,7 +13,7 @@ One object, one camera, one HDRI, rendered every way (an MRI scanner modeled onc
 | Blender Cycles, 128 spp, denoised | ~45 s | 205 · 214 · 192 | the reference: soft area shadows, contact darkening, real reflections |
 | Stage3D as it was (RoomEnvironment, ACES, one hard key) | <1 s | 199 · 223 · 193 | clean but CG: flat white ground, stepped shadow edges, no grounding |
 | three.js raster + rect area lights + GTAO + whole-frame bloom | <1 s | 198 · 220 · 190 | bright haze: bloom smeared the white shell over every dark part |
-| **Stage3D now: `hdri` + `areaLight` + `passes: 64` + `glb({ao})`, AgX** | **~0.3 s** (64 passes, 4K internal) | **189 · 210 · 188** | close to Cycles: soft penumbras, falloff on the wall, dark trim stays dark |
+| **Stage3D now: `hdri` + `areaLight` + `passes: 64` + `glb({ao})`, AgX** | **~0.3 s** (64 passes, 4K internal; not reproduced 2026-12-16: the kit bench measures 3-8 s, see the three.js section) | **189 · 210 · 188** | close to Cycles: soft penumbras, falloff on the wall, dark trim stays dark |
 | three-gpu-pathtracer (WebGL), 64 spp, no denoiser | ~50 s | — | grainy; **clearcoat rendered black**; slower and noisier than Cycles |
 
 So: three.js, used properly, gets within ~10 % of Cycles on an opaque product at ~1/100 of the time, and keeps what
@@ -28,12 +28,45 @@ looking inside it). Cycles still wins on inter-reflection and on materials whose
 | Characters that act, panels and real screens in 3D, data or a simulation drawn from the content (a field, particles, a growing structure, a map) | **three.js stage** | it is code on the film's clock; the picture computes from the subject itself |
 | A hero whose look IS the material or the light: glass seen through glass, liquid in a bottle, gems and dispersion, caustics, subsurface (skin, wax, food, marble), smoke and volumetric light, true displacement | **Blender Cycles clip** (`blender_clip.py --engine cycles`) | built-in transmission cannot see other transmissive objects; three.js SSS and caustics are approximations |
 | Physics and simulation as the subject's own behaviour (cloth, fluid, rigid bodies, hair) | **Blender** (simulate and render; or bake to GLB animation for the stage) | only Blender has the solvers and grooming |
-| A detailed real-world device built to look manufactured (a scanner, a camera, earbuds) | **Blender models it, always**; render in **three.js** when the shot also carries words or moves on the voice, in **Cycles** when the material close-up is the hero | modelling is Blender's either way; the render follows the shot |
+| A detailed real-world device built to look manufactured (a scanner, a camera, earbuds) | **a real model first, else Blender models it** (below); render in **three.js** when the shot also carries words or moves on the voice, in **Cycles** when the material close-up is the hero | modelling is Blender's whenever it is built; the render follows the shot |
 | "It must look like a photograph" on a still or slow shot with no overlay | **Cycles** | the shortest path to photoreal: tuning three.js to match Cycles is time better spent in Blender |
 
 Both in one film is normal: Cycles clips for the material heroes, the three.js stage for everything that moves with
 the voice. Match them by lighting both with the SAME HDRI (`blender/kit/hdri/studio_small_09_1k.hdr`), both under
 AgX (`Stage3D.create({toneMapping: 'agx'})`; Blender's `render.configure` sets AgX).
+
+### A real model first; a built one to a standard
+
+A hero object (a real device, vehicle, instrument) comes from the first of these that has it: **the user's own CAD or
+model** -> **a public-domain / CC0 museum or agency model** (`asset_fetch.py <film> smithsonian <record id>
+[<file.glb>]`, CC0 only; `nasa-3d <folder>`) -> **a Poly Haven / Khronos sample** (`polyhaven`, `khronos`) -> **built
+in Blender** to the standard below. asset_fetch writes each licence record; film_deliver credits it. The astra
+trial's aircraft read as a toy and the MRI knee coil, modelled from one photo, as a clay block.
+
+**The standard**, measured by `python3 scripts/model_check.py <model.glb|.gltf|.blend> [--size "W x H x D m"]
+[--screen-px N]` (numbers and FINDING lines for the builder, not a gate; `--screen-px` is the model's largest
+dimension on screen, default 1080):
+- **scale**: the box within 10 % of the real size. This catches cm or inches read as m. Smithsonian packages are often
+  in cm, and the record's `units` says so.
+- **edges**: no more than 10 % of hard-edge length (a turn over 30 deg) is razor, i.e. has no bevel strip and no
+  weighted normals. A bevel narrower than 1 px at the shot's size counts as razor.
+- **faceting**: on smooth-shaded curves, under 5 % of the edge length may have an outline more than 1 px off the true
+  curve.
+- **materials**: every face has a material, and at least one material has a texture map (with no maps, every surface
+  is one flat colour, which reads as clay). No single untextured material may cover over half the surface across
+  3+ parts.
+- **texture**: at least 1 texel per screen pixel.
+- **topology**: no flipped faces of 1 px or more. Non-manifold edges, open edges and loose vertices are printed only:
+  a scan has hundreds and still reads real.
+
+Measured at 1080 px (2026-12-16):
+- the knee coil gets the clay finding only;
+- Poly Haven Camera_01 and Khronos WaterBottle get none;
+- the Smithsonian Apollo 11 CM scan gets cm units (x100) and 300 fold-over faces;
+- NASA's X-57 gets no material, clay, and bevels under 1 px.
+
+**Beside its reference.** Before a hero object is built into a shot, render it beside its reference photo **at the
+same angle**. The builder and the critic judge that pair, not the model alone.
 
 **The HDRI library** (`blender/kit/hdri/library.json`; `blender/kit/hdri.py` says what is measured and how): 13 CC0
 Poly Haven HDRIs beyond that one studio — soft, high-key, low-key soft and hard-key studios, clinical, modern and
@@ -49,27 +82,58 @@ the same number never matches the two.
 
 ## three.js at its ceiling (the Stage3D kit; commands in the toolbox)
 
-In order of what moved the picture most on the bench:
+Calibrated against Cycles on the kit bench (below, "Look development"; 2026-12-15): from ColorChecker dE2000 11.0 between
+the engines and 60 % of pixels more than 10 levels apart, to dE 0.4 (max 0.7), the 18 % grey card within 0.1 L* of
+Cycles and 8 % (hero) / 14 % (macro) of pixels apart (`calib_4`). In order of what moved the picture most there:
 
-1. **A real HDRI, not a procedural room.** `await st.hdri('studio_small_09_1k.hdr', {intensity: 0.5})`. It is the light
-   AND what every glossy surface reflects; a white plastic shell is mostly the studio it mirrors. `rotation` turns the
-   reflections (the opposite way to Blender's world rotation: use `hdri.rotation`, above).
-2. **Area lights averaged over passes.** `Stage3D.create({passes: 64})` + `st.areaLight({pos, aim, size, power})`
-   (`power` ~ Blender area-light watts). Each pass moves every area light over its square and the camera by a
-   sub-pixel (Halton sequences, so any K covers them evenly and the frame stays a pure function of the state).
-   Real penumbras, no stepped shadow-map edges, supersampled edges. 64 passes took 0.3 s at 1080p with pixelRatio 2 (measured on the bench page).
-   An offline film can afford this; a live page cannot, which is why web demos never look like this.
-3. **AgX tone mapping**, once, at the end (the kit's OutputPass). ACES shifts hues and clips whites on white
-   products; `neutral` keeps brand colours exact on flat graphics.
-4. **Cycles-baked ambient occlusion on the model** (`blender_clip.py --glb --ao 2048` → `st.glb(url, {ao})`).
-   Contact darkening (a bore, a seam, where a part meets another) that screen-space AO did not deliver: the GTAO pass
-   changed the bench frame by under 1 %. The atlas darkens the environment light, so pair it with `hdri()`.
-5. **Depth of field by the lens**, under passes: `st.render({..., lens: 0.02, focus})` (aperture radius in metres)
+1. **AgX is Blender's own.** `Stage3D.create({toneMapping: 'agx'})` tone-maps with Blender's AgX view and the
+   "Medium High Contrast" look the kit's Blender side sets (`render.configure`, `product_light`), sampled from
+   Blender's OCIO config into a table (`scripts/agx_lut.py` -> `stage3d/agx.js`; within 1-2 levels of Blender). three's
+   own AgX is another curve: mid grey 128 instead of 118, colours greyer (on the calibrated bench it alone puts the
+   ColorChecker back at dE 4.4, max 7.8).
+2. **The room in the environment: `st.probe({at, room})`.** Cycles lights a product by the HDRI AND by the room around
+   it: the white sweep, lit by the soft boxes, bounces light onto everything and is what chrome mirrors. The probe
+   captures the `room` (the sweep or floor: `st.glb(...)` or a mesh in the scene) lit by the lights and the HDRI,
+   over the HDRI, from `at` (the subject's centre), three bounces, every frame: the lit room in every reflection and
+   its exact (SH9) irradiance on every diffuse surface (three's own diffuse lookup is a narrower lobe: 20 % less
+   light). The grey card's light went from 0.143 to 0.244 (Cycles 0.243); without the probe the calibrated bench falls
+   back to dE 8.1 and the grey card to L* 46.6 (Cycles 57.2). Everything else is hidden from the probe, so
+   props do not mirror each other (Cycles' steel and chrome show the dark stand beside them; the stage shows the
+   sweep there): put what must appear in a reflection in the room, or render that shot in Cycles.
+3. **A real HDRI** under it. `await st.hdri('studio_small_09_1k.hdr', {intensity: 0.5})`: the light where the room
+   is open and what every glossy surface reflects there. `rotation` turns it (the opposite way to Blender's world
+   rotation: use `hdri.rotation`, above).
+4. **Area lights like Blender's.** `st.areaLight({pos, aim, width, height, up, power})` (`size` for a square): the
+   same watts give the same light (direct light on the grey card 0.083 here, 0.081 in Cycles). Diffuse light and
+   shadow come from a spot moved over the box pass by pass (`Stage3D.create({passes: 64})`; Halton, so any K covers
+   it evenly and the frame stays a pure function of the state): real penumbras, supersampled edges. Reflections show
+   the box's real rectangle (an LTC rect light, exact GGX over the rectangle): chrome mirrored 64 dotted points before.
+   Cost, measured warm on an M4 (2026-12-15), 64 passes at pixelRatio 2 = 64 shaded 3840x2160 frames: the kit bench
+   (146k triangles, five area lights, the probe) 3.2 s a frame without its glass ball, 8.0 s with it (three draws
+   every opaque thing again into a full-size buffer for the glass on every pass); the MRI film's top page (48 passes,
+   three lights) ~0.75 s with the kit before this calibration. Levers: pixelRatio 1 (2.7 s), 32 passes (3.6 s), `st.renderer.transmissionResolutionScale
+   = 0.5` (4.8 s, a softer image through the glass); shadow-map size and the probe hardly matter. Offline only: a
+   live page cannot afford this, which is why web demos never look like this.
+5. **Cycles-baked ambient occlusion on the model** (`blender_clip.py --glb --ao 2048` -> `st.glb(url, {ao})`): contact
+   darkening a raster stage cannot compute (screen-space GTAO changed the bench frame by under 1 %). The atlas holds
+   the model's occlusion of itself (and of the parts exported with it) only. With a probe, bake it `--no-ao-ground`:
+   the floor's light is the probe's, and a floor (or the sweep) in the bake darkens it a second time (bench, probe
+   without SH: dE 2.5 baked without, 5.0 with).
+   Without a probe keep the ground (contact darkening under the HDRI). Re-export models baked before 2026-12-15:
+   their atlas occluded itself on the originals it was copied from (a lone ball at median 102/255; the knee coil 57).
+6. **Depth of field by the lens**, under passes: `st.render({..., lens: 0.02, focus})` (aperture radius in metres)
    — every pass sees from another point of the lens, aimed at the focus plane. True blur with no halo around edges;
    the old `dof` (BokehPass) ghosts words and marks and cannot be mixed with passes.
-6. **Materials from the model** (glTF PBR → MeshPhysicalMaterial): clearcoat for gloss plastic and paint, anisotropy
-   for brushed metal, sheen for fabric, transmission + thickness + ior for one glass part over opaque ones, emissive
+7. **Materials from the model** (glTF PBR -> MeshPhysicalMaterial), exported to mean what Cycles means
+   (`blender/kit/glb.py`): clearcoat for gloss plastic and paint, anisotropy for brushed metal (strength and roughness
+   mapped to Cycles' two alphas: copied 1:1 the steel was 7x rougher along the brushing), sheen for fabric (weight
+   folded into the tint), transmission + thickness + ior for glass (thickness from the part's own size), emissive
    strength for LEDs and screens. Use the kit finishes in Blender (`blender/kit/materials.py`) and export.
+   Glass: the stage refracts in at the near surface and out at the far one (the part's own curvature) and samples
+   the frame behind it half a thickness further on (the frame has no depth: a guess calibrated on the bench), so a
+   solid ball shows the card behind it inverted, as Cycles does, a little softer and only what the camera itself
+   sees behind the glass; glass behind glass is invisible. Subsurface (gloss plastic's 0.04) has no glTF/three form.
+   A hero whose look is the glass is a Cycles clip (the table above).
 
 Not in the kit, and why: whole-frame bloom (see pitfalls; glow belongs to emissive parts only: the stage's selective
 pass, `st.finish({bloom})`, director-toolbox "Lens and finish"); the WebGL path tracer (deprecated upstream, slower
@@ -99,7 +163,7 @@ What lifts the picture, in order (each judged on the bench or in the craft study
 - **The view transform follows the product's colour** (`product_light(view=)`): AgX for white, light and glossy
   products (it keeps the highlight that draws an edge; Neutral turned the white shell creamy and flat); **Khronos PBR
   Neutral for a brand colour** (a #e4572e shell: saturation 0.72 under Neutral, 0.61 under AgX and Standard, target
-  0.80). The page's stage has the same pair: `toneMapping: 'agx' | 'neutral'`.
+  0.80). The page's stage has the same pair: `toneMapping: 'agx' | 'neutral'` ('agx' is this AgX and look, exactly).
 - **Every part a named manufactured finish** (`materials.finish`) and a chamfer on hard edges (`materials.chamfer`):
   one flat grey per part reads as clay. `materials.micro(m)` varies a gloss or satin finish's roughness so a large face
   mirrors the studio unevenly, like a moulded part (subtle at 1080p; leave a hero polished metal or glass clean).
@@ -147,6 +211,27 @@ tiling), and use the recipes' layers for what a scan cannot carry — wetness, p
 tint — or where no scan exists (another body's regolith), then hold it to the bench. Bench sheets:
 `~/code_project/film_work/kit_bench/lookdev/`.
 
+**Measured product materials (`materials.measured`, `materials.wear`, 2026-12-15).** For a manufactured finish start
+from `materials.measured(kind)` — chrome, stainless/brushed steel, aluminium, titanium, gold, copper, brass, silver,
+mercury, porcelain, glass, diamond, car paint, PC/PMMA/PP/PET/PVC, rubber, carbon fibre — whose values are vendored
+with their sources in `blender/kit/measured.json` (physicallybased.info v2, CC0, srgb-linear): a metal is F0 + the F82
+edge tint in Specular Tint (the v1 API's `specularColor` is the Gulbrandsen tint, not Blender's), a dielectric its
+IOR, dispersion a Cycles-only second output (the glTF exporter reads the active Principled one). A finish's roughness
+is not in the data: pass `roughness=` and cite it. Large faces get `materials.wear(m, "fingerprints" | "smudges" |
+"dust" | "scratches", amount)` — CC0 ambientCG maps (cached by `asset_fetch.py ambientcg` in
+`~/.topic-to-video/assets/ambientcg/`) raising the top layer's roughness or, for scratches, its normal, never its
+colour. Amount 1 is the scan's own roughness range (fingerprints +0.18 at most), not roughness 1; the default 0.25
+(picked on `wear_ladder.jpg`: chrome and gloss black at 0-1) reads pristine-but-real: smudges and specks only where a
+highlight crosses them. 0.5 and up reads handled/dirty and is a choice; scratches have no default. `brushed_steel`
+takes its hairlines from ambientCG Metal009 (CC0, a Substance pattern: no CC0 photo scan of brushed metal exists)
+as roughness + groove bump, anisotropy along the hairlines; `porcelain` is a clear glaze coat (IOR 1.5, roughness 0,
+measured) over a subsurface body (scattering distance and glaze tint hand-set). `materials.bake(ob)` bakes
+procedural/scan inputs to UV maps for the GLB (the stage reads anisotropy along the UV tangent; porcelain exports its
+coat, not its subsurface). On the sheet (`~/code_project/film_work/kit_bench/materials/`), beside CC0/PD photos:
+polished chrome and gold read as the metal and the default-worn boxes as new products; brushed steel shows its grain,
+coarser and more scratched than a fine satin hairline (the map carries scratches); porcelain's glaze reads, but on a
+thick box its translucency does not show and it is hard to tell from gloss white plastic.
+
 Rules (each from the trial):
 - **Multi-scale** — macro albedo patches (m), meso breakup (cm), micro grain (mm): a real surface varies at every
   distance the camera stands at; one noise reads as a CG fill at all but one.
@@ -165,11 +250,14 @@ Rules (each from the trial):
 **The kit bench (cross-engine).** One fixed table-top scene (`blender/kit/scenes/kit_bench.py`: a ColorChecker and an
 18 % grey card, chrome, brushed steel, gloss and satin plastic, glazed ceramic, glass over a printed card, a scan
 swatch, a painted knot, a printed mark, on the sweep under `studio.product_light`) rendered by Cycles and by the stage
-from the GLB it exports, hero and macro cameras: `python3 scripts/kit_bench.py [<out>] --label <L>` writes both
+from the GLBs it exports (the props with their AO atlas, the sweep as the probe's room; every area light at its own
+rectangle and watts), hero and macro cameras: `python3 scripts/kit_bench.py [<out>] --label <L>` writes both
 engines' frames, `bench_<L>.jpg` (side by side + 100 % crops) and `metrics.json` (per-patch dE2000 engine-vs-engine
 and vs X-Rite's reference, grey card, render seconds, image difference). Every kit change (HDRIs, materials, light
-rigs, cross-engine calibration) is judged on it against the baseline sheet,
-`~/code_project/film_work/kit_bench/bench/baseline_24b93c74/`: keep a change only if it is not worse there.
+rigs, cross-engine calibration) is judged on it against the latest sheet,
+`~/code_project/film_work/kit_bench/bench/calib_4/` (calibration of 2026-12-15; the first sheet,
+`baseline_24b93c74/`, is the uncalibrated stage): keep a change only if it is not worse there. The Cycles side is the
+reference, not a target: its grey card reads L* 57 against the card's 49.5 (exposure and rigs are their own package).
 
 ## Rocks, scatter, terrain (blender/kit: rocks, scatter, terrain)
 

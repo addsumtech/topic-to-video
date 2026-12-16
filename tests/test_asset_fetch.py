@@ -74,6 +74,33 @@ def test_a_source_or_an_asset_without_a_free_licence_on_record_is_refused_and_no
     assert rec["license_url"] == "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/LICENSES/CC0-1.0.txt"
 
 
+def test_an_ambientcg_set_is_its_jpg_maps_out_of_the_zip_with_the_licence_and_creation_method(tmp_path, monkeypatch):
+    import zipfile
+    zb = io.BytesIO()
+    with zipfile.ZipFile(zb, "w") as z:
+        for f in ("Smear002_2K-JPG_Roughness.jpg", "Smear002_2K-JPG_NormalGL.jpg", "Smear002_2K-JPG_Color.jpg",
+                  "Smear002_2K-JPG.blend", "Smear002_2K-JPG.usdc"):
+            z.writestr(f, f.encode())
+    dl = [{"attribute": "%s-%s" % (r, t), "downloadLink": "https://ambientcg.com/get?file=Smear002_%s-%s.zip" % (r, t)}
+          for r in ("1K", "2K", "4K") for t in ("JPG", "PNG")]
+    _web(monkeypatch, {
+        af.ACG + "?id=Smear002&include=downloadData": {"foundAssets": [{
+            "assetId": "Smear002", "displayName": "Smear 002", "creationMethod": "PBRApproximated",
+            "maps": ["color", "normal", "roughness"],
+            "downloadFolders": {"default": {"downloadFiletypeCategories": {"zip": {"downloads": dl}}}}}]},
+        af.ACG + "?id=Nope&include=downloadData": {"foundAssets": []},
+        "https://ambientcg.com/get?file=Smear002_2K-JPG.zip": zb.getvalue()})
+    got = af.fetch(str(tmp_path), "ambientcg", ["Smear002"], res="3k")              # 3k is not served: the 2k under it
+    assert sorted(os.path.basename(p) for p in got) == ["Smear002_2K-JPG_Color.jpg", "Smear002_2K-JPG_NormalGL.jpg",
+                                                         "Smear002_2K-JPG_Roughness.jpg"], got    # never the .blend
+    assert open(got[0], "rb").read() == os.path.basename(got[0]).encode()
+    rec = json.load(open(got[0] + ".json"))
+    assert (rec["license"], rec["source"], rec["creation_method"], rec["resolution"]) == (
+        "CC0", "https://ambientcg.com/a/Smear002", "PBRApproximated", "2k")
+    with pytest.raises(ValueError):
+        af.fetch(str(tmp_path), "ambientcg", ["Nope"])
+
+
 def _tiff(arr):
     b = io.BytesIO()
     Image.fromarray(arr).save(b, "TIFF")                         # uncompressed, in strips
@@ -119,3 +146,43 @@ def test_a_server_that_ignores_the_range_is_an_error_not_a_whole_download(monkey
     monkeypatch.setattr(af.urllib.request, "urlopen", lambda req, timeout: Whole(b"x" * 100))
     with pytest.raises(ValueError, match="ignored the range"):
         af.read_range("https://example.org/big.tif", 0, 10)
+
+
+def _si_record(usage, pack_usage="CC0"):
+    """A Smithsonian Open Access record (the shape api.si.edu returned for edanmdm:nasm_A19700102000, 2026-12-16)."""
+    res = lambda f, draco=False, units="cm": {  # noqa: E731
+        "url": "https://3d-api.si.edu/content/document/3d_package:p1/resources/" + f, "filename": f,
+        "title": "Hatch (Low resolution 3D mesh, glb, scale in %s)" % units, "name": "Hatch",
+        "attributes": [{"UNITS": units, "FILE_TYPE": "glb", "DRACO_COMPRESSED": draco}]}
+    return {"status": 200, "response": {"id": "ld1-1", "title": "Hatch, Crew, Apollo 11", "content": {
+        "descriptiveNonRepeating": {
+            "record_ID": "nasm_X", "data_source": "National Air and Space Museum", "metadata_usage": {"access": usage},
+            "record_link": "http://n2t.net/ark:/65665/nvX",
+            "online_media": {"media": [
+                {"type": "Images", "usage": {"access": usage}, "content": "https://ids.si.edu/x"},
+                {"type": "3d_voyager", "usage": {"access": pack_usage}, "content": "https://3d-api.si.edu/voyager/p1",
+                 "resources": [res("hatch-150k-4096.glb"), res("hatch-100k-2048_draco.glb", draco=True),
+                               res("hatch-full_resolution-obj.zip")]}]}}}}}
+
+
+def test_a_smithsonian_model_is_fetched_only_when_cc0_with_its_units_in_the_record(tmp_path, monkeypatch):
+    rec_url = lambda r: af.SI + r + "?api_key=DEMO_KEY"  # noqa: E731
+    monkeypatch.delenv(af.SI_KEY, raising=False)
+    _web(monkeypatch, {
+        rec_url("edanmdm:nasm_X"): _si_record("CC0"),
+        rec_url("edanmdm:nasm_R"): _si_record("Usage conditions apply"),
+        rec_url("edanmdm:nasm_P"): _si_record("CC0", pack_usage="Usage conditions apply"),
+        "https://3d-api.si.edu/content/document/3d_package:p1/resources/hatch-150k-4096.glb": b"glTF" + b"\0" * 64})
+    for rid in ("edanmdm:nasm_R", "edanmdm:nasm_P"):                 # the record, or its 3D package, is not CC0
+        with pytest.raises(af.Refused, match="not CC0"):
+            af.fetch(str(tmp_path), "smithsonian", [rid])
+    assert af.main([str(tmp_path), "smithsonian", "edanmdm:nasm_R"]) == 1
+    assert not (tmp_path / "assets").exists()
+    with pytest.raises(ValueError, match="hatch-150k-4096.glb"):     # the Draco copy is never offered
+        af.fetch(str(tmp_path), "smithsonian", ["edanmdm:nasm_X", "hatch-100k-2048_draco.glb"])
+    got = af.fetch(str(tmp_path), "smithsonian", ["edanmdm:nasm_X"])
+    assert [os.path.basename(p) for p in got] == ["hatch-150k-4096.glb"]
+    rec = json.load(open(got[0] + ".json"))
+    assert (rec["license"], rec["units"], rec["source"], rec["artist"]) == (
+        "CC0", "cm", "http://n2t.net/ark:/65665/nvX", "National Air and Space Museum")
+    assert "CC0 · Smithsonian Open Access" in af.credit_lines(str(tmp_path))[0]

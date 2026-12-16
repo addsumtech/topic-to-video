@@ -86,6 +86,42 @@ class _G:
         self.co = co if units == 1.0 else self.v("SCALE", co, scale=float(units))
         self.seed, self.k, self.displace = int(seed), 0, bool(displace)
 
+    @classmethod
+    def on(cls, m, seed=0):
+        """A graph over an EXISTING node material (object space, metres = object units), to add layers to it: its
+        Principled BSDF is the one wired to the active output; new layers' domains continue after the material's own
+        (k = its Mapping-node count), so no two layers share a lattice."""
+        if not (m and m.use_nodes):
+            raise ValueError("lookdev: %r is not a node material" % (m and m.name,))
+        g = cls.__new__(cls)
+        g.m, g.nt = m, m.node_tree
+        g.out = next((n for n in g.nt.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None)
+        lk = g.out.inputs["Surface"].links if g.out else ()
+        if not lk or lk[0].from_node.type != "BSDF_PRINCIPLED":
+            raise ValueError("lookdev: %s has no Principled BSDF on its active output" % m.name)
+        g.p = lk[0].from_node
+        g.co = g.node("ShaderNodeTexCoord").outputs["Object"]
+        g.seed, g.displace = int(seed), False
+        g.k = sum(n.type == "MAPPING" for n in g.nt.nodes)
+        return g
+
+    def scan(self, path, tile_m):
+        """A scanned map (Non-Color) as stochastic box tiling, `tile_m` metres per tile: two box-projected samples, the
+        second turned 180 degrees and offset by an irrational fraction of a tile, blended by a 2.3-tile noise (as
+        `pbr_set`), so the tile grid never lines up into rows. Returns the Color socket."""
+        _pos(tile_m=tile_m)
+        img = bpy.data.images.load(path, check_existing=True)
+        img.colorspace_settings.name = "Non-Color"
+        v0 = self.v("SCALE", self.co, scale=1.0 / tile_m)
+        v1 = self.node("ShaderNodeMapping", {"Vector": v0, "Scale": (-1.0, -1.0, -1.0),
+                                             "Location": (0.3819, 0.6180, 0.2360)}).outputs[0]
+        outs = []
+        for vec in (v0, v1):
+            t = self.node("ShaderNodeTexImage", {"Vector": vec}, image=img, interpolation="Cubic")
+            t.projection, t.projection_blend = "BOX", 0.25
+            outs.append(t.outputs["Color"])
+        return self.mixc(self.mapr(self.noise(2.3 * tile_m, 2.0), 0.46, 0.54), outs[0], outs[1])
+
     def put(self, sock, v):
         if isinstance(v, bpy.types.NodeSocket):
             self.nt.links.new(v, sock)

@@ -7,6 +7,8 @@ with that licence and credit written beside every file (imagefetch.py's record, 
     python3 scripts/asset_fetch.py <film_dir> nasa-image <nasa_id>          # NASA Image and Video Library, the original
     python3 scripts/asset_fetch.py <film_dir> nasa-3d <model folder>        # github.com/nasa/NASA-3D-Resources
     python3 scripts/asset_fetch.py <film_dir> khronos <Model>               # the glTF Sample Assets
+    python3 scripts/asset_fetch.py <film_dir> ambientcg <id> [--res 2k]     # an ambientCG texture set (its maps)
+    python3 scripts/asset_fetch.py <film_dir> smithsonian <record id> [<file.glb>]   # a Smithsonian Open Access 3D model
     python3 scripts/asset_fetch.py <film_dir> --credits                     # the credit lines of every asset fetched
 
 Files land in <film_dir>/assets/<source>/<id>/, each with `<file>.json` (title, licence, artist, credit, source,
@@ -17,11 +19,21 @@ Licences on record: Poly Haven, CC0 for every asset (polyhaven.com/license); NAS
 Resources), public domain by NASA's media guidelines, credit NASA, no endorsement and no insignia: a NASA image
 credited to someone else, or an SVS page naming a copyright, is REFUSED; Khronos, each model's own metadata.json
 `legal`, and every entry must be a free licence (CC0, CC BY, CC BY-SA; an NC/ND part or a licence such as SCEA
-refuses the model). No other source has a licence on record here: fetch pictures with imagefetch.py.
+refuses the model); ambientCG, CC0 for every asset (docs.ambientcg.com/license), its creation method (photo-
+approximated, photogrammetry or procedural) kept in the record; Smithsonian Open Access, CC0 only: the record's
+metadata_usage AND the 3D package's usage must both say "CC0" (si.edu/openaccess), anything else is REFUSED. No other
+source has a licence on record here: fetch pictures with imagefetch.py.
+
+smithsonian  <record id> is the Open Access id (ld1-...) or edanmdm:<record_ID> (si.edu/object/<slug>:<record_ID>).
+         It takes the package's uncompressed .glb (the Draco-compressed web copies are left out); a record with several
+         names them and wants one. The package's UNITS (m, cm, mm) go in the record: a model in cm is 100x too big in
+         glTF metres (scripts/model_check.py --size shows it). The API key is $DATA_GOV_API_KEY, else api.data.gov's
+         DEMO_KEY (works, but ~10 requests an hour per IP); a free key: https://api.data.gov/signup/.
 
 --res    the resolution Poly Haven serves (1k, 2k, 4k, 8k ...): the one asked for, else the largest under it, else
          the smallest it has. A texture set is its Diffuse, Rough, nor_gl and Displacement maps; a model is its glTF
-         with the textures at that resolution.
+         with the textures at that resolution. An ambientCG set is the JPG maps of its zip (Color, Roughness,
+         NormalGL, Displacement, Opacity), never the .blend/.usdc files beside them.
 --rows   rows R0..R1-1 of an uncompressed strip TIFF read by HTTP range requests, only those bytes, into
          <file>_rows<R0>_<R1>.npy: the astra trial needed 640 rows of the 506 MB LOLA DEM and fetched 23.6 MB.
 
@@ -30,13 +42,16 @@ script of its own, and wrote every licence into credits.md by hand.
 Exit 0 fetched, 1 refused (no free licence on record), 2 usage error or the service failed.
 """
 import argparse
+import io
 import json
 import os
 import re
 import struct
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import imagefetch  # noqa: E402
@@ -46,12 +61,20 @@ SVS = "https://svs.gsfc.nasa.gov/api/"
 NASA_IMAGES = "https://images-api.nasa.gov/search"
 NASA_3D = "https://api.github.com/repos/nasa/NASA-3D-Resources/contents/3D%20Models/"
 KHRONOS = "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/"
+ACG = "https://ambientcg.com/api/v2/full_json"
+ACG_MAPS = {"color": "Color", "roughness": "Roughness", "normal": "NormalGL", "displacement": "Displacement",
+            "opacity": "Opacity"}
 PH_MAPS = ("Diffuse", "Rough", "nor_gl", "Displacement")
 NASA_TERMS = ("NASA media: no NASA insignia or logo, and no endorsement implied (nasa.gov/nasa-brand-center/"
               "images-and-media)")
-SOURCES = ("polyhaven", "svs", "nasa-image", "nasa-3d", "khronos")
+SI = "https://api.si.edu/openaccess/api/v1.0/content/"
+SI_KEY = "DATA_GOV_API_KEY"
+SI_SIGNUP = "get a free api.data.gov key at https://api.data.gov/signup/ and export %s=<key>" % SI_KEY
+SOURCES = ("polyhaven", "svs", "nasa-image", "nasa-3d", "khronos", "ambientcg", "smithsonian")
 _USAGE = ("usage: asset_fetch.py <film_dir> polyhaven <id> [--res 2k] | svs <page id> <file> [--rows R0-R1] | "
-          "nasa-image <nasa_id> | nasa-3d <folder> | khronos <Model>;  asset_fetch.py <film_dir> --credits")
+          "nasa-image <nasa_id> | nasa-3d <folder> | khronos <Model> | ambientcg <id> [--res 2k] | "
+          "smithsonian <record id> [<file.glb>];  "
+          "asset_fetch.py <film_dir> --credits")
 
 
 class Refused(Exception):
@@ -211,6 +234,65 @@ def khronos(model):
     return meta, [(var["glTF"], base + var["glTF"])] + [(u, base + u) for u in uris], None
 
 
+def ambientcg(asset, res):
+    """An ambientCG material's JPG maps: (name, "<zip url>#<member>") per map, read out of the one zip."""
+    found = _json(ACG + "?" + urllib.parse.urlencode({"id": asset, "include": "downloadData"})).get("foundAssets")
+    a = next((x for x in found or [] if x.get("assetId") == asset), None)
+    if not a:
+        raise ValueError("no ambientCG asset %r" % asset)
+    zips = {d["attribute"]: d["downloadLink"] for c in a["downloadFolders"]["default"]["downloadFiletypeCategories"]
+            .values() for d in c["downloads"] if d["attribute"].endswith("-JPG")}
+    r = pick_res([k[:-4].lower() for k in zips], res)
+    meta = {"title": a.get("displayName") or asset, "license": "CC0", "license_url": "https://docs.ambientcg.com/license/",
+            "artist": "ambientCG", "credit": "ambientCG", "source": "https://ambientcg.com/a/" + asset,
+            "provider": "ambientCG", "creation_method": a.get("creationMethod")}
+    z = zips[r.upper() + "-JPG"]
+    names = ["%s_%s-JPG_%s.jpg" % (asset, r.upper(), ACG_MAPS[m]) for m in a.get("maps") or [] if m in ACG_MAPS]
+    return meta, [(n, z + "#" + n) for n in names], r
+
+
+def smithsonian(record, name=None):
+    """A Smithsonian Open Access 3D model: the uncompressed .glb of a CC0 3D package of the record."""
+    url = SI + urllib.parse.quote(record, safe=":") + "?api_key=" + (os.environ.get(SI_KEY) or "DEMO_KEY")
+    try:
+        r = _json(url).get("response") or {}
+    except imagefetch.FetchError as e:
+        raise imagefetch.FetchError("Smithsonian Open Access %s (%s): %s" % (
+            "rate-limited the key" if e.kind == "rate-limit" else "failed", e.kind, SI_SIGNUP), e.kind)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise ValueError("no Smithsonian Open Access record %r" % record)
+        raise imagefetch.FetchError("Smithsonian Open Access answered HTTP %d (%s): %s" % (
+            e.code, "the key was refused" if e.code == 403 else "error", SI_SIGNUP))
+    dn = (r.get("content") or {}).get("descriptiveNonRepeating") or {}
+    packs = [m for m in (dn.get("online_media") or {}).get("media") or [] if str(m.get("type")).startswith("3d")]
+    if not packs:
+        raise ValueError("Smithsonian %s has no 3D package" % record)
+    glbs = [(m, f) for m in packs for f in m.get("resources") or [] if str(f.get("filename")).lower().endswith(".glb")
+            and not any(a.get("DRACO_COMPRESSED") for a in f.get("attributes") or [])]
+    if name:
+        glbs = [(m, f) for m, f in glbs if f["filename"] == name]
+    usage = lambda d: str((d or {}).get("access"))  # noqa: E731
+    if usage(dn.get("metadata_usage")) != "CC0" or (glbs and all(usage(m.get("usage")) != "CC0" for m, _ in glbs)):
+        raise Refused("Smithsonian %s is marked %r, not CC0: not free to use (si.edu/openaccess)" % (
+            record, usage(dn.get("metadata_usage")) if usage(dn.get("metadata_usage")) != "CC0"
+            else usage(glbs[0][0].get("usage"))))
+    glbs = [(m, f) for m, f in glbs if usage(m.get("usage")) == "CC0"]
+    if len(glbs) != 1:
+        have = sorted({f.get("filename") for m in packs for f in m.get("resources") or []
+                       if str(f.get("filename")).lower().endswith(".glb")})
+        raise ValueError("Smithsonian %s: %s (its uncompressed .glb files: %s)" % (
+            record, "name one of its models" if glbs else "no uncompressed .glb%s" % (" %r" % name if name else ""),
+            ", ".join(f for f in have if not f.endswith("_draco.glb")) or "none"))
+    pack, f = glbs[0]
+    units = next((a["UNITS"] for a in f.get("attributes") or [] if a.get("UNITS")), None)
+    meta = {"title": "%s — %s" % (r.get("title") or record, f.get("title") or f["filename"]), "license": "CC0",
+            "license_url": "https://www.si.edu/openaccess", "artist": dn.get("data_source") or "Smithsonian Institution",
+            "credit": "Smithsonian Institution", "provider": "Smithsonian Open Access", "units": units,
+            "source": dn.get("record_link") or pack.get("content")}
+    return meta, [(f["filename"], f["url"])], None
+
+
 def fetch(film_dir, source, args, res="2k", rows=None):
     """Fetch one asset into <film_dir>/assets/<source>/<id>/; returns the paths written. Raises Refused (no free
     licence on record: nothing written), ValueError (no such asset or file), imagefetch.FetchError (the service)."""
@@ -218,13 +300,14 @@ def fetch(film_dir, source, args, res="2k", rows=None):
         raise Refused("%r has no licence on record here (sources: %s)" % (source, ", ".join(SOURCES)))
     get = {"polyhaven": lambda: polyhaven(args[0], res), "svs": lambda: svs(args[0], args[1]),
            "nasa-image": lambda: nasa_image(args[0]), "nasa-3d": lambda: nasa_3d(args[0]),
-           "khronos": lambda: khronos(args[0])}[source]
+           "khronos": lambda: khronos(args[0]), "ambientcg": lambda: ambientcg(args[0], res),
+           "smithsonian": lambda: smithsonian(args[0], args[1] if len(args) > 1 else None)}[source]
     meta, files, r = get()
     if not (imagefetch._license_ok(meta.get("license")) and meta.get("source")):
         raise Refused("%s %s: no free licence on record (%r)" % (source, args[0], meta.get("license")))
     folder = os.path.join(film_dir, "assets", source, re.sub(r"[^\w.-]+", "_", args[0]))
     meta.update(fetched_by="asset_fetch", **({"resolution": r} if r else {}))
-    out = []
+    out, zips = [], {}
     for rel, url in files:
         path = os.path.normpath(os.path.join(folder, rel))
         assert path.startswith(folder + os.sep), "an asset file outside its folder: %s" % rel
@@ -236,8 +319,18 @@ def fetch(film_dir, source, args, res="2k", rows=None):
             np.save(path, arr)
             rec = dict(meta, file_url=url, rows=list(rows))
         else:
+            zurl, _, member = url.partition("#")
+            if member:                               # one file of a zip archive, the archive fetched once
+                if zurl not in zips:
+                    zips[zurl] = zipfile.ZipFile(io.BytesIO(_fetch(zurl)))
+                try:
+                    data = zips[zurl].read(member)
+                except KeyError:
+                    raise ValueError("%s has no %s" % (zurl, member))
+            else:
+                data = _fetch(url)
             with open(path, "wb") as fh:
-                fh.write(_fetch(url))
+                fh.write(data)
             rec = dict(meta, file_url=url)
         with open(path + ".json", "w", encoding="utf-8") as fh:
             json.dump(rec, fh, indent=2, ensure_ascii=False)
@@ -276,8 +369,9 @@ def main(argv):
     if len(pos) == 1 and a.credits and os.path.isdir(pos[0]):
         print("\n".join(credit_lines(os.path.abspath(pos[0]))))
         return 0
-    want = {"polyhaven": 3, "svs": 4, "nasa-image": 3, "nasa-3d": 3, "khronos": 3}
-    if len(pos) < 2 or a.credits or not os.path.isdir(pos[0]) or want.get(pos[1], len(pos)) != len(pos):
+    want = {"polyhaven": (3,), "svs": (4,), "nasa-image": (3,), "nasa-3d": (3,), "khronos": (3,), "ambientcg": (3,),
+            "smithsonian": (3, 4)}
+    if len(pos) < 2 or a.credits or not os.path.isdir(pos[0]) or len(pos) not in want.get(pos[1], (len(pos),)):
         print(_USAGE, file=sys.stderr)
         return 2
     rows = None
