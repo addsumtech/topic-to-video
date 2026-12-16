@@ -49,8 +49,9 @@
    "hdri": "kloofendal_43d_clear", "hdri_strength": 0.3, "key_azimuth": -65, "view": "agx", "strength": 1.7, "frame": "level",
    "why_key_azimuth": "the HDRI's own sun behind the placed sun, so Cycles' HDRI sun and the placed one cast one shadow",
    "why_sun": "sun irr 14 over sky 0.3: hand-set on the kit bench so the sun dominates and its shadow reads (at irr 6 over 0.6 the sky swamped it); at 6.83 sizes, 42.9 degrees up (the HDRI sun's measured elevation), 0.063 sizes across: the sun's 0.53-degree disc",
+   "why_hdri_key": "the stage's environment light is never shadowed: Stage3D cuts the HDRI's measured sun out of it and adds its light to this one (Blender keeps the HDRI whole: Cycles shadows its sun)",
    "lights": [
-    {"name": "sun", "at": [2.113, -4.532, 4.645], "irr": 14.0, "size": [0.063, 0.063], "long": "Y"}
+    {"name": "sun", "at": [2.113, -4.532, 4.645], "irr": 14.0, "size": [0.063, 0.063], "long": "Y", "hdri_key": true}
    ]
   }
  }

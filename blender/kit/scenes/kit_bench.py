@@ -22,7 +22,7 @@ CAMS = {"hero": dict(lens=50, loc=(0.0, -1.62, 0.46), at=(0.0, 0.04, 0.07)),
         "macro": dict(lens=100, loc=(0.36, -1.0, 0.27), at=(0.33, -0.15, 0.035))}
 SWATCH_TILE_M = 0.4     # Poly Haven brown_leather: 400 x 400 mm (api.polyhaven.com/info/brown_leather "dimensions")
 # 100 % crops for the sheet: object -> the camera it is judged in
-CROPS = {"chrome": "hero", "glass": "hero", "swatch": "macro", "mark": "macro"}
+CROPS = {"chrome": "hero", "steel": "hero", "glass": "hero", "swatch": "macro", "mark": "macro"}
 CROP_PX = 240
 
 
@@ -204,8 +204,8 @@ def build(k):
                               vfov=math.degrees(2 * math.atan(18.0 / c["lens"] * H / W)))
             # each patch's central half: a sample free of its edges
             regions[name] = dict(patches=[box(o, 0.5) for o in patches], grey=box(grey, 0.5),
-                                 crops={o: [round(v) for v in px(dict(chrome=chrome, glass=glass, swatch=sw,
-                                                                      mark=mark)[o].matrix_world.translation)]
+                                 crops={o: [round(v) for v in px(dict(chrome=chrome, steel=steel, glass=glass,
+                                                                      swatch=sw, mark=mark)[o].matrix_world.translation)]
                                         for o, cn in CROPS.items() if cn == name})
         sc.render.resolution_x, sc.render.resolution_y = keep
         out = []

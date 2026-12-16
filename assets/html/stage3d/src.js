@@ -87,6 +87,33 @@ function keepR169Blending(scene) {
     + '\t\t#else\n' + ibl + '\n\t\t#endif');
   C.lights_fragment_begin = C.lights_fragment_begin.replace(lp, '\t#if !( ' + ENV + ' )\n' + lp + '\n\t#endif');
 }
+// ANISOTROPIC REFLECTIONS OF THE ENVIRONMENT AS A LINE OF ISOTROPIC ONES. three reflects the environment off an
+// anisotropic surface along one normal bent towards the view (glTF's sample-viewer rule) and blurs it at the bitangent
+// roughness: on the kit bench's brushed-steel cylinder (Cycles' alphas 0.085 round it, 0.028 along it) the bend pulled
+// every column towards what lies behind the camera and flattened the streaks its neighbours make in it (its crop
+// |diff| to Cycles 13.1 with three's rule, 10.5 with this; both with probe mirrors, 2026-12-16). Here the lobe is 8
+// lookups at the bitangent roughness, their normals tilted along the tangent at the quantiles of GGX's slope
+// distribution for the extra width sqrt(aT^2 - aB^2): the same reflection where aT = aB, the stretch where it is not.
+{
+  const C = THREE.ShaderChunk;
+  const call = 'getIBLAnisotropyRadiance( geometryViewDir, geometryNormal, material.roughness, material.anisotropyB, material.anisotropy )';
+  const at = 'vec3 getIBLAnisotropyRadiance(';
+  if (!C.lights_fragment_maps.includes(call) || !C.envmap_physical_pars_fragment.includes(at)) throw new Error('stage3d: three\'s anisotropy chunks changed; re-check the anisotropic-reflection patch');
+  C.lights_fragment_maps = C.lights_fragment_maps.replace(call, 'stageIBLAnisotropy( geometryViewDir, geometryNormal, material.roughness, material.anisotropyT, material.alphaT )');
+  C.envmap_physical_pars_fragment = C.envmap_physical_pars_fragment.replace(at, `vec3 stageIBLAnisotropy( const in vec3 viewDir, const in vec3 normal, const in float roughness, const in vec3 tangent, const in float alphaT ) {
+			float extra = sqrt( max( pow2( alphaT ) - pow2( pow2( roughness ) ), 0.0 ) );
+			vec3 t = normalize( tangent - normal * dot( tangent, normal ) ), sum = vec3( 0.0 );
+			// quantiles x = q / sqrt( 1 - q^2 ), q = 2u - 1 at u = ( i + 0.5 ) / 8, of the marginal GGX slope density (alpha 1)
+			const float Q[ 4 ] = float[ 4 ]( 0.12599, 0.40452, 0.80064, 1.80739 );
+			for ( int i = 0; i < 4; i ++ ) {
+				sum += getIBLRadiance( viewDir, normalize( normal + t * ( extra * Q[ i ] ) ), roughness );
+				sum += getIBLRadiance( viewDir, normalize( normal - t * ( extra * Q[ i ] ) ), roughness );
+			}
+			return sum / 8.0;
+		}
+
+		vec3 getIBLAnisotropyRadiance(`);
+}
 
 // AN AREA LIGHT'S TWO HALVES. areaLight() is a spot light moved over the soft box pass by pass (passes > 1: a real
 // penumbra) for the shadowed DIFFUSE light, and a RectAreaLight (LTC, Heitz et al. 2016: the exact GGX integral over
@@ -258,6 +285,62 @@ function create(o) {
   if (K > 1 && o.dof) throw new Error('Stage3D.create: passes and dof together — under accumulation depth of field is the lens: render({lens: 0.02, focus})');
   const areas = [];
   let acc = null, world = null, probe = null, probeGen = null, probeRT = null, ltcReady = false;
+  // AN AREA SPOT'S SHADOW OFFSETS, IN TEXELS OF ITS MAP AT THE POINT IT AIMS AT. They were fixed: 1 cm along the normal
+  // and a depth bias of 0.0002, which a perspective map turns into bias d^2 / near metres along the ray (2 mm at 1 m,
+  // 13 cm for the daylight_side sun at 8 m): thin parts and contacts lost their shadows (the 11 mm knot's, the chrome
+  // ball's; shadows began a hand's width from the base). Now both are one texel's width at the aim (the map's frustum
+  // there over its size; the normal offset 1.5 of them), 1.2 mm a texel for the fitted sun, 2.5 mm per metre for an
+  // unfitted spot: the least that keeps curved bodies free of acne. Fitted again at every frame (a changed focus,
+  // mapSize or position), unless the page set its own bias or normalBias.
+  const fitShadow = (L) => {
+    const S = L.shadow, f = L.userData.stageFit;
+    if (f && (S.bias !== f[0] || S.normalBias !== f[1])) return;
+    const d = L.position.distanceTo(L.target.position), c = S.camera;
+    const t = 2 * d * Math.tan(L.angle * S.focus) / S.mapSize.x;
+    S.normalBias = 1.5 * t;
+    S.bias = -t * c.far * c.near / ((c.far - c.near) * d * d);    // t metres along the ray at d, in map depth
+    L.userData.stageFit = [S.bias, S.normalBias];
+  };
+  // THE HDRI'S OWN KEY, CUT OUT (hdri({cutKey}), a rig light marked hdri_key). The stage's environment light is never
+  // shadowed, so a sun in the HDRI lit the shadows of the placed sun in its place: daylight_side's shadows on the kit
+  // bench were lighter than Cycles', which shadows the HDRI's sun like any light. The key's region as the library
+  // measured it (blender/kit/hdri.py: the pixels joined to its brightest at half that or more, found within 2 degrees
+  // of the measured centroid) takes the mean of the ring round it, the sky that stays; returns the irradiance removed
+  // (linear RGB, facing the key, the file's units). A region far from the measured size means the wrong place: throws.
+  const cutKey = (tex, key) => {
+    const {width: W, height: H, data} = tex.image, half = data instanceof Uint16Array, F = THREE.DataUtils;
+    if (data.length !== W * H * 4 || W !== 2 * H) throw new Error('stage3d.hdri: cutKey needs an equirect RGBA HDRI');
+    const get = half ? (i) => F.fromHalfFloat(data[i]) : (i) => data[i];
+    const put = half ? (i, v) => { data[i] = F.toHalfFloat(v); } : (i, v) => { data[i] = v; };
+    const Y = (q) => 0.2126 * get(4 * q) + 0.7152 * get(4 * q + 1) + 0.0722 * get(4 * q + 2);
+    const dw = (q) => Math.cos((0.5 - (Math.floor(q / W) + 0.5) / H) * Math.PI) * (Math.PI / H) * (2 * Math.PI / W);
+    const c0 = Math.floor(key.azimuth_u / 360 * W), r0 = Math.floor((0.5 - key.elevation / 180) * H), win = Math.ceil(W / 180);
+    let top = -1, peak = 0;
+    for (let r = Math.max(0, r0 - win); r <= Math.min(H - 1, r0 + win); r++) {
+      for (let c = c0 - win; c <= c0 + win; c++) { const q = r * W + ((c % W) + W) % W, y = Y(q); if (y > peak) { peak = y; top = q; } }
+    }
+    const near = (q) => { const r = Math.floor(q / W), c = q % W; return [r > 0 ? q - W : -1, r < H - 1 ? q + W : -1, r * W + (c + W - 1) % W, r * W + (c + 1) % W]; };
+    const mark = new Uint8Array(W * H), region = [], stack = [top], ring = new Set();
+    mark[top] = 1;
+    while (stack.length) {
+      const q = stack.pop(); region.push(q);
+      for (const n of near(q)) {
+        if (n < 0 || mark[n]) continue;
+        if (Y(n) >= 0.5 * peak) { mark[n] = 1; stack.push(n); } else ring.add(n);
+      }
+    }
+    const sky = [0, 1, 2].map((ch) => [...ring].reduce((a, q) => a + get(4 * q + ch), 0) / ring.size);
+    let sr = 0; const e = [0, 0, 0];
+    for (const q of region) { const w = dw(q); sr += w; for (let ch = 0; ch < 3; ch++) { e[ch] += (get(4 * q + ch) - sky[ch]) * w; put(4 * q + ch, sky[ch]); } }
+    if (!(sr > key.solid_angle_sr / 3 && sr < key.solid_angle_sr * 3)) throw new Error('stage3d.hdri: the key found (' + sr.toExponential(2) + ' sr) is not the library\'s (' + key.solid_angle_sr + ' sr): wrong file or orientation');
+    return e;
+  };
+  // probe's / rig's `mirrors`: objects or promises of objects (or of lists of them) -> a flat list of Object3Ds
+  const mirrorsOf = async (ms) => {
+    const out = (await Promise.all([].concat(ms || []))).flat();
+    for (const m of out) if (!(m && m.isObject3D)) throw new Error('Stage3D.probe: each of mirrors is an object of the stage (a mesh, a glb() model or a part of one)');
+    return out;
+  };
   if (K > 1) {
     const RW = Math.round(W * PR), RH = Math.round(H * PR);
     const one = new THREE.WebGLRenderTarget(RW, RH, {type: THREE.HalfFloatType});
@@ -307,13 +390,15 @@ function create(o) {
       h = h || {};
       const p = new HDRLoader().loadAsync(url).then((tex) => {
         tex.mapping = THREE.EquirectangularReflectionMapping;
+        const cut = h.cutKey ? cutKey(tex, h.cutKey) : null;
         const pm = new THREE.PMREMGenerator(renderer);
         scene.environment = pm.fromEquirectangular(tex).texture;
         pm.dispose();
         scene.environmentIntensity = h.intensity == null ? 0.5 : h.intensity;
         scene.environmentRotation.set(0, h.rotation || 0, 0);
         // the probe (below) draws the HDRI behind the room it captures
-        world = {env: scene.environment, tex, intensity: scene.environmentIntensity, rotation: h.rotation || 0};
+        world = {env: scene.environment, tex, intensity: scene.environmentIntensity, rotation: h.rotation || 0,
+          cut: cut && cut.map((v) => v * scene.environmentIntensity)};
         if (h.background) {
           scene.background = tex; scene.backgroundBlurriness = h.blur == null ? 0.25 : h.blur;
           scene.backgroundIntensity = scene.environmentIntensity; scene.backgroundRotation.set(0, h.rotation || 0, 0);
@@ -330,7 +415,11 @@ function create(o) {
     // irradiance, SH9, as a LightProbe). `bounces` (default 3, Cycles' kit setting) captures again with the room lit
     // by the last capture: light between sweep and floor. Everything else is hidden from the probe (a subject would
     // mirror itself from the wrong place; its own occlusion is the baked atlas). Captured again at every render
-    // (bounces x six 128 px views, a few ms), so a frame stays a function of the state.
+    // (bounces x six 128 px views, a few ms), so a frame stays a function of the state. `mirrors` (objects, meshes of a
+    // glb, or their promises): each gets its own reflection, the whole stage but itself captured from its centre (six
+    // more views each). Hidden from the probe, props do not mirror each other, and a mirror-like metal next to others is
+    // mostly its neighbours: Cycles' brushed-steel cylinder on the kit bench shows the dark stand, the chrome ball, the
+    // knot and the props' shadows on the floor in vertical streaks, the probe a pale even tube (2026-12-16).
     probe(pr) {
       pr = pr || {};
       if (!pr.at || !pr.room) throw new Error('Stage3D.probe: give at [x, y, z] (the subject\'s centre) and room (the objects around it)');
@@ -340,7 +429,7 @@ function create(o) {
       const p = Promise.all([].concat(pr.room)).then(async (room) => {
         await Promise.all(before);
         if (!world) throw new Error('Stage3D.probe: light the stage with hdri() first (the probe draws the HDRI behind the room)');
-        probe = {at, room, bounces};
+        probe = {at, room, bounces, mirrors: await mirrorsOf(pr.mirrors)};
       });
       pending.push(p); return p;
     },
@@ -359,8 +448,9 @@ function create(o) {
       const L = new THREE.SpotLight(color, power / Math.PI, 0, a.angle || 1.2, 1, AREA_DECAY);
       L.position.copy(pos); L.target.position.copy(aim); L.userData.stageArea = true;
       L.castShadow = a.shadows !== false;
-      L.shadow.mapSize.set(2048, 2048); L.shadow.bias = -0.0002; L.shadow.normalBias = 0.01; L.shadow.radius = 2;
+      L.shadow.mapSize.set(2048, 2048); L.shadow.radius = 2;
       L.shadow.camera.near = 0.1; L.shadow.camera.far = pos.distanceTo(aim) * 4;
+      fitShadow(L);
       if (!ltcReady) { RectAreaLightUniformsLib.init(); ltcReady = true; }
       // radiance P / (pi A): what a Blender area light of P watts emits (RectAreaLight.power is exactly that)
       const R = new THREE.RectAreaLight(color, 1, w, h); R.power = power; R.userData.stageArea = true;
@@ -378,12 +468,12 @@ function create(o) {
     // HDRI's key sits at the rig's key azimuth, and its area lights, placed from the subject's bounds and the camera.
     // subject: an Object3D (or glb()'s promise) or its box {min, max}; o.cam: the camera position it is placed from;
     // o.url: the HDRI file (default assets/polyhaven/<id>/<file>, where scripts/hdri.py get copies it); o.room: the
-    // probe's room (the sweep, a floor), captured from the subject's centre; any other key overrides the rig's
+    // probe's room (the sweep, a floor), captured from the subject's centre; o.mirrors: probe()'s; any other key overrides the rig's
     // top-level fields, as in Blender. Resolves to the placement {lights, centre, size, rotation, ...}; ready() waits.
     rig(name, subject, o) {
       o = {...(o || {})};
-      const cam = o.cam, url = o.url, room = o.room;
-      delete o.cam; delete o.url; delete o.room;
+      const cam = o.cam, url = o.url, room = o.room, mirrors = o.mirrors;
+      delete o.cam; delete o.url; delete o.room; delete o.mirrors;
       if (!cam) throw new Error('Stage3D.rig: give {cam: [x, y, z]}, the camera position the rig is placed from');
       const r = RIG.get(RIGS.rigs, name, o), lib = HDRIS.hdris.find((e) => e.id === r.hdri);
       if (!lib) throw new Error('Stage3D.rig: HDRI ' + r.hdri + ' is not in the library (blender/kit/hdri/library.json)');
@@ -395,14 +485,31 @@ function create(o) {
         else if (s && s.min && s.max) { lo = s.min; hi = s.max; }
         else throw new Error('Stage3D.rig: the subject is an Object3D or its box {min, max}');
         const R = RIG.place(r, lo, hi, cam, lib.measured.key.azimuth_u);
-        await st.hdri(url || 'assets/polyhaven/' + lib.id + '/' + lib.file, {intensity: R.hdri_strength, rotation: R.rotation});
-        for (const L of R.lights) {
+        const keyed = r.lights.map((L) => !!L.hdri_key);
+        if (keyed.filter(Boolean).length > 1) throw new Error('Stage3D.rig: ' + name + ' marks more than one light hdri_key');
+        await st.hdri(url || 'assets/polyhaven/' + lib.id + '/' + lib.file, {intensity: R.hdri_strength, rotation: R.rotation,
+          cutKey: keyed.includes(true) ? lib.measured.key : null});
+        R.lights.forEach((L, k) => {
           L.light = st.areaLight({pos: L.pos, aim: L.aim, width: L.w, height: L.h, up: L.up, power: L.energy, color: new THREE.Color(...L.color)});
+          if (keyed[k]) {
+            // the HDRI's key, cut from the environment, lights the scene from where the rig put this light, at infinity
+            // as in the HDRI (a sun at the light's 8 m fell off 17 % over the bench's depth): a directional light of the
+            // irradiance cut, shadowed by a map over the subject
+            const E = 0.2126 * world.cut[0] + 0.7152 * world.cut[1] + 0.0722 * world.cut[2];
+            const D = new THREE.DirectionalLight(new THREE.Color(...world.cut.map((v) => v / E)), E), d = L.light.position.distanceTo(L.light.target.position);
+            D.position.copy(L.light.position); D.target.position.set(...L.aim); D.castShadow = true; D.userData.stageKey = true;
+            const c = D.shadow.camera, t = 2 * R.size / 2048;
+            D.shadow.mapSize.set(2048, 2048); D.shadow.radius = 2;
+            c.left = c.bottom = -R.size; c.right = c.top = R.size; c.near = Math.max(0.01, d - 2 * R.size); c.far = d + 2 * R.size;
+            D.shadow.normalBias = 1.5 * t; D.shadow.bias = -t / (c.far - c.near);      // fitShadow's texel rule, linear depth
+            scene.add(D, D.target); L.key = D;
+          }
           // the shadow map over the subject (a subject size round it), not the whole cone: from the sun's 6.8 sizes the
           // cone's map was ~2 cm a texel on the kit bench and its hard shadow came out soft and faint
           L.light.shadow.focus = Math.min(1, Math.atan(R.size / Math.hypot(...L.pos.map((v, i) => v - L.aim[i]))) / L.light.angle);
-        }
-        if (room) probe = {at: new THREE.Vector3(...R.centre), room: await Promise.all([].concat(room)), bounces: 3};
+        });
+        if (room) probe = {at: new THREE.Vector3(...R.centre), room: await Promise.all([].concat(room)), bounces: 3, mirrors: await mirrorsOf(mirrors)};
+        else if (mirrors) throw new Error('Stage3D.rig: mirrors need the probe: give room too');
         return R;
       });
       pending.push(p); return p;
@@ -1147,6 +1254,8 @@ function create(o) {
     }
     probe.cam.position.copy(probe.at); probe.cam.updateMatrixWorld();
     for (const o of probe.room) if (o.parent !== scene) throw new Error('Stage3D.probe: each room object must stand in the scene itself (what glb() resolves to, a mesh added to st.scene), not inside a group: ' + (o.name || o.type));
+    const au = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;   // once: the lights stand still
     const hidden = [];
     for (const o of scene.children) {
       if (o.isLight || o === probe.cam || !o.visible || probe.room.includes(o)) continue;
@@ -1158,8 +1267,6 @@ function create(o) {
     // bounce 1: the room lit by the lights and the HDRI; bounce k: lit by capture k - 1 (light between sweep and floor)
     scene.environment = world.env; scene.environmentIntensity = world.intensity; scene.environmentRotation.set(0, world.rotation, 0);
     probe.lp.intensity = 0;
-    const au = renderer.shadowMap.autoUpdate;
-    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;   // once: the lights stand still
     for (let k = 0; k < probe.bounces; k++) {
       probe.cam.update(renderer, scene);
       const old = probeRT;
@@ -1169,11 +1276,37 @@ function create(o) {
       // the capture is in world space at its true radiance
       scene.environment = probeRT.texture; scene.environmentIntensity = 1; scene.environmentRotation.set(0, 0, 0);
     }
+    for (const o of hidden) o.visible = true;
+    // each mirror's own reflection: the whole stage but itself, lit by the probe, from its centre, the shadow maps
+    // drawn first (a 1 px frame) with every other caster in place, so the floor it mirrors carries the props' shadows.
+    // Its own shadow stays out: seen from its centre, the shadow just under a chrome ball filled its lower half with a
+    // hard dark disc (Cycles, seeing it from the surface, shows a thin crescent)
+    if (probe.mirrors.length) {
+      if (!probe.mcam) {
+        probe.mcam = new THREE.CubeCamera(0.001, 1000, new THREE.WebGLCubeRenderTarget(PROBE_PX, {type: THREE.HalfFloatType}));
+        probe.px = new THREE.WebGLRenderTarget(1, 1, {type: THREE.HalfFloatType}); probe.mrt = new Map();
+      }
+      const rt0 = renderer.getRenderTarget(), box = new THREE.Box3();
+      for (const m of probe.mirrors) {
+        box.setFromObject(m).getCenter(probe.mcam.position); probe.mcam.updateMatrixWorld();
+        m.visible = false; renderer.shadowMap.needsUpdate = true;
+        renderer.setRenderTarget(probe.px); renderer.render(scene, probe.cam.children[0]); renderer.setRenderTarget(rt0);
+        probe.mcam.update(renderer, scene); m.visible = true;
+        const old = probe.mrt.get(m), rt = probeGen.fromCubemap(probe.mcam.renderTarget.texture);
+        probe.mrt.set(m, rt); if (old) old.dispose();
+        m.traverse((x) => {
+          if (!x.isMesh) return;
+          // its own copy of the material: a material shared with other parts would show this part's reflection there
+          if (!x.userData.stageMirror) { x.material = x.material.clone(); x.userData.stageMirror = true; }
+          x.material.envMap = rt.texture; x.material.envMapIntensity = 1;
+        });
+      }
+    }
     renderer.shadowMap.autoUpdate = au;
     [scene.background, scene.backgroundIntensity, scene.backgroundBlurriness] = bg; scene.backgroundRotation.copy(bg[3]);
-    for (const o of hidden) o.visible = true;
   };
   const draw = (c) => {
+      for (const a of areas) fitShadow(a.L);
       if (probe) capture();
       if (fin) fin.focus = c.focus == null ? camera.position.distanceTo(new THREE.Vector3(...(c.look || [0, 2, 0]))) : c.focus;
       if (acc) {

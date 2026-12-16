@@ -44,8 +44,9 @@ window.filmReady = (async () => {
   st = Stage3D.create({canvas: document.getElementById('c'), toneMapping: 'agx', pixelRatio: 2, passes: 64});
   // the rig from the same rigs.json, placed from Blender's bounds of the props (its own would count the knot's and
   // the mark's meshes, which Blender's leaves out: curves) and the hero camera
-  const rp = st.rig(RIG, S.bounds, {cam: c.pos, url: S.hdri + '.hdr', room: st.glb('sweep_' + RIG + '.glb')});
-  st.glb('props.glb', {ao: 'props_ao.png'});
+  const props = st.glb('props.glb', {ao: 'props_ao.png'});
+  const rp = st.rig(RIG, S.bounds, {cam: c.pos, url: S.hdri + '.hdr', room: st.glb('sweep_' + RIG + '.glb'),
+    mirrors: props.then((g) => { const a = []; g.traverse((x) => { if (x.isMesh && x.material.metalness >= 0.5) a.push(x); }); return a; })});
   await st.ready();
   const R = await rp, d = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
   window.__parity = {n: [R.lights.length, S.lights.length],

@@ -43,7 +43,7 @@ def test_every_rig_is_whole_and_names_a_library_hdri():
         assert -180 <= r["key_azimuth"] <= 180, name
         assert r["lights"] and len({L["name"] for L in r["lights"]}) == len(r["lights"]), name
         for L in r["lights"]:
-            assert set(L) <= {"name", "at", "irr", "size", "long", "color"}, (name, L)
+            assert set(L) <= {"name", "at", "irr", "size", "long", "color", "hdri_key"}, (name, L)
             assert len(L["at"]) == 3 and L["irr"] > 0 and len(L["size"]) == 2 and min(L["size"]) > 0, (name, L)
             assert L["long"] in ("X", "Y") and all(0 <= c <= 1 for c in L.get("color", [1, 1, 1])), (name, L)
             # outside the subject: every light at least a subject size from its centre

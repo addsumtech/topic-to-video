@@ -81,12 +81,16 @@ both engines read the file alike, but Blender's world rotation turns it the oppo
 the same number never matches the two.
 
 **Named light rigs and camera moves** (`blender/kit/rigs.json`, one definition for both engines; Blender
-`studio.rig(name, objs, cam, **overrides)`, the page `await st.rig(name, subject, {cam, url, room})`): lights placed
+`studio.rig(name, objs, cam, **overrides)`, the page `await st.rig(name, subject, {cam, url, room, mirrors})`): lights placed
 from the subject's bounds and the camera, an HDRI from the library turned so its key sits at the rig's `key_azimuth`.
 `product_soft` — `product_light`'s studio (light ground; the default for products); `product_low_key` — a raking key,
 two strong rims, no fill, for drama on a dark ground; `clinical_top` — one big soft panel overhead in `hospital_room`,
 for medical and lab subjects; `sci_dark` — one placed key, one rim, a weak cool fill, for dark-ground explainers;
-`daylight_side` — a sun-sized hard key at the exterior HDRI's own sun elevation, its sky as the fill. Each rig in both
+`daylight_side` — a sun-sized hard key at the exterior HDRI's own sun elevation, its sky as the fill (the stage's
+environment light is never shadowed, so its light marked `hdri_key` makes `st.rig` cut the HDRI's measured sun out of
+the environment and add a shadowed directional light of the irradiance cut: shadow L* 65 -> 51 where Cycles has 42, the
+lit floor unchanged; small props' shadows stay lighter, 50 against 31-35, as nothing occludes the sky over the floor
+for the stage). Each rig in both
 engines: `python3 scripts/rig_bench.py` -> `~/code_project/film_work/kit_bench/rigs/rigs_sheet.jpg`. Moves are pure
 functions of t, the same maths in `blender/kit/moves.py` (`moves.aim(cam, pose)`) and `Stage3D.moves` (`st.render(pose)`),
 eased like a dolly (at rest at both ends, no speed corner): `orbit` (round the look point), `push_in` (dolly along the
@@ -111,15 +115,21 @@ Cycles and 8 % (hero) / 14 % (macro) of pixels apart (`calib_4`). In order of wh
    its exact (SH9) irradiance on every diffuse surface (three's own diffuse lookup is a narrower lobe: 20 % less
    light). The grey card's light went from 0.143 to 0.244 (Cycles 0.243); without the probe the calibrated bench falls
    back to dE 8.1 and the grey card to L* 46.6 (Cycles 57.2). Everything else is hidden from the probe, so
-   props do not mirror each other (Cycles' steel and chrome show the dark stand beside them; the stage shows the
-   sweep there): put what must appear in a reflection in the room, or render that shot in Cycles.
+   props do not mirror each other; give the metals that must (`st.probe({..., mirrors: [meshes]})`, `st.rig(...,
+   {mirrors})`) their own capture of the stage but themselves, from their centre (six more 128 px views each): the
+   bench's brushed-steel cylinder showed a pale even tube where Cycles shows the stand, the chrome ball, the knot and
+   their shadows in it (crop |diff| 13.9 -> 10.4, chrome 13.5 -> 12.0, 2026-12-16). Seen from a centre, a mirror's
+   reflections are off by parallax; a hero whose look is inter-reflection is still a Cycles clip.
 3. **A real HDRI** under it. `await st.hdri('studio_small_09_1k.hdr', {intensity: 0.5})`: the light where the room
    is open and what every glossy surface reflects there. `rotation` turns it (the opposite way to Blender's world
    rotation: use `hdri.rotation`, above).
 4. **Area lights like Blender's.** `st.areaLight({pos, aim, width, height, up, power})` (`size` for a square): the
    same watts give the same light (direct light on the grey card 0.083 here, 0.081 in Cycles). Diffuse light and
    shadow come from a spot moved over the box pass by pass (`Stage3D.create({passes: 64})`; Halton, so any K covers
-   it evenly and the frame stays a pure function of the state): real penumbras, supersampled edges. Reflections show
+   it evenly and the frame stays a pure function of the state): real penumbras, supersampled edges. Shadow offsets are
+   one texel of the spot's map at its aim (1.5 along the normal), refitted every frame unless the page sets its own:
+   the fixed 1 cm and depth bias 0.0002 (13 cm along the ray from daylight_side's sun at 8 m) erased the 11 mm knot's
+   and the chrome ball's shadows and detached the rest from their bases. Reflections show
    the box's real rectangle (an LTC rect light, exact GGX over the rectangle): chrome mirrored 64 dotted points before.
    Cost, measured warm on an M4 (2026-12-15), 64 passes at pixelRatio 2 = 64 shaded 3840x2160 frames: the kit bench
    (146k triangles, five area lights, the probe) 3.2 s a frame without its glass ball, 8.0 s with it (three draws
@@ -139,7 +149,9 @@ Cycles and 8 % (hero) / 14 % (macro) of pixels apart (`calib_4`). In order of wh
    the old `dof` (BokehPass) ghosts words and marks and cannot be mixed with passes.
 7. **Materials from the model** (glTF PBR -> MeshPhysicalMaterial), exported to mean what Cycles means
    (`blender/kit/glb.py`): clearcoat for gloss plastic and paint, anisotropy for brushed metal (strength and roughness
-   mapped to Cycles' two alphas: copied 1:1 the steel was 7x rougher along the brushing), sheen for fabric (weight
+   mapped to Cycles' two alphas: copied 1:1 the steel was 7x rougher along the brushing; the stage reflects the
+   environment off it as 8 lookups spread along the tangent, where three's one bent normal flattened the cylinder's
+   reflection towards what is behind the camera), sheen for fabric (weight
    folded into the tint), transmission + thickness + ior for glass (thickness from the part's own size), emissive
    strength for LEDs and screens. Use the kit finishes in Blender (`blender/kit/materials.py`) and export.
    Glass: the stage refracts in at the near surface and out at the far one (the part's own curvature) and samples
@@ -268,7 +280,8 @@ rectangle and watts), hero and macro cameras: `python3 scripts/kit_bench.py [<ou
 engines' frames, `bench_<L>.jpg` (side by side + 100 % crops) and `metrics.json` (per-patch dE2000 engine-vs-engine
 and vs X-Rite's reference, grey card, render seconds, image difference). Every kit change (HDRIs, materials, light
 rigs, cross-engine calibration) is judged on it against the latest sheet,
-`~/code_project/film_work/kit_bench/bench/calib_4/` (calibration of 2026-12-15; the first sheet,
+`~/code_project/film_work/kit_bench/bench/rigfix/` (2026-12-16: probe mirrors, anisotropic reflections, texel shadow
+offsets; crops chrome, steel, glass, swatch, mark; `calib_4/` is the calibration of 2026-12-15; the first sheet,
 `baseline_24b93c74/`, is the uncalibrated stage): keep a change only if it is not worse there. The Cycles side is the
 reference, not a target: its grey card reads L* 57 against the card's 49.5 (exposure and rigs are their own package).
 

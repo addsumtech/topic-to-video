@@ -301,6 +301,148 @@ def test_a_solid_glass_ball_inverts_what_is_behind_it_and_a_thin_one_does_not(tm
     assert side == {"solid": "blue", "thin": "red"}, side
 
 
+CONTACT_PAGE = """
+  const st = Stage3D.create({canvas: document.getElementById('c'), width: 480, height: 270, background: '#000000', passes: 4});
+  const T = st.THREE, white = new T.MeshStandardMaterial({color: '#dddddd', roughness: 1});
+  const floor = new T.Mesh(new T.PlaneGeometry(4, 4), white); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+  const cube = new T.Mesh(new T.BoxGeometry(0.02, 0.02, 0.02), white); cube.position.y = 0.01; cube.castShadow = cube.receiveShadow = true;
+  st.scene.add(floor, cube);
+  // a sun-like box 8 m away, 43 degrees up, its map fitted to a 0.5 m subject (as st.rig fits it)
+  const L = st.areaLight({pos: [0, 8 * Math.sin(0.75), 8 * Math.cos(0.75)], aim: [0, 0, 0], size: 0.06, power: 1000});
+  L.shadow.focus = Math.atan(0.5 / 8) / L.angle;
+  await st.ready();
+  st.render({pos: [0, 0.6, 0], look: [0, 0, 0], fov: 30, up: [0, 0, -1]});
+  return 'drawn';
+"""
+
+
+@needs_chrome
+def test_a_small_part_keeps_its_contact_shadow_under_a_distant_light(tmp_path):
+    # daylight_side 2026-12-16: fixed offsets (1 cm along the normal; depth bias 0.0002, 13 cm along the ray from the
+    # sun at 8 m) erased the 11 mm knot's shadow and the chrome ball's; shadows began a hand's width from the base.
+    # Offsets of a texel at the aim keep a 2 cm cube's shadow touching it, and the lit floor and cube free of acne.
+    assert _run(tmp_path, CONTACT_PAGE, "f.png") == "drawn"
+    a = np.asarray(Image.open(tmp_path / "f.png").convert("L")).astype(float)
+    # 0.6 m over the floor at fov 30: 0.32 m over 270 px, the cube 17 px wide at the centre; its shadow falls up the image
+    shadow, lit, top = a[110:124, 234:246], a[160:180, 200:280], a[130:140, 236:244]
+    assert shadow.mean() < 0.6 * lit.mean(), "no contact shadow beside the cube (shadow %.0f, lit floor %.0f)" % (shadow.mean(), lit.mean())
+    assert lit.std() < 3 and top.std() < 3, "acne: stripes on lit surfaces (floor std %.1f, cube top std %.1f)" % (lit.std(), top.std())
+
+
+MIRROR_PAGE = """
+  const st = Stage3D.create({canvas: document.getElementById('c'), width: 480, height: 270, background: '#000000', passes: 4});
+  const T = st.THREE;
+  st.hdri('studio.hdr', {intensity: 0.5});
+  const floor = new T.Mesh(new T.PlaneGeometry(6, 6), new T.MeshStandardMaterial({color: '#cccccc', roughness: 1}));
+  floor.rotation.x = -Math.PI / 2; st.scene.add(floor);
+  st.areaLight({pos: [0, 3, 2], aim: [0, 0, 0], size: 1, power: 300});
+  const ball = new T.Mesh(new T.SphereGeometry(0.3, 64, 32), new T.MeshStandardMaterial({color: '#ffffff', metalness: 1, roughness: 0.05}));
+  ball.position.set(0, 0.3, 0);
+  // a red panel beside the ball, out of the camera's view
+  const red = new T.Mesh(new T.BoxGeometry(0.1, 0.8, 1.2), new T.MeshStandardMaterial({color: '#ff0000', roughness: 1}));
+  red.position.set(0.8, 0.4, 0.4); st.scene.add(ball, red);
+  st.probe({at: [0, 0.3, 0], room: floor%s});
+  await st.ready();
+  st.render({pos: [0, 0.4, 2.5], look: [0, 0.3, 0], fov: 16});
+  return 'drawn';
+"""
+
+
+@needs_chrome
+def test_a_mirror_shows_its_neighbours_and_the_probe_alone_does_not(tmp_path):
+    # kit bench 2026-12-16: the probe hides every prop, so the brushed-steel cylinder mirrored only the bright floor and
+    # sky (a pale even tube) where Cycles shows the stand, the chrome ball and the knot in it; `mirrors` gives an object
+    # its own capture of the stage but itself
+    shutil.copy(HDRI, tmp_path / "studio.hdr")
+    red = []
+    for m in ("", ", mirrors: [ball]"):
+        assert _run(tmp_path, MIRROR_PAGE % m, "f.png") == "drawn"
+        a = np.asarray(Image.open(tmp_path / "f.png").convert("RGB")).astype(float)[90:180, 240:300]   # the ball's right half
+        red.append(float(((a[..., 0] > 80) & (a[..., 0] > 2 * a[..., 1])).mean()))
+    assert red[0] < 0.01 and red[1] > 0.05, "the red panel in the ball (probe only %.3f, mirrors %.3f)" % tuple(red)
+
+
+ANISO_PAGE = """
+  const st = Stage3D.create({canvas: document.getElementById('c'), width: 480, height: 270, background: '#000000'});
+  const T = st.THREE;
+  st.hdri('studio.hdr', {intensity: 0.5});
+  // the kit bench's brushed steel as exported (glb.py): roughness 0.166, strength 0.243 along the UV tangent, round
+  // the cylinder; and the same steel without the stretch
+  st.scene.add(new T.Mesh(new T.CylinderGeometry(0.8, 0.8, 2, 128),
+    new T.MeshPhysicalMaterial({color: '#c4c4c6', metalness: 1, roughness: 0.166, anisotropy: %s})));
+  await st.ready();
+  st.render({pos: [0, 0, 5], look: [0, 0, 0], fov: 30});
+  return 'drawn';
+"""
+
+
+@needs_chrome
+def test_brushed_metal_keeps_its_reflection_across_the_cylinder(tmp_path):
+    # kit bench 2026-12-16: three reflects an anisotropic surface along one normal bent towards the viewer; on the
+    # cylinder every column mirrored what lies behind the camera (a pale even tube). A line of isotropic lookups along
+    # the tangent keeps the reflection's change across the cylinder, as the unstretched steel shows it
+    shutil.copy(HDRI, tmp_path / "studio.hdr")
+    prof = []
+    for a in ("0", "0.243"):
+        assert _run(tmp_path, ANISO_PAGE % a, "f.png") == "drawn"
+        im = np.asarray(Image.open(tmp_path / "f.png").convert("L")).astype(float)
+        cols = im[60:210].mean(0)
+        x = np.nonzero(cols > 5)[0]
+        prof.append(cols[x.min() + 6:x.max() - 6])
+    assert len(prof[0]) > 100 and len(prof[0]) == len(prof[1])
+    assert np.ptp(prof[1]) > 0.7 * np.ptp(prof[0]), "the stretched steel flattened the reflection (range %.0f vs %.0f)" % (np.ptp(prof[1]), np.ptp(prof[0]))
+
+
+def _sun_hdr(path, key, sun=True):
+    """A flat (uncompressed) Radiance HDR, 2048 x 1024: a sky of 0.5 and, with sun, a 3 x 3 px disc of 2000 at the
+    library's measured key (azimuth_u, elevation). Returns the disc's irradiance over the sky (facing it)."""
+    W, H = 2048, 1024
+    img = np.full((H, W, 3), 0.5, np.float32)
+    r0, c0 = int((0.5 - key["elevation"] / 180) * H), int(key["azimuth_u"] / 360 * W)
+    e = 0.0
+    if sun:
+        img[r0 - 1:r0 + 2, c0 - 1:c0 + 2] = 2000.0
+        for r in range(r0 - 1, r0 + 2):
+            e += 3 * 1999.5 * np.cos((0.5 - (r + 0.5) / H) * np.pi) * (np.pi / H) * (2 * np.pi / W)
+    m = img.max(-1)
+    ex = np.ceil(np.log2(np.maximum(m, 1e-32))).astype(int)
+    rgbe = np.zeros((H, W, 4), np.uint8)
+    ok = m > 1e-32
+    rgbe[..., :3] = np.where(ok[..., None], img / (2.0 ** ex)[..., None] * 256, 0).clip(0, 255).astype(np.uint8)
+    rgbe[..., 3] = np.where(ok, ex + 128, 0).astype(np.uint8)
+    with open(path, "wb") as fh:
+        fh.write(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y %d +X %d\n" % (H, W))
+        fh.write(rgbe.tobytes())
+    return e
+
+
+RIG_SUN_PAGE = """
+  const st = Stage3D.create({canvas: document.getElementById('c'), width: 480, height: 270, toneMapping: 'agx', passes: 1});
+  const R = await st.rig('daylight_side', {min: [-0.5, 0, -0.3], max: [0.5, 0.3, 0.3]}, {cam: [0, 0.46, 1.62], url: 'sky.hdr'});
+  await st.ready();
+  const D = R.lights[0].key;
+  return [R.hdri_strength, D.isDirectionalLight, D.castShadow, D.intensity,
+          D.position.clone().sub(D.target.position).normalize().dot(R.lights[0].light.position.clone().sub(R.lights[0].light.target.position).normalize())];
+"""
+
+
+@needs_chrome
+def test_the_rig_moves_the_hdris_sun_into_a_shadowed_light(tmp_path):
+    # daylight_side 2026-12-16: the environment light is never shadowed, so the HDRI's own sun lit the placed sun's
+    # shadows (L* 65 where Cycles has 42). The rig cuts the measured sun out of the HDRI and gives its irradiance to a
+    # shadowed directional light where the rig put the sun; an HDRI with no sun there is refused
+    sys.path.insert(0, ROOT)
+    from blender.kit import hdri
+    key = hdri.entry("kloofendal_43d_clear")["measured"]["key"]
+    e = _sun_hdr(str(tmp_path / "sky.hdr"), key)
+    strength, directional, shadowed, E, along = _run(tmp_path, RIG_SUN_PAGE)
+    assert directional and shadowed and along > 0.9999
+    assert E == pytest.approx(e * strength, rel=0.05), "the cut irradiance (%.3f) is the sun's (%.3f)" % (E, e * strength)
+    _sun_hdr(str(tmp_path / "sky.hdr"), key, sun=False)
+    r = _run(tmp_path, RIG_SUN_PAGE)
+    assert isinstance(r, str) and r.startswith("ERR") and "library" in r
+
+
 @needs_blender
 def test_the_blender_export_keeps_sheen_weight_and_writes_the_occlusion_atlas(tmp_path):
     r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "blender_clip.py"), str(tmp_path),

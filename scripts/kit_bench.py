@@ -201,15 +201,17 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>html,body{marg
 overflow:hidden;background:#000}canvas{display:block;width:%(W)dpx;height:%(H)dpx}</style></head><body>
 <canvas id="c" width="%(W)d" height="%(H)d"></canvas><script src="stage3d.js"></script><script>
 let S, st;
+const metals = (g) => { const a = []; g.traverse((x) => { if (x.isMesh && x.material.metalness >= 0.5) a.push(x); }); return a; };
 window.filmReady = (async () => {
   S = await (await fetch('scene.json')).json();
   st = Stage3D.create({canvas: document.getElementById('c'), toneMapping: 'agx', pixelRatio: 2, passes: 64});
   st.hdri('studio.hdr', {intensity: S.world_strength});
   // a Blender area light (w x h m, its h side along `up`, watts) -> the stage's soft box of the same shape and watts
   for (const L of S.lights) st.areaLight({pos: L.pos, aim: L.aim, width: L.w, height: L.h, up: L.up, power: L.energy});
-  st.glb('props.glb', {ao: 'props_ao.png'});
-  // the sweep is the room: lit, it is what the props reflect and the light they get back (every light aims at the centre)
-  st.probe({at: S.lights[0].aim, room: st.glb('sweep.glb')});
+  const props = st.glb('props.glb', {ao: 'props_ao.png'});
+  // the sweep is the room: lit, it is what the props reflect and the light they get back (every light aims at the centre);
+  // the metals mirror their neighbours (each its own capture)
+  st.probe({at: S.lights[0].aim, room: st.glb('sweep.glb'), mirrors: props.then(metals)});
   await st.ready();
   return 'ok';
 })();
@@ -318,7 +320,9 @@ def sheet(out, label, m):
     small = ImageFont.load_default(size=14)
     cw, ch, head, cp = W // 2, H // 2, 34, m["crops"] and next(iter(m["crops"].values()))
     tile = cp["box"][2] - cp["box"][0]
-    S = Image.new("RGB", (W, len(CAMS) * (head + ch) + head + tile + head), (22, 22, 22))
+    per = W // (2 * tile)                                   # crops (Cycles | stage pairs) to a row
+    rows = -(-len(m["crops"]) // per)
+    S = Image.new("RGB", (W, len(CAMS) * (head + ch) + head + rows * (tile + head)), (22, 22, 22))
     d = ImageDraw.Draw(S)
     y = 0
     for c in CAMS:
@@ -339,13 +343,13 @@ def sheet(out, label, m):
            fill=(235, 235, 235), font=font)
     y += head
     for i, (name, cr) in enumerate(m["crops"].items()):
-        b = cr["box"]
+        b, yy = cr["box"], y + i // per * (tile + head)
         for j, e in enumerate(("cycles", "stage3d")):
-            x = (2 * i + j) * tile
-            S.paste(Image.open(os.path.join(out, "%s_%s.png" % (e, cr["cam"]))).convert("RGB").crop(b), (x, y))
-        d.text((2 * i * tile + 6, y + tile + 8), "%s (%s)  |diff| %.1f" % (name, cr["cam"], cr["mean_abs"]),
+            x = (2 * (i % per) + j) * tile
+            S.paste(Image.open(os.path.join(out, "%s_%s.png" % (e, cr["cam"]))).convert("RGB").crop(b), (x, yy))
+        d.text((2 * (i % per) * tile + 6, yy + tile + 8), "%s (%s)  |diff| %.1f" % (name, cr["cam"], cr["mean_abs"]),
                fill=(235, 235, 235), font=small)
-    d.text((W - 260, y + tile + 8), "kit bench  " + label, fill=(150, 150, 150), font=small)
+    d.text((W - 260, y + (rows - 1) * (tile + head) + tile + 8), "kit bench  " + label, fill=(150, 150, 150), font=small)
     path = os.path.join(out, "bench_%s.jpg" % label)
     S.save(path, quality=92)
     return path
