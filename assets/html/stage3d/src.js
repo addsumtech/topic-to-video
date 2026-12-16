@@ -44,6 +44,7 @@ import {portal, reveal} from './portal.js';
 import * as BOD from './bodies.js';
 import * as RIG from './rigs.js';
 import * as moves from './moves.js';
+import * as MEAS from './measured.js';
 import RIGS from '../../../blender/kit/rigs.json';
 import HDRIS from '../../../blender/kit/hdri/library.json';
 
@@ -1644,5 +1645,8 @@ const screen = SCR.screen, brackets = SCR.brackets, caret = SCR.caret, terminal 
 const lintScreens = () => SCR.lintScreens(stages), screenTexts = () => SCR.screenTexts(stages);
 const DEVICES = DEV.SPEC;
 
+// a material of a measured kind (blender/kit/measured.json), as Blender's materials.measured reaches the page by glTF
+const measured = (kind, over) => MEAS.measured(THREE, kind, over);
+
 // a swarm out of a screen or a region into a designed end state (emit.js)
-export {moves, emit, screen, lintScreens, screenTexts, brackets, caret, terminal, DEVICES, create, stages, ease, easeOut, lerp, lerp3, clamp01, hop, carry, blink, look, rng, portal, reveal, THREE_PAGE as THREE};
+export {measured, moves, emit, screen, lintScreens, screenTexts, brackets, caret, terminal, DEVICES, create, stages, ease, easeOut, lerp, lerp3, clamp01, hop, carry, blink, look, rng, portal, reveal, THREE_PAGE as THREE};

@@ -252,7 +252,8 @@ const hasFace = (b, face) => { try { face(b); return true; } catch (e) { return 
 export function labelsOn(B, face, camera, W, H, rects) {
   const all = [...B.keys()], res = []; if (!rects.length || !all.length) return res;
   const project = viewOf(camera, W, H), GW = 384, GH = Math.round(GW * H / W), zb = depthBuffer(all, B, project, GW, GH, W, H);
-  const prop = all.map((b) => !hasFace(b, face));
+  // a ground (userData.ground: the floor a Look lays under everything) is where words may sit, not a prop they cover
+  const prop = all.map((b) => !hasFace(b, face) && !b.userData.ground);
   for (const r of rects) {
     const gx0 = Math.max(0, Math.floor(r.x0 * zb.sx)), gx1 = Math.min(GW - 1, Math.floor(r.x1 * zb.sx)), gy0 = Math.max(0, Math.floor(r.y0 * zb.sy)), gy1 = Math.min(GH - 1, Math.floor(r.y1 * zb.sy));
     let n = 0; const on = new Map();
