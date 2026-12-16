@@ -187,6 +187,29 @@ void RE_Direct_AreaRect_Physical( const in RectAreaLight rectAreaLight, const in
   C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replace('#define RE_Direct_RectArea\t\tRE_Direct_RectArea_Physical',
     '#define RE_Direct_RectArea\t\tRE_Direct_RectArea_Physical\n' + fns);
 }
+// THE ENVIRONMENT, OCCLUDED (envPass in create()). The shader knows the environment-occlusion light by its shadow
+// intensity, ENV_MARK (1 - 2^-20), and adds (shadow - 1) x its light to the DIFFUSE light only: nothing where nothing
+// hides it, no specular, and not on a model with a baked atlas (the atlas is its diffuse occlusion; both darkened the
+// kit bench's ColorChecker twice over: dE 0.39 -> 0.85).
+const ENV_MARK = 1 - Math.pow(2, -20);
+// under passes, the buffer behind glass is drawn at every GLASS_EVERY-th pass (see draw in create())
+const GLASS_EVERY = 8;
+{
+  const C = THREE.ShaderChunk, begin = C.lights_fragment_begin;
+  const a = begin.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = begin.indexOf('#endif', begin.indexOf('#pragma unroll_loop_end', a));
+  let dir = a < 0 || b < a ? '' : begin.slice(a, b);
+  const call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  const pick = 'directionalLight = directionalLights[ i ];';
+  const shadow = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
+  if (!dir.includes(call) || !dir.includes(pick) || !dir.includes(shadow)) throw new Error('stage3d: three\'s directional-light loop changed; re-check the environment-occlusion patch');
+  dir = dir.replace(pick, pick + '\n\t\tstageEnv = false;')
+    .replace(shadow, shadow + '\n\t\tstageEnv = abs( directionalLightShadow.shadowIntensity - ' + ENV_MARK.toFixed(20) + ' ) < 2e-7;')
+    .replace(call, 'if ( stageEnv ) {\n'
+      + '\t\t#ifndef USE_AOMAP\n'
+      + '\t\treflectedLight.indirectDiffuse += ( directLight.color - directionalLight.color ) * saturate( dot( geometryNormal, directLight.direction ) ) * BRDF_Lambert( material.diffuseColor )'
+      + '\n\t\t#if defined( USE_ENVMAP ) && defined( STANDARD )\n\t\t* envMapIntensity\n\t\t#endif\n\t\t;\n\t\t#endif\n\t\t} else ' + call);
+  C.lights_fragment_begin = 'bool stageEnv = false;\n' + begin.slice(0, a) + dir + begin.slice(b);
+}
 // GLASS WITH TWO SURFACES. three refracts once where the ray enters a volume and samples the frame at entry +
 // thickness along that ray: a solid glass ball on the kit bench showed blurred rings, where Cycles shows the card behind
 // it inverted and sharp. Here the ray crosses the part's own local sphere (its curvature radius from the screen
@@ -215,8 +238,13 @@ void RE_Direct_AreaRect_Physical( const in RectAreaLight rectAreaLight, const in
 ` + C.transmission_pars_fragment.slice(b);
 }
 function checkLights(scene, areas) {
-  const off = areas.findIndex((x) => !x.L.castShadow);
-  if (off >= 0 && areas.slice(off).some((x) => x.L.castShadow)) throw new Error('Stage3D: an area light without shadows was made before one with them; make the shadowless ones last (each rect is shadowed by its own spot, paired in order)');
+  // each rect takes the shadow of the area spot at its own index, and three puts shadow-casting spots first in its
+  // uniforms: keep the rects in that order (shadowed first, each group in creation order), whatever order a page made
+  // them in (the MRI baseline film makes a shadowless pulse light before its shadowed key, 2026-12-16)
+  const want = areas.filter((x) => x.L.castShadow).concat(areas.filter((x) => !x.L.castShadow)).map((x) => x.R);
+  const have = [];
+  scene.traverse((o) => { if (o.isRectAreaLight && o.userData.stageArea) have.push(o); });
+  if (want.some((R, i) => have[i] !== R)) for (const R of want) { const p = R.parent; p.remove(R); p.add(R); }
   scene.traverse((o) => {
     if (o.isRectAreaLight && !o.userData.stageArea) {
       throw new Error('Stage3D: a page\'s own RectAreaLight would light only reflections (the stage reads it as half of an area light); use st.areaLight({pos, aim, width, height, power})');
@@ -280,7 +308,8 @@ function create(o) {
   // OFFLINE ACCUMULATION (passes > 1): every frame is rendered `passes` times and averaged in a half-float buffer, each
   // pass with the area lights moved over their surfaces, the camera moved by a sub-pixel and (render({lens})) over its
   // lens. Soft area shadows, supersampled edges and true depth of field, at K x the raster cost: a film is captured
-  // offline, so a frame may take seconds (64 passes at pixelRatio 2: the kit bench 3.2 s on an M4, 8 s with a glass part).
+  // offline, so a frame may take seconds (64 passes at pixelRatio 2: the kit bench ~4 s on an M4, with glass and the
+  // environment occluded).
   const K = o.passes || 1;
   if (K > 1 && o.dof) throw new Error('Stage3D.create: passes and dof together — under accumulation depth of field is the lens: render({lens: 0.02, focus})');
   const areas = [];
@@ -1226,10 +1255,17 @@ function create(o) {
   // the probe: the room, lit, over the HDRI, captured from probe.at; everything else hidden meanwhile
   const PROBE_PX = 128;
   // the SH9 projection of a cube render target (three's LightProbeGenerator, synchronous: a frame waits for nothing)
-  const shOf = (rt, sh) => {
+  // With `cells` it also sums the light into cells of 4 x 4 texels: luminance x solid angle (E), radiance x solid angle
+  // (rgb) and the E-weighted direction (dir), which envCut divides among the passes.
+  const shOf = (rt, sh, cells) => {
     const n = rt.width, buf = new Uint16Array(n * n * 4), basis = new Array(9), dir = new THREE.Vector3();
     const flip = renderer.coordinateSystem === THREE.WebGLCoordinateSystem ? -1 : 1, px = 2 / n, c = sh.coefficients;
     let total = 0;
+    const cn = n >> 2, N = 6 * cn * cn;
+    if (cells) {
+      if (cells.n !== N) Object.assign(cells, {n: N, E: new Float64Array(N), rgb: new Float64Array(3 * N), dir: new Float64Array(3 * N)});
+      cells.E.fill(0); cells.rgb.fill(0); cells.dir.fill(0);
+    }
     for (const v of c) v.set(0, 0, 0);
     for (let face = 0; face < 6; face++) {
       renderer.readRenderTargetPixels(rt, 0, 0, n, n, buf, face);
@@ -1242,15 +1278,62 @@ function create(o) {
         total += w; THREE.SphericalHarmonics3.getBasisAt(dir.normalize(), basis);
         const r = THREE.DataUtils.fromHalfFloat(buf[4 * i]) * w, g = THREE.DataUtils.fromHalfFloat(buf[4 * i + 1]) * w, b = THREE.DataUtils.fromHalfFloat(buf[4 * i + 2]) * w;
         for (let j = 0; j < 9; j++) { c[j].x += basis[j] * r; c[j].y += basis[j] * g; c[j].z += basis[j] * b; }
+        if (cells) {
+          const q = face * cn * cn + (Math.floor(i / n) >> 2) * cn + ((i % n) >> 2), y = Math.max(0, 0.2126 * r + 0.7152 * g + 0.0722 * b);
+          cells.E[q] += y; cells.rgb[3 * q] += r; cells.rgb[3 * q + 1] += g; cells.rgb[3 * q + 2] += b;
+          cells.dir[3 * q] += y * dir.x; cells.dir[3 * q + 1] += y * dir.y; cells.dir[3 * q + 2] += y * dir.z;
+        }
       }
     }
     for (const v of c) v.multiplyScalar(4 * Math.PI / total);
+    if (cells) { const k = 4 * Math.PI / total; for (const a of [cells.E, cells.rgb]) for (let q = 0; q < a.length; q++) a[q] *= k; }
+  };
+  // THE ENVIRONMENT DIVIDED AMONG THE PASSES (median cut, Debevec 2005, per hemisphere): three quarters of the passes
+  // over the sky above, a quarter over what is below (the ground a probe sees is often most of its light, but lights
+  // only what faces down, mostly props whose atlas holds their occlusion), each hemisphere's cells split again and again at the median of their light along their widest axis into one
+  // region per pass. A pass takes one cell of its region (in proportion to its light): every region is sampled once
+  // per frame, so the light is shared out exactly and only where it hides varies — where a 1D draw over all texels left
+  // daylight_side's few sky samples clumped and its shadows half as bright as the average they converge to.
+  const envCut = (cells, K) => {
+    const up = [], dn = [];
+    for (let q = 0; q < cells.n; q++) if (cells.E[q] > 0) (cells.dir[3 * q + 1] > 0 ? up : dn).push(q);
+    const sum = (a) => a.reduce((t, q) => t + cells.E[q], 0), Eu = sum(up), Ed = sum(dn);
+    const ku = !Ed ? K : !Eu ? 0 : Math.ceil(3 * K / 4), regions = [];
+    for (const [cs, n] of [[up, ku], [dn, K - ku]]) {
+      if (!n) continue;
+      const rs = [{cs, E: sum(cs)}];
+      while (rs.length < n) {
+        let m = 0; for (let i = 1; i < rs.length; i++) if (rs[i].E > rs[m].E && rs[i].cs.length > 1) m = i;
+        const R = rs[m];
+        if (R.cs.length < 2) break;
+        let ax = 0, wide = -1;
+        for (let a = 0; a < 3; a++) {
+          let lo = Infinity, hi = -Infinity;
+          for (const q of R.cs) { const v = cells.dir[3 * q + a] / cells.E[q]; if (v < lo) lo = v; if (v > hi) hi = v; }
+          if (hi - lo > wide) { wide = hi - lo; ax = a; }
+        }
+        const sorted = R.cs.slice().sort((p, q) => cells.dir[3 * p + ax] / cells.E[p] - cells.dir[3 * q + ax] / cells.E[q]);
+        let acc = 0, cut = 1;
+        for (; cut < sorted.length - 1; cut++) { acc += cells.E[sorted[cut - 1]]; if (acc >= R.E / 2) break; }
+        const a = sorted.slice(0, cut), b = sorted.slice(cut);
+        rs.splice(m, 1, {cs: a, E: sum(a)}, {cs: b, E: sum(b)});
+      }
+      regions.push(...rs);
+    }
+    return regions;
   };
   const capture = () => {
     if (!probeGen) {
       probeGen = new THREE.PMREMGenerator(renderer);
       const cube = new THREE.WebGLCubeRenderTarget(PROBE_PX, {type: THREE.HalfFloatType});
       probe.cam = new THREE.CubeCamera(0.01, 1000, cube); probe.lp = new THREE.LightProbe(); scene.add(probe.lp);
+      if (acc && K >= 32 && renderer.shadowMap.enabled) {
+        // the environment-occlusion light (envPass): dark but in its passes, its map drawn by envPass alone
+        const D = new THREE.DirectionalLight(0x000000, 1);
+        D.castShadow = true; D.shadow.intensity = ENV_MARK; D.shadow.autoUpdate = false;
+        D.shadow.mapSize.set(2048, 2048); D.shadow.radius = 2; D.userData.stageEnv = true;
+        scene.add(D, D.target); probe.env = {D, cells: {}};
+      }
     }
     probe.cam.position.copy(probe.at); probe.cam.updateMatrixWorld();
     for (const o of probe.room) if (o.parent !== scene) throw new Error('Stage3D.probe: each room object must stand in the scene itself (what glb() resolves to, a mesh added to st.scene), not inside a group: ' + (o.name || o.type));
@@ -1272,7 +1355,7 @@ function create(o) {
       const old = probeRT;
       probeRT = probeGen.fromCubemap(probe.cam.renderTarget.texture);
       if (old) old.dispose();
-      shOf(probe.cam.renderTarget, probe.lp.sh); probe.lp.intensity = 1;
+      shOf(probe.cam.renderTarget, probe.lp.sh, k === probe.bounces - 1 && probe.env ? probe.env.cells : null); probe.lp.intensity = 1;
       // the capture is in world space at its true radiance
       scene.environment = probeRT.texture; scene.environmentIntensity = 1; scene.environmentRotation.set(0, 0, 0);
     }
@@ -1305,9 +1388,76 @@ function create(o) {
     renderer.shadowMap.autoUpdate = au;
     [scene.background, scene.backgroundIntensity, scene.backgroundBlurriness] = bg; scene.backgroundRotation.copy(bg[3]);
   };
+  // THE ENVIRONMENT, OCCLUDED (passes and a probe). The probe's SH irradiance lights every diffuse surface as if nothing
+  // stood between it and the room: on the kit bench under daylight_side the props' shadows on the floor read L* ~50 where
+  // Cycles has 31-35, and nothing darkened where things meet the floor. Each pass now also subtracts, where a prop
+  // hides it, the light from ONE direction of the captured environment: a direction drawn in proportion to its
+  // luminance (Halton, so the passes cover the environment evenly), its radiance over that probability as a directional
+  // light shadowed by the props (the room is the light, so it casts nothing here), added to the diffuse light as
+  // (shadow - 1) x that light: zero where nothing hides it, so an open surface keeps the exact SH light with no noise
+  // and the passes average to the occluded environment. Specular stays the probe's (PMREM, mirrors). A model with a
+  // baked atlas keeps the atlas for its own diffuse occlusion (the atlas already holds the props exported with it).
+  let envFit = null;
+  // the glass materials whose transmission a pass holds at 0 (see draw), given back before any glass is drawn
+  const held = [], giveBack = () => { for (const [m, v] of held) m._transmission = v; held.length = 0; };
+  const envFrame = () => {
+    const E = probe && probe.env;
+    if (!E || !E.cells.n) return (envFit = null);
+    const regions = envCut(E.cells, K);
+    if (!regions.length) return (envFit = null);
+    const box = new THREE.Box3(), b = new THREE.Box3(), cast = [];
+    for (const o of scene.children) {
+      if (o.isLight || !o.visible || probe.room.includes(o)) continue;
+      let any = false; o.traverse((x) => { if (x.isMesh && x.castShadow) any = true; });
+      if (any) box.union(b.setFromObject(o));
+    }
+    if (box.isEmpty()) return (envFit = null);
+    const sph = box.getBoundingSphere(new THREE.Sphere()), r = sph.radius, sc = E.D.shadow.camera, t = 2 * r / E.D.shadow.mapSize.x;
+    sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.near = 0.5 * r; sc.far = 32 * r; sc.updateProjectionMatrix();
+    E.D.shadow.normalBias = 1.5 * t; E.D.shadow.bias = -t / (sc.far - sc.near);      // fitShadow's texel rule, linear depth
+    // the room is the light here and glass lets it through (as an opaque caster it put a dark crescent under the bench's
+    // glass ball where Cycles has a bright one): neither casts in this light
+    const room = []; for (const o of probe.room) o.traverse((x) => { if (x.isMesh && x.castShadow) room.push(x); });
+    scene.traverse((x) => { if (x.isMesh && x.castShadow && [].concat(x.material).some((m) => m.transmission > 0) && !room.includes(x)) room.push(x); });
+    const others = []; scene.traverse((x) => { if (x.isLight && x.castShadow && x !== E.D && x.shadow.autoUpdate) others.push(x); });
+    if (!E.px) {
+      // its map is drawn by a 1 px frame through a camera that sees nothing (three draws shadow maps only inside a
+      // render; nothing in view, so no object is shaded and the glass's full-size buffer is not drawn)
+      E.px = new THREE.WebGLRenderTarget(1, 1); E.cam = new THREE.OrthographicCamera(-1e-6, 1e-6, 1e-6, -1e-6, 1, 1 + 1e-6);
+      E.cam.position.set(0, -1e6, 0); E.cam.updateMatrixWorld();
+    }
+    E.cam.layers.mask = camera.layers.mask;
+    envFit = {E, c: sph.center, r, room, others, regions};
+  };
+  const envPass = (k) => {
+    const {E, c, r, room, others, regions} = envFit, d = E.cells;
+    if (k > regions.length) { E.D.color.setRGB(0, 0, 0); return; }
+    // the k-th pass takes the regions with a golden-ratio stride (any first few passes, as the glass buffer's are, see
+    // the whole environment, not neighbouring regions), one cell of it drawn in proportion to its light; its light over
+    // that probability, x K (a pass weighs 1/K)
+    const n = regions.length; let g = Math.round(0.618 * n) || 1;
+    const gcd = (x, y) => (y ? gcd(y, x % y) : x);
+    while (gcd(g, n) !== 1) g++;
+    const R = regions[((k - 1) * g) % n], u = halton(k, 17) * R.E;
+    let j = R.cs[R.cs.length - 1];
+    for (let i = 0, t = 0; i < R.cs.length; i++) { t += d.E[R.cs[i]]; if (t >= u) { j = R.cs[i]; break; } }
+    const w = K * R.E / d.E[j];
+    E.D.color.setRGB(d.rgb[3 * j] * w, d.rgb[3 * j + 1] * w, d.rgb[3 * j + 2] * w);
+    E.D.position.set(d.dir[3 * j], d.dir[3 * j + 1], d.dir[3 * j + 2]).normalize();
+    E.D.shadow.camera.up.set(...(Math.abs(E.D.position.y) > 0.99 ? [1, 0, 0] : [0, 1, 0]));
+    E.D.position.multiplyScalar(2 * r).add(c); E.D.target.position.copy(c);
+    E.D.updateMatrixWorld(); E.D.target.updateMatrixWorld();
+    for (const x of room) x.castShadow = false;
+    for (const x of others) x.shadow.autoUpdate = false;
+    E.D.shadow.needsUpdate = true;
+    const rt = renderer.getRenderTarget(); renderer.setRenderTarget(E.px); renderer.render(scene, E.cam); renderer.setRenderTarget(rt);
+    for (const x of room) x.castShadow = true;
+    for (const x of others) x.shadow.autoUpdate = true;
+  };
   const draw = (c) => {
       for (const a of areas) fitShadow(a.L);
       if (probe) capture();
+      if (acc && probe) envFrame();
       if (fin) fin.focus = c.focus == null ? camera.position.distanceTo(new THREE.Vector3(...(c.look || [0, 2, 0]))) : c.focus;
       if (acc) {
         // K passes, averaged. Pass k (Halton, so any K covers the square, the pixel and the lens evenly): the area
@@ -1322,8 +1472,29 @@ function create(o) {
         const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
         const clear = renderer.getClearColor(new THREE.Color()), clearA = renderer.getClearAlpha();
         renderer.setRenderTarget(acc.sum); renderer.setClearColor(0x000000, 0); renderer.clear();
-        for (let k = 1; k <= K; k++) {
-          const a = halton(k, 2) - 0.5, b = halton(k, 3) - 0.5;
+        // THE BUFFER BEHIND THE GLASS, NOT EVERY PASS. three draws every opaque thing again into a full-size multisampled
+        // buffer for the glass at every render (the kit bench: 8.0 s a frame with its glass ball, 3.2 s without): it is
+        // drawn at every GLASS_EVERY-th pass only, the glass of the passes between refracting the last one (each glass
+        // material's transmission held at 0 while three sorts the frame, so it finds no glass to draw that buffer for,
+        // and given back as the glass is drawn). What is behind the glass is averaged over K / GLASS_EVERY passes, not K.
+        const glass = [];
+        scene.traverseVisible((x) => {
+          if (x.isMesh) {
+            for (const m of [].concat(x.material)) if (m.transmission > 0 && !glass.includes(m)) glass.push(m);
+            if ([].concat(x.material).some((m) => m.transmission > 0) && !x.userData.stageGlass) {
+              const f = x.onBeforeRender; x.userData.stageGlass = true;
+              x.onBeforeRender = function (...v) { giveBack(); return f.apply(this, v); };
+            }
+          }
+        });
+        for (const m of glass) if (!('_transmission' in m)) throw new Error('Stage3D: three\'s transmission field moved; re-check the glass-buffer reuse');
+        // the pass at slot s takes Halton index order[s]: the glass passes the first K / GLASS_EVERY indices (a Halton
+        // prefix is spread evenly; every 8th index alone is not: base 2's leaves the area lights in an eighth of their
+        // width), the others the rest. A sum does not care about order, so nothing but the glass sees the change.
+        const order = [], R = Math.ceil(K / GLASS_EVERY);
+        for (let sl = 0, lo = 1, hi = R + 1; sl < K; sl++) order.push(sl % GLASS_EVERY ? hi++ : lo++);
+        for (let sl = 1; sl <= K; sl++) {
+          const k = order[sl - 1], a = halton(k, 2) - 0.5, b = halton(k, 3) - 0.5;
           for (const r of areas) r.L.position.copy(r.pos).addScaledVector(r.u, a * r.w).addScaledVector(r.v, b * r.h);
           camera.setViewOffset(acc.RW, acc.RH, halton(k, 5) - 0.5, halton(k, 7) - 0.5, acc.RW, acc.RH);
           if (c.lens) {
@@ -1331,12 +1502,16 @@ function create(o) {
             camera.position.copy(base).addScaledVector(right, rr * Math.cos(th)).addScaledVector(up, rr * Math.sin(th));
             camera.lookAt(fp);
           }
+          if (envFit) envPass(k);
           renderer.setRenderTarget(acc.one); renderer.setClearColor(clear, clearA); renderer.clear();
+          if ((sl - 1) % GLASS_EVERY) for (const m of glass) { held.push([m, m._transmission]); m._transmission = 0; }
           renderer.render(scene, camera);
+          giveBack();
           renderer.setRenderTarget(acc.sum);
           const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(acc.qs, acc.qc); renderer.autoClear = ac;
         }
         for (const r of areas) r.L.position.copy(r.pos);
+        if (envFit) envFit.E.D.color.setRGB(0, 0, 0);
         camera.clearViewOffset(); camera.position.copy(base); camera.quaternion.copy(q);
         renderer.setRenderTarget(null); renderer.setClearColor(clear, clearA);
         if (fin && fin.on) fin.run(acc.sum.texture, false); else acc.out.render();

@@ -239,6 +239,34 @@ def test_a_material_with_many_maps_still_compiles_under_five_area_lights(tmp_pat
     assert a[100:170, 200:280].mean() > 20, "the plane did not draw (a shader that failed to compile)"
 
 
+ORDER_PAGE = """
+  const st = Stage3D.create({canvas: document.getElementById('c'), width: 480, height: 270, background: '#000000', passes: 8});
+  const T = st.THREE;
+  const floor = new T.Mesh(new T.PlaneGeometry(10, 10), new T.MeshStandardMaterial({color: '#808080', roughness: 0.25}));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; st.scene.add(floor);
+  const box = new T.Mesh(new T.BoxGeometry(0.6, 1, 0.6), new T.MeshStandardMaterial({color: '#c04020', roughness: 0.5}));
+  box.position.set(0.8, 0.5, 0); box.castShadow = true; st.scene.add(box);
+  const lights = [() => st.areaLight({pos: [-2.5, 2, 1], aim: [0, 0, 0], width: 1.2, height: 0.3, power: 200, shadows: false}),
+                  () => st.areaLight({pos: [2.5, 3, -1], aim: [0, 0, 0], size: 1, power: 400})];
+  (%s ? lights.reverse() : lights).forEach((f) => f());
+  await st.ready();
+  st.render({pos: [0, 3, 5], look: [0, 0, 0], fov: 40});
+  return 'drawn';
+"""
+
+
+@needs_chrome
+def test_area_lights_light_the_same_whatever_order_a_page_makes_them_in(tmp_path):
+    # the rect-to-spot shadow pairing assumed shadowed area lights were made first and refused the MRI baseline film
+    # (a shadowless pulse light made before its shadowed key); the stage now orders the rects as three orders the spots
+    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
+    assert _run(tmp_path / "a", ORDER_PAGE % "false", "f.png") == "drawn"
+    assert _run(tmp_path / "b", ORDER_PAGE % "true", "f.png") == "drawn"
+    a = np.asarray(Image.open(tmp_path / "a" / "f.png").convert("RGB")).astype(float)
+    b = np.asarray(Image.open(tmp_path / "b" / "f.png").convert("RGB")).astype(float)
+    assert a.mean() > 20 and np.abs(a - b).max() <= 3, "max diff %.0f" % np.abs(a - b).max()
+
+
 PROBE_PAGE = """
   const st = Stage3D.create({canvas: document.getElementById('c'), width: 480, height: 270, background: '#000000', passes: 8});
   const T = st.THREE;
@@ -301,6 +329,24 @@ def test_a_solid_glass_ball_inverts_what_is_behind_it_and_a_thin_one_does_not(tm
     assert side == {"solid": "blue", "thin": "red"}, side
 
 
+@needs_chrome
+def test_under_passes_the_buffer_behind_glass_is_drawn_every_eighth_pass_and_still_refracts(tmp_path):
+    # kit bench 2026-12-16: 8.0 s a frame with its glass ball, 3.2 s without: three drew every opaque thing again into
+    # a full-size buffer for the glass at every pass. It is drawn at every 8th pass now (kit bench 9.2 -> 4.1 s, the
+    # glass crop within 0.3 levels on average of drawing it every pass); the ball still shows the backdrop inverted.
+    body = GLASS_PAGE.replace("background: '#000000'", "background: '#000000', passes: 16").replace(
+        "  return 'drawn';", """  const R = st.renderer; R.info.autoReset = false; R.info.reset();
+  st.render({pos: [0, 0, 8], look: [0, 0, 0], fov: 30});
+  return JSON.stringify({calls: R.info.render.calls});""")
+    r = json.loads(_run(tmp_path, body % "2", "f.png"))
+    a = np.asarray(Image.open(tmp_path / "f.png").convert("RGB")).astype(float)
+    left = a[125:145, 215:228].reshape(-1, 3).mean(0)
+    assert left[2] > left[0] + 30, "the solid ball should show the blue backdrop inverted on its left (%s)" % left.round()
+    # per pass: 2 backdrop planes and the ball, plus the 2 planes again for the glass's buffer at 2 of the 16 passes
+    # (and the accumulation's own quads): drawing that buffer every pass costs 16 x 2 more
+    assert r["calls"] <= 16 * 3 + 2 * 2 + 16 + 4, r
+
+
 CONTACT_PAGE = """
   const st = Stage3D.create({canvas: document.getElementById('c'), width: 480, height: 270, background: '#000000', passes: 4});
   const T = st.THREE, white = new T.MeshStandardMaterial({color: '#dddddd', roughness: 1});
@@ -327,6 +373,40 @@ def test_a_small_part_keeps_its_contact_shadow_under_a_distant_light(tmp_path):
     shadow, lit, top = a[110:124, 234:246], a[160:180, 200:280], a[130:140, 236:244]
     assert shadow.mean() < 0.6 * lit.mean(), "no contact shadow beside the cube (shadow %.0f, lit floor %.0f)" % (shadow.mean(), lit.mean())
     assert lit.std() < 3 and top.std() < 3, "acne: stripes on lit surfaces (floor std %.1f, cube top std %.1f)" % (lit.std(), top.std())
+
+
+ENVOCC_PAGE = """
+  const st = Stage3D.create({canvas: document.getElementById('c'), width: 480, height: 270, background: '#000000', passes: %d,
+                             toneMapping: 'agx'});
+  const T = st.THREE, white = new T.MeshStandardMaterial({color: '#dddddd', roughness: 1});
+  st.hdri('studio.hdr', {intensity: 0.5});
+  const floor = new T.Mesh(new T.PlaneGeometry(8, 8), white); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = floor.castShadow = true;
+  const box = new T.Mesh(new T.BoxGeometry(0.3, 0.6, 0.3), white); box.position.y = 0.3; box.castShadow = box.receiveShadow = true;
+  st.scene.add(floor, box);
+  st.probe({at: [0, 0.3, 0], room: floor});
+  await st.ready();
+  st.render({pos: [0, 3, 0.01], look: [0, 0, 0], fov: 40, up: [0, 0, -1]});
+  return 'drawn';
+"""
+
+
+@needs_chrome
+def test_the_environment_is_occluded_by_the_props_on_the_floor(tmp_path):
+    # daylight_side on the kit bench 2026-12-16: the probe's SH lit the floor as if nothing stood on it, so the props'
+    # shadows read L* ~50 where Cycles has 31-35 and nothing darkened where they meet the floor. With 32+ passes each
+    # pass takes the light of one region of the environment away where a prop hides it: the floor at a box's foot
+    # darkens, the open floor keeps its light (the SH, no noise), and below 32 passes nothing changes.
+    shutil.copy(HDRI, tmp_path / "studio.hdr")
+    m = {}
+    for k in (4, 64):
+        assert _run(tmp_path, ENVOCC_PAGE % k, "f.png") == "drawn"
+        a = np.asarray(Image.open(tmp_path / "f.png").convert("L")).astype(float)
+        # 3 m over the floor at fov 40: 124 px a metre; the box's side at 19 px from the centre (240, 135)
+        m[k] = dict(foot=np.r_[a[128:142, 261:265].ravel(), a[128:142, 215:219].ravel()].mean(),
+                    open=np.r_[a[128:142, 330:345].ravel(), a[128:142, 135:150].ravel()].mean())
+    assert abs(m[4]["foot"] - m[4]["open"]) < 6, "below 32 passes the floor should be as before (%s)" % m
+    assert m[64]["foot"] < m[64]["open"] - 12, "the floor at the box's foot should lose the light the box hides (%s)" % m
+    assert abs(m[64]["open"] - m[4]["open"]) < 3, "the open floor should keep its light (%s)" % m
 
 
 MIRROR_PAGE = """

@@ -13,7 +13,7 @@ One object, one camera, one HDRI, rendered every way (an MRI scanner modeled onc
 | Blender Cycles, 128 spp, denoised | ~45 s | 205 · 214 · 192 | the reference: soft area shadows, contact darkening, real reflections |
 | Stage3D as it was (RoomEnvironment, ACES, one hard key) | <1 s | 199 · 223 · 193 | clean but CG: flat white ground, stepped shadow edges, no grounding |
 | three.js raster + rect area lights + GTAO + whole-frame bloom | <1 s | 198 · 220 · 190 | bright haze: bloom smeared the white shell over every dark part |
-| **Stage3D now: `hdri` + `areaLight` + `passes: 64` + `glb({ao})`, AgX** | **~0.3 s** (64 passes, 4K internal; not reproduced 2026-12-16: the kit bench measures 3-8 s, see the three.js section) | **189 · 210 · 188** | close to Cycles: soft penumbras, falloff on the wall, dark trim stays dark |
+| **Stage3D now: `hdri` + `areaLight` + `passes: 64` + `glb({ao})`, AgX** | **~0.3 s** (64 passes, 4K internal; not reproduced 2026-12-16: the kit bench measures ~4 s, see the three.js section) | **189 · 210 · 188** | close to Cycles: soft penumbras, falloff on the wall, dark trim stays dark |
 | three-gpu-pathtracer (WebGL), 64 spp, no denoiser | ~50 s | — | grainy; **clearcoat rendered black**; slower and noisier than Cycles |
 
 So: three.js, used properly, gets within ~10 % of Cycles on an opaque product at ~1/100 of the time, and keeps what
@@ -89,8 +89,10 @@ for medical and lab subjects; `sci_dark` — one placed key, one rim, a weak coo
 `daylight_side` — a sun-sized hard key at the exterior HDRI's own sun elevation, its sky as the fill (the stage's
 environment light is never shadowed, so its light marked `hdri_key` makes `st.rig` cut the HDRI's measured sun out of
 the environment and add a shadowed directional light of the irradiance cut: shadow L* 65 -> 51 where Cycles has 42, the
-lit floor unchanged; small props' shadows stay lighter, 50 against 31-35, as nothing occludes the sky over the floor
-for the stage). Each rig in both
+lit floor unchanged; with the environment occluded (three.js item 2) the props' shadows read stand 40, ball 29,
+cylinder 27, knot 27, egg 28 against Cycles' 41, 33, 27, 28, 36, from ~50 each; the coral cube's 27 against 50 and the
+egg's are darker than Cycles', which fills them with the light the sunlit props bounce: the stage has no bounce off
+props). Each rig in both
 engines: `python3 scripts/rig_bench.py` -> `~/code_project/film_work/kit_bench/rigs/rigs_sheet.jpg`. Moves are pure
 functions of t, the same maths in `blender/kit/moves.py` (`moves.aim(cam, pose)`) and `Stage3D.moves` (`st.render(pose)`),
 eased like a dolly (at rest at both ends, no speed corner): `orbit` (round the look point), `push_in` (dolly along the
@@ -114,7 +116,16 @@ Cycles and 8 % (hero) / 14 % (macro) of pixels apart (`calib_4`). In order of wh
    over the HDRI, from `at` (the subject's centre), three bounces, every frame: the lit room in every reflection and
    its exact (SH9) irradiance on every diffuse surface (three's own diffuse lookup is a narrower lobe: 20 % less
    light). The grey card's light went from 0.143 to 0.244 (Cycles 0.243); without the probe the calibrated bench falls
-   back to dE 8.1 and the grey card to L* 46.6 (Cycles 57.2). Everything else is hidden from the probe, so
+   back to dE 8.1 and the grey card to L* 46.6 (Cycles 57.2). **Occluded** (passes 32+): the SH lights a surface as if
+   nothing stood between it and the room, so props cast no shadow in it and nothing darkens where they meet the floor.
+   Each pass takes away, where a prop hides it, one region of the captured environment (median cut by luminance, 3/4 of
+   the passes above the horizon, 1/4 below) as a shadowed directional light, adding (shadow - 1) x its light to the
+   diffuse only (the room and glass cast nothing in it; a model with an atlas keeps the atlas instead): an open
+   surface keeps the exact SH, and the passes average to the occluded light (256 passes agree). daylight_side's
+   shadows L* ~50 -> 27-40 (Cycles 27-41), product_soft's ball/knot contact crops |diff| 14.5/12.7 -> 9.7/7.6, the
+   ColorChecker and grey card unchanged; +0.8 s a kit-bench frame. At 32 passes faint steps in long soft shadows, at
+   16 visible ones (so below 32 it is off and the picture is as before); props bounce no light into it, so a bright
+   prop's own shadow comes out darker than Cycles'. Everything else is hidden from the probe, so
    props do not mirror each other; give the metals that must (`st.probe({..., mirrors: [meshes]})`, `st.rig(...,
    {mirrors})`) their own capture of the stage but themselves, from their centre (six more 128 px views each): the
    bench's brushed-steel cylinder showed a pale even tube where Cycles shows the stand, the chrome ball, the knot and
@@ -131,17 +142,24 @@ Cycles and 8 % (hero) / 14 % (macro) of pixels apart (`calib_4`). In order of wh
    the fixed 1 cm and depth bias 0.0002 (13 cm along the ray from daylight_side's sun at 8 m) erased the 11 mm knot's
    and the chrome ball's shadows and detached the rest from their bases. Reflections show
    the box's real rectangle (an LTC rect light, exact GGX over the rectangle): chrome mirrored 64 dotted points before.
-   Cost, measured warm on an M4 (2026-12-15), 64 passes at pixelRatio 2 = 64 shaded 3840x2160 frames: the kit bench
-   (146k triangles, five area lights, the probe) 3.2 s a frame without its glass ball, 8.0 s with it (three draws
-   every opaque thing again into a full-size buffer for the glass on every pass); the MRI film's top page (48 passes,
-   three lights) ~0.75 s with the kit before this calibration. Levers: pixelRatio 1 (2.7 s), 32 passes (3.6 s), `st.renderer.transmissionResolutionScale
-   = 0.5` (4.8 s, a softer image through the glass); shadow-map size and the probe hardly matter. Offline only: a
-   live page cannot afford this, which is why web demos never look like this.
+   Cost, measured warm on an M4, 64 passes at pixelRatio 2 = 64 shaded 3840x2160 frames: the kit bench (146k
+   triangles, five area lights, the probe, glass) 4.1-4.3 s a frame (2026-12-16; 7.7 s before, 9.2 s with the
+   environment occluded and the glass buffer drawn every pass). three draws every opaque thing again into a full-size
+   buffer for glass at every render; the stage draws it at every 8th pass only (its Halton indices a prefix, so those
+   passes still cover the lights evenly): the glass crop within 0.3 levels on average, p99 5, of drawing it every pass,
+   the rest of the frame within 1 level. The MRI film's frame at 57.40 s (48 passes, 2.7 M triangles drawn by the
+   camera and three shadow maps every pass: 650 M triangles, 24 k draw calls a frame) ~1.1 s before and after: no
+   glass, and it is bound by geometry (the shadow maps ~30 %). Levers: pixelRatio 1, fewer passes (32: env occlusion
+   shows faint steps), `st.renderer.transmissionResolutionScale = 0.5` (a softer image through the glass), lighter
+   meshes; shadow-map size and the probe hardly matter. Offline only: a live page cannot afford this, which is why
+   web demos never look like this.
 5. **Cycles-baked ambient occlusion on the model** (`blender_clip.py --glb --ao 2048` -> `st.glb(url, {ao})`): contact
    darkening a raster stage cannot compute (screen-space GTAO changed the bench frame by under 1 %). The atlas holds
    the model's occlusion of itself (and of the parts exported with it) only. With a probe, bake it `--no-ao-ground`:
    the floor's light is the probe's, and a floor (or the sweep) in the bake darkens it a second time (bench, probe
    without SH: dE 2.5 baked without, 5.0 with).
+   Under the probe's occluded environment (item 2) the atlas stays the model's diffuse occlusion and the stage's term
+   skips it: both together darkened the bench's ColorChecker twice over (dE 0.39 -> 0.85, grey card -0.6 L*).
    Without a probe keep the ground (contact darkening under the HDRI). Re-export models baked before 2026-12-15:
    their atlas occluded itself on the originals it was copied from (a lone ball at median 102/255; the knee coil 57).
 6. **Depth of field by the lens**, under passes: `st.render({..., lens: 0.02, focus})` (aperture radius in metres)
@@ -280,8 +298,9 @@ rectangle and watts), hero and macro cameras: `python3 scripts/kit_bench.py [<ou
 engines' frames, `bench_<L>.jpg` (side by side + 100 % crops) and `metrics.json` (per-patch dE2000 engine-vs-engine
 and vs X-Rite's reference, grey card, render seconds, image difference). Every kit change (HDRIs, materials, light
 rigs, cross-engine calibration) is judged on it against the latest sheet,
-`~/code_project/film_work/kit_bench/bench/rigfix/` (2026-12-16: probe mirrors, anisotropic reflections, texel shadow
-offsets; crops chrome, steel, glass, swatch, mark; `calib_4/` is the calibration of 2026-12-15; the first sheet,
+`~/code_project/film_work/kit_bench/bench/envocc/` (2026-12-16: the probe's environment occluded, the glass buffer
+every 8th pass; rigs in `../rigs_envocc/`, before/after crops `envocc_before_after.jpg`; `rigfix/`: probe mirrors,
+anisotropic reflections, texel shadow offsets; crops chrome, steel, glass, swatch, mark; `calib_4/` is the calibration of 2026-12-15; the first sheet,
 `baseline_24b93c74/`, is the uncalibrated stage): keep a change only if it is not worse there. The Cycles side is the
 reference, not a target: its grey card reads L* 57 against the card's 49.5 (exposure and rigs are their own package).
 
