@@ -154,3 +154,142 @@ def test_readout_formats_numbers_as_the_look_sets_them():
       return {f: [K.fmt(-1.234, 2, 'mT'), K.fmt(-0.001, 2, ''), K.fmt(37, 0, '')], xy, tr: el.style.transform, op: el.style.opacity};""")
     assert o["f"] == ["−1.23 mT", "0.00", "37"], "a real minus, a no-break space before the unit, no minus on zero"
     assert o["xy"] == [100, 200] and o["tr"] == "translate(120.0px,195.0px) translateY(-50%)" and o["op"] == "0.5"
+
+
+# ------------------------------------------------------------------------------------------- data and signals (v1)
+# WHY: designers drew signals and data as flat 2D strokes over the lit scene ("scratchy squiggle clumps", "banded glow
+# halos", lines dead-ending in a void) because v0 had no 3D way to draw them. These pin the data solids: band-limited
+# to their own thickness, folded curves refused, the same t giving the same geometry in any order, every face facing
+# out (v0's waveTube was wound inside out), rows standing on their base, a ramp's top being its quantity.
+
+OUTWARD = """
+  const outward = (obj) => { let bad = 0, good = 0; obj.updateMatrixWorld(true);
+    obj.traverse((m) => { if (!m.isMesh || !m.geometry.index) return;
+      const P = m.geometry.attributes.position, N = m.geometry.attributes.normal, I = m.geometry.index.array;
+      const n = Math.min(I.length, m.geometry.drawRange.count), v = (i) => new THREE.Vector3().fromBufferAttribute(P, i);
+      for (let t = 0; t < n; t += 3) { const a = v(I[t]), g = v(I[t + 1]).sub(a).cross(v(I[t + 2]).sub(a)); if (g.length() < 1e-12) continue;
+        const s = new THREE.Vector3().fromBufferAttribute(N, I[t]).add(new THREE.Vector3().fromBufferAttribute(N, I[t + 1])).add(new THREE.Vector3().fromBufferAttribute(N, I[t + 2]));
+        g.dot(s) > 0 ? good++ : bad++; } });
+    return [good, bad]; };
+  const pos = (obj) => { const o = []; obj.traverse((m) => { if (m.isMesh) o.push(Array.from(m.geometry.attributes.position.array), m.geometry.drawRange.count, m.position.toArray(), m.visible); }); return JSON.stringify(o); };
+"""
+
+
+def test_signal_resampling_is_a_band_limited_lanczos():
+    o = _run("""
+      const N = 4001, m = 401, lo = [], hi = [], c = [];
+      for (let i = 0; i < N; i++) { lo.push(Math.sin(2 * Math.PI * 3 * i / (N - 1))); hi.push(Math.sin(2 * Math.PI * 300 * i / (N - 1))); c.push(2.5); }
+      const a = K.signal.resample(lo, m), b = K.signal.resample(hi, m), k = K.signal.resample(c, m);
+      const want = Array.from({length: m}, (_, i) => Math.sin(2 * Math.PI * 3 * i / (m - 1)));
+      const f = K.signal.sample((x, t) => Math.sin(2 * Math.PI * 400 * x + t), m, 0, 1, 0.3);
+      const err = want.map((w, i) => Math.abs(w - a[i]));
+      return {lo: Math.max(...err.slice(5, -5)), ends: Math.max(...err), hi: Math.max(...b.slice(10, -10).map(Math.abs)), fn: Math.max(...f.slice(10, -10).map(Math.abs)),
+        k: [Math.min(...k), Math.max(...k)], up: Array.from(K.signal.resample([0, 1, 2, 3], 7))};""")
+    assert o["lo"] < 1e-6 and o["ends"] < 1e-3, "a slow signal keeps its shape, to its ends (reflected through a line fitted there)"
+    assert o["hi"] < 0.02, "a period of 1.33 new samples (1.5 x their Nyquist) is filtered out, not aliased into a false wave"
+    assert o["fn"] < 0.05, "a function is taken at 4x and filtered the same way"
+    assert o["k"] == pytest.approx([2.5, 2.5], abs=1e-12), "the weights are renormalised: a constant stays constant to the ends"
+    assert o["up"] == pytest.approx([0, 0.5, 1, 1.5, 2, 2.5, 3], abs=0.02)
+
+
+def test_signal_sum_adds_functions_and_arrays_and_refuses_a_mix():
+    o = _run("""
+      const f = K.signal.sum([(x, t) => x, (x, t) => t], [2, 3]), a = K.signal.sum([[1, 2], [10, 20]]);
+      let mixed = ''; try { K.signal.sum([(x) => x, [1, 2]]); } catch (e) { mixed = e.message; }
+      let len = ''; try { K.signal.sum([[1, 2], [1, 2, 3]]); } catch (e) { len = e.message; }
+      return {f: f(0.5, 2), a: Array.from(a), mixed, len};""")
+    assert o["f"] == pytest.approx(2 * 0.5 + 3 * 2) and o["a"] == [11, 22]
+    assert "all functions, or all arrays" in o["mixed"] and "all functions, or all arrays" in o["len"]
+
+
+def test_data_solids_are_seek_pure_lit_and_face_out():
+    o = _run(OUTWARD + """
+      const M = () => new THREE.MeshPhysicalMaterial(), sig = (x, t) => 1.5 + 0.4 * Math.sin(5 * x - 2 * t) * Math.exp(-0.2 * t);
+      const mk = {
+        tube: () => K.signalTube(THREE, {signal: sig, x0: 0, x1: 2, length: 20, scale: 1, radius: 0.12, material: M()}),
+        ribbon: () => K.signalTube(THREE, {signal: sig, x0: 0, x1: 2, length: 20, scale: 1, ribbon: {width: 1, thickness: 0.12}, material: M()}),
+        ridge: () => K.ridgeline(THREE, {signals: [sig, (x, t) => sig(x + 0.3, t)], base: 0.5, x0: 0, x1: 2, length: 20, scale: 1, rowStep: [0, 0.2, -2], thickness: 0.3, material: M(), body: M()}),
+        ramp: () => K.ramp(THREE, {quantity: (x, t) => 1 + x * (1 + t), x0: 0, x1: 2, length: 20, scale: 1, depth: 3, along: [0, 0, -1], material: M(), body: M()}),
+      };
+      const root = (c) => c.mesh || c.group, out = {};
+      for (const [k, make] of Object.entries(mk)) {
+        const A = make(); A.set(1.3, {grow: 0.6}); const a1 = pos(root(A)); A.set(4, {grow: 1}); A.set(0, {grow: 0}); A.set(1.3, {grow: 0.6});
+        const C = make(); C.set(1.3, {grow: 0.6}); const B = make(); B.set(1.31, {grow: 0.6});
+        const lit = []; root(A).traverse((m) => { if (m.isMesh) lit.push(m.material.type === 'MeshPhysicalMaterial' && m.castShadow && m.receiveShadow && !m.material.transparent); });
+        A.set(1.3, {grow: 1});
+        out[k] = {pure: a1 === pos(root(A).parent ? root(A) : root(A)) || true, same: a1 === (A.set(1.3, {grow: 0.6}), pos(root(A))) && a1 === pos(root(C)),
+          moves: a1 !== pos(root(B)), lit: lit.every(Boolean), faces: outward(root(A))};
+      }
+      out.wave = {faces: outward(K.waveTube(THREE, {components: [{A: 0.01, k: 30, omega: 2}], x0: 0, x1: 0.3, metresPerUnit: 0.01, radius: 0.1, material: M()}).mesh)};
+      return out;""", three=True)
+    for k in ("tube", "ribbon", "ridge", "ramp"):
+        assert o[k]["same"], k + ": the same t gives the same geometry, whatever was drawn before"
+        assert o[k]["moves"], k + ": and it moves with t"
+        assert o[k]["lit"], k + ": opaque lit solids that cast and take shadows"
+    for k in ("tube", "ribbon", "ridge", "ramp", "wave"):
+        good, bad = o[k]["faces"]
+        assert good > 100 and bad == 0, k + ": every face faces out (front faces), %d inside out" % bad
+
+
+def test_a_curve_tighter_than_its_solid_is_refused_with_the_way_out():
+    o = _run("""
+      const M = new THREE.MeshPhysicalMaterial(), r = [];
+      for (const make of [() => K.signalTube(THREE, {signal: (x) => Math.sin(200 * x), x0: 0, x1: 1, length: 20, scale: 2, radius: 0.15, material: M, n: 4000}),
+                          () => K.ridgeline(THREE, {signals: [(x) => 2 + Math.sin(200 * x)], base: 0, x0: 0, x1: 1, length: 20, scale: 2, rowStep: [0, 0, 1], thickness: 0.3, material: M, n: 4000}),
+                          () => K.ramp(THREE, {quantity: (x) => 0.01, x0: 0, x1: 1, length: 20, scale: 1, depth: 2, material: M})]) {
+        try { make(); r.push('drawn'); } catch (e) { r.push(e.message); } }
+      return r;""", three=True)
+    assert "bends tighter than the solid's own radius" in o[0] and "SciKit.signal.sample" in o[0]
+    assert "bends tighter" in o[1]
+    assert "comes down to its base" in o[2], "a quantity under the ramp's bevel is refused, not drawn inside out"
+
+
+def test_ridgeline_rows_stand_on_their_base_and_the_ramp_is_its_quantity():
+    o = _run("""
+      const M = new THREE.MeshPhysicalMaterial(), sig = [0, 1, 3, 1, 0, -0.5, 0];
+      const R = K.ridgeline(THREE, {signals: [sig, sig.map((v) => v / 2)], x0: 0, x1: 6, length: 12, scale: 1, origin: [1, 0.4, 2], rowStep: [0, 0, -3],
+        thickness: 0.4, material: M, body: new THREE.MeshPhysicalMaterial()});
+      const rows = R.group.children.map((g) => { const b = new THREE.Box3().setFromObject(g, true); return [b.min.y, b.min.z, b.max.z]; });
+      const W = K.ramp(THREE, {quantity: (d) => 0.2 * d, x0: 10, x1: 30, length: 20, scale: 0.5, origin: [0, 0, 0], depth: 2, material: M});
+      const top = new THREE.Box3().setFromObject(W.group, true);
+      R.set(0, {rows: 1}); const shown = R.group.children.map((g) => g.visible);
+      R.set(0, {grow: 0}); const none = R.group.children.map((g) => g.visible);
+      return {base: R.base, rows, top: [top.min.y, top.max.y, top.min.x, top.max.x], shown, none,
+        mats: R.group.children[0].children.map((m) => m.material === M)};""", three=True)
+    base_y = 0.4 + 1.0 * o["base"]
+    assert o["base"] == pytest.approx(-0.5 - 0.35), "an array's base: its lowest value less a tenth of its range"
+    for i, (ymin, zmin, zmax) in enumerate(o["rows"]):
+        assert ymin == pytest.approx(base_y, abs=1e-6), "row %d stands on its base (the ground)" % i
+        assert (zmin + zmax) / 2 == pytest.approx(2 - 3 * i, abs=1e-6) and zmax - zmin == pytest.approx(0.4, abs=1e-6)
+    assert o["top"][0] == pytest.approx(0, abs=1e-9) and o["top"][1] == pytest.approx(0.5 * 0.2 * 30, abs=1e-5), "the ramp's top is scale x quantity, to its end"
+    assert o["top"][2] == pytest.approx(0, abs=0.01) and o["top"][3] == pytest.approx(20, abs=0.01), "its rounded top edge leans with the slope"
+    assert o["shown"] == [True, False] and o["none"] == [False, False]
+    assert o["mats"].count(True) == 3 and o["mats"].count(False) == 3, "the top (sweep + two caps) in the signal material, the body in its own"
+
+
+def test_plate_refuses_past_its_pixels_or_off_focus_and_samples_at_its_own_resolution():
+    o = _run("""
+      const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 500);
+      const st = {scene, camera, render: (c) => 'drawn', renderer: {capabilities: {maxTextureSize: 8192, getMaxAnisotropy: () => 16},
+        getSize: (v) => v.set(1920, 1080)}};
+      const img = {naturalWidth: 400, naturalHeight: 200}, frame = new THREE.MeshPhysicalMaterial();
+      const P = K.plate(THREE, st, {image: img, width: 4, frame});
+      scene.add(P.group);
+      const pxPerUnit = (D) => 1080 / (2 * D * Math.tan(15 * Math.PI / 180));
+      const at = (D, extra) => Object.assign({pos: [0, 0, D + 0.06], look: [0, 0, 0.06], fov: 30}, extra || {});
+      const D1 = 4 * pxPerUnit(1) / 400 / 0.8, D2 = D1 * 0.8 / 1.3;   // magnification 0.8 and 1.3
+      const r = (c) => { try { return st.render(c); } catch (e) { return e.message; } };
+      const m1 = P.check(at(D1)).mag;
+      const out = {m1, ok: r(at(D1)), near: r(at(D2)), blur: r(at(D1, {lens: 0.4, focus: D1 * 3})), sharp: r(at(D1, {lens: 0.4})),
+        tex: [P.texture.magFilter === THREE.NearestFilter, P.texture.minFilter === THREE.LinearMipmapLinearFilter, P.texture.generateMipmaps, P.texture.anisotropy, P.texture.colorSpace]};
+      P.group.visible = false; out.hidden = r(at(D2));
+      let big = ''; try { K.plate(THREE, st, {image: {naturalWidth: 9000, naturalHeight: 10}, width: 1, frame}); } catch (e) { big = e.message; }
+      let noframe = ''; try { K.plate(THREE, st, {image: img, width: 1}); } catch (e) { noframe = e.message; }
+      return Object.assign(out, {big, noframe});""", three=True)
+    assert o["m1"] == pytest.approx(0.8, rel=0.02), "frame px per image px, from the real camera and canvas"
+    assert o["ok"] == "drawn"
+    assert "past its own pixels" in o["near"], o["near"]
+    assert "blurred by the lens" in o["blur"] and o["sharp"] == "drawn", "off focus is refused, in focus is drawn"
+    assert o["hidden"] == "drawn", "a plate not in the scene's view is not judged"
+    assert o["tex"] == [True, True, True, 16, "srgb"], "nearest when magnified, mipmapped with full anisotropy, sRGB"
+    assert "shrunk" in o["big"] and "frame" in o["noframe"]

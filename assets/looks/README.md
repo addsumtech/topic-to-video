@@ -26,7 +26,7 @@ ground, colour-blind separation) into `look.json`; `look.py check <id>` fails wh
 
 ## Using one in a film
 
-1. Name it in the craft plan: `"look_kit": {"id": "sci_viz", "version": "0.1.0"}` in `shot_plan.json`, and read its
+1. Name it in the craft plan: `"look_kit": {"id": "sci_viz", "version": "0.2.0"}` in `shot_plan.json`, and read its
    `look.json` (`use_when`, `avoid_when`, `quality_checks`).
 2. `python3 scripts/look.py install sci_viz <film_dir>`: copies `look/` (css, js, components, fonts), `stage3d.js`
    and the rig's HDRI into the film.
@@ -41,17 +41,19 @@ ground, colour-blind separation) into `look.json`; `look.py check <id>` fails wh
    ```js
    const st = Stage3D.create({canvas, ...Look.create});            // the Look's tone mapping, passes, ground
    part.material = Look.material('instrument_metal');               // every material by role (measured kinds)
-   await Look.applyLook(st, {subject, cam: MASTER_CAMERA_POS});     // once: ground sweep, light rig + HDRI + probe, grade
+   await Look.applyLook(st, {subject, cam: MASTER_CAMERA_POS});     // once: ground cyclorama, light rig + HDRI + probe, grade
    const lens = Look.camera('close', {metresPerUnit: 0.01});        // {fov, lens}: a real focal length and f-number
    st.render({pos, look, fov: lens.fov, lens: lens.lens, focus});
    ```
-   `subject` is what the film is about (it stands on the ground at its lowest point and the light is placed round
-   it); the light is placed once from the master camera and never re-placed per shot. Captions go in the one
+   `subject` is what the film is about (it stands on the ground at its lowest vertex, instances included, and the
+   light is placed round it); the light is placed once from the master camera and never re-placed per shot. The
+   ground is a closed cyclorama: no camera inside it sees a floor edge or the clear colour, and `st.render` refuses
+   a camera outside it. Captions go in the one
    `.look-caption` element (with `data-caption`) (bottom centre, on the frame's own ground); readouts in `.look-readout` elements.
 4. A Cycles hero shot uses the same Look: `look_blender.apply_look(objs, cam)`, `look_blender.material(role)`,
    `look_blender.lens(cam, framing)`.
 
-## sci_viz (Scientific Visualization, 0.1.0)
+## sci_viz (Scientific Visualization, 0.2.0)
 
 For an invisible physical mechanism shown as real lit objects on a calm dark ground. Its components (`sci.js`,
 `window.SciKit`) take SI quantities and are computed, lit and seek-pure (`set(t)` depends on t alone):
@@ -66,6 +68,27 @@ For an invisible physical mechanism shown as real lit objects on a calm dark gro
 - `SciKit.waveTube(THREE, {components, dispersion, x0, x1, ...})` — a sum of travelling, standing or damped
   components as a lit tube.
 - `SciKit.readout(el)` + `SciKit.fmt(v, digits, unit)` — a value beside a 3D point in the Look's type.
+
+### Data, signals and real pictures
+
+In this Look a signal or a data series is never a 2D stroke, a glow or a chart pasted over the 3D: it is a lit
+solid that stands in the scene and casts its shadow. A signal is a function `y(x, t)` (seek-pure) or an array of
+samples; `length` and `scale` place it in scene units.
+
+- `SciKit.signalTube(THREE, {signal, x0, x1, length, scale, origin, along, up, radius | ribbon: {width, thickness},
+  material})` — one signal as a tube or a ribbon; `set(t, {grow})`.
+- `SciKit.ridgeline(THREE, {signals, x0, x1, length, scale, base, rowStep, thickness, edge, material, body})` — N
+  signals as standing rows (a thin slab each, its round top in `material`); nearer rows hide farther ones, as a cut
+  sculpture would. `SciKit.signal.sum(signals, weights)` combines them; `SciKit.signal.sample` band-limits one.
+- `SciKit.ramp(THREE, {quantity, x0, x1, length, scale, depth, material, body})` — a quantity over x (a gradient, a
+  delay) as a standing block whose top is the quantity.
+- `SciKit.plate(THREE, st, {image, width, frame, light})` + `SciKit.loadImage(url)` — a real scan or photograph as a
+  lightbox or a print, at its own pixels. It refuses (throws on render) a frame that would draw it past its own
+  pixels or defocus it; show the part that fits, or move the camera.
+
+Each solid keeps a fixed number of samples set by its own thickness, so its outline holds still from frame to frame.
+A curve that bends tighter than the solid's radius is refused, with the way out. Take the colours from the roles:
+`signal` / `secondary` for the quantity, `data_body` for a slab's or a ramp's body.
 
 The designer decides which quantity the film explains (it alone takes the signal colour), what object carries it,
 and every shot; the Look only finishes it.

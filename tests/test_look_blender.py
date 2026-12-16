@@ -1,5 +1,5 @@
 """The sci_viz Look's Blender preset (assets/looks/sci_viz/look_blender.py, generated from look.json).
-WHY: a Cycles hero clip must match the page's Look: the same ground sweep under the subject, the same light rig and
+WHY: a Cycles hero clip must match the page's Look: the same ground cyclorama under the subject, the same light rig and
 HDRI, the same view transform and look, the same lens. This builds a rod and a camera in Blender, applies the preset
 and checks what it set against look.json and rigs.json."""
 import json
@@ -29,8 +29,11 @@ def test_apply_look_builds_the_ground_rig_and_view(tmp_path):
     assert len(o["lights"]) == len(RIGS[LOOK["light"]["rig"]]["lights"])
     assert any(LOOK["light"]["hdri"] in e for e in o["env"]), o["env"]
     assert o["ground_z"] == pytest.approx(o["rod_z"], abs=1e-6), "the subject stands on the ground"
-    assert o["verts"] == 2 * (sum(LOOK["ground"]["sweep_sizes"]["segments"]) + 1) and o["normal_z"] > 0.99, "the floor faces up"
+    S = LOOK["ground"]["cyc_sizes"]["segments"]
+    assert o["verts"] == (2 + S[0] + S[1]) * (S[2] + 1) and o["normal_z"] > 0.99, "the cyclorama, its floor facing up"
+    assert o["specular"] == pytest.approx(LOOK["ground"]["specular"] * 0.5), "a flocked ground: no specular"
+    assert o["spreads"] and all(0 < s < 3.1416 for s in o["spreads"]), "every soft box flagged to the subject"
     lin = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
-           for v in (int(LOOK["palette"]["ground"]["hex"][i:i + 2], 16) / 255 for i in (1, 3, 5))]
+           for v in (int(LOOK["ground"]["albedo"][i:i + 2], 16) / 255 for i in (1, 3, 5))]
     assert o["ground_color"] == pytest.approx(lin, abs=1e-5)
     assert (o["lens"], o["sensor"]) == (LOOK["lens"]["framings"]["medium"]["mm"], LOOK["lens"]["sensor_mm"][0])

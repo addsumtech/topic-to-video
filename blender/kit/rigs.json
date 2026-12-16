@@ -35,13 +35,14 @@
    ]
   },
   "sci_dark": {
-   "use": "dark-ground explainer: ONE placed key (a modest box high on the lens' left), one rim strip behind on the other side, a weak cool fill (Planck 9000 K) so the shadow side keeps its form; the HDRI only for reflections; light is placed, not sprayed",
+   "use": "dark-ground explainer: ONE placed key (a modest box high on the lens' left), one rim strip behind on the other side, a weak cool fill (Planck 9000 K) so the shadow side keeps its form, a long soft top strip so metal shows its form (a highlight along tops, rims, spheres and lying cylinders: on the dark ground they mirrored almost nothing); the HDRI only for reflections; light is placed, not sprayed",
    "hdri": "studio_small_07", "hdri_strength": 0.1, "key_azimuth": -43, "view": "agx", "strength": 1.7,
    "why_key_azimuth": "the HDRI's single overhead lamp on the placed key's side (atan2(-1.2, 1.3))",
    "lights": [
     {"name": "key", "at": [1.3, -1.2, 1.4], "irr": 4.0, "size": [0.7, 0.7], "long": "Y"},
     {"name": "rim", "at": [-1.5, 1.3, 0.9], "irr": 9.0, "size": [0.15, 1.6], "long": "Y"},
-    {"name": "fill", "at": [1.2, 1.8, -0.2], "irr": 0.35, "size": [1.6, 1.6], "long": "Y", "color": [0.674, 0.7402, 1.0]}
+    {"name": "fill", "at": [1.2, 1.8, -0.2], "irr": 0.35, "size": [1.6, 1.6], "long": "Y", "color": [0.674, 0.7402, 1.0]},
+    {"name": "top", "at": [0.0, 0.0, 2.0], "irr": 1.5, "size": [2.2, 0.3], "long": "X"}
    ]
   },
   "daylight_side": {

@@ -1,7 +1,7 @@
 {
  "id": "sci_viz",
  "name": "Scientific Visualization",
- "version": "0.1.0",
+ "version": "0.2.0",
  "about": "A Look is a FINISH LAYER (light, material, lens, grade, type pair, motion timing, caption ink) plus a small kit of computed science components (sci.js). It never supplies a world, a set, a layout or a story: what is drawn stays the film designer's own idea per film. This file is the single source; scripts/look.py build sci_viz writes look.css, look.js and look_blender.py from it and measures the palette into palette.measured.",
  "purpose": "Make an invisible physical mechanism (a field, a wave, a moment, a flow) read as a real, lit, measured object on a calm dark ground, with the physics computed, not drawn.",
  "use_when": [
@@ -13,12 +13,12 @@
   "a real place, person or history (documentary register: its real photographs)",
   "a product film (the product's own world and light, product_soft)",
   "a light, high-key or brand-coloured film (this Look's ground is dark and fixed)",
-  "data charts and tables (a 2D register; this Look is for 3D objects)"
+  "a data chart or table read for its numbers (a 2D register); a signal or a series that IS the mechanism is drawn as a SciKit data solid"
  ],
  "palette": {
   "ground": {
    "hex": "#1f2328",
-   "meaning": "the one ground of the whole film: the sweep's colour and the frame's background, never changed between shots"
+   "meaning": "the one ground of the whole film: the cyclorama's colour, all the frame ever shows behind the subject, never changed between shots"
   },
   "ink": {
    "hex": "#edebe6",
@@ -104,27 +104,32 @@
   "rig": "sci_dark",
   "hdri": "studio_small_07",
   "key_azimuth": -43,
+  "flag": 1.5,
+  "flag_why": "barn doors: each of the rig's soft boxes lights a cone flag x the angle the subject's bounding sphere fills from it, full inside the sphere's angle and falling smoothly to none at the cone's edge (spot penumbra; Blender: the area light's spread), so the subject keeps its light and the floor gets a soft pool round it, never a hotspot under a low rim strip (v1 preview, 2026-12-16). Hand-set",
   "placed": "once per film, from the film's master camera (applyLook({cam})); every shot sees the same light, never re-placed per shot",
-  "probe": "the ground sweep is the probe's room, captured from the subject's centre: the lit ground in every reflection and the environment occluded by the subject (contact darkening)",
+  "probe": "the ground cyclorama is the probe's room, captured from the subject's centre: the lit ground in every reflection and the environment occluded by the subject (contact darkening)",
   "why": "sci_dark (blender/kit/rigs.json): one placed key, one rim, a weak cool fill; light is placed, not sprayed; its HDRI only for reflections"
  },
  "ground": {
   "color": "ground",
+  "albedo": "#2f3339",
+  "albedo_why": "the floor's own colour, set so that the lit floor round the subject RENDERS at palette.ground under the flagged sci_dark rig (diffuse only: ground.specular 0): #1f2328 itself rendered at ~(11, 14, 18) on the v1 preview, a black void. Calibrated per channel in linear light on the demo (looks/sci_viz_v1: floor round the subject (28-29, 32-35, 38-41) against palette.ground (31, 35, 40))",
   "roughness": 0.85,
   "roughness_why": "hand-set: a matte backdrop (seamless paper, flat paint; no measured value). At blender/kit/studio.sweep's 0.55 the floor's glare toward the key read as a bright patch beside the subject on the preview (2026-12-16); 0.85 keeps the floor one even tone with its shadows",
-  "sweep_sizes": {
-   "front": 8.0,
-   "back": 1.2,
-   "rise": 1.5,
-   "wall": 6.0,
-   "half_width": 10.0,
+  "specular": 0.0,
+  "specular_why": "a flocked backdrop (Duvetyne, the dark-studio ground): no specular. In a closed shell the rig's lights glare on a glossy floor at grazing view, and a one-sided soft box cuts that glare along its own plane: v1's preview showed a white wedge with a hard edge on the far floor where the rim strip stood. Objects still mirror the ground (it is the probe's room); it shows their contact shadows by diffuse light alone",
+  "cyc_sizes": {
+   "floor": 10.0,
+   "cove": 2.0,
+   "dome": 6.0,
    "segments": [
-    40,
-    24,
-    10
+    16,
+    32,
+    128
    ]
   },
-  "why": "a seamless cyclorama in subject sizes (the bounds' diagonal, as rigs.json), placed at the subject's lowest point so the subject always stands on it and casts its contact shadow; the floor turns up into a wall behind, so there is no horizon and one ground colour fills every framing"
+  "why": "a CLOSED cyclorama in subject sizes (the bounds' diagonal, as rigs.json): a floor disc of radius `floor` under the subject at its lowest vertex, a quarter-circle cove of radius `cove`, a dome over everything (a quarter ellipse `dome` high; segments: cove rings, dome rings, around), every seam tangent-continuous. A camera anywhere inside sees only the ground's own lit surface, in every direction and with every lens: no floor edge, no floor-wall line, no clear colour behind (v0's open sweep showed its far edge as a grey rectangle on the near-black clear colour and changed the backdrop's tone with the camera). applyLook and st.render refuse a camera outside the floor disc or under/over the shell. Sizes hand-set: 10 subject sizes of floor is room for any lens's framing of the subject (5 refused a test's ordinary master camera); the dome stays low (8 sizes up) so a table-top scene in centimetres mostly stays inside the probe's 1000-unit view (past it the probe sees its dim HDRI there, only in far reflections)",
+  "draw": "opaque, drawn first (renderOrder -1) with a depth offset (polygonOffset 1, 1), so a subject face resting on it wins the depth test and every transparent or instanced subject is drawn over it, never under it; the floor height is the subject's lowest VERTEX (instances' own matrices, rotated parts' real extent), not a cached or rotated box"
  },
  "materials": {
   "instrument_metal": {
@@ -174,6 +179,14 @@
    "kind": "car_paint",
    "color": "secondary",
    "use": "a painted part that carries the secondary meaning"
+  },
+  "data_body": {
+   "kind": "plastic_pc",
+   "color": "ground",
+   "transmission": 0,
+   "roughness": 0.85,
+   "roughness_why": "the ground's own matte finish (ground.roughness): a data solid's body reads as the ground raised, its edge carries the colour",
+   "use": "the body of a data solid (a ridgeline row's slab, a ramp's sides) under its signal-coloured edge (SciKit.ridgeline, SciKit.ramp)"
   },
   "neutral_paint": {
    "kind": "car_paint",
@@ -229,7 +242,7 @@
   "stage_why": "passes >= 32: area-light penumbras, the probe's occluded environment (below 32 its soft shadows step) and the lens's depth of field; pixelRatio 2 supersamples thin tubes and edges",
   "notes": [
    "the page: Stage3D.create({canvas, ...Look.create}); await Look.applyLook(st, {subject, cam}); every material from Look.material(role)",
-   "a hero whose look is glass or inter-reflection is a Cycles clip: look_blender.apply_look(objs, cam) builds the same sweep, rig, view and materials",
+   "a hero whose look is glass or inter-reflection is a Cycles clip: look_blender.apply_look(objs, cam) builds the same cyclorama, rig, view and materials",
    "science components (sci.js) take SI quantities and a metresPerUnit scale; every frame is a pure function of t"
   ]
  },
@@ -248,11 +261,12 @@
  "quality_checks": [
   "every object stands on the ground with a contact shadow (none floating in a void)",
   "every quantity drawn is a lit solid in the scene (tubes, ribbons, arrows with shading and shadow), never a flat stroke over the 3D",
-  "one ground colour across every shot of the film (the sweep, never re-coloured per shot)",
+  "data and signals are SciKit data solids (signalTube, ridgeline, ramp), never 2D strokes or glow over the 3D; a real picture is a SciKit.plate at or under its own pixels",
+  "one ground colour across every shot of the film (the closed cyclorama: no floor edge, no clear colour, never re-coloured per shot)",
   "metal at 100 %: clean gradients, no banding or speckle; real reflections of the ground",
   "the explained object fills its frame (the lens's framing), not a small thing in a big dark frame",
   "type: captions 56 px at the caption home on dark ground, lining figures in numbers, readouts beside their 3D point",
   "signal colour used for the one explained quantity only; secondary only for its counterpart"
  ],
- "example_prompt": "look_kit {\"id\": \"sci_viz\", \"version\": \"0.1.0\"}: finish every 3D shot with the Scientific Visualization Look (assets/looks/README.md) — its ground, sci_dark light, measured materials by role, lens framings and type; draw the film's own subject, and the quantity it explains with sci.js components computed from the real equations, in the signal colour."
+ "example_prompt": "look_kit {\"id\": \"sci_viz\", \"version\": \"0.2.0\"}: finish every 3D shot with the Scientific Visualization Look (assets/looks/README.md) — its ground, sci_dark light, measured materials by role, lens framings and type; draw the film's own subject, and the quantity it explains with sci.js components computed from the real equations, in the signal colour."
 }

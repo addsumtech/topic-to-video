@@ -32,5 +32,7 @@ out = {"view": sc.view_settings.view_transform, "look": sc.view_settings.look, "
        "lights": sorted(o.name for o in r["lights"]), "verts": len(g.data.vertices), "ground_z": min(zs),
        "rod_z": lowest_rod, "env": env, "lens": cam.data.lens, "sensor": cam.data.sensor_width,
        "ground_color": list(g.data.materials[0].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value)[:3],
-       "normal_z": g.data.polygons[0].normal.z, "size": r["size"]}
+       "normal_z": g.data.polygons[0].normal.z, "size": r["size"],
+       "specular": g.data.materials[0].node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value,
+       "spreads": [o.data.spread for o in r["lights"] if o.type == "LIGHT" and o.data.type == "AREA"]}
 json.dump(out, open(sys.argv[-1], "w"))

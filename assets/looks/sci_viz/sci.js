@@ -8,6 +8,10 @@
 //   SciKit.fieldLines     field lines traced by RK4 through any B(p), as lit tubes; growth and a flow band as f(t)
 //   SciKit.spin.*         a needle aligning (damped pendulum, RK4 from release), a moment precessing (Bloch, T1/T2)
 //   SciKit.waveTube       y(x, t) = sum A e^(-gamma t) sin(k x - omega t + phi) as a lit tube; omega from a dispersion
+//   SciKit.signal.*       a 1-D signal or series (y(x, t) or samples): sample (band-limited to a solid's size), sum
+//   SciKit.signalTube     a signal as a lit tube or ribbon; SciKit.ridgeline: N signals as standing rows that hide
+//                         one another (hidden-line correct); SciKit.ramp: a quantity over x as a standing solid (a wedge)
+//   SciKit.plate          a real picture (scan, photo) as a lightbox or print, refused past its own pixels or off focus
 //   SciKit.readout        a value in the Look's type with lining figures, set beside a 3D point (DOM, crisp)
 //
 // Loaded as a classic script after stage3d.js (window.SciKit) or required in node (tests). Builders take three
@@ -239,7 +243,7 @@
     const pos = new Float32Array(n * R * 3), nor = new Float32Array(n * R * 3), uv = new Float32Array(n * R * 2), idx = [];
     for (let i = 0; i < n; i++) for (let j = 0; j < R; j++) {
       uv[2 * (i * R + j)] = i / (n - 1); uv[2 * (i * R + j) + 1] = j / radial;
-      if (i < n - 1 && j < radial) { const a = i * R + j, b = a + R; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+      if (i < n - 1 && j < radial) { const a = i * R + j, b = a + R; idx.push(a, a + 1, b, b, a + 1, b + 1); }   // facing out
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -266,6 +270,364 @@
       },
     };
     return api.set(0);   // a real shape from the start: its bounds (a Look's ground, the rig) never see a collapsed tube
+  }
+
+  // ------------------------------------------------------------------------------------------- data and signals
+  // A SIGNAL is a 1-D series over [x0, x1]: a function y(x, t) (seek-pure: t alone sets the shape) or an array of
+  // samples spaced evenly over [x0, x1] (fixed data). It is drawn as a LIT SOLID standing in the scene — a tube or a
+  // ribbon (signalTube), a row of a ridgeline, a ramp — never a stroke or a glow over it. Its geometry keeps one number
+  // of samples, set by its own thickness (a solid of radius r cannot show detail finer than r), so its silhouette
+  // holds still from frame to frame: an array denser than that is taken through a Lanczos-3 low-pass at that spacing,
+  // a function is taken at 4x and filtered down the same way (no alias, no shimmer as t moves); a curve that still bends
+  // tighter than the solid's own radius would fold it into itself, and is refused. Placement (scene units): the x range
+  // spans `length` from `origin` along `along`; y is `scale` per unit of the signal along `up`; a solid's depth runs
+  // along along x up.
+
+  const sinc = (x) => (x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x));
+  // src -> m samples over the same span, Lanczos-3, the kernel widened by the ratio when it shrinks (a low-pass at the
+  // new spacing's Nyquist). Past the ends the samples are reflected through the end of a straight line fitted to the
+  // kernel's reach there (2 a - s[k], a the line at the end): a straight trend stays exactly straight to its last sample
+  // (a one-sided kernel bent a ramp's end by 1.6e-4 of its height) and the ends are filtered like the rest (reflected
+  // through the raw end sample, a fast wiggle kept its end value: a hook)
+  function resample(src, m) {
+    const N = src.length, out = new Float64Array(m);
+    if (!(N >= 2 && m >= 2)) throw new Error('SciKit.signal: a signal needs at least 2 samples');
+    if (N === m) { for (let i = 0; i < m; i++) out[i] = src[i]; return out; }
+    const s = Math.max(1, (N - 1) / (m - 1)), a = 3, L = N - 1, W = Math.min(N, Math.ceil(a * s) + 1);
+    const end = (k0, dir) => {   // least squares y = c + b k over the W samples from the end, its value at the end
+      let sk = 0, sy = 0, skk = 0, sky = 0;
+      for (let k = 0; k < W; k++) { const y = src[k0 + dir * k]; sk += k; sy += y; skk += k * k; sky += k * y; }
+      const b = W > 1 ? (W * sky - sk * sy) / (W * skk - sk * sk) : 0;
+      return (sy - b * sk) / W;
+    };
+    const e0 = end(0, 1), e1 = end(L, -1);
+    const at = (j) => (j < 0 ? 2 * e0 - src[Math.min(L, -j)] : j > L ? 2 * e1 - src[Math.max(0, 2 * L - j)] : src[j]);
+    for (let i = 0; i < m; i++) {
+      const u = i * L / (m - 1), j0 = Math.ceil(u - a * s), j1 = Math.floor(u + a * s);
+      let sw = 0, sv = 0;
+      for (let j = j0; j <= j1; j++) { const x = (j - u) / s, w = sinc(x) * sinc(x / a); sw += w; sv += w * at(j); }
+      out[i] = sv / sw;
+    }
+    return out;
+  }
+
+  // m samples of a signal at time t, as drawn (above)
+  function sample(sig, m, x0, x1, t = 0) {
+    if (typeof sig === 'function') {
+      const M = 4 * (m - 1) + 1, f = new Float64Array(M);
+      for (let i = 0; i < M; i++) f[i] = sig(x0 + (x1 - x0) * i / (M - 1), t);
+      if (!f.every(Number.isFinite)) throw new Error('SciKit.signal: the function gave a value that is not finite');
+      return resample(f, m);
+    }
+    if (!sig || typeof sig.length !== 'number') throw new Error('SciKit.signal: a signal is a function y(x, t) or an array of samples');
+    if (!Array.prototype.every.call(sig, Number.isFinite)) throw new Error('SciKit.signal: the samples hold a value that is not finite');
+    return resample(sig, m);
+  }
+
+  // sum_i w_i s_i: functions give a function, arrays of one length an array
+  function sumSignals(sigs, weights) {
+    if (!Array.isArray(sigs) || !sigs.length) throw new Error('SciKit.signal.sum: give an array of signals');
+    const w = weights || sigs.map(() => 1);
+    if (w.length !== sigs.length) throw new Error('SciKit.signal.sum: one weight per signal');
+    if (sigs.every((s) => typeof s === 'function')) return (x, t) => sigs.reduce((acc, s, i) => acc + w[i] * s(x, t), 0);
+    if (sigs.every((s) => typeof s !== 'function' && s && s.length === sigs[0].length)) {
+      const out = new Float64Array(sigs[0].length);
+      sigs.forEach((s, i) => { for (let k = 0; k < out.length; k++) out[k] += w[i] * s[k]; });
+      return out;
+    }
+    throw new Error('SciKit.signal.sum: all functions, or all arrays of one length (resample them first: SciKit.signal.sample)');
+  }
+
+  function placement({origin = [0, 0, 0], along = [1, 0, 0], up = [0, 1, 0], length, scale, x0, x1}) {
+    const ax = unit(along), ay = unit(up);
+    if (Math.abs(dot(ax, ay)) > 1e-9) throw new Error('SciKit: along and up must be square');
+    if (!(length > 0 && scale > 0)) throw new Error('SciKit: give length (scene units the x range spans) and scale (scene units per unit of the signal), both > 0');
+    if (!(x1 > x0)) throw new Error('SciKit: x1 > x0');
+    return {origin, ax, ay, B: cross(ax, ay), length, scale, x0, x1};
+  }
+
+  // the samples' centres (scene units) and in-plane normals N (square to the curve, toward +up); refuses a bend tighter
+  // than `radius` (Menger curvature): the solid would fold into itself there
+  function centreline(ys, P, radius, what) {
+    const m = ys.length, C = [], N = [];
+    for (let i = 0; i < m; i++) C.push(add(add(P.origin, P.ax, P.length * i / (m - 1)), P.ay, P.scale * ys[i]));
+    for (let i = 0; i < m; i++) {
+      const T = unit(sub(C[Math.min(m - 1, i + 1)], C[Math.max(0, i - 1)]));
+      N.push(unit(sub(P.ay, mul(T, dot(P.ay, T)))));
+    }
+    let worst = 0, at = 0;
+    for (let i = 1; i < m - 1; i++) {
+      const a = sub(C[i], C[i - 1]), b = sub(C[i + 1], C[i]), c = sub(C[i + 1], C[i - 1]);
+      const k = 2 * norm(cross(a, b)) / (norm(a) * norm(b) * norm(c));
+      if (k > worst) { worst = k; at = i; }
+    }
+    if (worst * radius > 1) throw new Error('SciKit.' + what + ': the curve bends tighter than the solid\'s own radius near x = '
+      + (P.x0 + (P.x1 - P.x0) * at / (m - 1)).toPrecision(4) + ' (bend radius ' + (1 / worst).toPrecision(3) + ' < ' + radius.toPrecision(3)
+      + ' scene units): a thinner solid, a smaller scale, a longer length, or the signal band-limited to fewer samples first (SciKit.signal.sample(signal, n, x0, x1))');
+    return {C, N};
+  }
+
+  // A SWEPT SOLID. A section is a closed loop of vertex rules v(i) -> [position, normal] at sample i; its geometry has a
+  // row of vertices per sample, so drawRange(0, 6 (S - 1) k) shows samples 0..k (growth). Caps close the loop at a
+  // sample, a fan round its centroid facing out of the solid.
+  function sweepMesh(THREE, m, S, material) {
+    const geo = new THREE.BufferGeometry(), idx = [];
+    for (let i = 0; i < m - 1; i++) for (let j = 0; j < S - 1; j++) { const a = i * S + j, b = a + S; idx.push(a, a + 1, b, b, a + 1, b + 1); }   // facing out
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m * S * 3), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(m * S * 3), 3));
+    geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, material); mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  }
+  function writeSweep(mesh, m, rules) {
+    const g = mesh.geometry, P = g.attributes.position.array, Q = g.attributes.normal.array, S = rules.length;
+    for (let i = 0; i < m; i++) for (let j = 0; j < S; j++) { const [p, n] = rules[j](i), k = 3 * (i * S + j); P.set(p, k); Q.set(n, k); }
+    g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
+    g.computeBoundingSphere(); g.computeBoundingBox();
+  }
+  function capMesh(THREE, S, material) {
+    const g = new THREE.BufferGeometry(), idx = [];
+    for (let j = 0; j < S; j++) idx.push(0, 1 + j, 1 + (j + 1) % S);
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * (S + 1)), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(3 * (S + 1)), 3));
+    g.setIndex(idx);
+    const mesh = new THREE.Mesh(g, material); mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  }
+  // the cap over a closed ring of points (the last joins the first), facing `out`; wound to face it whichever way the
+  // ring runs
+  function writeCap(cap, pts, out) {
+    const g = cap.geometry, P = g.attributes.position.array, Q = g.attributes.normal.array, S = pts.length;
+    let c = [0, 0, 0];
+    for (const p of pts) c = add(c, p, 1 / S);
+    P.set(c, 0); pts.forEach((p, j) => P.set(p, 3 * (j + 1)));
+    for (let j = 0; j <= S; j++) Q.set(out, 3 * j);
+    let w = [0, 0, 0];   // the ring's own normal (Newell), robust to a first corner with no area
+    for (let j = 0; j < S; j++) w = add(w, cross(sub(pts[j], c), sub(pts[(j + 1) % S], c)));
+    const turn = dot(w, out) >= 0, idx = g.index.array;
+    for (let j = 0; j < S; j++) { const a = 1 + j, b = 1 + (j + 1) % S; idx[3 * j + 1] = turn ? a : b; idx[3 * j + 2] = turn ? b : a; }
+    g.index.needsUpdate = g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
+    g.computeBoundingSphere(); g.computeBoundingBox();
+  }
+
+  // a rounded rectangle in the section's (N, B) plane, half-extents hn x hb, corner radius rr, q steps a corner, run
+  // from +N toward +B (the winding sweepMesh faces outward): a circle (hn = hb = rr) or a stadium (a ribbon)
+  function roundedLoop(hn, hb, rr, q) {
+    const out = [], cs = [[hn - rr, hb - rr], [-(hn - rr), hb - rr], [-(hn - rr), -(hb - rr)], [hn - rr, -(hb - rr)]];
+    cs.forEach(([cn, cb], k) => { for (let j = 0; j <= q; j++) { const a = Math.PI / 2 * (k + j / q); out.push([cn + rr * Math.cos(a), cb + rr * Math.sin(a), Math.cos(a), Math.sin(a)]); } });
+    out.push(out[0]);
+    return out;
+  }
+
+  // A signal as a lit TUBE (radius) or a RIBBON ({width, thickness}: flat faces along the depth, rounded edges), round
+  // caps on a tube, flat on a ribbon. set(t, {grow}) draws it from x0 to the share `grow` (0-1) of its range.
+  function signalTube(THREE, o) {
+    const P = placement(o), rb = o.ribbon, r = rb ? rb.thickness / 2 : o.radius, radial = o.radial || 16;
+    if (!(r > 0)) throw new Error('SciKit.signalTube: give radius, or ribbon {width, thickness}');
+    if (rb && !(rb.width >= rb.thickness)) throw new Error('SciKit.signalTube: a ribbon\'s width must be at least its thickness');
+    const m = o.n || Math.max(16, Math.ceil(P.length / (0.5 * r)) + 1);
+    const loop = rb ? roundedLoop(r, rb.width / 2, r, Math.max(2, radial >> 2)) : roundedLoop(r, r, r, Math.max(2, radial >> 2));
+    const mesh = sweepMesh(THREE, m, loop.length, o.material); mesh.name = 'signalTube';
+    const fixed = typeof o.signal === 'function' ? null : sample(o.signal, m, P.x0, P.x1);
+    let line = null;
+    const ends = rb ? [capMesh(THREE, loop.length - 1, o.material), capMesh(THREE, loop.length - 1, o.material)]
+      : [0, 1].map(() => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, radial + 2, Math.ceil(radial / 2) + 1), o.material); s.castShadow = s.receiveShadow = true; return s; });
+    for (const e of ends) mesh.add(e);
+    const at = (i) => loop.slice(0, -1).map(([n, b]) => add(add(line.C[i], line.N[i], n), P.B, b));
+    const api = {
+      mesh, samples: m,
+      set(t, s) {
+        const g = Math.min(1, Math.max(0, s && s.grow != null ? s.grow : 1));
+        line = centreline(fixed || sample(o.signal, m, P.x0, P.x1, t), P, r, 'signalTube');
+        writeSweep(mesh, m, loop.map(([n, b, nn, nb]) => (i) => [add(add(line.C[i], line.N[i], n), P.B, b), add(mul(line.N[i], nn), mul(P.B, nb))]));
+        const k = Math.round(g * (m - 1));
+        mesh.geometry.setDrawRange(0, 6 * (loop.length - 1) * k);
+        mesh.visible = g > 0;
+        if (rb) {
+          writeCap(ends[0], at(0), mul(unit(sub(line.C[1], line.C[0])), -1));
+          writeCap(ends[1], at(k), unit(sub(line.C[Math.min(m - 1, k + 1)], line.C[Math.max(0, k - 1)])));
+        } else { ends[0].position.set(...line.C[0]); ends[1].position.set(...line.C[k]); }
+        return this;
+      },
+    };
+    return api.set(o.t || 0);
+  }
+
+  // A SOLID STANDING ON ITS BASE under the curve: `depth` deep along the depth axis, its top edges rounded by `bevel`
+  // (depth / 2: a full round bead), its sides down to the base line (`base`, in the signal's units, at the ground), an
+  // `edge` band (scene units) of the sides below the top in `material`, the rest in `body`. Two sweeps (the coloured
+  // top and the body) and two caps at each end, so growth (drawRange) and the materials stay separate.
+  function standingSolid(THREE, {m, P, depth, bevel, edge = 0, base, material, body, name}) {
+    const hb = depth / 2, rr = bevel;
+    if (!(depth > 0 && rr > 0 && rr <= hb + 1e-12)) throw new Error('SciKit.' + name + ': 0 < bevel <= depth / 2');
+    if (!Number.isFinite(base)) throw new Error('SciKit.' + name + ': give base (the signal value at the ground)');
+    const q = 6, grp = new THREE.Group(); grp.name = name;
+    let line = null, Q = null;
+    const top = (i, s, a) => { const c = add(add(line.C[i], line.N[i], -rr), P.B, s * (hb - rr)); const d = add(mul(line.N[i], Math.cos(a)), mul(P.B, Math.sin(a))); return [add(c, d, rr), d]; };
+    const wallTop = (i, s) => top(i, s, s * Math.PI / 2)[0];
+    const band = (i, s) => { const a = wallTop(i, s), b = add(Q[i], P.B, s * hb), L = norm(sub(b, a)); return add(a, sub(b, a), L > 0 ? Math.min(1, edge / L) : 0); };
+    const nB = (s) => mul(P.B, s), down = mul(P.ay, -1);
+    // the coloured top: -B band, the -B corner (-90 -> 0 deg), the +B corner (0 -> 90), the +B band
+    const tr = [(i) => [band(i, -1), nB(-1)]];
+    for (let j = 0; j <= q; j++) tr.push((i) => top(i, -1, -Math.PI / 2 + Math.PI / 2 * j / q));
+    for (let j = 0; j <= q; j++) tr.push((i) => top(i, 1, Math.PI / 2 * j / q));
+    tr.push((i) => [band(i, 1), nB(1)]);
+    // the body: +B band, +B foot, the bottom (+B, -B), -B foot, -B band
+    const br = [(i) => [band(i, 1), nB(1)], (i) => [add(Q[i], P.B, hb), nB(1)], (i) => [add(Q[i], P.B, hb), down],
+      (i) => [add(Q[i], P.B, -hb), down], (i) => [add(Q[i], P.B, -hb), nB(-1)], (i) => [band(i, -1), nB(-1)]];
+    const edgeM = sweepMesh(THREE, m, tr.length, material), bodyM = sweepMesh(THREE, m, br.length, body || material);
+    const caps = [0, 1, 2, 3].map((k) => capMesh(THREE, k % 2 ? br.length : tr.length, k % 2 ? body || material : material));
+    grp.add(edgeM, bodyM, ...caps);
+    return {
+      group: grp,
+      write(ys, k) {
+        line = centreline(ys, P, rr, name);
+        Q = line.C.map((c, i) => add(add(P.origin, P.ax, P.length * i / (m - 1)), P.ay, P.scale * base));
+        line.C.forEach((c, i) => { if (dot(sub(c, Q[i]), P.ay) < rr * 1.001) throw new Error('SciKit.' + name + ': the signal comes down to its base near x = ' + (P.x0 + (P.x1 - P.x0) * i / (m - 1)).toPrecision(4) + ': a lower base (signal units) or a smaller bevel'); });
+        writeSweep(edgeM, m, tr); writeSweep(bodyM, m, br);
+        edgeM.geometry.setDrawRange(0, 6 * (tr.length - 1) * k); bodyM.geometry.setDrawRange(0, 6 * (br.length - 1) * k);
+        const T0 = mul(unit(sub(line.C[1], line.C[0])), -1), T1 = unit(sub(line.C[Math.min(m - 1, k + 1)], line.C[Math.max(0, k - 1)]));
+        writeCap(caps[0], tr.map((f) => f(0)[0]), T0); writeCap(caps[1], br.map((f) => f(0)[0]), T0);
+        writeCap(caps[2], tr.map((f) => f(k)[0]), T1); writeCap(caps[3], br.map((f) => f(k)[0]), T1);
+        grp.visible = k > 0;
+      },
+    };
+  }
+
+  // A RIDGELINE: N signals as N standing rows (thin slabs with a round signal-coloured top), row i at origin + i x
+  // rowStep (a scene vector: back, up, both). Each row is an opaque solid, so a nearer row hides what is behind it at
+  // every pixel (hidden-line correct, like a cut sculpture, not sorted strokes); each stands on its base and casts its
+  // shadow on the ground. base: the signal value at the ground (default: an array's lowest value less a tenth of the
+  // range; give it for functions). set(t, {grow, rows}): every row drawn to `grow` of its range, the first `rows` shown.
+  function ridgeline(THREE, o) {
+    const {signals, rowStep, thickness} = o;
+    if (!Array.isArray(signals) || !signals.length) throw new Error('SciKit.ridgeline: give signals, an array');
+    if (!(rowStep && rowStep.length === 3 && thickness > 0)) throw new Error('SciKit.ridgeline: give rowStep [x, y, z] (scene units between rows) and thickness');
+    let base = o.base;
+    if (base == null) {
+      if (signals.some((s) => typeof s === 'function')) throw new Error('SciKit.ridgeline: give base (the signal value at the ground) for function signals');
+      let lo = Infinity, hi = -Infinity; for (const s of signals) for (const v of s) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      base = lo - 0.1 * (hi - lo || 1);
+    }
+    const P0 = placement(o), m = o.n || Math.max(16, Math.ceil(P0.length / (0.5 * thickness / 2)) + 1), group = new THREE.Group();
+    group.name = 'ridgeline';
+    const rows = signals.map((sig, i) => {
+      const P = Object.assign({}, P0, {origin: add(P0.origin, mul(rowStep, i))});
+      const s = standingSolid(THREE, {m, P, depth: thickness, bevel: thickness / 2, edge: o.edge, base, material: o.material, body: o.body, name: 'ridgeline'});
+      group.add(s.group);
+      return {s, sig, fixed: typeof sig === 'function' ? null : sample(sig, m, P.x0, P.x1)};
+    });
+    const api = {
+      group, samples: m, base,
+      set(t, st) {
+        const g = Math.min(1, Math.max(0, st && st.grow != null ? st.grow : 1)), n = st && st.rows != null ? st.rows : rows.length;
+        const k = Math.round(g * (m - 1));
+        rows.forEach((r, i) => { r.s.write(r.fixed || sample(r.sig, m, P0.x0, P0.x1, t), k); if (i >= n) r.s.group.visible = false; });
+        return this;
+      },
+    };
+    return api.set(o.t || 0);
+  }
+
+  // A RAMP: a quantity over x as a solid block whose top follows it (a gradient: a wedge), `depth` deep, standing on
+  // base (default 0), its top and its rounded top edges (bevel, default 3 % of the smaller of depth and length) in
+  // `material`, an `edge` band down its sides too, the rest in `body`. set(t, {grow}).
+  function ramp(THREE, o) {
+    const P = placement(o), base = o.base == null ? 0 : o.base, bevel = o.bevel || 0.03 * Math.min(o.depth, P.length);
+    const m = o.n || Math.max(16, Math.ceil(P.length / (0.5 * bevel)) + 1);
+    const s = standingSolid(THREE, {m, P, depth: o.depth, bevel, edge: o.edge, base, material: o.material, body: o.body, name: 'ramp'});
+    const fixed = typeof o.quantity === 'function' ? null : sample(o.quantity, m, P.x0, P.x1);
+    const api = {
+      group: s.group, samples: m,
+      set(t, st) {
+        const g = Math.min(1, Math.max(0, st && st.grow != null ? st.grow : 1));
+        s.write(fixed || sample(o.quantity, m, P.x0, P.x1, t), Math.round(g * (m - 1)));
+        return this;
+      },
+    };
+    return api.set(o.t || 0);
+  }
+
+  // ------------------------------------------------------------------------------------------------- real images
+  // A REAL PICTURE (a scan, a photograph) as a physical plate in the scene: the image on the front of a body `depth`
+  // deep with a `border` round it (frame: its material), lit from behind as a lightbox (light: true, `gain` x its
+  // pixels, through the Look's AgX like everything else) or as a print the rig lights (light: false). Sampled at its
+  // own resolution: uploaded whole (refused past the GPU's texture limit, which would shrink it), mipmapped with the
+  // GPU's full anisotropy for a plate at an angle, and NEAREST when magnified, so the stage's jittered passes integrate
+  // its pixels as a box (bilinear would add a tent of blur on top). It REFUSES a frame that would show it past its own
+  // pixels — more than one frame pixel per image pixel anywhere on it in view, judged on the real camera and canvas
+  // (1920 x 1080: the delivered frame) — and a lens that would blur it (render({lens}) with the plate's depth off focus
+  // by more than one pixel's circle): a real picture is never upscaled or softened (the skill: no blur on real pictures).
+  function plate(THREE, st, {image, width, depth = 0.03 * width, border = 0.03 * width, frame, light = true, gain = 1, name = 'plate'}) {
+    const iw = image && (image.naturalWidth || image.width), ih = image && (image.naturalHeight || image.height);
+    if (!(iw > 0 && ih > 0)) throw new Error('SciKit.plate: give a loaded image (SciKit.loadImage(url))');
+    if (!(width > 0)) throw new Error('SciKit.plate: give width (scene units)');
+    const max = st.renderer.capabilities.maxTextureSize;
+    if (iw > max || ih > max) throw new Error('SciKit.plate: ' + iw + ' x ' + ih + ' px is past this GPU\'s ' + max + ' px textures (it would be shrunk): cut it to the part shown');
+    const tex = new THREE.Texture(image);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.NearestFilter;
+    tex.anisotropy = st.renderer.capabilities.getMaxAnisotropy(); tex.needsUpdate = true;
+    if (!frame) throw new Error('SciKit.plate: give frame (the body\'s material, Look.material(role))');
+    const h = width * ih / iw, group = new THREE.Group(); group.name = name;
+    const faceMat = light ? new THREE.MeshBasicMaterial({map: tex, color: new THREE.Color(gain, gain, gain)})
+      : new THREE.MeshPhysicalMaterial({map: tex, roughness: 0.6, metalness: 0});
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(width, h), faceMat);
+    face.position.z = depth / 2 + 1e-4 * width; face.receiveShadow = !light; face.name = name + '_face';
+    const body = new THREE.Mesh(new THREE.BoxGeometry(width + 2 * border, h + 2 * border, depth), frame);
+    body.castShadow = body.receiveShadow = true;
+    group.add(body, face);
+    const cam = new THREE.PerspectiveCamera(), v4 = new THREE.Vector4(), size = new THREE.Vector2(), G = 17;
+    const shown = () => { for (let o = face; o; o = o.parent) { if (!o.visible) return false; if (o === st.scene) return true; } return false; };
+    // the frame px per image px (largest singular value of the map's Jacobian) and the lens's blur circle (px) over a
+    // 17 x 17 grid of the face, where it is in front of the camera and inside the frame
+    function check(c) {
+      c = c || {};
+      cam.copy(st.camera);   // st.render's own pose rules: up only for this pose, look at [0, 2, 0] unless given
+      cam.up.set(...(c.up || [0, 1, 0]));
+      if (c.pos) cam.position.set(...c.pos);
+      const look = c.look || [0, 2, 0];
+      cam.lookAt(...look);
+      if (c.fov) cam.fov = c.fov;
+      cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+      face.updateWorldMatrix(true, false);
+      st.renderer.getSize(size);
+      const W = size.x, H = size.y, f = H / (2 * Math.tan(cam.fov * Math.PI / 360));
+      const F = c.focus != null ? c.focus : norm(sub(look, cam.position.toArray()));
+      const view = cam.getWorldDirection(new THREE.Vector3());
+      const px = (p) => { v4.set(p.x, p.y, p.z, 1).applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix);
+        return v4.w > 0 ? [(v4.x / v4.w + 1) * W / 2, (1 - v4.y / v4.w) * H / 2, v4.x / v4.w, v4.y / v4.w] : null; };
+      let mag = 0, blur = 0;
+      const p = new THREE.Vector3(), pu = new THREE.Vector3(), pv = new THREE.Vector3();
+      for (let a = 0; a < G; a++) for (let b = 0; b < G; b++) {
+        const x = (a / (G - 1) - 0.5) * width, y = (b / (G - 1) - 0.5) * h;
+        p.set(x, y, 0).applyMatrix4(face.matrixWorld); pu.set(x + width / iw, y, 0).applyMatrix4(face.matrixWorld); pv.set(x, y + h / ih, 0).applyMatrix4(face.matrixWorld);
+        const s = px(p), su = px(pu), sv = px(pv);
+        if (!s || !su || !sv || Math.abs(s[2]) > 1 || Math.abs(s[3]) > 1) continue;
+        const j11 = su[0] - s[0], j21 = su[1] - s[1], j12 = sv[0] - s[0], j22 = sv[1] - s[1];
+        const A = j11 * j11 + j21 * j21, Bq = j11 * j12 + j21 * j22, C2 = j12 * j12 + j22 * j22;
+        mag = Math.max(mag, Math.sqrt((A + C2) / 2 + Math.sqrt(((A - C2) / 2) ** 2 + Bq * Bq)));
+        if (c.lens && F) { const z = p.clone().sub(cam.position).dot(view); blur = Math.max(blur, 2 * c.lens * Math.abs(1 / z - 1 / F) * f); }
+      }
+      return {mag, blur, px: [iw, ih], frame: [W, H]};
+    }
+    const render = st.render;
+    st.render = function (c) {
+      if (shown()) {
+        const k = check(c);
+        if (k.mag > 1 + 1e-9) throw new Error('SciKit.plate: ' + name + ' would be drawn at ' + k.mag.toFixed(2) + ' frame px per image px (its picture is '
+          + iw + ' x ' + ih + ' px; the frame ' + k.frame[0] + ' x ' + k.frame[1] + '): past its own pixels. Move the camera back or make the plate smaller');
+        if (k.blur > 1) throw new Error('SciKit.plate: ' + name + ' would be blurred by the lens (a ' + k.blur.toFixed(1) + ' px circle): focus on it, or a smaller aperture (a real picture is never softened)');
+      }
+      return render.call(this, c);
+    };
+    return {group, face, body, texture: tex, px: [iw, ih], check};
+  }
+
+  // an image, loaded and decoded at its own size (never resized by the page)
+  function loadImage(url) {
+    const img = new Image(); img.decoding = 'sync'; img.src = url;
+    return img.decode().then(() => img, () => { throw new Error('SciKit.loadImage: cannot load ' + url); });
   }
 
   // ---------------------------------------------------------------------------------------------------- readout
@@ -295,5 +657,6 @@
   }
 
   return {MU0, ellipKE, field: {loop, dipole, magnet, uniform, sum}, trace, fluxRadii, fieldLines,
-    spin: {align, precess, orient}, waveAt, waveTube, fmt, readout};
+    spin: {align, precess, orient}, waveAt, waveTube, signal: {sample, resample, sum: sumSignals}, signalTube, ridgeline, ramp,
+    plate, loadImage, fmt, readout};
 });

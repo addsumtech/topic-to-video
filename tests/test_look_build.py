@@ -2,7 +2,7 @@
 WHY: look.json is the single source of a Look (assets/looks/sci_viz): the page preset (look.js), the type sheet
 (look.css) and the Blender preset (look_blender.py) are generated from it, so a value changed in one place reaches the
 page and Cycles alike. These pin that the generated files are current and carry look.json's values, that the
-palette's contrast and colour-blind separation are measured (not claimed), that the ground sweep is the same shape in
+palette's contrast and colour-blind separation are measured (not claimed), that the ground cyclorama is the same shape in
 both engines, and that the lens is a real focal length and f-number."""
 import json
 import math
@@ -76,7 +76,7 @@ def test_latin_face_has_lining_figures_and_the_signs_readouts_use():
 
 @needs_node
 def test_look_js_is_look_json():
-    got = _node("const L = require(%s); console.log(JSON.stringify({data: L.data, create: L.create, prof: L.sweepProfile(2.5),"
+    got = _node("const L = require(%s); console.log(JSON.stringify({data: L.data, create: L.create, prof: L.cycProfile(2.5),"
                 " cams: ['wide', 'medium', 'close', 'macro'].map((f) => L.camera(f, {metresPerUnit: 0.01}))}))"
                 % json.dumps(os.path.join(D, "look.js")))
     assert got["data"] == L
@@ -85,24 +85,32 @@ def test_look_js_is_look_json():
                              "background": L["palette"]["ground"]["hex"]}
     sys.path.insert(0, D)
     import look_blender
-    py = look_blender.sweep_profile(2.5)
+    py = look_blender.cyc_profile(2.5)
     assert len(got["prof"]) == len(py)
-    assert [v for p in got["prof"] for v in p] == pytest.approx([v for p in py for v in p], abs=1e-12), "one sweep in both engines"
+    assert [v for p in got["prof"] for v in p] == pytest.approx([v for p in py for v in p], abs=1e-12), "one cyclorama in both engines"
     for fr, c in zip(("wide", "medium", "close", "macro"), got["cams"]):
         F = L["lens"]["framings"][fr]
         assert c["fov"] == pytest.approx(2 * math.degrees(math.atan(10.125 / F["mm"])))
         assert c["lens"] == pytest.approx(F["mm"] / 1000 / (2 * F["f"]) / 0.01)
 
 
-def test_sweep_profile_is_a_floor_a_cove_and_a_wall():
+def test_cyclorama_profile_is_a_closed_shell_with_no_crease():
+    """WHY: v0's open sweep showed its far edge and its floor-wall line from some cameras. The shell turned from this
+    profile starts on the axis facing up and ends on the axis facing down (closed), and its normal turns smoothly
+    through every seam (no crease to light as a line)."""
+    import math
     sys.path.insert(0, D)
     import look_blender
-    S, size = L["ground"]["sweep_sizes"], 2.0
-    p = look_blender.sweep_profile(size)
-    assert len(p) == sum(S["segments"]) + 1
-    assert p[0] == (-S["front"] * size, 0.0) and p[S["segments"][0]] == pytest.approx((S["back"] * size, 0.0))
-    assert p[-1] == pytest.approx(((S["back"] + S["rise"]) * size, (S["rise"] + S["wall"]) * size))
-    assert all(b[0] >= a[0] - 1e-12 and b[1] >= a[1] - 1e-12 for a, b in zip(p, p[1:])), "monotonic: no fold"
+    S, size = L["ground"]["cyc_sizes"], 2.0
+    p = look_blender.cyc_profile(size)
+    assert len(p) == 2 + S["segments"][0] + S["segments"][1]
+    assert p[0] == (0.0, 0.0, 0.0, 1.0) and p[1] == (S["floor"] * size, 0.0, 0.0, 1.0), "the floor disc, facing up"
+    assert p[-1] == pytest.approx((0, (S["cove"] + S["dome"]) * size, 0, -1), abs=1e-9), "the dome closes on the axis, facing down"
+    turns = [math.degrees(math.acos(max(-1.0, min(1.0, a[2] * b[2] + a[3] * b[3])))) for a, b in zip(p, p[1:])]
+    assert max(turns) < 6.0, "the normal turns a few degrees a ring at most (%.2f)" % max(turns)
+    assert all(abs(math.hypot(q[2], q[3]) - 1) < 1e-12 for q in p)
+    for (r0, u0, a0, b0), (r1, u1, a1, b1) in zip(p[1:], p[2:]):   # the normal is the surface's: square to each chord
+        assert abs(((r1 - r0) * (a0 + a1) + (u1 - u0) * (b0 + b1)) / 2 / math.hypot(r1 - r0, u1 - u0)) < 0.01
 
 
 def test_look_json_references_resolve():

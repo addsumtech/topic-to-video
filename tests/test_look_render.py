@@ -1,8 +1,11 @@
 """The sci_viz Look on the stage (look.js + sci.js over stage3d.js), in headless Chrome.
 WHY: the baseline's 3D frames floated objects in a flat black void, changed the ground colour inside a sequence and
 drew physics as flat strokes over lit objects. applyLook must give every film the same finish by default — the ground
-sweep under the subject at its lowest point, the rig placed once with its HDRI and the probe, AgX — and the science
-components must stay pure functions of t on the real renderer (same t, same pixels, in any order)."""
+cyclorama under the subject at its lowest vertex, the rig placed once with its HDRI and the probe, AgX — and the
+science components must stay pure functions of t on the real renderer (same t, same pixels, in any order). v0's open
+sweep showed its far edge as a grey rectangle on black and its floor drew over the lower half of an instanced,
+translucent subject; a real scan was shown upscaled and soft: the ground is now closed, placed at the subject's true
+lowest vertex and drawn under every subject, and a real picture refuses a frame past its own pixels."""
 import json
 import os
 import shutil
@@ -15,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = os.path.join(ROOT, "assets", "looks", "sci_viz")
 LOOK = json.load(open(os.path.join(D, "look.json"), encoding="utf-8"))
 HD = os.path.join(os.path.expanduser("~"), ".topic-to-video", "assets", "polyhaven", LOOK["light"]["hdri"])
+RIGS = json.load(open(os.path.join(ROOT, "blender", "kit", "rigs.json")))["rigs"]
 
 
 def _page(tmp_path, body, W=320, H=180):
@@ -64,16 +68,20 @@ def test_apply_look_sets_ground_rig_probe_and_tone(tmp_path):
   return {refused, rig: r.rig.name, groundY: g.geometry.boundingBox.min.y, rodY: r.box.min.y, shadowed: g.receiveShadow, isGround: g.userData.ground === true,
     cast: rod.castShadow, rects: rects.length, env: !!st.scene.environment, bg: st.scene.background.getHexString(),
     exposure: st.renderer.toneMappingExposure, agx: st.renderer.toneMapping === T.CustomToneMapping,
-    signal: m.color.getHexString(), kind: m.userData.measured.kind, rough: m.roughness, same: a === b};""")
+    signal: m.color.getHexString(), kind: m.userData.measured.kind, rough: m.roughness, same: a === b,
+    gm: [g.material.transparent, g.material.depthWrite, g.renderOrder, g.material.polygonOffset, g.material.specularIntensity, g.material.color.getHexString()],
+    flags: (() => { const o = []; st.scene.traverse((x) => { if (x.isSpotLight && x.userData.stageArea) o.push([x.angle, x.penumbra]); }); return o; })()};""")
     assert isinstance(res, dict), res
     assert "AgX" in res["refused"], "a stage without the Look's tone mapping is refused"
-    assert res["rig"] == LOOK["light"]["rig"] and res["rects"] == 3 and res["env"]
+    assert res["rig"] == LOOK["light"]["rig"] and res["rects"] == len(RIGS[LOOK["light"]["rig"]]["lights"]) and res["env"]
     assert res["groundY"] == pytest.approx(res["rodY"], abs=1e-5), "the subject stands on the ground"
     assert res["isGround"], "words may sit on the ground (stage_contacts_qa LABEL-ON skips it)"
     assert res["shadowed"] and res["cast"] and res["agx"] and res["exposure"] == LOOK["grade"]["exposure"]
     assert "#" + res["bg"] == LOOK["palette"]["ground"]["hex"], "one ground colour behind everything"
     assert "#" + res["signal"] == LOOK["palette"]["signal"]["hex"] and res["kind"] == "plastic_pc" and res["rough"] == 0.38
     assert res["same"]
+    assert res["gm"] == [False, True, -1, True, 0, LOOK["ground"]["albedo"][1:]], "an opaque ground drawn first, pushed back in depth, no specular"
+    assert len(res["flags"]) == res["rects"] and all(0 < a < 1.2 and 0 < p < 1 for a, p in res["flags"]), "every soft box flagged to the subject"
 
 
 @needs_chrome
@@ -98,3 +106,80 @@ def test_components_draw_the_same_frame_for_the_same_t_in_any_order(tmp_path):
     assert isinstance(res, dict), res
     assert res["same"], "same t, same pixels, whatever was drawn before"
     assert res["moved"], "and the components do move with t"
+
+
+@needs_chrome
+def test_the_ground_is_closed_from_every_direction_and_refuses_a_camera_outside(tmp_path):
+    res = _page(tmp_path, """
+  const st = Stage3D.create({canvas: cv, width: 160, height: 90, ...Look.create, passes: 32, pixelRatio: 1});""" + SUBJECT + """
+  const r = await Look.applyLook(st, {subject, cam: [8, 12, 31]});
+  await st.ready();
+  st.scene.background = new T.Color('#ff00ff');   // the clear colour: it must never show
+  const g = cv.getContext('webgl2') || cv.getContext('webgl'), px = new Uint8Array(160 * 90 * 4);
+  const R = r.size, poses = [[8, 12, 31, 0, 1, 0], [8, 3, 31, 0, 60, -40], [0, 40, 1, 0, 0, 0], [-3 * R, 0.5, 0, 0, 0.5, 0],
+    [0, 2, 9.5 * R, 0, 20, -9 * R], [9.9 * R, 1, 0, -9 * R, 1, 0], [0, 7.5 * R, 0, 1, 0, 0]];
+  let magenta = 0;
+  for (const p of poses) { st.render({pos: p.slice(0, 3), look: p.slice(3), fov: 60}); const c = document.createElement('canvas'); c.width = 160; c.height = 90;
+    const x = c.getContext('2d'); x.drawImage(cv, 0, 0); const d = x.getImageData(0, 0, 160, 90).data;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 1] < 90 && d[i + 2] > 150) magenta++; }
+  const refuse = []; for (const p of [[10.2 * R, 2, 0], [0, -1, 0], [0, 8.5 * R, 0]]) { try { st.render({pos: p, look: [0, 1, 0], fov: 30}); refuse.push('drawn'); } catch (e) { refuse.push(e.message); } }
+  const S = Look.data.ground.cyc_sizes, prof = Look.cycProfile(1);
+  return {magenta, refuse, reach: S.cove + S.dome, apex: prof[prof.length - 1]};""")
+    assert isinstance(res, dict), res
+    assert res["magenta"] == 0, "the clear colour shows nowhere: no floor edge, no wall top, from any camera inside"
+    assert all("outside the cyclorama" in m for m in res["refuse"]), res["refuse"]
+    assert res["apex"][:2] == pytest.approx([0, res["reach"]], abs=1e-9)
+
+
+@needs_chrome
+def test_the_floor_stands_at_the_true_lowest_vertex_and_never_draws_over_the_subject(tmp_path):
+    res = _page(tmp_path, """
+  const st = Stage3D.create({canvas: cv, width: 320, height: 180, ...Look.create, passes: 32, pixelRatio: 1});
+  const subject = new T.Group();
+  // a cube turned 45 degrees about two axes: its rotated box reaches below its lowest corner
+  const cube = new T.Mesh(new T.BoxGeometry(2, 2, 2), Look.material('neutral_paint')); cube.rotation.set(0.6, 0.785, 0); cube.position.set(-3, 0, 0);
+  // 400 translucent needles (instanced, depthWrite off, as a designer's particle head), their box cached BEFORE they moved
+  const N = 400, nd = new T.InstancedMesh(new T.CylinderGeometry(0.04, 0.04, 0.8, 6),
+    new T.MeshPhysicalMaterial({color: '#ff2020', emissive: '#ff2020', emissiveIntensity: 2, transparent: true, opacity: 0.7, depthWrite: false}), N);
+  nd.computeBoundingBox();   // three caches it here: every instance at the origin
+  const M = new T.Matrix4();
+  for (let i = 0; i < N; i++) { const a = i * 2.399, r = 1.2 * Math.sqrt((i + 0.5) / N); M.makeTranslation(2 + r * Math.cos(a), -3 + 3 * ((i * 7) % N) / N, r * Math.sin(a)); nd.setMatrixAt(i, M); }
+  subject.add(cube, nd); st.scene.add(subject);
+  const r = await Look.applyLook(st, {subject, cam: [0, 1.5, 14]});
+  await st.ready();
+  subject.updateMatrixWorld(true);
+  let lowCube = Infinity; const v = new T.Vector3(), P = cube.geometry.attributes.position;
+  for (let i = 0; i < P.count; i++) lowCube = Math.min(lowCube, v.fromBufferAttribute(P, i).applyMatrix4(cube.matrixWorld).y);
+  const groundY = st.scene.getObjectByName('look_ground').userData.cyc.centre[1];
+  // the needles' lower half, seen from a low camera, lies over the floor: drawn with them and without
+  const shot = () => { st.render({pos: [2, -1.6, 9], look: [2, -2.2, 0], fov: 30}); const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+    const x = c.getContext('2d'); x.drawImage(cv, 0, 0); return x.getImageData(0, 0, 320, 180).data; };
+  const on = shot(), at = st.project([2, -2.6, 0]); nd.visible = false; const off = shot(); nd.visible = true;
+  const red = (d) => { let s = 0, n = 0; for (let y = Math.round(at[1]) - 4; y <= Math.round(at[1]) + 4; y++) for (let x = Math.round(at[0]) - 8; x <= Math.round(at[0]) + 8; x++) { const i = 4 * (y * 320 + x); s += d[i] - (d[i + 1] + d[i + 2]) / 2; n++; } return s / n; };
+  const horizonBelow = at[1] > st.project([2, -3, -200])[1];
+  return {groundY, lowCube, lowNeedle: -3 - 0.4, redOn: red(on), redOff: red(off), horizonBelow};""")
+    assert isinstance(res, dict), res
+    assert res["groundY"] == pytest.approx(min(res["lowCube"], res["lowNeedle"]), abs=1e-5), "the floor at the true lowest vertex (instances by their own matrices now)"
+    assert res["horizonBelow"], "the sampled patch lies below the horizon: the floor is behind it"
+    assert res["redOn"] > res["redOff"] + 40, "the translucent instanced needles draw over the floor (%.1f vs %.1f)" % (res["redOn"], res["redOff"])
+
+
+@needs_chrome
+def test_a_real_picture_is_drawn_at_its_pixels_and_refused_past_them(tmp_path):
+    res = _page(tmp_path, """
+  const st = Stage3D.create({canvas: cv, width: 320, height: 180, ...Look.create, passes: 32, pixelRatio: 1});""" + SUBJECT + """
+  const c = document.createElement('canvas'); c.width = 200; c.height = 100; const x = c.getContext('2d');
+  for (let i = 0; i < 200; i += 4) for (let j = 0; j < 100; j += 4) { x.fillStyle = ((i + j) / 4) % 2 ? '#ffffff' : '#000000'; x.fillRect(i, j, 4, 4); }
+  const P = K.plate(T, st, {image: c, width: 4, frame: Look.material('instrument_metal')}); P.group.position.set(0, 1.5, 3); st.scene.add(P.group);
+  await Look.applyLook(st, {subject, cam: [8, 12, 31]});
+  await st.ready();
+  const fpx = 180 / (2 * Math.tan(15 * Math.PI / 180)), D = 4 * fpx / 200 / 0.9;   // magnification 0.9
+  const at = (d, o) => Object.assign({pos: [0, 1.5, 3 + 0.12 + d], look: [0, 1.5, 3.12], fov: 30}, o || {});
+  const r = (pose) => { try { st.render(pose); return 'drawn'; } catch (e) { return e.message; } };
+  const ok = r(at(D)), d = document.createElement('canvas'); d.width = 320; d.height = 180; const y = d.getContext('2d'); y.drawImage(cv, 0, 0);
+  const g = y.getImageData(140, 70, 40, 40).data; let lo = 255, hi = 0; for (let i = 0; i < g.length; i += 4) { lo = Math.min(lo, g[i]); hi = Math.max(hi, g[i]); }
+  return {ok, near: r(at(D * 0.6)), blur: r(at(D, {lens: 0.3, focus: D * 2})), mag: P.check(at(D)).mag, spread: hi - lo};""")
+    assert isinstance(res, dict), res
+    assert res["ok"] == "drawn" and res["mag"] == pytest.approx(0.9, rel=0.03)
+    assert res["spread"] > 150, "its checks stay black and white at 0.9 frame px per image px (no added blur)"
+    assert "past its own pixels" in res["near"] and "blurred by the lens" in res["blur"]
