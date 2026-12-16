@@ -1,0 +1,57 @@
+{
+ "about": "Named light rigs, light only, one definition for both engines: blender/kit/rigs.py places them and studio.rig builds them in Blender; assets/html/stage3d/rigs.js places them (the same maths) and st.rig builds them on the page. A light's `at` is its offset from the subject's bounds centre in subject sizes (size = the bounds' diagonal) along (toward the lens, the lens' right, up); `irr` its irradiance at the centre per unit `strength` (energy W = strength * irr * distance^2, so the balance holds at any scale); `size` its width x height in subject sizes; the frame tilts with the camera unless the rig's `frame` is `level` (the sun: its elevation is the world's); `long` which local axis Blender's to_track_quat keeps toward world up (Y: the height side stands up; X: the width side does, as product_light's top strip); `color` linear Rec.709 (white if absent). `key_azimuth` puts the HDRI's measured key (hdri/library.json) at that azimuth about the subject, in degrees from the direction toward the lens, +90 the lens' right. Positions, sizes and irradiances are hand-set studio conventions judged on the kit bench (scripts/rig_bench.py); product_soft is product_light's own table (2026-11-11 craft study).",
+ "rigs": {
+  "product_soft": {
+   "use": "the kit's product studio (studio.product_light): a broad soft key high on the lens' left, two tall rim strips behind, a top strip on every top edge, a weak fill; light ground; white, light and glossy products",
+   "hdri": "studio_small_09", "hdri_strength": 0.7, "key_azimuth": -51.1, "view": "agx", "strength": 1.7,
+   "why_key_azimuth": "-51.1 = 90 + the file's key azimuth_u 218.9: on a camera looking +Y (the kit bench) the HDRI is unturned, exactly as product_light leaves it",
+   "lights": [
+    {"name": "key", "at": [1.6, -1.4, 1.5], "irr": 3.2, "size": [1.6, 1.6], "long": "Y"},
+    {"name": "fill", "at": [1.8, 1.6, -0.4], "irr": 0.5, "size": [2.0, 2.0], "long": "Y"},
+    {"name": "strip_l", "at": [-1.2, -1.7, 0.3], "irr": 9.0, "size": [0.12, 2.2], "long": "Y"},
+    {"name": "strip_r", "at": [-1.0, 1.8, 0.4], "irr": 7.0, "size": [0.12, 2.2], "long": "Y"},
+    {"name": "strip_top", "at": [0.2, 0.0, 2.0], "irr": 2.4, "size": [2.4, 0.14], "long": "X"}
+   ]
+  },
+  "product_low_key": {
+   "use": "dramatic product and dark explainer: a smaller raking key from high on the lens' left, two strong rim strips cutting the silhouette out of a dark ground, a top strip on the edges, no fill (the shadow side falls into the dark)",
+   "hdri": "studio_small_05", "hdri_strength": 0.3, "key_azimuth": -79, "view": "agx", "strength": 1.7,
+   "why_key_azimuth": "the HDRI's umbrella key on the placed key's side (atan2(-1.5, 0.3))",
+   "lights": [
+    {"name": "key", "at": [0.3, -1.5, 1.6], "irr": 2.2, "size": [0.9, 0.9], "long": "Y"},
+    {"name": "rim_l", "at": [-1.4, -1.3, 0.5], "irr": 10.0, "size": [0.1, 2.0], "long": "Y"},
+    {"name": "rim_r", "at": [-1.4, 1.4, 0.6], "irr": 10.0, "size": [0.1, 2.0], "long": "Y"},
+    {"name": "top", "at": [-0.3, 0.0, 2.0], "irr": 1.5, "size": [2.0, 0.12], "long": "X"}
+   ]
+  },
+  "clinical_top": {
+   "use": "medical and lab subjects: one large soft panel overhead (a treatment-room ceiling light), a front fill so faces facing the lens read, a weak side wrap; even, high-key, shadows short and soft under the subject",
+   "hdri": "hospital_room", "hdri_strength": 1.2, "key_azimuth": 0, "view": "agx", "strength": 1.7,
+   "why_key_azimuth": "the room's overhead lamp (45 degrees up) toward the lens, where the overhead panel leans",
+   "lights": [
+    {"name": "top", "at": [0.3, 0.0, 2.2], "irr": 4.0, "size": [2.4, 2.4], "long": "X"},
+    {"name": "fill", "at": [2.0, 0.6, 0.6], "irr": 0.8, "size": [2.0, 1.4], "long": "Y"},
+    {"name": "wrap", "at": [0.2, -2.0, 0.8], "irr": 0.6, "size": [1.2, 2.0], "long": "Y"}
+   ]
+  },
+  "sci_dark": {
+   "use": "dark-ground explainer: ONE placed key (a modest box high on the lens' left), one rim strip behind on the other side, a weak cool fill (Planck 9000 K) so the shadow side keeps its form; the HDRI only for reflections; light is placed, not sprayed",
+   "hdri": "studio_small_07", "hdri_strength": 0.1, "key_azimuth": -43, "view": "agx", "strength": 1.7,
+   "why_key_azimuth": "the HDRI's single overhead lamp on the placed key's side (atan2(-1.2, 1.3))",
+   "lights": [
+    {"name": "key", "at": [1.3, -1.2, 1.4], "irr": 4.0, "size": [0.7, 0.7], "long": "Y"},
+    {"name": "rim", "at": [-1.5, 1.3, 0.9], "irr": 9.0, "size": [0.15, 1.6], "long": "Y"},
+    {"name": "fill", "at": [1.2, 1.8, -0.2], "irr": 0.35, "size": [1.6, 1.6], "long": "Y", "color": [0.674, 0.7402, 1.0]}
+   ]
+  },
+  "daylight_side": {
+   "use": "a subject outdoors in clear sun: a hard sun-like key from the side (crisp shadows), the exterior HDRI's sky as the fill",
+   "hdri": "kloofendal_43d_clear", "hdri_strength": 0.3, "key_azimuth": -65, "view": "agx", "strength": 1.7, "frame": "level",
+   "why_key_azimuth": "the HDRI's own sun behind the placed sun, so Cycles' HDRI sun and the placed one cast one shadow",
+   "why_sun": "sun irr 14 over sky 0.3: hand-set on the kit bench so the sun dominates and its shadow reads (at irr 6 over 0.6 the sky swamped it); at 6.83 sizes, 42.9 degrees up (the HDRI sun's measured elevation), 0.063 sizes across: the sun's 0.53-degree disc",
+   "lights": [
+    {"name": "sun", "at": [2.113, -4.532, 4.645], "irr": 14.0, "size": [0.063, 0.063], "long": "Y"}
+   ]
+  }
+ }
+}

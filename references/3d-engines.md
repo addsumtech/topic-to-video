@@ -69,7 +69,7 @@ Measured at 1080 px (2026-12-16):
 same angle**. The builder and the critic judge that pair, not the model alone.
 
 **The HDRI library** (`blender/kit/hdri/library.json`; `blender/kit/hdri.py` says what is measured and how): 13 CC0
-Poly Haven HDRIs beyond that one studio — soft, high-key, low-key soft and hard-key studios, clinical, modern and
+Poly Haven HDRIs beyond that one studio (listed too, as `studio_small_09`, so a rig can name it) — soft, high-key, low-key soft and hard-key studios, clinical, modern and
 industrial interiors, clear sun, overcast, golden hour, blue hour, night city, a hard sun on dark for space — so a film
 is not lit by the same studio as every other. Pick by `category` and `use` (`python3 scripts/hdri.py list`; `avoid`
 says when not to), and look at `~/code_project/film_work/kit_bench/hdri/library_sheet.jpg`. Files are cached in
@@ -79,6 +79,19 @@ and prints the `st.hdri(...)` line. ONE AZIMUTH for both engines: `hdri.rotation
 HDRI's measured key at world azimuth A (Blender (cos A, sin A, 0); three.js (cos A, 0, -sin A)). Measured by rendering:
 both engines read the file alike, but Blender's world rotation turns it the opposite way to Stage3D's `rotation`, so
 the same number never matches the two.
+
+**Named light rigs and camera moves** (`blender/kit/rigs.json`, one definition for both engines; Blender
+`studio.rig(name, objs, cam, **overrides)`, the page `await st.rig(name, subject, {cam, url, room})`): lights placed
+from the subject's bounds and the camera, an HDRI from the library turned so its key sits at the rig's `key_azimuth`.
+`product_soft` — `product_light`'s studio (light ground; the default for products); `product_low_key` — a raking key,
+two strong rims, no fill, for drama on a dark ground; `clinical_top` — one big soft panel overhead in `hospital_room`,
+for medical and lab subjects; `sci_dark` — one placed key, one rim, a weak cool fill, for dark-ground explainers;
+`daylight_side` — a sun-sized hard key at the exterior HDRI's own sun elevation, its sky as the fill. Each rig in both
+engines: `python3 scripts/rig_bench.py` -> `~/code_project/film_work/kit_bench/rigs/rigs_sheet.jpg`. Moves are pure
+functions of t, the same maths in `blender/kit/moves.py` (`moves.aim(cam, pose)`) and `Stage3D.moves` (`st.render(pose)`),
+eased like a dolly (at rest at both ends, no speed corner): `orbit` (round the look point), `push_in` (dolly along the
+line of sight), `truck` (sideways, aim moves with it), `crane` (rise, tilting to keep the look point), `reveal` (slide
+out from behind a foreground edge, aim held), `rack_focus` (the focus distance).
 
 ## three.js at its ceiling (the Stage3D kit; commands in the toolbox)
 

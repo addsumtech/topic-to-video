@@ -76,6 +76,9 @@ def path(hid):
     """The cached file of library HDRI `hid`, fetched with its licence record when it is missing. Raises RuntimeError
     when it is missing and cannot be fetched (offline), or when what arrived is not the file the library measured."""
     e = entry(hid)
+    shipped = os.path.join(HERE, "hdri", e["file"])     # the kit's own studio ships beside the library, not cached
+    if os.path.isfile(shipped):
+        return shipped
     p = os.path.join(CACHE, hid, e["file"])
     if os.path.isfile(p):
         return p

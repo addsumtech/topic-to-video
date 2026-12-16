@@ -509,6 +509,45 @@
     "key_peak_plateau_px": 1,
     "key_clips": false
    }
+  },
+  {
+   "id": "studio_small_09",
+   "title": "Studio Small 09",
+   "category": "studio / soft product (the kit's own)",
+   "use": "the kit's default product studio (studio.product_light, the product_soft rig): a device or product plate lit soft and even, with strip and box reflections on gloss and metal",
+   "avoid": "drama or a dark ground: a bright, open studio that fills every shadow",
+   "why": "shipped with the kit since 2026-11-07 (blender/kit/hdri/, a 1k downsample of Poly Haven's 2k file made in Blender): every product plate and the kit bench were lit by it, so the rig that keeps that look names it; measured on the shipped 1k file",
+   "license": "CC0",
+   "license_url": "https://polyhaven.com/license",
+   "artist": "Sergej Majboroda",
+   "credit": "Poly Haven",
+   "source": "https://polyhaven.com/a/studio_small_09",
+   "resolution": "1k",
+   "file": "studio_small_09_1k.hdr",
+   "size_mb": 1.6,
+   "sha256": "71c12ec7a18df333c0c35813dc93e6ae133474906dc8cfbcbe41aed8167845ac",
+   "measured": {
+    "key": {
+     "azimuth_u": 218.9,
+     "elevation": 31.3,
+     "solid_angle_sr": 0.0138
+    },
+    "key_to_ambient": 0.162,
+    "key_flux_share": 0.0497,
+    "mean_luminance": 0.8516,
+    "key_cct_K": 6660,
+    "ambient_cct_K": 6400,
+    "key_xy": [
+     0.3105,
+     0.3248
+    ],
+    "ambient_xy": [
+     0.3146,
+     0.329
+    ],
+    "key_peak_plateau_px": 1,
+    "key_clips": false
+   }
   }
  ]
 }

@@ -42,6 +42,10 @@ import * as SCR from './screens.js';
 import * as emit from './emit.js';
 import {portal, reveal} from './portal.js';
 import * as BOD from './bodies.js';
+import * as RIG from './rigs.js';
+import * as moves from './moves.js';
+import RIGS from '../../../blender/kit/rigs.json';
+import HDRIS from '../../../blender/kit/hdri/library.json';
 
 // the three a page sees (Stage3D.THREE): the stage's own, with r169's ExtrudeGeometry (extrude_r169.js), so a film's
 // extruded shapes keep their look on the newer three
@@ -92,7 +96,11 @@ function keepR169Blending(scene) {
 // material a texture unit per light: the bench's leather ran out of its 16). render() refuses a rect light the stage
 // did not make. LTC is isotropic: an anisotropic surface gets the soft box at its lobe's isotropic equal, sqrt(aT aB)
 // (its environment light keeps the stretch); the spot's own stretched highlights left brushed steel without the strip
-// reflections Cycles shows on it.
+// reflections Cycles shows on it. The rect's light is shadowed by its spot's shadow (pass by pass, so by the share of
+// the box a point sees), as Cycles shadows reflections: on a dark glossy ground the box's reflection is most of the
+// light, and unshadowed it erased every cast shadow (the sci_dark rig on the kit bench, 2026-12-16). The k-th area spot
+// three lights is paired with the k-th rect: shadow casters come first in three's order, so a frame refuses an area
+// light without shadows made before one with them.
 const AREA_DECAY = 2 + Math.pow(2, -20);
 {
   const C = THREE.ShaderChunk;
@@ -137,10 +145,18 @@ void RE_Direct_AreaRect_Physical( const in RectAreaLight rectAreaLight, const in
       || !C.lights_physical_pars_fragment.includes('#define RE_Direct_RectArea\t\tRE_Direct_RectArea_Physical')) {
     throw new Error('stage3d: three\'s lighting chunks changed; re-check the area-light patch');
   }
-  spot = spot.replace(call, '#ifdef RE_Direct_AreaSpot\n\t\tif ( abs( spotLight.decay - ' + AREA_DECAY.toFixed(20) + ' ) < 2e-7 ) RE_Direct_AreaSpot'
-    + call.slice(9) + '\n\t\telse ' + call + '\n\t\t#else\n\t\t' + call + '\n\t\t#endif');
-  C.lights_fragment_begin = (begin.slice(0, a) + spot + begin.slice(b)).replace(rect,
-    '#ifdef RE_Direct_AreaRect\n\t\tRE_Direct_AreaRect' + rect.slice(18) + '\n\t\t#else\n\t\t' + rect + '\n\t\t#endif');
+  const shadow = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowIntensity, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ] ) : 1.0;';
+  const pick = 'spotLight = spotLights[ i ];';
+  if (!spot.includes(shadow) || !spot.includes(pick)) throw new Error('stage3d: three\'s spot-light loop changed; re-check the area-light patch');
+  // each spot's shadow factor kept (stageSh, declared once: three unrolls a loop into one scope); an area spot's goes to
+  // its rect (stageShadow[k], k counting area spots)
+  spot = spot.replace(pick, pick + '\n\t\tstageSh = 1.0;').replace(shadow, 'stageSh' + shadow.slice(17) + '\n\t\tdirectLight.color *= stageSh;')
+    .replace(call, '#ifdef RE_Direct_AreaSpot\n\t\tif ( abs( spotLight.decay - ' + AREA_DECAY.toFixed(20) + ' ) < 2e-7 ) {\n\t\tRE_Direct_AreaSpot'
+    + call.slice(9) + '\n\t\t#if NUM_RECT_AREA_LIGHTS > 0\n\t\tif ( stageK < NUM_RECT_AREA_LIGHTS ) stageShadow[ stageK ] = stageSh;\n\t\tstageK ++;\n\t\t#endif\n\t\t}'
+    + '\n\t\telse ' + call + '\n\t\t#else\n\t\t' + call + '\n\t\t#endif');
+  C.lights_fragment_begin = ('float stageSh = 1.0;\n#if NUM_RECT_AREA_LIGHTS > 0\nfloat stageShadow[ NUM_RECT_AREA_LIGHTS ];\nfor ( int k = 0; k < NUM_RECT_AREA_LIGHTS; k ++ ) stageShadow[ k ] = 1.0;\nint stageK = 0;\n#endif\n'
+    + begin.slice(0, a) + spot + begin.slice(b)).replace(rect,
+    '#ifdef RE_Direct_AreaRect\n\t\trectAreaLight.color *= stageShadow[ i ];\n\t\tRE_Direct_AreaRect' + rect.slice(18) + '\n\t\t#else\n\t\t' + rect + '\n\t\t#endif');
   C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replace('#define RE_Direct_RectArea\t\tRE_Direct_RectArea_Physical',
     '#define RE_Direct_RectArea\t\tRE_Direct_RectArea_Physical\n' + fns);
 }
@@ -171,7 +187,9 @@ void RE_Direct_AreaRect_Physical( const in RectAreaLight rectAreaLight, const in
 
 ` + C.transmission_pars_fragment.slice(b);
 }
-function checkLights(scene) {
+function checkLights(scene, areas) {
+  const off = areas.findIndex((x) => !x.L.castShadow);
+  if (off >= 0 && areas.slice(off).some((x) => x.L.castShadow)) throw new Error('Stage3D: an area light without shadows was made before one with them; make the shadowless ones last (each rect is shadowed by its own spot, paired in order)');
   scene.traverse((o) => {
     if (o.isRectAreaLight && !o.userData.stageArea) {
       throw new Error('Stage3D: a page\'s own RectAreaLight would light only reflections (the stage reads it as half of an area light); use st.areaLight({pos, aim, width, height, power})');
@@ -355,6 +373,39 @@ function create(o) {
       // u: the width side, v: the height side (RectAreaLight's local x and y)
       areas.push({L, R, pos, u, v, w, h});
       return L;
+    },
+    // A NAMED LIGHT RIG (blender/kit/rigs.json; studio.rig builds the same one in Blender): its HDRI, turned so the
+    // HDRI's key sits at the rig's key azimuth, and its area lights, placed from the subject's bounds and the camera.
+    // subject: an Object3D (or glb()'s promise) or its box {min, max}; o.cam: the camera position it is placed from;
+    // o.url: the HDRI file (default assets/polyhaven/<id>/<file>, where scripts/hdri.py get copies it); o.room: the
+    // probe's room (the sweep, a floor), captured from the subject's centre; any other key overrides the rig's
+    // top-level fields, as in Blender. Resolves to the placement {lights, centre, size, rotation, ...}; ready() waits.
+    rig(name, subject, o) {
+      o = {...(o || {})};
+      const cam = o.cam, url = o.url, room = o.room;
+      delete o.cam; delete o.url; delete o.room;
+      if (!cam) throw new Error('Stage3D.rig: give {cam: [x, y, z]}, the camera position the rig is placed from');
+      const r = RIG.get(RIGS.rigs, name, o), lib = HDRIS.hdris.find((e) => e.id === r.hdri);
+      if (!lib) throw new Error('Stage3D.rig: HDRI ' + r.hdri + ' is not in the library (blender/kit/hdri/library.json)');
+      const tm = {agx: THREE.CustomToneMapping, neutral: THREE.NeutralToneMapping}[r.view];
+      if (renderer.toneMapping !== tm) throw new Error('Stage3D.rig: ' + name + ' is seen through the ' + r.view + ' view: Stage3D.create({toneMapping: \'' + r.view + '\'})');
+      const p = Promise.resolve(subject).then(async (s) => {
+        let lo, hi;
+        if (s && s.isObject3D) { s.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(s); lo = b.min.toArray(); hi = b.max.toArray(); }
+        else if (s && s.min && s.max) { lo = s.min; hi = s.max; }
+        else throw new Error('Stage3D.rig: the subject is an Object3D or its box {min, max}');
+        const R = RIG.place(r, lo, hi, cam, lib.measured.key.azimuth_u);
+        await st.hdri(url || 'assets/polyhaven/' + lib.id + '/' + lib.file, {intensity: R.hdri_strength, rotation: R.rotation});
+        for (const L of R.lights) {
+          L.light = st.areaLight({pos: L.pos, aim: L.aim, width: L.w, height: L.h, up: L.up, power: L.energy, color: new THREE.Color(...L.color)});
+          // the shadow map over the subject (a subject size round it), not the whole cone: from the sun's 6.8 sizes the
+          // cone's map was ~2 cm a texel on the kit bench and its hard shadow came out soft and faint
+          L.light.shadow.focus = Math.min(1, Math.atan(R.size / Math.hypot(...L.pos.map((v, i) => v - L.aim[i]))) / L.light.angle);
+        }
+        if (room) probe = {at: new THREE.Vector3(...R.centre), room: await Promise.all([].concat(room)), bounces: 3};
+        return R;
+      });
+      pending.push(p); return p;
     },
     // a model made in Blender (scripts/blender_clip.py --glb [--ao 2048]): its own materials (glTF PBR: clearcoat,
     // sheen, transmission, emissive strength), casting and taking shadows. ao: the Cycles-baked occlusion atlas
@@ -960,7 +1011,7 @@ function create(o) {
     },
     shoot(t, pose) {
       if (!mo || !mo.on) return st.render(pose(t));
-      keepR169Blending(scene); checkLights(scene);
+      keepR169Blending(scene); checkLights(scene, areas);
       mo.shoot(t, pose, aim, draw, (src, target) => {
         if (!fin) fin = makeFinish(renderer, scene, camera, W, H, PR);
         fin.run(src, true, target); });
@@ -1033,7 +1084,7 @@ function create(o) {
       c = c || {};
       aim(c);
       if (c.lens && !acc) throw new Error('Stage3D.render: lens (depth of field by the lens) needs Stage3D.create({passes: 32 or more})');
-      keepR169Blending(scene); checkLights(scene);
+      keepR169Blending(scene); checkLights(scene, areas);
       if (!spark) return draw(c);
       camera.updateMatrixWorld();
       return spark.update({scene, camera}).then(() => draw(c));
@@ -1286,4 +1337,4 @@ const lintScreens = () => SCR.lintScreens(stages), screenTexts = () => SCR.scree
 const DEVICES = DEV.SPEC;
 
 // a swarm out of a screen or a region into a designed end state (emit.js)
-export {emit, screen, lintScreens, screenTexts, brackets, caret, terminal, DEVICES, create, stages, ease, easeOut, lerp, lerp3, clamp01, hop, carry, blink, look, rng, portal, reveal, THREE_PAGE as THREE};
+export {moves, emit, screen, lintScreens, screenTexts, brackets, caret, terminal, DEVICES, create, stages, ease, easeOut, lerp, lerp3, clamp01, hop, carry, blink, look, rng, portal, reveal, THREE_PAGE as THREE};

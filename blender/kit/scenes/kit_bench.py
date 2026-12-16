@@ -11,7 +11,8 @@ Metres, floor at z = 0, the camera looks +Y. The layout is a bench choice, not a
 params (JSON): cam "hero" | "macro"; part "all" (render) | "props" | "sweep" (what --glb exports); patches [24 linear
 sRGB triples, chart order]; size [W, H] (the frame the dumped regions are in); pattern (the printed card's PNG);
 swatch (a Poly Haven texture folder); dump (a path: write the lights, cameras and the patch/crop pixel regions there
-as JSON, Y-up like glTF, for the stage page and the metrics).
+as JSON, Y-up like glTF, for the stage page and the metrics); rig (a light rig, rigs.json: else the product light);
+ground (the sweep's colour).
 """
 import json
 import math
@@ -167,7 +168,7 @@ def build(k):
     sw.modifiers.new("thickness", "SOLIDIFY").thickness = 0.004
     props += [glass, chrome, steel, knot, egg, gloss, satin, mark, sw]
 
-    sweep = S.sweep(depth=4.0, rise=1.5, wall=4.0, half_width=5.0)
+    sweep = S.sweep(ground=p.get("ground", "#c8d0cd"), depth=4.0, rise=1.5, wall=4.0, half_width=5.0)
     cam = k.camera
 
     def aim(name):
@@ -179,7 +180,8 @@ def build(k):
         bpy.context.view_layer.update()
 
     aim("hero")                                    # the studio is placed from the hero camera, kept for both
-    lights = S.product_light(props, cam)
+    # params.rig: a named light rig (rigs.json, scripts/rig_bench.py) instead of the product light
+    lights = S.rig(p["rig"], props, cam) if p.get("rig") else S.product_light(props, cam)
     S.tune_cycles()
     if p.get("dump"):
         bpy.context.view_layer.update()
@@ -212,11 +214,17 @@ def build(k):
             out.append(dict(name=L.name, pos=_yup(L.matrix_world.translation),
                             aim=_yup(L.parent.matrix_world.translation),
                             up=_yup(L.matrix_world.to_3x3().normalized() @ Vector((0, 1, 0))),
-                            w=L.data.size, h=L.data.size_y, energy=L.data.energy))
+                            w=L.data.size, h=L.data.size_y, energy=L.data.energy, color=list(L.data.color)))
         env = sc.world.node_tree.nodes["Background"].inputs["Strength"].default_value
+        extra = {}
+        if p.get("rig"):                         # what the page's st.rig is checked against
+            from blender.kit import rigs
+            lo, hi = S._bounds(props, "kit_bench")
+            R = rigs.place(rigs.get(p["rig"]), lo, hi, CAMS["hero"]["loc"])
+            extra = dict(rig=p["rig"], bounds=dict(min=_yup(lo), max=_yup(hi)), hdri=R["hdri"], rotation=R["rotation"])
         with open(p["dump"], "w") as fh:
             json.dump(dict(world_strength=env, view=sc.view_settings.view_transform, look=sc.view_settings.look,
-                           size=[W, H], lights=out, cams=cams, regions=regions, crop_px=CROP_PX), fh, indent=1)
+                           size=[W, H], lights=out, cams=cams, regions=regions, crop_px=CROP_PX, **extra), fh, indent=1)
     aim(p.get("cam", "hero"))
     part = p.get("part", "all")
     chosen = {"all": props + [sweep], "props": props, "sweep": [sweep]}[part]

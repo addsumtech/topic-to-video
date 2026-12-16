@@ -142,19 +142,50 @@ def product_light(objs, cam, strength=1.7, hdri_strength=0.7, key_side=-1, rim_s
     product in a brand colour: Khronos PBR Neutral, made for product photography, kept a #e4572e shell at saturation
     0.72 where AgX gave 0.61, the target 0.80; on a white shell it went creamy and flattened the edge highlight —
     the scanner bench, 2026-11-25)."""
-    import math
+    from . import rigs
+    lo, hi = _bounds(objs, "studio.product_light")
+    world(strength=hdri_strength)
+    _view(view, "studio.product_light")
+    # product_soft's table (rigs.json) with the key and fill on `key_side` and the rims scaled; the HDRI unturned
+    rig = rigs.get("product_soft", strength=strength)
+    for L in rig["lights"]:
+        if L["name"] in ("key", "fill"):
+            L["at"][1] *= -key_side
+        if L["name"] in ("strip_l", "strip_r"):
+            L["irr"] *= rim_strength
+    return _build(rigs.place(rig, lo, hi, cam.matrix_world.translation), "pl_", rig["lights"])
+
+
+def rig(name, objs, cam, **overrides):
+    """Light rig `name` (blender/kit/rigs.json; references/3d-engines.md says which for what) around the objects
+    `objs`, placed from the camera: its HDRI as the world, turned so the HDRI's key sits at the rig's key azimuth, its
+    view transform, its area lights. `overrides` change the rig's top-level fields (hdri, hdri_strength, key_azimuth,
+    view, strength). The page builds the same rig with st.rig(name, subject, {cam}). Returns the light objects
+    (turn_light swings them)."""
+    from . import rigs
+    lo, hi = _bounds(objs, "studio.rig")
+    r = rigs.get(name, **overrides)
+    R = rigs.place(r, lo, hi, cam.matrix_world.translation)
+    world(strength=R["hdri_strength"], hdri=R["hdri"], rotation=R["rotation"]["blender"])
+    _view(R["view"], "studio.rig")
+    return _build(R, "rig_", r["lights"])
+
+
+def _bounds(objs, who):
     objs = [o for o in objs if o.type == "MESH"]
     if not objs:
-        raise ValueError("studio.product_light: no mesh objects to light")
+        raise ValueError("%s: no mesh objects to light" % who)
     bpy.context.view_layer.update()
     pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
     hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
-    centre, size = (lo + hi) / 2, max((hi - lo).length, 1e-3)
-    world(strength=hdri_strength)
+    return lo, hi
+
+
+def _view(view, who):
     sc = bpy.context.scene
     if view not in ("agx", "neutral"):
-        raise ValueError('studio.product_light: view is "agx" or "neutral", not %r' % (view,))
+        raise ValueError('%s: view is "agx" or "neutral", not %r' % (who, view))
     try:
         if view == "neutral":
             sc.view_settings.view_transform = "Khronos PBR Neutral"
@@ -164,42 +195,33 @@ def product_light(objs, cam, strength=1.7, hdri_strength=0.7, key_side=-1, rim_s
             sc.view_settings.look = "AgX - Medium High Contrast"
     except TypeError:
         if view == "neutral":
-            raise RuntimeError("studio.product_light: this Blender has no Khronos PBR Neutral view (Blender 4.2+)")
-    f = cam.matrix_world.translation - centre
-    f = f.normalized() if f.length > 1e-6 else Vector((0, -1, 0))
-    up = Vector((0, 0, 1))
-    right = f.cross(up).normalized() if abs(f.dot(up)) < 0.98 else Vector((1, 0, 0))
-    up = right.cross(f).normalized()
-    s = key_side
-    # (offset in object sizes along (toward lens, right, up), irradiance factor, light size (w, h) in object sizes)
-    rig = {
-        "key": ((1.6, 1.4 * s, 1.5), 3.2, (1.6, 1.6)),
-        "fill": ((1.8, -1.6 * s, -0.4), 0.5, (2.0, 2.0)),
-        "strip_l": ((-1.2, -1.7, 0.3), 9.0 * rim_strength, (0.12, 2.2)),
-        "strip_r": ((-1.0, 1.8, 0.4), 7.0 * rim_strength, (0.12, 2.2)),
-        "strip_top": ((0.2, 0.0, 2.0), 2.4, (2.4, 0.14)),
-    }
-    out = []
-    # every light hangs from one empty at the subject's centre, so turn_light() can swing the whole studio round it
-    pivot = bpy.data.objects.new("pl_rig", None)
+            raise RuntimeError("%s: this Blender has no Khronos PBR Neutral view (Blender 4.2+)" % who)
+
+
+def _build(R, prefix, specs):
+    """Blender area lights for a placement (rigs.place), hung from one empty at the subject's centre so turn_light()
+    can swing the whole studio round it."""
+    sc = bpy.context.scene
+    centre = Vector(R["centre"])
+    pivot = bpy.data.objects.new(prefix + "rig", None)
     sc.collection.objects.link(pivot)
     pivot.location = centre
     pivot.rotation_mode = "QUATERNION"
-    pivot["up"] = tuple(up)
-    for name, ((a, b, c), irr, (w, h)) in rig.items():
-        loc = centre + size * (a * f + b * right + c * up)
-        data = bpy.data.lights.new("pl_" + name, "AREA")
+    pivot["up"] = tuple(R["frame_up"])
+    out = []
+    for L, spec in zip(R["lights"], specs):
+        loc = Vector(L["pos"])
+        data = bpy.data.lights.new(prefix + L["name"], "AREA")
         data.shape = "RECTANGLE"
-        data.size, data.size_y = w * size, h * size
-        dist = (loc - centre).length
-        data.energy = strength * irr * dist ** 2
-        ob = bpy.data.objects.new("pl_" + name, data)
+        data.size, data.size_y = L["w"], L["h"]
+        data.energy = L["energy"]
+        data.color = L["color"]
+        ob = bpy.data.objects.new(prefix + L["name"], data)
         sc.collection.objects.link(ob)
-        # aim -Z at the centre; keep the strip's long side (local Y) along the frame's up (or right for the top one)
-        q = (centre - loc).to_track_quat("-Z", "Y" if name != "strip_top" else "X")
+        # aim -Z at the centre; `long` is the local axis kept toward world up (rigs.json)
         ob.parent = pivot
         ob.location = loc - centre
-        ob.rotation_euler = q.to_euler()
+        ob.rotation_euler = (centre - loc).to_track_quat("-Z", spec["long"]).to_euler()
         out.append(ob)
     return out
 
