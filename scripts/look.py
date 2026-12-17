@@ -3,15 +3,21 @@
 
     python3 scripts/look.py build <id>              # assets/looks/<id>/look.json -> look.css, look.js, look_blender.py
     python3 scripts/look.py check <id>              # exit 1 if a generated file or palette.measured is out of date
-    python3 scripts/look.py install <id> <film_dir> # copy the Look, its fonts, stage3d.js and its HDRI into the film
+    python3 scripts/look.py install <id> <film_dir> [--preset a,b]   # copy the Look, its fonts, stage3d.js and HDRI into the film
 
 look.json is the single source; nothing in the three generated files is written by hand (the page logic and the
 Blender logic are templates here, the values come from look.json). `build` also MEASURES the palette — WCAG 2.x
 contrast of ink, signal and secondary on the ground, and CIE76 dE between signal and secondary (and each against the
 ground) under protan, deutan and tritan vision (Machado, Oliveira & Fernandes 2009, severity 1, on linear RGB) — into
 look.json's palette.measured, and refuses a palette under 4.5:1 or a signal/secondary pair under dE 20 in any of them.
-`install` puts everything a film page loads under <film_dir>/look/ (look.css finds its fonts at look/fonts/) and the
-rig's HDRI where st.rig looks for it (<film_dir>/assets/polyhaven/<hdri>/, via hdri.py get).
+A Look may have no signal/secondary (a Look whose palette is neutrals only: the film brings its own signal colour);
+then only the contrast of its colours on the ground is measured. `presets` in look.json are named partial look.jsons
+merged over the base (a dict merges key by key, anything else replaces): build checks and measures each one (its
+palette.measured written inside the preset), and `install --preset low_key,vertical` merges them in that order and
+writes the merged look.css, look.js and look_blender.py into the film (one finish per film, chosen at install).
+`install` puts everything a film page loads under <film_dir>/look/ (look.css finds its fonts at look/fonts/; the
+Look's hand-written components, every .js in its folder but look.js, beside it) and the rig's HDRI where st.rig looks
+for it (<film_dir>/assets/polyhaven/<hdri>/, via hdri.py get).
 Exit 0 done, 1 a check failed, 2 usage.
 """
 import json
@@ -23,7 +29,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOOKS = os.path.join(ROOT, "assets", "looks")
 FONTS = os.path.join(ROOT, "assets", "fonts")
-_USAGE = "usage: look.py build <id> | check <id> | install <id> <film_dir>"
+_USAGE = "usage: look.py build <id> | check <id> | install <id> <film_dir> [--preset a,b]"
 
 MIN_CONTRAST = 4.5        # WCAG 2.x AA for text; the ink and both colours must hold it on the ground
 MIN_CVD_DE = 20.0         # CIE76: signal vs secondary must stay clearly apart under every simulated deficiency
@@ -69,22 +75,27 @@ def _sim(m, c):
 
 
 def measure(pal):
-    """The palette's measured block (rounded as written to look.json)."""
-    g, ink, s, s2 = (pal[k]["hex"] for k in ("ground", "ink", "signal", "secondary"))
-    out = {"wcag_on_ground": {k: round(contrast(pal[k]["hex"], g), 2) for k in ("ink", "signal", "secondary")},
-           "de76_signal_secondary": {"normal": round(_de(lin(s), lin(s2)), 1)},
-           "de76_signal_ground": {"normal": round(_de(lin(s), lin(g)), 1)}}
-    for name, m in MACHADO.items():
-        out["de76_signal_secondary"][name] = round(_de(_sim(m, lin(s)), _sim(m, lin(s2))), 1)
-        out["de76_signal_ground"][name] = round(_de(_sim(m, lin(s)), _sim(m, lin(g))), 1)
+    """The palette's measured block (rounded as written to look.json): every colour's contrast on the ground; the
+    signal/secondary separation only for a palette that has them."""
+    g = pal["ground"]["hex"]
+    out = {"wcag_on_ground": {k: round(contrast(v["hex"], g), 2) for k, v in pal.items()
+                              if k != "ground" and isinstance(v, dict) and "hex" in v}}
+    if "signal" in pal and "secondary" in pal:
+        s, s2 = pal["signal"]["hex"], pal["secondary"]["hex"]
+        out["de76_signal_secondary"] = {"normal": round(_de(lin(s), lin(s2)), 1)}
+        out["de76_signal_ground"] = {"normal": round(_de(lin(s), lin(g)), 1)}
+        for name, m in MACHADO.items():
+            out["de76_signal_secondary"][name] = round(_de(_sim(m, lin(s)), _sim(m, lin(s2))), 1)
+            out["de76_signal_ground"][name] = round(_de(_sim(m, lin(s)), _sim(m, lin(g))), 1)
     out["method"] = ("WCAG 2.x relative-luminance contrast; CIE76 dE in L*a*b* (D65) after Machado, Oliveira & "
-                     "Fernandes 2009 (severity 1) on linear RGB; written by scripts/look.py build")
+                     "Fernandes 2009 (severity 1) on linear RGB; written by scripts/look.py build"
+                     if "de76_signal_secondary" in out else "WCAG 2.x relative-luminance contrast; written by scripts/look.py build")
     return out
 
 
 def _refuse(m):
     bad = ["%s %.2f:1 on the ground" % (k, v) for k, v in m["wcag_on_ground"].items() if v < MIN_CONTRAST]
-    bad += ["signal/secondary dE %.1f (%s)" % (v, k) for k, v in m["de76_signal_secondary"].items() if v < MIN_CVD_DE]
+    bad += ["signal/secondary dE %.1f (%s)" % (v, k) for k, v in m.get("de76_signal_secondary", {}).items() if v < MIN_CVD_DE]
     return bad
 
 
@@ -129,9 +140,7 @@ def css(L):
 :root{{
   --look-ground:{P['ground']['hex']};
   --look-ink:{P['ink']['hex']};
-  --look-signal:{P['signal']['hex']};
-  --look-secondary:{P['secondary']['hex']};
-  --look-font:{stack};
+{''.join("  --look-%s:%s;\n" % (k, P[k]['hex']) for k in ('signal', 'secondary') if k in P)}  --look-font:{stack};
   --look-caption-size:{sz['caption']}px;
   --look-readout-size:{sz['readout']}px;
   --look-readout-unit-size:{sz['readout_unit']}px;
@@ -450,22 +459,50 @@ def outputs(L):
     return {"look.css": css(L), "look.js": js(L), "look_blender.py": blender_py(L)}
 
 
+def merge(base, over):
+    """`over` (a partial look.json) merged over `base`: a dict merges key by key, anything else replaces."""
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = merge(base[k], v) if isinstance(v, dict) and isinstance(base.get(k), dict) else v
+    return out
+
+
+def resolve(L, presets):
+    """The Look with the named presets merged over it, in order; its `preset` says which ("" for the base)."""
+    for name in presets:
+        if name not in L.get("presets", {}):
+            raise SystemExit("look: %s has no preset %r (%s)" % (L["id"], name, ", ".join(L.get("presets", {})) or "none"))
+        L = merge(L, {k: v for k, v in L["presets"][name].items() if k not in ("about",)})
+    return dict(L, preset="+".join(presets)) if presets else L
+
+
+def _measured(L, where):
+    rig, _ = _check_refs(L)
+    if L["light"]["hdri"] != rig["hdri"] or L["light"]["key_azimuth"] != rig["key_azimuth"]:
+        print("look: note — %s light differs from rig %s's own HDRI/key (%s, %s): passed as overrides"
+              % (where, L["light"]["rig"], rig["hdri"], rig["key_azimuth"]))
+    m = measure(L["palette"])
+    bad = _refuse(m)
+    if bad:
+        raise SystemExit("look: %s palette refused: " % where + "; ".join(bad))
+    return m
+
+
 def build(look_id, write=True):
     d = _paths(look_id)
     src = os.path.join(d, "look.json")
     L = json.load(open(src, encoding="utf-8"))
-    rig, _ = _check_refs(L)
-    if L["light"]["hdri"] != rig["hdri"] or L["light"]["key_azimuth"] != rig["key_azimuth"]:
-        print("look: note — light differs from rig %s's own HDRI/key (%s, %s): passed as overrides"
-              % (L["light"]["rig"], rig["hdri"], rig["key_azimuth"]))
-    m = measure(L["palette"])
-    bad = _refuse(m)
-    if bad:
-        raise SystemExit("look: palette refused: " + "; ".join(bad))
+    m = _measured(L, "the base")
     stale = []
     if L["palette"].get("measured") != m:
         stale.append("look.json palette.measured")
         L["palette"]["measured"] = m
+    for name, P in L.get("presets", {}).items():   # each preset alone over the base, checked and measured
+        pm = _measured(resolve(L, [name]), "preset " + name)
+        if "palette" in P and P["palette"].get("measured") != pm:
+            stale.append("look.json presets.%s.palette.measured" % name)
+            P["palette"]["measured"] = pm
+    if stale and stale[0].startswith("look.json"):
         if write:
             with open(src, "w", encoding="utf-8") as fh:
                 json.dump(L, fh, ensure_ascii=False, indent=1)
@@ -480,30 +517,44 @@ def build(look_id, write=True):
     return stale, m
 
 
-def install(look_id, film_dir):
+def install(look_id, film_dir, presets=()):
     d = _paths(look_id)
     stale, _ = build(look_id, write=False)
     if stale:
         raise SystemExit("look: %s out of date (run: python3 scripts/look.py build %s)" % (", ".join(stale), look_id))
-    L = json.load(open(os.path.join(d, "look.json"), encoding="utf-8"))
+    L = resolve(json.load(open(os.path.join(d, "look.json"), encoding="utf-8")), list(presets))
     out = os.path.join(film_dir, "look")
     os.makedirs(os.path.join(out, "fonts"), exist_ok=True)
-    for name in ("look.css", "look.js", "sci.js"):
-        shutil.copy(os.path.join(d, name), out)
+    for name, text in outputs(L).items():   # the base's files exactly (build checked them), or the merged presets'
+        with open(os.path.join(out, name), "w", encoding="utf-8") as fh:
+            fh.write(text)
+    for name in sorted(os.listdir(d)):      # the Look's hand-written components
+        if name.endswith(".js") and name != "look.js":
+            shutil.copy(os.path.join(d, name), out)
     for k in ("latin", "cjk"):
         shutil.copy(os.path.join(FONTS, L["type"][k]["file"]), os.path.join(out, "fonts"))
     shutil.copy(os.path.join(ROOT, "assets", "html", "stage3d.js"), film_dir)
     subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "hdri.py"), "get", L["light"]["hdri"], film_dir],
                    check=True, stdout=subprocess.DEVNULL)
-    print("look: %s %s installed in %s (look/, stage3d.js, assets/polyhaven/%s/)" % (look_id, L["version"], film_dir, L["light"]["hdri"]))
+    print("look: %s %s%s installed in %s (look/, stage3d.js, assets/polyhaven/%s/)" % (
+        look_id, L["version"], " (" + L["preset"] + ")" if presets else "", film_dir, L["light"]["hdri"]))
 
 
 def main(argv):
-    if len(argv) < 2 or argv[0] not in ("build", "check", "install") or (argv[0] == "install" and len(argv) != 3):
+    presets = []
+    if "--preset" in argv:
+        i = argv.index("--preset")
+        presets = [p for p in (argv[i + 1] if i + 1 < len(argv) else "").split(",") if p]
+        argv = argv[:i] + argv[i + 2:]
+        if not presets:
+            print(_USAGE, file=sys.stderr)
+            return 2
+    if len(argv) < 2 or argv[0] not in ("build", "check", "install") or (argv[0] == "install" and len(argv) != 3) \
+            or (presets and argv[0] != "install"):
         print(_USAGE, file=sys.stderr)
         return 2
     if argv[0] == "install":
-        install(argv[1], argv[2])
+        install(argv[1], argv[2], presets)
         return 0
     stale, m = build(argv[1], write=argv[0] == "build")
     if argv[0] == "check":
@@ -513,7 +564,7 @@ def main(argv):
         print("look: %s up to date" % argv[1])
         return 0
     print("look: %s built (%s); contrast on ground %s; signal/secondary dE76 %s" % (
-        argv[1], ", ".join(stale) or "no change", m["wcag_on_ground"], m["de76_signal_secondary"]))
+        argv[1], ", ".join(stale) or "no change", m["wcag_on_ground"], m.get("de76_signal_secondary", "none")))
     return 0
 
 

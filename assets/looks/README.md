@@ -18,10 +18,12 @@ films is the thing the taste ledger forbids.
 | `look.css` | type, caption home and ink, palette variables (generated) | no |
 | `look.js` | the stage preset: `Look.create`, `Look.applyLook`, `Look.material`, `Look.camera` (generated) | no |
 | `look_blender.py` | the Blender preset: `apply_look`, `material`, `lens` (generated) | no |
-| `sci.js` | the Look's components, if it has any (hand-written, tested) | yes |
+| `sci.js`, `product.js` | the Look's components, if it has any (hand-written, tested; install copies every `.js` but `look.js`) | yes |
 
 `python3 scripts/look.py build <id>` regenerates the three files and measures the palette (WCAG contrast on the
-ground, colour-blind separation) into `look.json`; `look.py check <id>` fails when they are stale. The tests:
+ground, colour-blind separation when it has a signal pair) into `look.json`; `look.py check <id>` fails when they are
+stale. A Look's `presets` (named partial look.jsons, e.g. `low_key`, `vertical`) are checked and measured at build and
+chosen per film at install: `look.py install <id> <film_dir> --preset low_key,vertical` writes the merged files. The tests:
 `python3 -m pytest tests -q -k look`.
 
 ## Using one in a film
@@ -92,3 +94,23 @@ A curve that bends tighter than the solid's radius is refused, with the way out.
 
 The designer decides which quantity the film explains (it alone takes the signal colour), what object carries it,
 and every shot; the Look only finishes it.
+
+## cinematic_product (Cinematic Product, 0.1.0)
+
+For a real product (hardware, or software through its real UI) finished as commercial studio photography: a neutral
+seamless sweep (light by default; `--preset low_key` for the dark studio; `--preset vertical` for 9:16), `product_soft`
+light placed once, measured materials, real lenses (hero 85 mm, macro 100 mm), Inter + Noto Sans SC. Its palette is
+neutrals only: the film brings the product's brand colour and uses it only as signal (`ProductKit.brand(hex, Look)`
+refuses one under 3:1 on the ground). It refuses a world or a set, 3D logo extrusion, wireframe or particle tech-demo
+3D, invented UI, a caption band, dissolves between product shots (look.json `dont`).
+
+Its moves (`product.js`, `window.ProductKit`) are parameters, seek-pure; composition stays the designer's:
+
+- `ProductKit.moves.reveal` (dolly + the whole light rising: `ProductKit.light(st).set(k)`), `.macroPass` and `.orbit` /
+  `.spin` (constant speed between eased ends: `ProductKit.glide`), `ProductKit.explode(parts, {axis, anchor, fixed})`
+  (the model's real parts apart in stacking order; `ProductKit.split(mesh)` gives a merged mesh's real pieces, e.g. a
+  lens's glass elements from one "glass" primitive).
+- Software: a real screenshot on `st.laptop` / `st.phone` at the display's aspect; `ProductKit.screen(image, layout,
+  rects)` + `Stage3D.emit.elements/card/fromScreen/swarm` lift a real UI element off the screen as a thin lit card.
+- Promo timing: `ProductKit.beats.grid(beats.json's grid)`, `.cuts(starts, beats)` (each cut on the frame at or one
+  before its beat), `.shot(t, cuts)`.
