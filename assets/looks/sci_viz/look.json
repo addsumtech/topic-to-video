@@ -1,7 +1,7 @@
 {
  "id": "sci_viz",
  "name": "Scientific Visualization",
- "version": "0.3.0",
+ "version": "0.3.1",
  "about": "A Look is a FINISH LAYER (light, material, lens, grade, type pair, motion timing, caption ink) plus a small kit of computed science components (sci.js). It never supplies a world, a set, a layout or a story: what is drawn stays the film designer's own idea per film. This file is the single source; scripts/look.py build sci_viz writes look.css, look.js and look_blender.py from it and measures the palette into palette.measured.",
  "purpose": "Make an invisible physical mechanism (a field, a wave, a moment, a flow) read as a real, lit, measured object on a calm dark ground, with the physics computed, not drawn.",
  "visual_language": {
@@ -257,7 +257,7 @@
  "ground": {
   "color": "ground",
   "albedo": "#1f2126",
-  "albedo_why": "the floor's own colour, set so that the lit pool round the subject RENDERS at palette.ground under the flagged sci_dark rig plus the wash (diffuse only: ground.specular 0). 0.2.0 set #2f3339 for the rig alone; 0.3.0 adds the wash (an even light on the whole shell) and scales the albedo by 0.47 in linear light (hue kept), so on the v3 demo the pool round the subject renders (31-32, 35-36, 42-43) against palette.ground (31, 35, 40) and the frame's far ground, top and edges (21, 25, 30): one tone falling ~30 % from the subject to the frame's edge, never to black (0.2.0: (0, 0, 0) at the top of every wide frame)",
+  "albedo_why": "the floor's own colour, set so that the lit pool round the subject RENDERS at palette.ground under the flagged sci_dark rig plus the wash (diffuse only: ground.specular 0; 0.3.1: the floor's own light x ground.pool_gain in the wash's place inside the pool, at the same level). 0.2.0 set #2f3339 for the rig alone; 0.3.0 adds the wash (an even light on the whole shell) and scales the albedo by 0.47 in linear light (hue kept), so on the v3 demo the pool round the subject renders (31-32, 35-36, 42-43) against palette.ground (31, 35, 40) and the frame's far ground, top and edges (21, 25, 30): one tone falling ~30 % from the subject to the frame's edge, never to black (0.2.0: (0, 0, 0) at the top of every wide frame)",
   "roughness": 0.85,
   "roughness_why": "hand-set: a matte backdrop (seamless paper, flat paint; no measured value). At blender/kit/studio.sweep's 0.55 the floor's glare toward the key read as a bright patch beside the subject on the preview (2026-12-16); 0.85 keeps the floor one even tone with its shadows",
   "specular": 0.0,
@@ -276,11 +276,13 @@
   "draw": "opaque, drawn first (renderOrder -1) with a depth offset (polygonOffset 1, 1), so a subject face resting on it wins the depth test and every transparent or instanced subject is drawn over it, never under it; the floor height is the subject's lowest VERTEX (instances' own matrices, rotated parts' real extent), not a cached or rotated box",
   "pool": [
    0.08,
-   0.6
+   0.2
   ],
   "wash": 0.64,
-  "pool_why": "THE FLOOR'S LIGHT IS A POOL. The rig's soft boxes and the probe's light reach the floor within `pool` [inner, outer] subject sizes of the subject's BOUNDS (so the pool hugs a long row of parts and one round thing alike), fading smoothly (smoothstep) to none past the outer distance; past it the cyclorama shows only its even wash. On 0.2.0 the rim strip's light ran on past the subject onto the far cove as a dim smear at the frame's upper left on several cameras (looks/sci_viz_v3/out_base: wide_no_rim.png takes it away, the upper-left mean falls from 15.8 to 2.0 green levels), and wherever no light fell the frame went to black. A dark studio flags its lights off the backdrop and lights the cyc on its own; this is that, for any subject and any camera. A pool measured from the subject's centre (tried first) left the smear: on a wide layout the far floor is within 2 subject sizes of the centre. Cycles: the same mix of the floor's shader with black by the same weight. Hand-set on the v3 demo",
-  "wash_why": "the cyclorama's own even light (a cyc wash): irradiance as a share of the rig key's irradiance at the subject (rigs.json strength x key irr = 6.8), unshadowed, on every part of the shell, so the frame's edges and top hold the ground tone instead of falling to black. Emission albedo x wash x 6.8 / pi (Cycles: an Emission of the same radiance, added to the pooled floor); the probe sees it, so metal mirrors a lit room, not a void. 0.64 with albedo #1f2126: far ground (21, 25, 30), pool (31, 35, 42) on the v3 demo (a sweep of 0.05 / 0.3 / 0.8 gave a far ground of 2 / 25 / 56 green levels at the old albedo)"
+  "pool_gain": 2.4,
+  "pool_why": "THE FLOOR'S LIGHT IS A POOL. The rig's soft boxes and the probe's light reach the floor within `pool` [inner, outer] subject sizes of the subject's BOUNDS (so the pool hugs a long row of parts and one round thing alike), fading smoothly (smoothstep) to none past the outer distance; past it the cyclorama shows only its even wash. On 0.2.0 the rim strip's light ran on past the subject onto the far cove as a dim smear at the frame's upper left on several cameras (looks/sci_viz_v3/out_base: wide_no_rim.png takes it away, the upper-left mean falls from 15.8 to 2.0 green levels), and wherever no light fell the frame went to black. A dark studio flags its lights off the backdrop and lights the cyc on its own; this is that, for any subject and any camera. A pool measured from the subject's centre (tried first) left the smear: on a wide layout the far floor is within 2 subject sizes of the centre. Cycles: one Mix Shader of the wash's emission and the floor's shader by the same weight. Hand-set on the v3 demo. 0.3.1: outer 0.6 -> 0.2. With the wash taken out of the pool (pool_gain_why) the pool may reach no further than the rig's light does: the soft boxes are flagged to the subject, and past their reach the fade zone, w x G x lit + (1 - w) x wash, fell below the wash alone, a dark ring across the far floor and cove. Darkest 15 px mean (green) against the wash's 24.8: outer 0.6 on the v3 demo wide 9.8, side 17.5, arm A k1 14.2, k3 12.7; outer 0.3 still 20.9 / 24.1 / 21.9 / 21.2, a band you see at 100 %; outer 0.2 24.4-24.8 on all four (0.15: 24.7-24.8), the pool by the subject unchanged (the seismometer's floor on wide (36, 40, 48) either way). tests/test_look_render.py holds every floor pixel clear of the subject and its shadow at >= 0.95 x the wash",
+  "wash_why": "the cyclorama's own even light (a cyc wash): irradiance as a share of the rig key's irradiance at the subject (rigs.json strength x key irr = 6.8), unshadowed, on the shell past the pool (weighted by 1 - the pool's weight: 0.3.0 put it on the floor under the subject too, where it filled the contact shadows; ground.pool_gain_why), so the frame's edges and top hold the ground tone instead of falling to black. Emission albedo x wash x 6.8 / pi (Cycles: an Emission of the same radiance, mixed with the floor by the pool's weight); the probe sees it, so metal mirrors a lit room, not a void. 0.64 with albedo #1f2126: far ground (21, 25, 30), pool (31, 35, 42) on the v3 demo (a sweep of 0.05 / 0.3 / 0.8 gave a far ground of 2 / 25 / 56 green levels at the old albedo; at #1f2126 on tests/test_look_render.py's far-shell frame, 0.3 / 0.4 / 0.5 / 0.64 / 0.8 / 1.0 / 1.2 give 10 / 15 / 19 / 25 / 30 / 36 / 42, so presets.light.tunable.wash [0.5, 1.0] spans the far ground from the never-black line, 0.55 x palette.ground's 35 = 19, to the pool's own level, 35)",
+  "pool_gain_why": "INSIDE THE POOL THE FLOOR HAS ONLY ITS OWN LIGHT, x pool_gain. The wash is even and unshadowed: on 0.3.0 it lit the floor under the subject too and filled its contact shadows (arm A's spinning top, k1: the green level just under its rim / the floor beside it 0.12 on 0.2.0, 0.78 on 0.3.0; 0.15 on 0.3.1). So the floor's diffuse light (direct and environment, shadowed) is scaled by G and the wash weighted by 1 - the pool's weight; G keeps the pool at 0.3.0's level (lit + wash) on the subject's unshadowed floor. Measured on the v3 demo with tone mapping off (linear radiance), 0.3.0 with and without the wash: (lit + wash) / lit = 2.37-2.42 on the seismometer's floor (wide and metal shots), 2.52-2.59 in front of the ridge rows; 2.4 taken (the seismometer's). 0.3.1 renders that floor (35-37, 40-41, 47-48) against 0.3.0's (35-36, 39-40, 47), the ridge's front 1-2 levels darker. Independent of ground.wash (the wash no longer reaches the pool's floor); retune it with the rig, the albedo or the pool. Its cost is the fade zone: where the pool hands over to the wash the floor has neither in full, so the pool must stop where the rig's light stops (pool_why: the dark ring that made the pool [0.08, 0.2]). Cycles: the floor's albedo x G (the same for a floor with no specular), the wash's emission at the plain albedo"
  },
  "materials": {
   "instrument_metal": {
@@ -571,8 +573,8 @@
     ],
     "pool": "[inner, outer] subject sizes",
     "wash": [
-     0.0,
-     0.2
+     0.5,
+     1.0
     ],
     "cards[*].radiance": [
      0,

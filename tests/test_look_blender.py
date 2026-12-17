@@ -35,12 +35,14 @@ def test_apply_look_builds_the_ground_rig_and_view(tmp_path):
     assert o["spreads"] and all(0 < s < 3.1416 for s in o["spreads"]), "every soft box flagged to the subject"
     lin = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
            for v in (int(LOOK["ground"]["albedo"][i:i + 2], 16) / 255 for i in (1, 3, 5))]
-    assert o["ground_color"] == pytest.approx(lin, abs=1e-5)
+    G = LOOK["ground"]["pool_gain"]
+    assert o["ground_color"] == pytest.approx([v * G for v in lin], abs=1e-5), "the pool's floor light x pool_gain (its albedo x G)"
     assert (o["lens"], o["sensor"]) == (LOOK["lens"]["framings"]["medium"]["mm"], LOOK["lens"]["sensor_mm"][0])
-    # 0.3.0: the floor's light pooled round the subject plus the cyc's even wash (Add of the pooled floor and an
-    # emission of albedo x wash x key irradiance / pi), and the reflection cards only glossy rays see
+    # 0.3.1: one Mix by the pool weight of the cyc's even wash (an emission of albedo x wash x key irradiance / pi)
+    # and the floor x pool_gain: the wash only past the pool. And the reflection cards only glossy rays see
     k = LOOK["ground"]["wash"] * RIGS[LOOK["light"]["rig"]]["strength"] * [x for x in RIGS[LOOK["light"]["rig"]]["lights"] if x["name"] == "key"][0]["irr"]
-    assert o["ground_surface"] == "ADD_SHADER" and o["ground_emission"] == pytest.approx(sorted([0.0, k / 3.141592653589793]), rel=1e-5)
+    assert o["ground_surface"] == "MIX_SHADER" and o["ground_emission"] == pytest.approx([k / 3.141592653589793], rel=1e-5)
+    assert o["ground_emission_color"] == [pytest.approx(lin, abs=1e-5)], "the wash lights the floor's own albedo, not x G"
     C = LOOK["light"]["cards"]
     assert [c["name"] for c in o["cards"]] == ["look_card_" + c["name"] for c in C]
     for got, want in zip(o["cards"], C):

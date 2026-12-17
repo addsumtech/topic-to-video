@@ -20,7 +20,7 @@ LOOK = json.load(open(os.path.join(D, "look.json"), encoding="utf-8"))
 RIGS = json.load(open(os.path.join(ROOT, "blender", "kit", "rigs.json")))["rigs"]
 
 
-def _page(tmp_path, body, W=320, H=180):
+def _page(tmp_path, body, W=320, H=180, preset=None):
     r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "hdri.py"), "get", LOOK["light"]["hdri"], str(tmp_path)],
                        capture_output=True, text=True)
     if r.returncode:
@@ -28,6 +28,15 @@ def _page(tmp_path, body, W=320, H=180):
     shutil.copy(os.path.join(ROOT, "assets", "html", "stage3d.js"), tmp_path)
     for f in ("look.js", "product.js"):
         shutil.copy(os.path.join(D, f), tmp_path)
+    if preset:   # the preset's page preset, as look.py install writes it
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import look
+        R = look.resolve(LOOK, [preset])
+        (tmp_path / "look.js").write_text(look.outputs(R)["look.js"])
+        h = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "hdri.py"), "get", R["light"]["hdri"], str(tmp_path)],
+                           capture_output=True, text=True)
+        if h.returncode:
+            pytest.skip("the preset's HDRI cannot be fetched here")
     # a stand-in "screenshot" (the tests' own picture): white page, a dark 120 x 20 bar at (40, 30) with radius 6
     im = Image.new("RGB", (604, 392), "white")
     im.paste((40, 40, 60), (80, 60, 320, 100))
@@ -134,3 +143,26 @@ def test_a_real_screenshots_element_lifts_as_a_lit_card(tmp_path):
     assert res["same"]
     assert res["landed"] == pytest.approx(res["end"], abs=1e-6)
     assert res["start"] != pytest.approx(res["end"], abs=1e-3)
+
+
+@needs_chrome
+@pytest.mark.parametrize("preset", [None, "low_key"])
+def test_the_pool_hands_over_to_the_wash_without_a_dark_ring(tmp_path, preset):
+    """WHY (0.3.1): inside the pool the floor has only its shadowed light x pool_gain and the wash shows only outside
+    it; where the rig's flagged light ran out before the pool did, the hand-over drew a dark ring (low_key's pool
+    [0.3, 1.6] fell to 0.05 x the wash). On the floor alone (the product hidden after the light is placed) no block of
+    the frame falls under 0.95 x the wash level of the far cove."""
+    res = _page(tmp_path, PRODUCT + """
+  product.visible = false;
+  st.render({pos: CAM, look: LOOKAT, fov: L.fov});
+  const c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height; const g2 = c2.getContext('2d'); g2.drawImage(cv, 0, 0);
+  const d = g2.getImageData(0, 0, c2.width, c2.height).data, B = [], s = 4;
+  for (let y = 0; y + s <= c2.height; y += s) { const row = []; for (let x = 0; x + s <= c2.width; x += s) { let t = 0;
+    for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) t += d[4 * ((y + j) * c2.width + x + i) + 1]; row.push(t / s / s); } B.push(row); }
+  const top = B.slice(0, 3).flat().sort((a, b) => a - b), wash = top[top.length >> 1];
+  const fl = B.flat(), i = fl.indexOf(Math.min(...fl));
+  return {wash, low: fl[i], at: [(i % B[0].length) * s, Math.floor(i / B[0].length) * s], rows: B.map((r) => Math.round(Math.min(...r)))};""", preset=preset)
+    assert isinstance(res, dict), res
+    # 0.95 x the wash, but never finer than 1.5 green levels: on a near-black low-key ground (wash ~22) the output
+    # dither alone moves a block by a level, which is not a ring (a ring measured 0.05-0.74 x the wash)
+    assert res["low"] >= min(0.95 * res["wash"], res["wash"] - 1.5), "a dark ring where the pool hands over to the wash: %s" % res

@@ -95,11 +95,11 @@ LOOK = json.loads(r"""{
   ],
   "stage": {
    "dither": 3.0,
-   "passes": 48,
+   "passes": 96,
    "pixelRatio": 2,
    "toneMapping": "agx"
   },
-  "stage_why": "passes >= 32: soft-box penumbras, the probe's occluded environment and the lens's depth of field; pixelRatio 2 supersamples edges and a device's fine bezel; dither 3.0 (shared finish.js output dither): the reveal's dark start banded on 0.1.0 (CAMBI median 5.0, worst 14.9 at 0.0 s)"
+  "stage_why": "passes 96 (0.3.1's unfilled contact shadows show the soft boxes' sampled penumbra as stepped rectangles at 48 passes on the light sweep; 96 smooths them, measured on the hero's lens shadow at 100 %); passes >= 32: soft-box penumbras, the probe's occluded environment and the lens's depth of field; pixelRatio 2 supersamples edges and a device's fine bezel; dither 3.0 (shared finish.js output dither): the reveal's dark start banded on 0.1.0 (CAMBI median 5.0, worst 14.9 at 0.0 s)"
  },
  "example_prompt": "look_kit {\"id\": \"cinematic_product\", \"version\": \"0.2.0\"}: finish every product shot with the Cinematic Product Look (assets/looks/README.md) — its neutral sweep, product_soft light (or --preset low_key), measured materials, real lenses and Inter/Noto Sans SC type; show the product through its own medium (the real model, its real screens), its brand colour only as the signal; move with ProductKit (reveal, macro pass, orbit, explode, UI lift) and cut on the music's beats.",
  "formats": {
@@ -175,7 +175,9 @@ LOOK = json.loads(r"""{
    0.6,
    3.0
   ],
-  "pool_why": "the floor's direct light is a pool round the product's bounds (shared look.py, ground.pool [inner, outer] subject sizes): wide on a high-key sweep, so the floor round a product reads as one bright paper with a gentle falloff toward the frame's edges, never a spotlit disc. Hand-set on the v0.2 preview",
+  "pool_gain": 1.6,
+  "pool_gain_why": "0.3.1 (shared look.py): inside the pool the floor has only its own shadowed light x G, the wash x (1 - w), so contact shadows are not filled by the wash. G measured on the v0.2 preview's hero shot by EXPOSURE MATCHING (exposure scales linear radiance before AgX, so it stands in for tone mapping off): with G 1 the floor beside the camera is lit only; the exposure at which its 33 unshadowed 15 px patches match 0.3.0's frame (lit + wash) is (lit + wash) / lit = 1.50-1.68, median 1.58; 1.6 taken. Contact shadows deepen (green, 0.3.0 -> 0.3.1): the floor's first row under the body's edge 212 -> 201 against the open floor 228 -> 229; under the lens 206 -> 144 against 218 -> 205 (ratio 0.94 -> 0.70)",
+  "pool_why": "the floor's direct light is a pool round the product's bounds (shared look.py, ground.pool [inner, outer] subject sizes). High key: [0.6, 3.0] kept: on the floor alone (product hidden, tools/ring_check.py) no 15 px block of the frame falls under 0.999 x the wash level on six cameras (hero, orbit x2, explode, laptop wide and hero): the product_soft rig's wide cones still light the floor where the pool fades, so the 0.3.1 hand-over leaves no dark ring on the light sweep",
   "roughness": 0.9,
   "roughness_why": "a matte paper sweep (hand-set): no glare patch beside the product",
   "specular": 0.0,
@@ -394,10 +396,12 @@ LOOK = json.loads(r"""{
     "albedo": "#2b2d31",
     "albedo_why": "set so the lit floor round the product renders near palette.ground under the flagged product_low_key rig; calibrated on the v0 low-key still",
     "pool": [
-     0.3,
-     1.6
+     0.1,
+     0.35
     ],
-    "pool_why": "low key: the floor's light hugs the product (a tighter pool), the sweep falls to the near-black ground round it",
+    "pool_gain": 2.2,
+    "pool_gain_why": "measured as the base's (exposure matching against 0.3.0's low-key hero still, G 1, pool [0.3, 1.6]): median 2.18 over 33 patches (1.96-2.96); 2.2 taken",
+    "pool_why": "low key: the floor's light hugs the product; the flagged rims stop short, so the 0.3.1 hand-over (w x G x lit + (1 - w) x wash) drew a black ring where the pool outran them: darkest 15 px block / wash on the floor alone at 2.8, 11.0, 17.3 s: pool [0.3, 1.6] 0.053-0.057, [0.1, 0.6] 0.70-0.74, [0.1, 0.35] 0.984-0.991 (kept)",
     "wash": 0.6,
     "wash_why": "low key: even light so the far sweep holds palette.ground (#141517) instead of crushing to black (0.1.0's top of frame rendered 0); calibrated on the v0.2 low-key stills: wash 0.04 -> ~(2, 2, 2), 0.3 -> ~(10, 11, 13), 0.8 -> ~(28, 30, 35); 0.6 -> ~(21, 22, 26), kept"
    },
@@ -596,10 +600,11 @@ def apply_look(objs, cam):
     p = m.node_tree.nodes["Principled BSDF"]
     h = hexc(LOOK["ground"]["albedo"]).lstrip("#")
     srgb = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-    p.inputs["Base Color"].default_value = (*[v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in srgb], 1)
+    albedo = (*[v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in srgb], 1)
+    p.inputs["Base Color"].default_value = albedo
     p.inputs["Roughness"].default_value = LOOK["ground"]["roughness"]
     p.inputs["Specular IOR Level"].default_value = LOOK["ground"]["specular"] * 0.5   # Blender's 0.5 is the plain dielectric
-    _ground_pool_and_wash(m, p, lo, hi, size)
+    _ground_pool_and_wash(m, p, albedo, lo, hi, size)
     me.materials.append(m)
     lights = studio.rig(LOOK["light"]["rig"], objs, cam, hdri=LOOK["light"]["hdri"], key_azimuth=LOOK["light"]["key_azimuth"])
     cards = _cards((c.x, c.y, c.z), size, cam, lo.z)
@@ -615,10 +620,11 @@ def apply_look(objs, cam):
     return {"ground": ob, "lights": lights, "size": size, "cards": cards}
 
 
-def _ground_pool_and_wash(m, bsdf, lo, hi, size):
-    """look.js's ground patch in Cycles: the floor's diffuse light weighted by the same smoothstep pool by the distance
-    to the subject's bounds (a mix with black past it), plus the even wash as an emission of radiance albedo x E / pi"""
-    nt, pool, wash = m.node_tree, LOOK["ground"]["pool"], LOOK["ground"]["wash"]
+def _ground_pool_and_wash(m, bsdf, albedo, lo, hi, size):
+    """look.js's ground patch in Cycles: one mix by the same smoothstep pool weight w (by the distance to the subject's
+    bounds) of the floor's diffuse light x pool_gain (its albedo x pool_gain: the same for a floor with no specular) and
+    the even wash, an emission of radiance albedo x E / pi: diffuse x w x G + wash x (1 - w)"""
+    nt, pool, wash, gain = m.node_tree, LOOK["ground"]["pool"], LOOK["ground"]["wash"], LOOK["ground"]["pool_gain"]
     out = nt.nodes["Material Output"]
     geo = nt.nodes.new("ShaderNodeNewGeometry")
     a = nt.nodes.new("ShaderNodeVectorMath")          # max(lo - p, p - hi, 0): the offset outside the box
@@ -645,19 +651,15 @@ def _ground_pool_and_wash(m, bsdf, lo, hi, size):
     w.inputs["From Min"].default_value, w.inputs["From Max"].default_value = pool[0] * size, pool[1] * size
     w.inputs["To Min"].default_value, w.inputs["To Max"].default_value = 1.0, 0.0
     nt.links.new(dist.outputs["Value"], w.inputs["Value"])
-    black = nt.nodes.new("ShaderNodeEmission")
-    black.inputs["Strength"].default_value = 0.0
+    bsdf.inputs["Base Color"].default_value = (*[v * gain for v in albedo[:3]], 1)
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = albedo
+    em.inputs["Strength"].default_value = wash * KEY_IRR / math.pi
     mix = nt.nodes.new("ShaderNodeMixShader")
     nt.links.new(w.outputs["Result"], mix.inputs["Fac"])
-    nt.links.new(black.outputs["Emission"], mix.inputs[1])
+    nt.links.new(em.outputs["Emission"], mix.inputs[1])
     nt.links.new(bsdf.outputs["BSDF"], mix.inputs[2])
-    em = nt.nodes.new("ShaderNodeEmission")
-    em.inputs["Color"].default_value = bsdf.inputs["Base Color"].default_value
-    em.inputs["Strength"].default_value = wash * KEY_IRR / math.pi
-    add = nt.nodes.new("ShaderNodeAddShader")
-    nt.links.new(mix.outputs["Shader"], add.inputs[0])
-    nt.links.new(em.outputs["Emission"], add.inputs[1])
-    nt.links.new(add.outputs["Shader"], out.inputs["Surface"])
+    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
 
 
 def _ss(x):

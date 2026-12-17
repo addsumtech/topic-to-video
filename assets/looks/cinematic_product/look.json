@@ -173,9 +173,11 @@
    0.6,
    3.0
   ],
-  "pool_why": "the floor's direct light is a pool round the product's bounds (shared look.py, ground.pool [inner, outer] subject sizes): wide on a high-key sweep, so the floor round a product reads as one bright paper with a gentle falloff toward the frame's edges, never a spotlit disc. Hand-set on the v0.2 preview",
+  "pool_why": "the floor's direct light is a pool round the product's bounds (shared look.py, ground.pool [inner, outer] subject sizes). High key: [0.6, 3.0] kept: on the floor alone (product hidden, tools/ring_check.py) no 15 px block of the frame falls under 0.999 x the wash level on six cameras (hero, orbit x2, explode, laptop wide and hero): the product_soft rig's wide cones still light the floor where the pool fades, so the 0.3.1 hand-over leaves no dark ring on the light sweep",
   "wash": 0.5,
-  "wash_why": "the sweep's own even light (a cyc wash, shared look.py: a share of the rig key's irradiance, unshadowed) so the far cove and dome hold a light neutral grey instead of the grey-brown falloff of 0.1.0; with pool [0.6, 3.0] the floor round the v0.2 preview's camera renders ~(229-233) against palette.ground (228, 226, 222), the far sweep ~(198)"
+  "wash_why": "the sweep's own even light (a cyc wash, shared look.py: a share of the rig key's irradiance, unshadowed) so the far cove and dome hold a light neutral grey instead of the grey-brown falloff of 0.1.0; with pool [0.6, 3.0] the floor round the v0.2 preview's camera renders ~(229-233) against palette.ground (228, 226, 222), the far sweep ~(198)",
+  "pool_gain": 1.6,
+  "pool_gain_why": "0.3.1 (shared look.py): inside the pool the floor has only its own shadowed light x G, the wash x (1 - w), so contact shadows are not filled by the wash. G measured on the v0.2 preview's hero shot by EXPOSURE MATCHING (exposure scales linear radiance before AgX, so it stands in for tone mapping off): with G 1 the floor beside the camera is lit only; the exposure at which its 33 unshadowed 15 px patches match 0.3.0's frame (lit + wash) is (lit + wash) / lit = 1.50-1.68, median 1.58; 1.6 taken. Contact shadows deepen (green, 0.3.0 -> 0.3.1): the floor's first row under the body's edge 212 -> 201 against the open floor 228 -> 229; under the lens 206 -> 144 against 218 -> 205 (ratio 0.94 -> 0.70)"
  },
  "materials": {
   "anodized_aluminium": {
@@ -287,11 +289,11 @@
  "engine": {
   "stage": {
    "toneMapping": "agx",
-   "passes": 48,
+   "passes": 96,
    "pixelRatio": 2,
    "dither": 3.0
   },
-  "stage_why": "passes >= 32: soft-box penumbras, the probe's occluded environment and the lens's depth of field; pixelRatio 2 supersamples edges and a device's fine bezel; dither 3.0 (shared finish.js output dither): the reveal's dark start banded on 0.1.0 (CAMBI median 5.0, worst 14.9 at 0.0 s)",
+  "stage_why": "passes 96 (0.3.1's unfilled contact shadows show the soft boxes' sampled penumbra as stepped rectangles at 48 passes on the light sweep; 96 smooths them, measured on the hero's lens shadow at 100 %); passes >= 32: soft-box penumbras, the probe's occluded environment and the lens's depth of field; pixelRatio 2 supersamples edges and a device's fine bezel; dither 3.0 (shared finish.js output dither): the reveal's dark start banded on 0.1.0 (CAMBI median 5.0, worst 14.9 at 0.0 s)",
   "notes": [
    "the page: Stage3D.create({canvas, ...Look.create}); await Look.applyLook(st, {subject, cam}); materials by role (Look.material); the product's own model via st.glb(url)",
    "software: st.laptop / st.phone / st.tablet with a REAL screenshot at the display's aspect (3024 x 1964 for the laptop: a 1512 x 982 CSS-px page captured at 2x); ProductKit.screen + Stage3D.emit cut real UI elements out of it",
@@ -355,12 +357,14 @@
     "albedo": "#2b2d31",
     "albedo_why": "set so the lit floor round the product renders near palette.ground under the flagged product_low_key rig; calibrated on the v0 low-key still",
     "pool": [
-     0.3,
-     1.6
+     0.1,
+     0.35
     ],
     "wash": 0.6,
-    "pool_why": "low key: the floor's light hugs the product (a tighter pool), the sweep falls to the near-black ground round it",
-    "wash_why": "low key: even light so the far sweep holds palette.ground (#141517) instead of crushing to black (0.1.0's top of frame rendered 0); calibrated on the v0.2 low-key stills: wash 0.04 -> ~(2, 2, 2), 0.3 -> ~(10, 11, 13), 0.8 -> ~(28, 30, 35); 0.6 -> ~(21, 22, 26), kept"
+    "pool_why": "low key: the floor's light hugs the product; the flagged rims stop short, so the 0.3.1 hand-over (w x G x lit + (1 - w) x wash) drew a black ring where the pool outran them: darkest 15 px block / wash on the floor alone at 2.8, 11.0, 17.3 s: pool [0.3, 1.6] 0.053-0.057, [0.1, 0.6] 0.70-0.74, [0.1, 0.35] 0.984-0.991 (kept)",
+    "wash_why": "low key: even light so the far sweep holds palette.ground (#141517) instead of crushing to black (0.1.0's top of frame rendered 0); calibrated on the v0.2 low-key stills: wash 0.04 -> ~(2, 2, 2), 0.3 -> ~(10, 11, 13), 0.8 -> ~(28, 30, 35); 0.6 -> ~(21, 22, 26), kept",
+    "pool_gain": 2.2,
+    "pool_gain_why": "measured as the base's (exposure matching against 0.3.0's low-key hero still, G 1, pool [0.3, 1.6]): median 2.18 over 33 patches (1.96-2.96); 2.2 taken"
    }
   }
  },
