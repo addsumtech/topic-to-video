@@ -29,7 +29,6 @@ import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.j
 import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js';
 import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
-import {TexturePass} from 'three/examples/jsm/postprocessing/TexturePass.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js';
 import {RectAreaLightUniformsLib} from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
@@ -418,11 +417,7 @@ function create(o) {
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, depthTest: false, depthWrite: false, transparent: true});
     const qs = new THREE.Scene(); qs.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), qm));
-    const out = new EffectComposer(renderer, new THREE.WebGLRenderTarget(RW, RH, {type: THREE.HalfFloatType}));
-    out.setPixelRatio(PR); out.setSize(W, H);
-    out.addPass(new TexturePass(sum.texture));
-    out.addPass(toned(new OutputPass()));   // tone mapping + sRGB, once, at the end
-    acc = {one, sum, qs, qc: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), out, RW, RH};
+    acc = {one, sum, qs, qc: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), RW, RH};   // tone mapping + sRGB: the finish, once, at the end
   }
   const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
@@ -1565,7 +1560,11 @@ function create(o) {
         if (envFit) envFit.E.D.color.setRGB(0, 0, 0);
         camera.clearViewOffset(); camera.position.copy(base); camera.quaternion.copy(q);
         renderer.setRenderTarget(null); renderer.setClearColor(clear, clearA);
-        if (fin && fin.on) fin.run(acc.sum.texture, false); else acc.out.render();
+        // the sum goes through the finish as the one-pass frame does (untoned): what the renderer does not tone-map
+        // (toneMapped: false, a screenshot, a design-colour wall) stays itself; an OutputPass here tone-mapped every
+        // pixel (a Look's #edf0f5 wall came out #c9cacb at 96 passes under AgX, 2026-12-17)
+        if (!fin) fin = makeFinish(renderer, scene, camera, W, H, PR, DITHER, DSEED);
+        fin.run(acc.sum.texture, true);
       } else if (bokeh) {
         const look = new THREE.Vector3(...(c.look || [0, 2, 0]));
         bokeh.uniforms.focus.value = c.focus == null ? camera.position.distanceTo(look) : c.focus;

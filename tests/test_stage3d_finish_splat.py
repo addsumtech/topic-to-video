@@ -273,3 +273,50 @@ def test_the_stage_pins_its_own_three_apart_from_remotions():
     assert int(pkg["three"].split(".")[1]) >= 180, "Spark needs three r180+"
     lock = json.load(open(os.path.join(HTML, "stage3d", "package-lock.json")))
     assert lock["packages"]["node_modules/three"]["version"] == pkg["three"]
+
+
+# what the 1-pass route draws untouched (toneMapped: false: a real screenshot, a design-colour unlit wall, a see-through
+# overlay on them) must come out the same under accumulation (passes > 1); a lit surface keeps the tone map. The Looks
+# render at passes 48-96 under AgX: their pages' light walls and real UI cards came out grey (#edf0f5 -> #c9cacb).
+UNTONED = """
+const P = +(q.get('p') || 1), BOX_UNT = q.get('box') === 'untoned';
+const st = Stage3D.create({canvas: document.getElementById('c'), background: '#05070c', toneMapping: 'agx', passes: P,
+                           pixelRatio: 1, dither: 3});
+const key = new T.DirectionalLight('#ffffff', 6); key.position.set(3, 4, 6); st.scene.add(key);
+st.scene.add(new T.AmbientLight('#ffffff', 0.4));
+const plane = (w, h, mat, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), mat); m.position.set(x, y, z || 0); st.scene.add(m); return m; };
+const tex = new T.TextureLoader().loadAsync('patches.png').then((t) => { t.colorSpace = T.SRGBColorSpace;
+  plane(2.4, 2.4, new T.MeshBasicMaterial({map: t, toneMapped: false}), -2.3, 0.6); });
+plane(2.0, 2.4, new T.MeshBasicMaterial({color: '#edf0f5', toneMapped: false}), 0.3, 0.6);
+plane(1.6, 1.2, new T.MeshBasicMaterial({color: '#ffb547', toneMapped: false, transparent: true, opacity: 0.35, depthWrite: false}), 0.3, -0.9, 0.1);
+const box = new T.Mesh(new T.BoxGeometry(1.3, 1.3, 1.3), new T.MeshStandardMaterial({color: '#e0e0e0', roughness: 0.6, toneMapped: !BOX_UNT}));
+box.position.set(2.6, 0.4, 0); box.rotation.set(0.35, -0.6, 0); st.scene.add(box);
+window.filmReady = tex.then(() => st.ready()).then(() => 'ok', (e) => 'ERR ' + e.message);
+window.seek = (t) => st.render({pos: [0, 0, 10], look: [0, 0, 0], fov: 30});
+"""
+PATCHES = [(237, 240, 245), (32, 36, 48), (214, 72, 40), (70, 150, 225)]   # the screenshot's 2x2 flat patches, sRGB
+
+
+@needs_chrome
+def test_accumulation_leaves_what_the_one_pass_route_does_not_tone_map_untouched(tmp_path):
+    im = Image.new("RGB", (256, 256))
+    for i, c in enumerate(PATCHES):
+        im.paste(c, ((i % 2) * 128, (i // 2) * 128, (i % 2) * 128 + 128, (i // 2) * 128 + 128))
+    im.save(tmp_path / "patches.png")
+    _page(tmp_path, UNTONED)
+    [one], [acc], [acc_unt] = (_shoot(tmp_path, q, [0]) for q in ("p=1", "p=8", "p=8&box=untoned"))
+    # 67.2 px a metre at z 0 (fov 30, 10 m), the frame's centre at (320, 180); means over patches average the dither out
+    px = lambda x, y: (int(round(320 + 67.2 * x)), int(round(180 - 67.2 * y)))
+    def mean(f, x, y, r=8):
+        cx, cy = px(x, y); return f[cy - r:cy + r, cx - r:cx + r].reshape(-1, 3).mean(0)
+    for f, name in ((one, "1 pass"), (acc, "8 passes")):
+        for i, c in enumerate(PATCHES):   # the screenshot's patch centres: +-0.6 m from its centre (-2.3, 0.6)
+            got = mean(f, -2.3 + (0.6 if i % 2 else -0.6), 0.6 + (-0.6 if i // 2 else 0.6))
+            assert np.abs(got - c).max() <= 2, "%s: the screenshot's patch %s came out %s" % (name, c, got.round(1))
+        wall = mean(f, 0.3, 1.2)
+        assert np.abs(wall - (237, 240, 245)).max() <= 2, "%s: the #edf0f5 unlit wall came out %s" % (name, wall.round(1))
+    for x, y in ((0.3, -0.45), (0.3, -1.2)):   # the overlay over the wall's bottom edge, and over the background
+        a, b = mean(one, x, y, 6), mean(acc, x, y, 6)
+        assert np.abs(a - b).max() <= 2, "the see-through overlay at (%s, %s): 1 pass %s, 8 passes %s" % (x, y, a.round(1), b.round(1))
+    lit, raw_ = mean(acc, 3.2, 0.4, 4), mean(acc_unt, 3.2, 0.4, 4)   # its right face, lit past 1.0
+    assert np.abs(lit - raw_).max() > 8, "the lit box is no longer tone-mapped under passes: %s vs untoned %s" % (lit.round(1), raw_.round(1))
