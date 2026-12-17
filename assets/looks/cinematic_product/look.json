@@ -15,7 +15,7 @@
   "documentary": "a real place, person or history: its real photographs and footage, no studio",
   "science_explainer": "an invisible mechanism (a field, a wave): sci_viz",
   "editorial_data": "a chart or a table read for its numbers: a 2D register",
-  "slide_product": "the product IS slides or a document: the stage is the slides themselves (the Look gives only type, caption ink, timing and transitions; no 3D ground)",
+  "slide_product": "the product IS slides or a document and the film only shows them: the stage is the slides themselves (the Look gives only type, caption ink, timing and transitions; no 3D ground). A film may instead PRINT the real slides as physical card (materials.print) and light them on the Look's sweep (the slide-maker not-alike test, 2026-12-17: stack, deal, fan); the slide pictures stay at or under their own pixels, unblurred",
   "playful_kids": "a playful, hand-made or children's register: this Look is restrained and photographic",
   "no_real_asset": "there is no real model, scan, photograph or screenshot of the product: the Look never invents a product or a UI"
  },
@@ -241,6 +241,15 @@
    "roughness": 0.38,
    "roughness_why": "materials.FINISHES satin_plastic (0.38)",
    "use": "the brand colour as signal only: Look.material('signal', {color: ProductKit.brand(hex, Look)}); a thin element the shot points at"
+  },
+  "print": {
+   "kind": "plastic_pet",
+   "color": "#e5e5e5",
+   "transmission": 0,
+   "roughness": 0.62,
+   "roughness_why": "hand-set: satin laminate (PET film) over printed card; at 0.62 the soft boxes read as a broad sheen, not a mirror over the print",
+   "color_why": "#e5e5e5 (linear 0.78) multiplies the slide's own picture (material.map) so AgX on the light sweep does not wash its whites out; hand-set on the slide-maker test's stills",
+   "use": "a real slide or page printed as card: set material.map to the slide picture (sRGB, at or under its own pixels); the card's edges take the slide's own bleed colour"
   },
   "note": "A real product model keeps its own materials (its glTF PBR maps); these roles are for what the film itself builds to the product's real spec (a part rebuilt from the maker's drawings, a device's body)."
  },

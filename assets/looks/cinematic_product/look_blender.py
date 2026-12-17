@@ -51,7 +51,7 @@ LOOK = json.loads(r"""{
   "no_real_asset": "there is no real model, scan, photograph or screenshot of the product: the Look never invents a product or a UI",
   "playful_kids": "a playful, hand-made or children's register: this Look is restrained and photographic",
   "science_explainer": "an invisible mechanism (a field, a wave): sci_viz",
-  "slide_product": "the product IS slides or a document: the stage is the slides themselves (the Look gives only type, caption ink, timing and transitions; no 3D ground)"
+  "slide_product": "the product IS slides or a document and the film only shows them: the stage is the slides themselves (the Look gives only type, caption ink, timing and transitions; no 3D ground). A film may instead PRINT the real slides as physical card (materials.print) and light them on the Look's sweep (the slide-maker not-alike test, 2026-12-17: stack, deal, fan); the slide pictures stay at or under their own pixels, unblurred"
  },
  "best_for": {
   "hardware_reveal": "a physical product with a real model or scan (a CC0 or the maker's own file): reveal, macro detail pass, turntable, exploded view of its real parts",
@@ -331,6 +331,15 @@ LOOK = json.loads(r"""{
   "polished_metal": {
    "kind": "chrome",
    "use": "a mirror-bright trim, a bezel, a plated button"
+  },
+  "print": {
+   "color": "#e5e5e5",
+   "color_why": "#e5e5e5 (linear 0.78) multiplies the slide's own picture (material.map) so AgX on the light sweep does not wash its whites out; hand-set on the slide-maker test's stills",
+   "kind": "plastic_pet",
+   "roughness": 0.62,
+   "roughness_why": "hand-set: satin laminate (PET film) over printed card; at 0.62 the soft boxes read as a broad sheen, not a mirror over the print",
+   "transmission": 0,
+   "use": "a real slide or page printed as card: set material.map to the slide picture (sRGB, at or under its own pixels); the card's edges take the slide's own bleed colour"
   },
   "rubber": {
    "kind": "rubber",
