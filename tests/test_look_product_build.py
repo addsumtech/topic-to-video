@@ -1,7 +1,7 @@
 """The Cinematic Product Look's generated files, presets and type (assets/looks/cinematic_product, scripts/look.py).
 WHY: a Look is a finish layer that must never supply a world or a palette of its own beyond neutrals; its brand colour
 comes from the film. look.json is the single source: the generated page preset, type sheet and Blender preset carry its
-values; its presets (low_key, vertical) are named partial look.jsons merged at install, each checked and measured at
+values; its preset (low_key) is a named partial look.json merged at install, its formats (16:9, 9:16) the shared 0.3 rules, each checked and measured at
 build; its type pair sets English and Chinese in full (GB2312) with lining figures. These pin all of that, and that the
 look.py generalisation (a palette without signal/secondary, presets) left sci_viz's generated files unchanged."""
 import json
@@ -39,14 +39,20 @@ def test_generated_files_are_current_and_sci_viz_unchanged():
 def test_look_json_has_the_full_field_set():
     for k in ("name", "version", "about", "purpose", "visual_language", "best_for", "avoid_when", "palette", "type",
               "caption", "light", "ground", "materials", "lens", "grade", "engine", "moves", "motion", "transitions",
-              "frames", "presets", "assets", "dont", "reference_frames", "preview", "quality_checks", "example_prompt"):
+              "formats", "presets", "assets", "dont", "reference_frames", "preview", "quality_checks", "example_prompt"):
         assert L.get(k), k
     assert isinstance(L["best_for"], dict) and isinstance(L["avoid_when"], dict), "by register"
     for m in ("reveal", "macro_pass", "orbit", "explode", "ui_lift", "beats"):
         assert m in L["moves"], m
-    assert set(L["frames"]) == {"16:9", "9:16"}
+    assert set(L["formats"]) == {"16:9", "9:16"}
+    for k in ("pool", "wash"):
+        assert k in L["ground"] and L["ground"][k + "_why"]
+    assert L["light"]["cards"] and L["light"]["cards_why"] and L["engine"]["stage"]["dither"] > 0
+    for kind, a in L["assets"].items():
+        assert isinstance(a, dict) and a.get("why"), kind
     assert '"id": "%s"' % ID in L["example_prompt"] and L["version"] in L["example_prompt"]
-    assert os.path.isfile(os.path.join(D, L["reference_frames"]["sheet"])), "the reference sheet ships with the Look"
+    for f in [r["file"] for r in L["reference_frames"]["frames"]] + [L["preview"]["sheet"]]:
+        assert os.path.isfile(os.path.join(D, f)), "the reference frames ship with the Look: " + f
 
 
 def test_palette_is_neutrals_only_and_measured():
@@ -72,12 +78,12 @@ def test_presets_merge_check_and_measure():
     low = look.resolve(L, ["low_key"])
     assert low["light"]["rig"] == "product_low_key" and low["light"]["hdri"] == "studio_small_05"
     assert low["palette"]["ground"]["hex"] != L["palette"]["ground"]["hex"] and low["caption"] == L["caption"]
-    v = look.resolve(L, ["low_key", "vertical"])
-    assert v["preset"] == "low_key+vertical" and v["light"]["rig"] == "product_low_key"
-    H = v["caption"]["home"]
-    assert (H["x"] / H["frame"][0], H["y"] / H["frame"][1]) == pytest.approx(caption_spots.HOME, abs=1e-3)
-    assert v["lens"]["sensor_mm"] == [20.25, 36], "the sensor turned for the tall frame"
-    assert v["type"]["sizes_px_1080p"]["caption"] >= 56 and v["type"]["sizes_px_1080p"]["label"] >= 32
+    F = L["formats"]["9:16"]
+    H = F["caption"]["home"]
+    assert F["sensor_mm"] == [20.25, 36], "the sensor turned for the tall frame"
+    assert F["caption"]["size_px"] >= 56 and F["label_px"] >= 32 and H[1] + F["caption"]["size_px"] * 1.7 <= 0.81 * F["frame"][1] + 1, \
+        "the 9:16 caption ends above the platform's description band (formats['9:16'].why)"
+    assert L["formats"]["16:9"]["caption"]["home"] == [L["caption"]["home"]["x"], L["caption"]["home"]["y"]]
     with pytest.raises(SystemExit):
         look.resolve(L, ["no_such"])
 
@@ -148,15 +154,16 @@ def test_install_with_presets_writes_the_merged_finish(tmp_path):
     if not os.path.isdir(hd):
         pytest.skip("the low-key HDRI is not cached here")
     r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "look.py"), "install", ID, str(tmp_path),
-                        "--preset", "low_key,vertical"], capture_output=True, text=True)
+                        "--preset", "low_key"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     for p in ("look/look.css", "look/look.js", "look/look_blender.py", "look/product.js", "stage3d.js",
               "look/fonts/" + L["type"]["latin"]["file"], "look/fonts/" + L["type"]["cjk"]["file"]):
         assert (tmp_path / p).is_file(), p
     assert not (tmp_path / "look" / "sci.js").exists(), "only this Look's own components"
     css = (tmp_path / "look" / "look.css").read_text()
-    assert "left:540px;top:1799px" in css and "--look-ground:#141517" in css
-    assert '"preset": "low_key+vertical"' in (tmp_path / "look" / "look.js").read_text()
+    F = L["formats"]["9:16"]["caption"]["home"]
+    assert "left:%dpx;top:%dpx" % tuple(F) in css and "max-aspect-ratio:1/1" in css and "--look-ground:#141517" in css
+    assert '"preset": "low_key"' in (tmp_path / "look" / "look.js").read_text()
     assert list((tmp_path / "assets" / "polyhaven" / "studio_small_05").glob("*.hdr"))
     bad = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "look.py"), "build", ID, "--preset", "low_key"],
                          capture_output=True, text=True)

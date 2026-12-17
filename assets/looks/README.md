@@ -14,7 +14,7 @@ films is the thing the taste ledger forbids.
 
 | file | what | edit? |
 |---|---|---|
-| `look.json` | the single source: purpose, when to use and avoid, palette (measured), type, caption, light, ground, material roles, lens, grade, engine, motion, quality checks, an example prompt line | yes |
+| `look.json` | the single source: name, purpose, visual language, use_when / best_for / avoid_when (by register), palette (measured), type pair (en + zh, coverage), formats (16:9 and 9:16: type sizes, caption home, sensor), caption, light (rig, flags, reflection cards), ground (cyclorama, pool, wash), material roles, lens, grade, engine(s), assets (models, textures, HDRI, fonts, sfx), components, moves, presets with tunable params, motion, reference frames, preview, quality checks, an example prompt line | yes |
 | `look.css` | type, caption home and ink, palette variables (generated) | no |
 | `look.js` | the stage preset: `Look.create`, `Look.applyLook`, `Look.material`, `Look.camera` (generated) | no |
 | `look_blender.py` | the Blender preset: `apply_look`, `material`, `lens` (generated) | no |
@@ -22,13 +22,13 @@ films is the thing the taste ledger forbids.
 
 `python3 scripts/look.py build <id>` regenerates the three files and measures the palette (WCAG contrast on the
 ground, colour-blind separation when it has a signal pair) into `look.json`; `look.py check <id>` fails when they are
-stale. A Look's `presets` (named partial look.jsons, e.g. `low_key`, `vertical`) are checked and measured at build and
-chosen per film at install: `look.py install <id> <film_dir> --preset low_key,vertical` writes the merged files. The tests:
+stale. A Look's `presets` (named partial look.jsons, e.g. `low_key`) are checked and measured at build and
+chosen per film at install: `look.py install <id> <film_dir> --preset low_key` writes the merged files. The tests:
 `python3 -m pytest tests -q -k look`.
 
 ## Using one in a film
 
-1. Name it in the craft plan: `"look_kit": {"id": "sci_viz", "version": "0.2.0"}` in `shot_plan.json`, and read its
+1. Name it in the craft plan: `"look_kit": {"id": "sci_viz", "version": "0.3.0"}` in `shot_plan.json`, and read its
    `look.json` (`use_when`, `avoid_when`, `quality_checks`).
 2. `python3 scripts/look.py install sci_viz <film_dir>`: copies `look/` (css, js, components, fonts), `stage3d.js`
    and the rig's HDRI into the film.
@@ -45,17 +45,19 @@ chosen per film at install: `look.py install <id> <film_dir> --preset low_key,ve
    part.material = Look.material('instrument_metal');               // every material by role (measured kinds)
    await Look.applyLook(st, {subject, cam: MASTER_CAMERA_POS});     // once: ground cyclorama, light rig + HDRI + probe, grade
    const lens = Look.camera('close', {metresPerUnit: 0.01});        // {fov, lens}: a real focal length and f-number
+                                                                    // ({format: '9:16'}: the same lens turned upright)
    st.render({pos, look, fov: lens.fov, lens: lens.lens, focus});
    ```
    `subject` is what the film is about (it stands on the ground at its lowest vertex, instances included, and the
    light is placed round it); the light is placed once from the master camera and never re-placed per shot. The
    ground is a closed cyclorama: no camera inside it sees a floor edge or the clear colour, and `st.render` refuses
    a camera outside it. Captions go in the one
-   `.look-caption` element (with `data-caption`) (bottom centre, on the frame's own ground); readouts in `.look-readout` elements.
+   `.look-caption` element (with `data-caption`) (bottom centre, on the frame's own ground; on a 9:16 page look.css moves
+   it above the platform's bands, `formats['9:16']`); readouts in `.look-readout` elements.
 4. A Cycles hero shot uses the same Look: `look_blender.apply_look(objs, cam)`, `look_blender.material(role)`,
    `look_blender.lens(cam, framing)`.
 
-## sci_viz (Scientific Visualization, 0.2.0)
+## sci_viz (Scientific Visualization, 0.3.0)
 
 For an invisible physical mechanism shown as real lit objects on a calm dark ground. Its components (`sci.js`,
 `window.SciKit`) take SI quantities and are computed, lit and seek-pure (`set(t)` depends on t alone):
@@ -70,6 +72,28 @@ For an invisible physical mechanism shown as real lit objects on a calm dark gro
 - `SciKit.waveTube(THREE, {components, dispersion, x0, x1, ...})` — a sum of travelling, standing or damped
   components as a lit tube.
 - `SciKit.readout(el)` + `SciKit.fmt(v, digits, unit)` — a value beside a 3D point in the Look's type.
+- `SciKit.flow.{uniform, source, cylinder, sphere, sum}` — v(p) in m/s (potential flow, exact); `SciKit.streamlines`
+  (traced, lit tubes, `set(t, {grow})`) and `SciKit.tracers` (lit beads on trajectories integrated once by RK4 in time:
+  they move at the real velocity; `set(t)` pure).
+- `SciKit.membrane({a, b, c, init, modes, gamma})` — the wave equation on a rectangle with fixed edges, exact modes;
+  `SciKit.waveSurface(THREE, {grid | u, ..., thickness, scale, material})` draws it as a lit slab (`set(t)` pure).
+- `SciKit.moves.explode(parts, {dirs | axis, distance(s), stagger})`, `SciKit.moves.cutaway(THREE, {parts, normal,
+  point, capMaterial, st})` (a section plane with every closed part's cut face capped, exactly, in `section`),
+  `SciKit.moves.layers(parts outer -> inner, {lift, dir, leave})` (a layered reveal) — each `set(p)`, p 0..1, a pure
+  function of p. A move takes the film's own parts and parameters; it brings no composition.
+
+### The finish (0.3.0)
+
+- **Reflection cards** (`light.cards`): soft white cards round the subject, placed once from the master camera, that
+  only reflections see (Stage3D probe `reflect`; Cycles: glossy + transmission ray visibility only). Polished steel,
+  chrome and brass mirror them; the camera, the diffuse light and the shadows never do, and the flocked ground does not
+  mirror them, so 0.2.0's no-glare-edge floor holds. A floor card lies flat in front of the subject: what an upright part, seen from above, mirrors.
+- **The ground's pool and wash** (`ground.pool`, `ground.wash`): the floor's light is a pool that hugs the subject's
+  bounds and falls smoothly to the cyclorama's even wash: one ground tone to the frame's edges and top, no black void,
+  no light spilling onto the cove as a smear.
+- **Dither** (`engine.stage.dither`, Stage3D.create({dither})): a 3-level TPDF dither at the output, a hash of the
+  pixel and the camera's pose (seek-pure; still on a held shot, moving like grain under a moving camera), so the dark
+  ground's gradients survive the JPEG frames and an H.264 encode (CAMBI <= 5).
 
 ### Data, signals and real pictures
 
@@ -95,11 +119,11 @@ A curve that bends tighter than the solid's radius is refused, with the way out.
 The designer decides which quantity the film explains (it alone takes the signal colour), what object carries it,
 and every shot; the Look only finishes it.
 
-## cinematic_product (Cinematic Product, 0.1.0)
+## cinematic_product (Cinematic Product, 0.2.0)
 
 For a real product (hardware, or software through its real UI) finished as commercial studio photography: a neutral
-seamless sweep (light by default; `--preset low_key` for the dark studio; `--preset vertical` for 9:16), `product_soft`
-light placed once, measured materials, real lenses (hero 85 mm, macro 100 mm), Inter + Noto Sans SC. Its palette is
+seamless sweep (light by default, with its pool and wash; `--preset low_key` for the dark studio; 9:16 through `formats`),
+`product_soft` placed once with reflection cards for metal and glass, measured materials, real lenses (hero 85 mm, macro 100 mm), Inter + Noto Sans SC. Its palette is
 neutrals only: the film brings the product's brand colour and uses it only as signal (`ProductKit.brand(hex, Look)`
 refuses one under 3:1 on the ground). It refuses a world or a set, 3D logo extrusion, wireframe or particle tech-demo
 3D, invented UI, a caption band, dissolves between product shots (look.json `dont`).

@@ -44,5 +44,5 @@ def test_apply_look_builds_the_sweep_rig_and_view(tmp_path, preset):
     assert any(L["light"]["hdri"] in e for e in o["env"]), o["env"]
     assert o["ground_z"] == pytest.approx(o["low_z"], abs=1e-6), "the product stands on the sweep"
     assert o["ground_color"] == pytest.approx(_lin(L["ground"]["albedo"]), abs=1e-5)
-    assert (o["lens"], o["sensor"]) == (L["lens"]["framings"]["hero"]["mm"], L["lens"]["sensor_mm"][0])
+    assert (o["lens"], o["sensor"]) == (L["lens"]["framings"]["hero"]["mm"], L["formats"]["16:9"]["sensor_mm"][0])
     assert o["roles"] == ["matte_plastic", "anodized_aluminium"]

@@ -12,7 +12,7 @@
 //   ProductKit.split(mesh)                           a mesh's separate real pieces (connected components)
 //   ProductKit.light(st)                             the light's level (reveal's `light`): set(k), k x as placed
 //   ProductKit.brand(hex, Look)                      the brand colour, refused under 3:1 on the film's ground
-//   ProductKit.lens(Look, {framing, mm, f, metresPerUnit})   a framing's lens with a tuned focal length / f-number
+//   ProductKit.lens(Look, {framing, mm, f, metresPerUnit, format})   a framing's lens, tuned focal length / f-number
 //   ProductKit.screen(image, layout, rects)          a real screenshot as {html, css, size} + selectors, for
 //                                                    Stage3D.emit.elements: real UI elements cut out at their rects
 (function (root, factory) {
@@ -236,7 +236,9 @@
     need(F.mm >= 24 && F.mm <= 135, 'lens: mm is 24-135, not ' + F.mm);
     need(F.f >= 1.4 && F.f <= 22, 'lens: f is f/1.4-22, not ' + F.f);
     need(o.metresPerUnit > 0, 'lens: give {metresPerUnit} (the scene\'s scale)');
-    return {fov: 2 * Math.atan(Look.data.lens.sensor_mm[1] / 2 / F.mm) * 180 / Math.PI, lens: F.mm / 1000 / (2 * F.f) / o.metresPerUnit, mm: F.mm, f: F.f};
+    const fm = Look.data.formats[o.format || '16:9'];
+    need(fm, 'lens: format is one of ' + Object.keys(Look.data.formats).join(', '));
+    return {fov: 2 * Math.atan(fm.sensor_mm[1] / 2 / F.mm) * 180 / Math.PI, lens: F.mm / 1000 / (2 * F.f) / o.metresPerUnit, mm: F.mm, f: F.f};
   }
 
   // ------------------------------------------------------------------------------------------------------ screen

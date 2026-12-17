@@ -37,7 +37,29 @@ function check(name, given, known) {
   for (const k of Object.keys(given || {})) if (!(k in known)) throw new Error('Stage3D.finish: ' + (name ? name + '.' : '') + k + ' is not an option (' + Object.keys(known).join(', ') + ')');
 }
 
-export function makeFinish(renderer, scene, camera, W, H, PR) {
+// DITHER at the output (Stage3D.create({dither})): the 8-bit canvas quantises a slow dark gradient (a lit floor falling
+// off, a metal's soft reflection) into flat steps one level apart, and an H.264 encode turns each step's edge into a
+// ring (CAMBI 9-11 on sci_viz 0.2.0's dark ground, plain x264). A triangular (TPDF) noise of `amp` levels peak, added
+// to the display-encoded value before the quantisation, makes the error noise instead of steps (Roberts 1962;
+// Wannamaker). The noise is a hash of the pixel and of the camera's pose (stageDitherSeed, set by render): a frame stays
+// a pure function of its state (seek-pure) and a held shot is still, while under a moving camera the noise moves on
+// like grain instead of staying printed on the screen as the picture slides under it (a fixed pattern made
+// picture_glide_qa read the v3 preview's moving shots as stepping: tiles half-locked to the still noise, 2026-12-17).
+export const DITHER_GLSL = `
+uniform float stageDither;
+uniform vec2 stageDitherSeed;
+float stageHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+vec3 stageDithered( vec3 c ) {
+  if ( stageDither <= 0.0 ) return c;
+  vec2 q = floor( gl_FragCoord.xy ) + stageDitherSeed;
+  vec3 n = vec3( stageHash( q ) + stageHash( q + vec2( 4096.0, 0.0 ) ),
+                 stageHash( q + vec2( 0.0, 4096.0 ) ) + stageHash( q + vec2( 4096.0, 4096.0 ) ),
+                 stageHash( q + vec2( 8192.0, 0.0 ) ) + stageHash( q + vec2( 0.0, 8192.0 ) ) ) - 1.0;
+  return c + n * stageDither / 255.0;
+}
+`;
+
+export function makeFinish(renderer, scene, camera, W, H, PR, dither = 0, ditherSeed = new THREE.Vector2()) {
   const RW = Math.round(W * PR), RH = Math.round(H * PR);
   const hdr = tgt(RW, RH, 4), mask = tgt(RW, RH, 4), bright = tgt(RW, RH);
   mask.depthTexture = new THREE.DepthTexture(RW, RH);   // the scene's depth, for depth of field
@@ -114,7 +136,7 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
 
   // the frame: glow and shafts added off the mask, tone mapped (not where the mask says the surface is not tone-mapped:
   // a display on a plain stage, as the renderer draws it), sRGB, then lift / gamma / gain and saturation on the picture
-  const outM = raw(`uniform sampler2D tSrc, tMask, b0, b1, b2, b3, b4, tRays; uniform float bloom, rays;
+  const outM = raw(DITHER_GLSL + `uniform sampler2D tSrc, tMask, b0, b1, b2, b3, b4, tRays; uniform float bloom, rays;
     uniform float f0, f1, f2, f3, f4; uniform vec3 lift, gamma, gain; uniform float saturation; uniform bool keepUntoned;
     uniform bool fogOn; uniform vec3 fogLin, fogOut; uniform sampler2D tFog;
     #include <tonemapping_pars_fragment>
@@ -150,13 +172,13 @@ export function makeFinish(renderer, scene, camera, W, H, PR) {
       vec3 y = gain * (o.rgb + lift * (1.0 - o.rgb));
       if (gamma != vec3(1.0)) y = pow(max(y, vec3(0.0)), 1.0 / gamma);
       float l = dot(y, vec3(0.2126, 0.7152, 0.0722));
-      o.rgb = mix(vec3(l), y, saturation);
+      o.rgb = stageDithered(mix(vec3(l), y, saturation));
       gl_FragColor = o; }`, {tSrc: {value: null}, tMask: {value: mask.texture}, tRays: {value: raysT.texture},
     b0: {value: levels[0].a.texture}, b1: {value: levels[1].a.texture}, b2: {value: levels[2].a.texture}, b3: {value: levels[3].a.texture}, b4: {value: levels[4].a.texture},
     f0: {value: 0}, f1: {value: 0}, f2: {value: 0}, f3: {value: 0}, f4: {value: 0}, toneMappingExposure: {value: 1}, bloom: {value: 0}, rays: {value: 0},
     lift: {value: new THREE.Vector3()}, gamma: {value: new THREE.Vector3(1, 1, 1)}, gain: {value: new THREE.Vector3(1, 1, 1)}, saturation: {value: 1}, keepUntoned: {value: false},
     fogOn: {value: false}, fogLin: {value: new THREE.Color()}, fogOut: {value: new THREE.Color()}, tFog: {value: null},
-    stageAgxLut: {value: agxLut()}});
+    stageAgxLut: {value: agxLut()}, stageDither: {value: dither}, stageDitherSeed: {value: ditherSeed}});
   outM.premultipliedAlpha = false;
   let outKey = null;
 

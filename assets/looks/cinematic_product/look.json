@@ -1,7 +1,7 @@
 {
  "id": "cinematic_product",
  "name": "Cinematic Product",
- "version": "0.1.0",
+ "version": "0.2.0",
  "about": "A Look is a FINISH LAYER only: light, material, lens, grade, type pair, motion timing, transition grammar, caption ink and don'ts, plus a small kit of seek-pure product moves (product.js). It never supplies a world, a stage, a layout or a story: each product film's stage comes from the product's own medium (a slide product through its slides, software through its real UI, hardware through the real object). This file is the single source; scripts/look.py build cinematic_product writes look.css, look.js and look_blender.py from it and measures the palette.",
  "purpose": "Make a real product read as photographed in a good studio: soft light placed once, measured materials, a real lens, one neutral ground, type that stays out of the way; the product's own brand colour appears only as a signal.",
  "visual_language": "Commercial studio photography in motion. One neutral seamless ground (high key by default, low key as a preset), one light rig (soft boxes + studio HDRI) placed once per film and never moved, glass and metal at their measured values, real focal lengths with shallow focus on close framings. Moves are slow and decisive (a dolly's ease, at rest at both ends); in a promo the cuts land on the music's beats. The product is the only colour in the frame; its brand colour is a signal (the one thing the film points at), never a fill, a gradient or a backdrop.",
@@ -88,7 +88,66 @@
   "flag": 3.5,
   "flag_why": "barn doors: each soft box lights a cone flag x the angle the product's bounding sphere fills from it, so the sweep round the product gets a soft pool falling off toward the frame's edges (a product photographer's gradient), never a hotspot. Wider than sci_viz's 1.5 so the light ground stays light round the product. Hand-set on the v0 preview",
   "placed": "once per film, from the film's master camera (applyLook({cam})); every shot sees the same light; never re-placed per shot",
-  "why": "product_soft (blender/kit/rigs.json): broad soft key high on the lens' left, two tall rim strips behind, a top strip on every top edge, a weak fill; its HDRI (studio_small_09) for reflections"
+  "why": "product_soft (blender/kit/rigs.json): broad soft key high on the lens' left, two tall rim strips behind, a top strip on every top edge, a weak fill; its HDRI (studio_small_09) for reflections",
+  "cards": [
+   {
+    "name": "top",
+    "az": 0,
+    "el": 60,
+    "dist": 1.6,
+    "size": [
+     2.6,
+     1.6
+    ],
+    "radiance": 1.6
+   },
+   {
+    "name": "left",
+    "az": -55,
+    "el": 14,
+    "dist": 1.6,
+    "size": [
+     0.9,
+     1.8
+    ],
+    "radiance": 1.8
+   },
+   {
+    "name": "right",
+    "az": 55,
+    "el": 14,
+    "dist": 1.8,
+    "size": [
+     0.7,
+     1.8
+    ],
+    "radiance": 1.1
+   },
+   {
+    "name": "back",
+    "az": 180,
+    "el": 20,
+    "dist": 2.2,
+    "size": [
+     2.6,
+     0.8
+    ],
+    "radiance": 0.7
+   },
+   {
+    "name": "floor",
+    "floor": true,
+    "az": 0,
+    "az_width": 110,
+    "el": [
+     -70,
+     -6
+    ],
+    "radiance": 0.8
+   }
+  ],
+  "cards_edge": 0.3,
+  "cards_why": "REFLECTION CARDS (shared look.py light.cards, reflection-only): the soft white cards a product studio hangs round chrome, glass and black anodised parts, so a lens barrel, a bezel and cover glass show long clean highlights and the edges of a black body read. Same geometry as sci_viz's (az/el/dist/size in subject sizes, radiance linear, soft edges over cards_edge); the two rear side strips dropped (a product is seen mostly from its front half)"
  },
  "ground": {
   "color": "ground",
@@ -109,7 +168,14 @@
    ]
   },
   "why": "sci_viz's closed cyclorama (assets/looks/README.md): a photographer's seamless in product sizes, no floor edge, no clear colour, from any camera inside. It is the LIGHT's ground, not a set: no props, plinths or environment are ever added by the Look",
-  "draw": "opaque, drawn first (renderOrder -1) with a depth offset (polygonOffset 1, 1), so a subject face resting on it wins the depth test and every transparent or instanced subject is drawn over it, never under it; the floor height is the subject's lowest VERTEX (instances' own matrices, rotated parts' real extent), not a cached or rotated box"
+  "draw": "opaque, drawn first (renderOrder -1) with a depth offset (polygonOffset 1, 1), so a subject face resting on it wins the depth test and every transparent or instanced subject is drawn over it, never under it; the floor height is the subject's lowest VERTEX (instances' own matrices, rotated parts' real extent), not a cached or rotated box",
+  "pool": [
+   0.6,
+   3.0
+  ],
+  "pool_why": "the floor's direct light is a pool round the product's bounds (shared look.py, ground.pool [inner, outer] subject sizes): wide on a high-key sweep, so the floor round a product reads as one bright paper with a gentle falloff toward the frame's edges, never a spotlit disc. Hand-set on the v0.2 preview",
+  "wash": 0.5,
+  "wash_why": "the sweep's own even light (a cyc wash, shared look.py: a share of the rig key's irradiance, unshadowed) so the far cove and dome hold a light neutral grey instead of the grey-brown falloff of 0.1.0; with pool [0.6, 3.0] the floor round the v0.2 preview's camera renders ~(229-233) against palette.ground (228, 226, 222), the far sweep ~(198)"
  },
  "materials": {
   "anodized_aluminium": {
@@ -181,7 +247,7 @@
    36,
    20.25
   ],
-  "sensor_why": "a full-frame 36 mm wide sensor cropped to 16:9: vertical fov = 2 atan(10.125 / f); the vertical preset turns it to 20.25 x 36",
+  "sensor_why": "a full-frame 36 mm wide sensor cropped to 16:9 (the Blender preset's sensor; the page takes formats[...].sensor_mm, turned upright for 9:16)",
   "framings": {
    "wide": {
     "mm": 35,
@@ -205,7 +271,7 @@
    }
   },
   "dof": "the lens's own at the scene's real scale (Look.camera(framing, {metresPerUnit})); hero 85 mm f/5.6 lets the sweep fall soft behind; macro 100 mm f/16 keeps a detail's depth sharp at a few centimetres; focus on the thing the shot is about, never on captions (DOM type over the canvas). A shot that shows a real screen (or a card lifted off one) renders WITHOUT lens blur (st.render with no `lens`): a real screen is never blurred, not even behind a lifted element",
-  "tunable": "per shot: the framing and {mm, f} through ProductKit.lens(Look, {framing, mm, f, metresPerUnit}) (a real focal length 24-135 mm and f/1.4-22); the sensor follows the preset",
+  "tunable": "per shot: the framing and {mm, f} through ProductKit.lens(Look, {framing, mm, f, metresPerUnit, format}) (a real focal length 24-135 mm and f/1.4-22); the sensor is the format's (formats[...].sensor_mm)",
   "why": "product photography's lenses: 85-100 mm for a product's shape without wide-angle distortion, a macro for details"
  },
  "grade": {
@@ -222,9 +288,10 @@
   "stage": {
    "toneMapping": "agx",
    "passes": 48,
-   "pixelRatio": 2
+   "pixelRatio": 2,
+   "dither": 3.0
   },
-  "stage_why": "passes >= 32: soft-box penumbras, the probe's occluded environment and the lens's depth of field; pixelRatio 2 supersamples edges and a device's fine bezel",
+  "stage_why": "passes >= 32: soft-box penumbras, the probe's occluded environment and the lens's depth of field; pixelRatio 2 supersamples edges and a device's fine bezel; dither 3.0 (shared finish.js output dither): the reveal's dark start banded on 0.1.0 (CAMBI median 5.0, worst 14.9 at 0.0 s)",
   "notes": [
    "the page: Stage3D.create({canvas, ...Look.create}); await Look.applyLook(st, {subject, cam}); materials by role (Look.material); the product's own model via st.glb(url)",
    "software: st.laptop / st.phone / st.tablet with a REAL screenshot at the display's aspect (3024 x 1964 for the laptop: a 1512 x 982 CSS-px page captured at 2x); ProductKit.screen + Stage3D.emit cut real UI elements out of it",
@@ -259,10 +326,6 @@
   ],
   "why": "a dissolve muddies two lit products into one grey frame; a cut on the beat reads as deliberate"
  },
- "frames": {
-  "16:9": "1920 x 1080: the product within the title-safe area (90 %), captions at the home (960, 1012); the product's centre on a third or the centre, never under the caption",
-  "9:16": "1080 x 1920 (install --preset vertical): RE-COMPOSE every shot for the tall frame (move the camera, change the framing), never shrink or crop a 16:9 frame into it; the product in the upper two thirds, the caption at the home (540, 1799), its bottom ~300 px kept for the caption; a laptop shot becomes a phone or a closer crop of the real screen at its own pixels"
- },
  "presets": {
   "low_key": {
    "about": "the dark studio: product_low_key, rims cutting the silhouette out of a near-black sweep; for a dark, metal or glass product, or a dramatic promo",
@@ -290,44 +353,48 @@
    },
    "ground": {
     "albedo": "#2b2d31",
-    "albedo_why": "set so the lit floor round the product renders near palette.ground under the flagged product_low_key rig; calibrated on the v0 low-key still"
-   }
-  },
-  "vertical": {
-   "about": "9:16 (1080 x 1920): the caption home and the sensor turned; every shot re-composed by the designer",
-   "caption": {
-    "home": {
-     "x": 540,
-     "y": 1799,
-     "frame": [
-      1080,
-      1920
-     ]
-    },
-    "max_width_px": 940
-   },
-   "type": {
-    "sizes_px_1080p": {
-     "caption": 60,
-     "readout": 48,
-     "readout_unit": 34,
-     "label": 40
-    }
-   },
-   "lens": {
-    "sensor_mm": [
-     20.25,
-     36
-    ]
+    "albedo_why": "set so the lit floor round the product renders near palette.ground under the flagged product_low_key rig; calibrated on the v0 low-key still",
+    "pool": [
+     0.3,
+     1.6
+    ],
+    "wash": 0.6,
+    "pool_why": "low key: the floor's light hugs the product (a tighter pool), the sweep falls to the near-black ground round it",
+    "wash_why": "low key: even light so the far sweep holds palette.ground (#141517) instead of crushing to black (0.1.0's top of frame rendered 0); calibrated on the v0.2 low-key stills: wash 0.04 -> ~(2, 2, 2), 0.3 -> ~(10, 11, 13), 0.8 -> ~(28, 30, 35); 0.6 -> ~(21, 22, 26), kept"
    }
   }
  },
  "assets": {
-  "models": "the product's own file, or a CC0 real model through scripts/asset_fetch.py (polyhaven, khronos CC0 entries, smithsonian CC0); never a generated or invented product",
-  "screens": "real screenshots only (the product's own app, captured at the device's display aspect: scripts/promo_capture.py or headless Chrome at 2x), or a screen rebuilt from a real one in HTML (Stage3D.screen); never an invented UI",
-  "logo": "the real logo file (scripts/brand_mark.py); never extruded, re-drawn or re-set in the Look's type",
-  "hdri": "the rig's studio HDRI (blender/kit/hdri, Poly Haven CC0)",
-  "fonts": "Inter (OFL) and Noto Sans SC subset (OFL), bundled in assets/fonts"
+  "models": {
+   "files": [],
+   "why": "none: the product is the film's own file, or a CC0 real model the film fetches with scripts/asset_fetch.py (polyhaven, khronos CC0 entries, smithsonian CC0); never a generated or invented product"
+  },
+  "screens": {
+   "files": [],
+   "why": "none: real screenshots only, captured by the film at the device's display aspect (scripts/promo_capture.py or headless Chrome at 2x) and recorded in its images_ok.json, or a screen rebuilt from a real one in HTML (Stage3D.screen); never an invented UI"
+  },
+  "logo": {
+   "files": [],
+   "why": "none: the product's real logo file (scripts/brand_mark.py); never extruded, re-drawn or re-set in the Look's type"
+  },
+  "hdri": {
+   "files": [
+    "polyhaven/studio_small_09 (scripts/hdri.py get; look.py install copies it)",
+    "polyhaven/studio_small_05 (low_key)"
+   ],
+   "why": "the rig's studio HDRI, for reflections and the probe's room"
+  },
+  "fonts": {
+   "files": [
+    "assets/fonts/Inter-VF.ttf",
+    "assets/fonts/NotoSansSC-Subset.ttf"
+   ],
+   "licence": [
+    "assets/fonts/OFL-Inter.txt",
+    "assets/fonts/OFL-NotoSC.txt"
+   ],
+   "why": "the en + zh pair; look.py install copies both beside look.css"
+  }
  },
  "dont": [
   "no 3D logo extrusion: the logo is the real file, flat, at its own colours",
@@ -341,14 +408,36 @@
   "no blur on a real screen or a card cut from one (no depth of field, no focus rack off it), no screen drawn past its own pixels"
  ],
  "reference_frames": {
-  "sheet": "preview.jpg",
-  "about": "the v0 preview's keyframes in this folder: a real CC0 camera (Poly Haven Camera_01) and a real screenshot (excalidraw.com) under this Look, 16:9 base, low_key and vertical",
-  "what_to_match": "a light warm-grey sweep with a soft pool round the product and a soft contact shadow; metal with clean gradients and real reflections of the soft boxes; a screen at its own pixels, sharp; one caption at the home"
+  "dir": "ref",
+  "frames": [
+   {
+    "file": "ref/hero.jpg",
+    "shows": "a real CC0 camera (Poly Haven Camera_01) on the light sweep under product_soft: metal, leather, brass wear, the contact shadow"
+   },
+   {
+    "file": "ref/macro.jpg",
+    "shows": "the macro pass along the top plate, 100 mm f/16"
+   },
+   {
+    "file": "ref/explode.jpg",
+    "shows": "exploded view: the model's own lens elements apart along the lens axis"
+   },
+   {
+    "file": "ref/screen.jpg",
+    "shows": "a real screenshot (excalidraw.com, drawn in with its own tools) on the device kit's laptop, sharp, its toolbar lifted as a lit card"
+   },
+   {
+    "file": "ref/low_key.jpg",
+    "shows": "the low_key preset: product_low_key rims on the near-black sweep"
+   }
+  ],
+  "what_to_match": "a light warm-grey sweep with a soft pool round the product and a soft contact shadow; metal with clean gradients and real reflections of the soft boxes; a screen at its own pixels, sharp; one caption at the home",
+  "why": "stills from the v0.2 preview at 960 px (look.py does not draw them): what the finish looks like, never a layout to copy"
  },
  "preview": {
-  "film": "~/code_project/film_work/looks/cinematic_product_v0 (not in the skill)",
-  "seconds": 20,
-  "content": "Poly Haven Camera_01 (CC0, Rajil Jose Macatangay): reveal, macro pass, turntable, exploded view of its real parts; excalidraw.com captured 2026-12-16 on a laptop, its real toolbar lifting off the screen; cuts on a 120 BPM grid"
+  "film": "~/code_project/film_work/looks/cinematic_product_v0/preview.mp4 (23 s, not bundled)",
+  "sheet": "ref/preview_sheet.jpg",
+  "content": "Poly Haven Camera_01 (CC0, Rajil Jose Macatangay), strap set aside: reveal, macro pass, 360-degree orbit, exploded view of its real lens elements; excalidraw.com captured 2026-12-17 after drawing in it, on a laptop, wide then screen hero with its real toolbar lifting off; cuts on a 112 BPM grid"
  },
  "quality_checks": [
   "every product, device and lifted card stands on the ground with a contact shadow, or flies with its shadow on the ground",
@@ -362,5 +451,49 @@
   "a caption covers nothing: in every frame of a shot the product stays above the caption's ground (a part that sprawls into it, e.g. a strap, is set aside or framed out)",
   "a lifted UI card never returns over the place it left (rewind_qa reads that as a ping-pong): it lands somewhere new and holds"
  ],
- "example_prompt": "look_kit {\"id\": \"cinematic_product\", \"version\": \"0.1.0\"}: finish every product shot with the Cinematic Product Look (assets/looks/README.md) — its neutral sweep, product_soft light (or --preset low_key), measured materials, real lenses and Inter/Noto Sans SC type; show the product through its own medium (the real model, its real screens), its brand colour only as the signal; move with ProductKit (reveal, macro pass, orbit, explode, UI lift) and cut on the music's beats."
+ "example_prompt": "look_kit {\"id\": \"cinematic_product\", \"version\": \"0.2.0\"}: finish every product shot with the Cinematic Product Look (assets/looks/README.md) — its neutral sweep, product_soft light (or --preset low_key), measured materials, real lenses and Inter/Noto Sans SC type; show the product through its own medium (the real model, its real screens), its brand colour only as the signal; move with ProductKit (reveal, macro pass, orbit, explode, UI lift) and cut on the music's beats.",
+ "formats": {
+  "16:9": {
+   "frame": [
+    1920,
+    1080
+   ],
+   "caption": {
+    "home": [
+     960,
+     1012
+    ],
+    "size_px": 56,
+    "max_width_px": 1500
+   },
+   "readout_px": 44,
+   "label_px": 32,
+   "sensor_mm": [
+    36,
+    20.25
+   ],
+   "why": "the director path's one caption home, bottom centre (scripts/caption_spots.py HOME); the product within the title-safe area (90 %), never under the caption"
+  },
+  "9:16": {
+   "frame": [
+    1080,
+    1920
+   ],
+   "caption": {
+    "home": [
+     497,
+     1445
+    ],
+    "size_px": 64,
+    "max_width_px": 820
+   },
+   "readout_px": 48,
+   "label_px": 36,
+   "sensor_mm": [
+    20.25,
+    36
+   ],
+   "why": "remotion/src/runtime/safeZone.ts SOCIAL: the bottom 19 % sits under the platform's description and the right 14 % from 40 % of the height down under its buttons, so the caption's two lines (1.7 leading) end above 81 % of the height (1555 px) and span 87-907 px, clear of the column; type x SAFE_CAPTION_SCALE 1.15 (56 -> 64 px). The camera is the same lens turned upright (the sensor's long side vertical): Look.camera(framing, {metresPerUnit, format: '9:16'}). For a product: RE-COMPOSE every shot for the tall frame (move the camera, change the framing), never shrink or crop a 16:9 frame into it; a laptop shot is better a phone or a closer crop of the real screen at its own pixels"
+  }
+ }
 }
