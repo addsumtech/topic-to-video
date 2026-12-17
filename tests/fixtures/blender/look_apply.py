@@ -35,4 +35,16 @@ out = {"view": sc.view_settings.view_transform, "look": sc.view_settings.look, "
        "normal_z": g.data.polygons[0].normal.z, "size": r["size"],
        "specular": g.data.materials[0].node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value,
        "spreads": [o.data.spread for o in r["lights"] if o.type == "LIGHT" and o.data.type == "AREA"]}
+nt = g.data.materials[0].node_tree
+surf = nt.nodes["Material Output"].inputs["Surface"].links[0].from_node
+ems = [n.inputs["Strength"].default_value for n in nt.nodes if n.type == "EMISSION"]
+centre = sum((rod.matrix_world @ v.co for v in rod.data.vertices), rod.matrix_world.translation * 0) / len(rod.data.vertices)
+out["ground_surface"] = surf.type
+out["ground_emission"] = sorted(ems)
+out["cards"] = [{"name": c.name, "camera": c.visible_camera, "diffuse": c.visible_diffuse, "shadow": c.visible_shadow,
+                 "glossy": c.visible_glossy, "transmission": c.visible_transmission,
+                 "dist": (c.matrix_world.translation - centre).length / r["size"],
+                 "facing": (c.matrix_world.to_3x3() @ __import__("mathutils").Vector((0, 0, 1))).dot((centre - c.matrix_world.translation).normalized()),
+                 "dims": [c.dimensions.x / r["size"], c.dimensions.y / r["size"]],
+                 "floor_z": max((c.matrix_world @ v.co).z for v in c.data.vertices)} for c in r["cards"]]
 json.dump(out, open(sys.argv[-1], "w"))

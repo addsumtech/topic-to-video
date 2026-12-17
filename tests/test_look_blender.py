@@ -37,3 +37,16 @@ def test_apply_look_builds_the_ground_rig_and_view(tmp_path):
            for v in (int(LOOK["ground"]["albedo"][i:i + 2], 16) / 255 for i in (1, 3, 5))]
     assert o["ground_color"] == pytest.approx(lin, abs=1e-5)
     assert (o["lens"], o["sensor"]) == (LOOK["lens"]["framings"]["medium"]["mm"], LOOK["lens"]["sensor_mm"][0])
+    # 0.3.0: the floor's light pooled round the subject plus the cyc's even wash (Add of the pooled floor and an
+    # emission of albedo x wash x key irradiance / pi), and the reflection cards only glossy rays see
+    k = LOOK["ground"]["wash"] * RIGS[LOOK["light"]["rig"]]["strength"] * [x for x in RIGS[LOOK["light"]["rig"]]["lights"] if x["name"] == "key"][0]["irr"]
+    assert o["ground_surface"] == "ADD_SHADER" and o["ground_emission"] == pytest.approx(sorted([0.0, k / 3.141592653589793]), rel=1e-5)
+    C = LOOK["light"]["cards"]
+    assert [c["name"] for c in o["cards"]] == ["look_card_" + c["name"] for c in C]
+    for got, want in zip(o["cards"], C):
+        assert (got["camera"], got["diffuse"], got["shadow"], got["glossy"], got["transmission"]) == (False, False, False, True, True), got
+        if want.get("floor"):
+            assert got["floor_z"] == pytest.approx(o["ground_z"] + 1e-3 * o["size"], abs=1e-9), "the floor card lies on the ground"
+            continue
+        assert got["dist"] == pytest.approx(want["dist"], rel=1e-3) and got["facing"] == pytest.approx(1, abs=1e-6)
+        assert got["dims"] == pytest.approx(want["size"], rel=1e-4)

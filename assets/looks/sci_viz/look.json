@@ -1,20 +1,38 @@
 {
  "id": "sci_viz",
  "name": "Scientific Visualization",
- "version": "0.2.0",
+ "version": "0.3.0",
  "about": "A Look is a FINISH LAYER (light, material, lens, grade, type pair, motion timing, caption ink) plus a small kit of computed science components (sci.js). It never supplies a world, a set, a layout or a story: what is drawn stays the film designer's own idea per film. This file is the single source; scripts/look.py build sci_viz writes look.css, look.js and look_blender.py from it and measures the palette into palette.measured.",
  "purpose": "Make an invisible physical mechanism (a field, a wave, a moment, a flow) read as a real, lit, measured object on a calm dark ground, with the physics computed, not drawn.",
+ "visual_language": {
+  "in_one_line": "real, measured objects on one calm dark ground, lit like a table-top studio; the invisible quantity made a lit solid in one signal colour",
+  "light": "one placed soft key high on the lens's left, a thin rim behind, a weak cool fill, a long top strip; the floor's light a soft pool round the subject that falls gently to the cyclorama's even wash; reflection cards that only metal sees",
+  "surface": "measured materials by role (brushed steel, chrome, brass, satin plastic, glass); the quantity in satin signal-orange plastic; data bodies in the ground's own matte",
+  "space": "a closed seamless cyclorama, no horizon, no floor edge: the subject is the only thing in the world",
+  "lens": "real focal lengths at the scene's real scale, shallow focus at table-top close-ups",
+  "motion": "calm: moves land in 1-2 s and hold; physics runs at its real rate",
+  "type": "IBM Plex Sans + Noto Sans SC, lining figures, captions on the frame's own ground, no band",
+  "never": "glow particles, bloom, lens flares, neon, a 2D chart pasted over the 3D, a stage set or a world (the Look supplies none)"
+ },
  "use_when": [
   "the content is a physical mechanism the viewer cannot see: fields, waves, spins, flows, forces",
   "the subject is an instrument or a specimen shown on a table-top scale",
   "the film is an explainer whose key frames are a lit object plus the quantity acting on it"
  ],
- "avoid_when": [
-  "a real place, person or history (documentary register: its real photographs)",
-  "a product film (the product's own world and light, product_soft)",
-  "a light, high-key or brand-coloured film (this Look's ground is dark and fixed)",
-  "a data chart or table read for its numbers (a 2D register); a signal or a series that IS the mechanism is drawn as a SciKit data solid"
- ],
+ "best_for": {
+  "explainer (physics, engineering, medicine)": "a mechanism the viewer cannot see: a field, a flow, a wave, a spin, a force, and the instrument that measures it",
+  "teaching / lecture": "one quantity at a time on a real object, values read beside their 3D point",
+  "research summary (a paper, a method)": "the method's physical model and its measured signal as lit solids; a real scan as a SciKit.plate",
+  "how it works (a device, an assembly)": "a real object taken apart (SciKit.moves.explode), cut open (cutaway with capped faces) or peeled layer by layer"
+ },
+ "avoid_when": {
+  "documentary / history": "a real place, person or event: its real photographs and footage, not a studio table",
+  "product launch / promo": "the product's own world and light (product_soft); this ground is dark and fixed",
+  "brand / lifestyle": "a light, high-key or brand-coloured film: the ground never changes colour",
+  "data report / dashboard": "numbers read off a chart or table are a 2D register; a series that IS the mechanism is a SciKit data solid",
+  "narrative / character": "people and places carry the story; a Look supplies no world, stage or characters",
+  "abstract motion / title design": "no real object to light: the Look's finish has nothing to land on"
+ },
  "palette": {
   "ground": {
    "hex": "#1f2328",
@@ -82,7 +100,52 @@
    "label": 400
   },
   "caption_line_height": 1.7,
-  "why": "captions 56 px and labels >= 32 px (SKILL.md step 6: read on a phone); CJK line height 1.7 and no negative tracking on Han (references/captions.md, W3C clreq)"
+  "why": "captions 56 px and labels >= 32 px (SKILL.md step 6: read on a phone); CJK line height 1.7 and no negative tracking on Han (references/captions.md, W3C clreq)",
+  "coverage_check": "scripts: tests/test_look_fonts.py reads both bundled files: Noto Sans SC subset draws all 6763 GB2312 hanzi (decoded from the gb2312 codec, rows 16-87), CJK punctuation and fullwidth forms; IBM Plex Sans draws printable ASCII and the science signs captions use (degree, micro, times, minus, en/em dash, per mille, Greek mu and Omega, superscript 2 and 3, thin space, approx, arrow)"
+ },
+ "formats": {
+  "16:9": {
+   "frame": [
+    1920,
+    1080
+   ],
+   "caption": {
+    "home": [
+     960,
+     1012
+    ],
+    "size_px": 56,
+    "max_width_px": 1500
+   },
+   "readout_px": 44,
+   "label_px": 32,
+   "sensor_mm": [
+    36,
+    20.25
+   ],
+   "why": "the director path's one caption home, bottom centre (scripts/caption_spots.py HOME); 56 px reads on a phone held sideways"
+  },
+  "9:16": {
+   "frame": [
+    1080,
+    1920
+   ],
+   "caption": {
+    "home": [
+     497,
+     1445
+    ],
+    "size_px": 64,
+    "max_width_px": 820
+   },
+   "readout_px": 48,
+   "label_px": 36,
+   "sensor_mm": [
+    20.25,
+    36
+   ],
+   "why": "remotion/src/runtime/safeZone.ts SOCIAL: the bottom 19 % sits under the platform's description and the right 14 % from 40 % of the height down under its buttons, so the caption's two lines (1.7 leading) end above 81 % of the height (1555 px) and span 87-907 px, clear of the column; type x SAFE_CAPTION_SCALE 1.15 (56 -> 64 px). The camera is the same lens turned upright (the sensor's long side vertical): Look.camera(framing, {metresPerUnit, format: '9:16'})"
+  }
  },
  "caption": {
   "home": {
@@ -98,7 +161,7 @@
   "outline": "ground",
   "outline_em": 0.07,
   "max_width_px": 1500,
-  "why": "the caption sits on the frame's own ground, no band; its outline is the ground colour, invisible on clear ground (references/captions.md)"
+  "why": "the caption sits on the frame's own ground, no band; its outline is the ground colour, invisible on clear ground (references/captions.md); 9:16: formats['9:16'] (look.css switches by the page's aspect ratio)"
  },
  "light": {
   "rig": "sci_dark",
@@ -108,12 +171,93 @@
   "flag_why": "barn doors: each of the rig's soft boxes lights a cone flag x the angle the subject's bounding sphere fills from it, full inside the sphere's angle and falling smoothly to none at the cone's edge (spot penumbra; Blender: the area light's spread), so the subject keeps its light and the floor gets a soft pool round it, never a hotspot under a low rim strip (v1 preview, 2026-12-16). Hand-set",
   "placed": "once per film, from the film's master camera (applyLook({cam})); every shot sees the same light, never re-placed per shot",
   "probe": "the ground cyclorama is the probe's room, captured from the subject's centre: the lit ground in every reflection and the environment occluded by the subject (contact darkening)",
-  "why": "sci_dark (blender/kit/rigs.json): one placed key, one rim, a weak cool fill; light is placed, not sprayed; its HDRI only for reflections"
+  "why": "sci_dark (blender/kit/rigs.json): one placed key, one rim, a weak cool fill; light is placed, not sprayed; its HDRI only for reflections",
+  "cards": [
+   {
+    "name": "top",
+    "az": 0,
+    "el": 58,
+    "dist": 1.6,
+    "size": [
+     2.6,
+     1.6
+    ],
+    "radiance": 1.4
+   },
+   {
+    "name": "back",
+    "az": 180,
+    "el": 20,
+    "dist": 2.2,
+    "size": [
+     2.6,
+     0.8
+    ],
+    "radiance": 0.6
+   },
+   {
+    "name": "left",
+    "az": -50,
+    "el": 14,
+    "dist": 1.6,
+    "size": [
+     0.9,
+     1.8
+    ],
+    "radiance": 1.8
+   },
+   {
+    "name": "right",
+    "az": 50,
+    "el": 14,
+    "dist": 1.8,
+    "size": [
+     0.7,
+     1.8
+    ],
+    "radiance": 1.0
+   },
+   {
+    "name": "left_back",
+    "az": -125,
+    "el": 14,
+    "dist": 1.7,
+    "size": [
+     0.8,
+     1.8
+    ],
+    "radiance": 1.1
+   },
+   {
+    "name": "right_back",
+    "az": 125,
+    "el": 14,
+    "dist": 1.7,
+    "size": [
+     0.8,
+     1.8
+    ],
+    "radiance": 0.8
+   },
+   {
+    "name": "floor",
+    "floor": true,
+    "az": 0,
+    "az_width": 110,
+    "el": [
+     -70,
+     -6
+    ],
+    "radiance": 0.8
+   }
+  ],
+  "cards_edge": 0.3,
+  "cards_why": "REFLECTION CARDS: what metal mirrors, as a table-top studio hangs white cards and soft boxes round a chrome part. On 0.2.0 the ground was made non-glossy (a glossy floor drew the soft boxes' glare as a hard grey edge) and polished steel, chrome and brass then mirrored only the dark ground: they read near-black. Each card faces the subject from az (degrees round it from the master camera's side, + to the camera's right), el (above the horizon), dist (subject sizes, inside the cyclorama), size [w, h] (subject sizes, h upright), radiance (linear, the stage's units; its edge falls off smoothly over `cards_edge` of each side so a reflection has no hard rim). They are REFLECTION-ONLY (Stage3D probe reflect; Cycles: ray visibility glossy + transmission only): the camera never sees them, they light nothing diffusely and cast nothing, and the ground (specular 0) does not mirror them, so 0.2.0's edge fix holds. top: the highlight along tops and spheres; back: what a flat face seen from the camera mirrors (a base, a lid); left/right: the vertical strips that model a turned side (a post, a brass mass). Hand-set on the v3 demo (looks/sci_viz_v3): four narrow strips (0.3 x 1.3 sizes) did not show on the brass mass at roughness 0.3 (a rough lobe spreads a narrow card into a dim smear), so the side cards are wide (0.7-0.9 x 1.8) and the top one large (2.6 x 1.6); the steel base, a flat face, mirrors the back card from the master camera. An upright part seen from above mirrors the floor in front of it, which a card cannot stand under: the FLOOR card ({floor: true, az, az_width, el: [lowest, highest]}) lies flat on the ground in front of the subject, an annular sector covering those elevations below the probe's centre (a white card on the table, out of shot, reflection-only like the rest). On the v3 preview it took the flow shot's brushed-steel cylinder from a charcoal side to brushed steel and lit the chrome pivot's lower half; the ground itself still shows nothing of it"
  },
  "ground": {
   "color": "ground",
-  "albedo": "#2f3339",
-  "albedo_why": "the floor's own colour, set so that the lit floor round the subject RENDERS at palette.ground under the flagged sci_dark rig (diffuse only: ground.specular 0): #1f2328 itself rendered at ~(11, 14, 18) on the v1 preview, a black void. Calibrated per channel in linear light on the demo (looks/sci_viz_v1: floor round the subject (28-29, 32-35, 38-41) against palette.ground (31, 35, 40))",
+  "albedo": "#1f2126",
+  "albedo_why": "the floor's own colour, set so that the lit pool round the subject RENDERS at palette.ground under the flagged sci_dark rig plus the wash (diffuse only: ground.specular 0). 0.2.0 set #2f3339 for the rig alone; 0.3.0 adds the wash (an even light on the whole shell) and scales the albedo by 0.47 in linear light (hue kept), so on the v3 demo the pool round the subject renders (31-32, 35-36, 42-43) against palette.ground (31, 35, 40) and the frame's far ground, top and edges (21, 25, 30): one tone falling ~30 % from the subject to the frame's edge, never to black (0.2.0: (0, 0, 0) at the top of every wide frame)",
   "roughness": 0.85,
   "roughness_why": "hand-set: a matte backdrop (seamless paper, flat paint; no measured value). At blender/kit/studio.sweep's 0.55 the floor's glare toward the key read as a bright patch beside the subject on the preview (2026-12-16); 0.85 keeps the floor one even tone with its shadows",
   "specular": 0.0,
@@ -129,7 +273,14 @@
    ]
   },
   "why": "a CLOSED cyclorama in subject sizes (the bounds' diagonal, as rigs.json): a floor disc of radius `floor` under the subject at its lowest vertex, a quarter-circle cove of radius `cove`, a dome over everything (a quarter ellipse `dome` high; segments: cove rings, dome rings, around), every seam tangent-continuous. A camera anywhere inside sees only the ground's own lit surface, in every direction and with every lens: no floor edge, no floor-wall line, no clear colour behind (v0's open sweep showed its far edge as a grey rectangle on the near-black clear colour and changed the backdrop's tone with the camera). applyLook and st.render refuse a camera outside the floor disc or under/over the shell. Sizes hand-set: 10 subject sizes of floor is room for any lens's framing of the subject (5 refused a test's ordinary master camera); the dome stays low (8 sizes up) so a table-top scene in centimetres mostly stays inside the probe's 1000-unit view (past it the probe sees its dim HDRI there, only in far reflections)",
-  "draw": "opaque, drawn first (renderOrder -1) with a depth offset (polygonOffset 1, 1), so a subject face resting on it wins the depth test and every transparent or instanced subject is drawn over it, never under it; the floor height is the subject's lowest VERTEX (instances' own matrices, rotated parts' real extent), not a cached or rotated box"
+  "draw": "opaque, drawn first (renderOrder -1) with a depth offset (polygonOffset 1, 1), so a subject face resting on it wins the depth test and every transparent or instanced subject is drawn over it, never under it; the floor height is the subject's lowest VERTEX (instances' own matrices, rotated parts' real extent), not a cached or rotated box",
+  "pool": [
+   0.08,
+   0.6
+  ],
+  "wash": 0.64,
+  "pool_why": "THE FLOOR'S LIGHT IS A POOL. The rig's soft boxes and the probe's light reach the floor within `pool` [inner, outer] subject sizes of the subject's BOUNDS (so the pool hugs a long row of parts and one round thing alike), fading smoothly (smoothstep) to none past the outer distance; past it the cyclorama shows only its even wash. On 0.2.0 the rim strip's light ran on past the subject onto the far cove as a dim smear at the frame's upper left on several cameras (looks/sci_viz_v3/out_base: wide_no_rim.png takes it away, the upper-left mean falls from 15.8 to 2.0 green levels), and wherever no light fell the frame went to black. A dark studio flags its lights off the backdrop and lights the cyc on its own; this is that, for any subject and any camera. A pool measured from the subject's centre (tried first) left the smear: on a wide layout the far floor is within 2 subject sizes of the centre. Cycles: the same mix of the floor's shader with black by the same weight. Hand-set on the v3 demo",
+  "wash_why": "the cyclorama's own even light (a cyc wash): irradiance as a share of the rig key's irradiance at the subject (rigs.json strength x key irr = 6.8), unshadowed, on every part of the shell, so the frame's edges and top hold the ground tone instead of falling to black. Emission albedo x wash x 6.8 / pi (Cycles: an Emission of the same radiance, added to the pooled floor); the probe sees it, so metal mirrors a lit room, not a void. 0.64 with albedo #1f2126: far ground (21, 25, 30), pool (31, 35, 42) on the v3 demo (a sweep of 0.05 / 0.3 / 0.8 gave a far ground of 2 / 25 / 56 green levels at the old albedo)"
  },
  "materials": {
   "instrument_metal": {
@@ -193,6 +344,28 @@
    "color": "ink",
    "use": "a painted body that carries no meaning (an instrument's housing, a magnet's body): the ink colour, so it reads as a light object on the dark ground"
   },
+  "copper": {
+   "kind": "copper",
+   "roughness": 0.25,
+   "roughness_why": "hand-set: drawn copper wire, lightly polished (as warm_metal); no measured finish roughness",
+   "use": "a conductor: a wire's core, a winding, a bus bar"
+  },
+  "matte_dark": {
+   "kind": "plastic_pvc",
+   "color": "#3b3f45",
+   "transmission": 0,
+   "roughness": 0.55,
+   "roughness_why": "hand-set: moulded black PVC/PP reads satin; a step lighter than the ground (#1f2328) so the part keeps its silhouette on it",
+   "use": "a dark moulded part that carries no meaning: a cable jacket, a gasket, a pellet"
+  },
+  "section": {
+   "kind": "plastic_pc",
+   "color": "#a3a8ae",
+   "transmission": 0,
+   "roughness": 0.7,
+   "roughness_why": "hand-set: a cut face reads as a matte engineering section, lighter than every part so the cut is read first, never in the signal colour (it is not the quantity)",
+   "use": "the capped faces of a cutaway (SciKit.moves.cutaway capMaterial)"
+  },
   "flow_emission": 0.35,
   "flow_emission_why": "hand-set on the preview: the travelling band on a signal solid glows at 0.35 x the signal colour, enough to read its direction on the dark ground, under the bloom threshold (1.0) so nothing blooms"
  },
@@ -201,7 +374,7 @@
    36,
    20.25
   ],
-  "sensor_why": "a full-frame 36 mm wide sensor cropped to 16:9: vertical fov = 2 atan(10.125 / f)",
+  "sensor_why": "a full-frame 36 mm wide sensor cropped to 16:9: vertical fov = 2 atan(10.125 / f); 9:16 turns it upright (formats['9:16'].sensor_mm): the same focal length, the frame's long side vertical",
   "framings": {
    "wide": {
     "mm": 35,
@@ -237,14 +410,204 @@
   "stage": {
    "toneMapping": "agx",
    "passes": 48,
-   "pixelRatio": 2
+   "pixelRatio": 2,
+   "dither": 3.0
   },
-  "stage_why": "passes >= 32: area-light penumbras, the probe's occluded environment (below 32 its soft shadows step) and the lens's depth of field; pixelRatio 2 supersamples thin tubes and edges",
+  "stage_why": "passes >= 32: area-light penumbras, the probe's occluded environment (below 32 its soft shadows step) and the lens's depth of field; pixelRatio 2 supersamples thin tubes and edges; dither 3 levels peak (TPDF) at the output: the 8-bit canvas turned the dark ground's gradients into steps an H.264 encode rings (CAMBI 9-11 on 0.2.0, plain x264 CRF 18). Measured (plain x264 CRF 18, median CAMBI): v3 demo PNG stills wide / side 11.8 / 11.8 without, 5.9 / 5.4 at 1, 3.2 / 2.7 at 2; the preview's flow shot through the pipeline's JPEG-95 frames 5.6 at 2, 2.3 at 3, 0.5 at 4 (JPEG strips part of a fine dither). 3 picked: under 5 through JPEG frames and a plain encode, invisible at 200 % on the dark ground; film_deliver's grain 3 adds its own",
   "notes": [
    "the page: Stage3D.create({canvas, ...Look.create}); await Look.applyLook(st, {subject, cam}); every material from Look.material(role)",
    "a hero whose look is glass or inter-reflection is a Cycles clip: look_blender.apply_look(objs, cam) builds the same cyclorama, rig, view and materials",
    "science components (sci.js) take SI quantities and a metresPerUnit scale; every frame is a pure function of t"
   ]
+ },
+ "engines": {
+  "stage": "Stage3D (three.js, assets/html/stage3d): every shot by default; 48 passes accumulate area-light penumbras, the occluded environment and the lens's depth of field offline",
+  "cycles": "Blender Cycles (look_blender.py): a hero whose look is glass, caustics or inter-reflection; the same cyclorama, rig, cards, wash, view and measured materials, calibrated on the kit bench (scripts/kit_bench.py, rig_bench.py)"
+ },
+ "assets": {
+  "models": {
+   "files": [],
+   "why": "none: what is drawn is always the film's own subject (built from its parts, or a model the film fetches for it); the Look supplies no objects"
+  },
+  "textures": {
+   "files": [],
+   "why": "none bundled: materials are measured BRDFs (blender/kit/measured.json via Stage3D.measured), not painted textures; a real picture enters as a SciKit.plate"
+  },
+  "hdri": {
+   "files": [
+    "polyhaven/studio_small_07 (scripts/hdri.py get; look.py install copies it)"
+   ],
+   "why": "reflections only, at strength 0.1 behind the closed cyclorama"
+  },
+  "fonts": {
+   "files": [
+    "assets/fonts/IBMPlexSans-VF.ttf",
+    "assets/fonts/NotoSansSC-Subset.ttf"
+   ],
+   "licence": [
+    "assets/fonts/OFL-IBMPlexSans.txt",
+    "assets/fonts/OFL-NotoSC.txt"
+   ],
+   "why": "the en + zh pair; look.py install copies both beside look.css"
+  },
+  "sfx": {
+   "files": [
+    "assets/sfx/kenney/drop_001.wav",
+    "assets/sfx/kenney/click_003.wav",
+    "assets/sfx/kenney/select_001.wav"
+   ],
+   "licence": "assets/sfx/kenney/LICENSE.txt",
+   "use": {
+    "drop_001": "a part seating as an assembly closes (moves.explode run backwards)",
+    "click_003": "a section plane locking in place (moves.cutaway)",
+    "select_001": "a value arriving in a readout"
+   },
+   "why": "CC0 (Kenney); only on a real visible action, soft (references: tutorial action sounds); an explainer carries no music by default"
+  }
+ },
+ "components": {
+  "fields": "SciKit.field.{magnet, loop, dipole, uniform, sum} + trace + fluxRadii + fieldLines",
+  "flow": "SciKit.flow.{uniform, source, cylinder, sphere, sum} + streamlines (lit tubes) + tracers (lit beads at the real velocity)",
+  "waves": "SciKit.waveTube (a string), SciKit.membrane + SciKit.waveSurface (the wave equation on a surface, exact modes, as a lit slab)",
+  "spins": "SciKit.spin.{align, precess, orient}",
+  "data": "SciKit.signalTube, ridgeline, ramp, signal.{sample, sum}; SciKit.plate for a real picture",
+  "type": "SciKit.readout, SciKit.fmt"
+ },
+ "moves": {
+  "camera": {
+   "dolly / push / orbit": "Stage3D.moves and st.cameraPath: quintic ease, at rest at both ends, lands in 1.0-2.0 s",
+   "params": {
+    "duration_s": [
+     1.0,
+     2.0
+    ],
+    "hold_s": [
+     2.0,
+     6.0
+    ]
+   }
+  },
+  "explode": {
+   "api": "SciKit.moves.explode(parts, {dirs | axis, distance, stagger, ease})",
+   "what": "an assembly taken apart along its own axes (set(p), p 0..1; run backwards to assemble)",
+   "params": {
+    "distance": "scene units (or one per part)",
+    "stagger": [
+     0,
+     0.8
+    ],
+    "ease": [
+     "quintic",
+     "cubic",
+     "linear"
+    ]
+   }
+  },
+  "cutaway": {
+   "api": "SciKit.moves.cutaway(THREE, {parts, normal, point, capMaterial, travel})",
+   "what": "a section plane moving in to its cut; every closed part shows its exact capped cross-section",
+   "params": {
+    "normal": "the cut's direction",
+    "point": "where it stops",
+    "travel": "scene units it comes in from"
+   }
+  },
+  "layers": {
+   "api": "SciKit.moves.layers(parts outer->inner, {lift, dir, stagger, hold})",
+   "what": "a layered reveal: each shell lifts off in turn, outer first",
+   "params": {
+    "lift": "scene units",
+    "stagger": [
+     0,
+     0.8
+    ]
+   }
+  },
+  "grow / flow": {
+   "api": "fieldLines / streamlines set(t, {grow}); tracers set(t)",
+   "what": "a quantity appearing (cubic ease over 1.2-2.5 s) and its direction in motion (real rate)"
+  },
+  "rule": "a move takes the film's own parts and parameters: it never brings a composition, a layout or a set"
+ },
+ "presets": {
+  "camera": {
+   "framings": {
+    "wide": {
+     "mm": 35,
+     "f": 11
+    },
+    "medium": {
+     "mm": 50,
+     "f": 8
+    },
+    "close": {
+     "mm": 85,
+     "f": 11
+    },
+    "macro": {
+     "mm": 100,
+     "f": 11
+    }
+   },
+   "tunable": {
+    "mm": [
+     24,
+     135
+    ],
+    "f": [
+     2.8,
+     22
+    ],
+    "focus": "the explained object's distance"
+   },
+   "api": "Look.camera(framing, {metresPerUnit, format})"
+  },
+  "light": {
+   "rig": "sci_dark",
+   "tunable": {
+    "flag": [
+     1.0,
+     2.5
+    ],
+    "pool": "[inner, outer] subject sizes",
+    "wash": [
+     0.0,
+     0.2
+    ],
+    "cards[*].radiance": [
+     0,
+     3
+    ],
+    "key_azimuth": [
+     -90,
+     90
+    ]
+   },
+   "api": "look.json light / ground; Look.applyLook(st, {subject, cam})"
+  },
+  "material": {
+   "roles": [
+    "clear_plastic",
+    "data_body",
+    "glass",
+    "instrument_metal",
+    "neutral_paint",
+    "polished_metal",
+    "secondary",
+    "secondary_paint",
+    "signal",
+    "signal_paint",
+    "warm_metal"
+   ],
+   "tunable": {
+    "roughness": [
+     0.02,
+     0.9
+    ],
+    "color": "a palette name (signal, secondary, ink, ground)"
+   },
+   "api": "Look.material(role, {roughness})"
+  }
  },
  "motion": {
   "camera": "Stage3D.moves (a dolly's quintic ease, at rest at both ends); a move lands in 1.0-2.0 s and holds",
@@ -258,15 +621,52 @@
   },
   "why": "a calm scientific pace: a settled state held >= 2 s before the next change, motion well under pan_speed_qa's 48 px a frame (hand-set); the flow's band spacing and speed hand-set on the preview so the direction reads without pulling the eye"
  },
+ "reference_frames": {
+  "dir": "ref",
+  "frames": [
+   {
+    "file": "ref/metal.jpg",
+    "shows": "polished steel, brass and chrome mirroring the reflection cards; one ground tone"
+   },
+   {
+    "file": "ref/flow.jpg",
+    "shows": "flow: streamlines as lit tubes, tracer beads at the real velocity, readouts"
+   },
+   {
+    "file": "ref/membrane.jpg",
+    "shows": "a wave on a surface: the membrane's pulse ring as a lit slab"
+   },
+   {
+    "file": "ref/cutaway.jpg",
+    "shows": "cutaway: capped sections in the section role"
+   },
+   {
+    "file": "ref/explode.jpg",
+    "shows": "exploded view of the cut parts"
+   },
+   {
+    "file": "ref/layers.jpg",
+    "shows": "layered reveal: a cable stripped back"
+   }
+  ],
+  "why": "stills rendered from the v3 demo and preview at 960 px (look.py does not draw them): what the finish looks like, never a layout to copy"
+ },
+ "preview": {
+  "film": "~/code_project/film_work/looks/sci_viz_v3/preview.mp4 (20 s, not bundled)",
+  "sheet": "ref/preview_sheet.jpg",
+  "page": "the preview page (looks/sci_viz_v3/film/film.html) shows neutral subjects: a steel cylinder in potential flow (streamlines + tracers), a square membrane's pulse, a CR2032 coin cell cut and taken apart, a coax cable stripped layer by layer: the finish and the components, not a composition"
+ },
  "quality_checks": [
-  "every object stands on the ground with a contact shadow (none floating in a void)",
-  "every quantity drawn is a lit solid in the scene (tubes, ribbons, arrows with shading and shadow), never a flat stroke over the 3D",
+  "every object stands on the ground with a contact shadow (none floating in a void); a field, a flow or a wave is a quantity, not a body",
+  "every quantity drawn is a lit solid in the scene (tubes, beads, ribbons, slabs, arrows with shading and shadow), never a flat stroke, a glow or particles over the 3D",
   "data and signals are SciKit data solids (signalTube, ridgeline, ramp), never 2D strokes or glow over the 3D; a real picture is a SciKit.plate at or under its own pixels",
-  "one ground colour across every shot of the film (the closed cyclorama: no floor edge, no clear colour, never re-coloured per shot)",
-  "metal at 100 %: clean gradients, no banding or speckle; real reflections of the ground",
+  "one ground tone across every shot of the film: the closed cyclorama, the floor's pool falling gently to the wash; no black at the frame's top or edges, no light smear on the cove (measure: the frame's top strip within ~35 % of palette.ground, never 0)",
+  "metal at 100 %: polished steel, chrome and brass show the reflection cards (a bright window or strip) as well as the ground; never a near-black part; clean gradients, no banding or speckle",
+  "banding: an encode of the shot measures CAMBI <= 5 (scripts/banding_qa.py; the stage's dither 3 holds it through JPEG-95 frames and a plain x264 CRF 18 encode)",
   "the explained object fills its frame (the lens's framing), not a small thing in a big dark frame",
-  "type: captions 56 px at the caption home on dark ground, lining figures in numbers, readouts beside their 3D point",
-  "signal colour used for the one explained quantity only; secondary only for its counterpart"
+  "physics computed, not drawn: flow (streamlines, tracers at the real velocity), waves (membrane modes, waveTube), fields and spins from SciKit; a move (explode, cutaway, layers) takes the film's own parts and parameters",
+  "type: captions at the format's caption home (16:9: 56 px at (960, 1012); 9:16: 64 px at (497, 1445), clear of the platform's bands), lining figures in numbers, readouts beside their 3D point",
+  "signal colour used for the one explained quantity only; secondary only for its counterpart; a cutaway's faces in `section`, never in the signal colour"
  ],
- "example_prompt": "look_kit {\"id\": \"sci_viz\", \"version\": \"0.2.0\"}: finish every 3D shot with the Scientific Visualization Look (assets/looks/README.md) — its ground, sci_dark light, measured materials by role, lens framings and type; draw the film's own subject, and the quantity it explains with sci.js components computed from the real equations, in the signal colour."
+ "example_prompt": "look_kit {\"id\": \"sci_viz\", \"version\": \"0.3.0\"}: finish every 3D shot with the Scientific Visualization Look (assets/looks/README.md) — its closed ground and wash, sci_dark light and reflection cards, measured materials by role, lens framings and type (16:9 or 9:16 rules); draw the film's own subject, the quantity it explains with sci.js components computed from the real equations (fields, flow, waves, spins, data solids) in the signal colour, and take real objects apart with SciKit.moves (explode, cutaway, layers) when the film needs their inside."
 }

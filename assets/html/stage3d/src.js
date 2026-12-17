@@ -34,7 +34,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {HDRLoader} from 'three/examples/jsm/loaders/HDRLoader.js';
 import {RectAreaLightUniformsLib} from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import {ExtrudeGeometry} from './extrude_r169.js';
-import {makeFinish} from './finish.js';
+import {makeFinish, DITHER_GLSL} from './finish.js';
 import {agxLut} from './agx.js';
 import {makeMotion, picture} from './blur.js';
 import * as DEV from './devices.js';
@@ -282,7 +282,29 @@ function create(o) {
   renderer.toneMapping = o.toneMapping === 'neutral' ? THREE.NeutralToneMapping
     : o.toneMapping === 'agx' ? THREE.CustomToneMapping : THREE.ACESFilmicToneMapping;
   // an output pass that tone-maps: Blender's AgX reads its table from this uniform
-  const toned = (pass) => { pass.uniforms.stageAgxLut = {value: agxLut()}; return pass; };
+  // dither (levels, peak; 0 = none): finish.js DITHER_GLSL, on the output pass and the finish alike
+  const DITHER = o.dither == null ? 0 : o.dither, DSEED = new THREE.Vector2();
+  // the dither's seed from the camera's pose (finish.js DITHER_GLSL): same pose, same noise; a moving camera, new noise
+  const ditherSeed = () => {
+    camera.updateMatrixWorld();
+    let h = 2166136261;
+    for (const v of [...camera.matrixWorld.elements, camera.fov]) h = Math.imul(h ^ (Math.round(v * 1e6) | 0), 16777619);
+    DSEED.set((h >>> 0) % 2048, ((h >>> 0) >>> 11) % 2048);
+  };
+  if (!(DITHER >= 0 && DITHER <= 4)) throw new Error('Stage3D.create: dither is 0 to 4 levels');
+  const toned = (pass) => {
+    pass.uniforms.stageAgxLut = {value: agxLut()};
+    if (DITHER) {
+      const m = pass.material, fs = m.fragmentShader, end = fs.lastIndexOf('}');
+      if (!/gl_FragColor = sRGBTransferOETF\( gl_FragColor \);\s*#endif\s*\}\s*$/.test(fs)) throw new Error('stage3d: three\'s OutputShader changed; re-check the dither');
+      pass.uniforms.stageDither = {value: DITHER}; pass.uniforms.stageDitherSeed = {value: DSEED};
+      const at = fs.indexOf('uniform sampler2D tDiffuse;');
+      if (at < 0) throw new Error('stage3d: three\'s OutputShader changed; re-check the dither');
+      m.fragmentShader = fs.slice(0, at) + DITHER_GLSL + fs.slice(at, end) + '\tgl_FragColor.rgb = stageDithered( gl_FragColor.rgb );\n}';
+      m.needsUpdate = true;
+    }
+    return pass;
+  };
   renderer.toneMappingExposure = o.exposure == null ? 1.0 : o.exposure;
   renderer.shadowMap.enabled = o.shadows !== false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -369,6 +391,20 @@ function create(o) {
   const mirrorsOf = async (ms) => {
     const out = (await Promise.all([].concat(ms || []))).flat();
     for (const m of out) if (!(m && m.isObject3D)) throw new Error('Stage3D.probe: each of mirrors is an object of the stage (a mesh, a glb() model or a part of one)');
+    return out;
+  };
+  // probe's / rig's `reflect`: REFLECTION-ONLY objects (a studio's bounce cards and soft boxes as metal sees them; a
+  // Cycles emitter with only glossy ray visibility). They stand in the scene itself, never seen by the camera, cast no
+  // shadow and light nothing diffusely: they are drawn only into the probe's reflection (its PMREM) and the mirrors',
+  // after the room's light (its SH irradiance) is taken without them. A polished metal on a dark ground mirrors only
+  // the dark ground: chrome read near-black on sci_viz 0.2.0's preview (2026-12-16)
+  const reflectOf = async (rs) => {
+    const out = (await Promise.all([].concat(rs || []))).flat();
+    for (const r of out) {
+      if (!(r && r.isObject3D)) throw new Error('Stage3D.probe: each of reflect is an object of the stage (a card mesh)');
+      if (r.parent !== scene) throw new Error('Stage3D.probe: each of reflect must stand in the scene itself, not inside a group: ' + (r.name || r.type));
+      r.visible = false; r.traverse((x) => { x.castShadow = x.receiveShadow = false; });
+    }
     return out;
   };
   if (K > 1) {
@@ -459,7 +495,7 @@ function create(o) {
       const p = Promise.all([].concat(pr.room)).then(async (room) => {
         await Promise.all(before);
         if (!world) throw new Error('Stage3D.probe: light the stage with hdri() first (the probe draws the HDRI behind the room)');
-        probe = {at, room, bounces, mirrors: await mirrorsOf(pr.mirrors)};
+        probe = {at, room, bounces, mirrors: await mirrorsOf(pr.mirrors), reflect: await reflectOf(pr.reflect)};
       });
       pending.push(p); return p;
     },
@@ -502,8 +538,8 @@ function create(o) {
     // top-level fields, as in Blender. Resolves to the placement {lights, centre, size, rotation, ...}; ready() waits.
     rig(name, subject, o) {
       o = {...(o || {})};
-      const cam = o.cam, url = o.url, room = o.room, mirrors = o.mirrors;
-      delete o.cam; delete o.url; delete o.room; delete o.mirrors;
+      const cam = o.cam, url = o.url, room = o.room, mirrors = o.mirrors, reflect = o.reflect;
+      delete o.cam; delete o.url; delete o.room; delete o.mirrors; delete o.reflect;
       if (!cam) throw new Error('Stage3D.rig: give {cam: [x, y, z]}, the camera position the rig is placed from');
       const r = RIG.get(RIGS.rigs, name, o), lib = HDRIS.hdris.find((e) => e.id === r.hdri);
       if (!lib) throw new Error('Stage3D.rig: HDRI ' + r.hdri + ' is not in the library (blender/kit/hdri/library.json)');
@@ -538,8 +574,9 @@ function create(o) {
           // cone's map was ~2 cm a texel on the kit bench and its hard shadow came out soft and faint
           L.light.shadow.focus = Math.min(1, Math.atan(R.size / Math.hypot(...L.pos.map((v, i) => v - L.aim[i]))) / L.light.angle);
         });
-        if (room) probe = {at: new THREE.Vector3(...R.centre), room: await Promise.all([].concat(room)), bounces: 3, mirrors: await mirrorsOf(mirrors)};
-        else if (mirrors) throw new Error('Stage3D.rig: mirrors need the probe: give room too');
+        if (room) probe = {at: new THREE.Vector3(...R.centre), room: await Promise.all([].concat(room)), bounces: 3, mirrors: await mirrorsOf(mirrors),
+          reflect: await reflectOf(reflect)};
+        else if (mirrors || reflect) throw new Error('Stage3D.rig: mirrors and reflect need the probe: give room too');
         return R;
       });
       pending.push(p); return p;
@@ -1128,7 +1165,7 @@ function create(o) {
     // render()'s `focus`. It supersedes create({dof}), whose few taps ghost words (kept as it was for old films).
     finish(f) {
       if (f != null && bokeh && f.dof) throw new Error('Stage3D.finish: dof here and create({dof}) together; drop create({dof})');
-      if (f != null && !fin) fin = makeFinish(renderer, scene, camera, W, H, PR);
+      if (f != null && !fin) fin = makeFinish(renderer, scene, camera, W, H, PR, DITHER, DSEED);
       if (fin) fin.set(f);
       return st;
     },
@@ -1150,7 +1187,7 @@ function create(o) {
       if (!mo || !mo.on) return st.render(pose(t));
       keepR169Blending(scene); checkLights(scene, areas);
       mo.shoot(t, pose, aim, draw, (src, target) => {
-        if (!fin) fin = makeFinish(renderer, scene, camera, W, H, PR);
+        if (!fin) fin = makeFinish(renderer, scene, camera, W, H, PR, DITHER, DSEED);
         fin.run(src, true, target); });
     },
     // the real pictures on screen in the last frame and how blurred each is (for blur_qa): [{el, blur, speed, ok}],
@@ -1220,6 +1257,7 @@ function create(o) {
     render(c) {
       c = c || {};
       aim(c);
+      if (DITHER) ditherSeed();
       if (c.lens && !acc) throw new Error('Stage3D.render: lens (depth of field by the lens) needs Stage3D.create({passes: 32 or more})');
       keepR169Blending(scene); checkLights(scene, areas);
       if (!spark) return draw(c);
@@ -1360,6 +1398,16 @@ function create(o) {
       // the capture is in world space at its true radiance
       scene.environment = probeRT.texture; scene.environmentIntensity = 1; scene.environmentRotation.set(0, 0, 0);
     }
+    // the reflection-only cards: once more with them in view, into the reflection alone (the SH above is without them)
+    const reflect = probe.reflect || [];
+    if (reflect.length) {
+      for (const r of reflect) r.visible = true;
+      probe.cam.update(renderer, scene);
+      for (const r of reflect) r.visible = false;
+      const old = probeRT;
+      probeRT = probeGen.fromCubemap(probe.cam.renderTarget.texture); old.dispose();
+      scene.environment = probeRT.texture;
+    }
     for (const o of hidden) o.visible = true;
     // each mirror's own reflection: the whole stage but itself, lit by the probe, from its centre, the shadow maps
     // drawn first (a 1 px frame) with every other caster in place, so the floor it mirrors carries the props' shadows.
@@ -1375,7 +1423,9 @@ function create(o) {
         box.setFromObject(m).getCenter(probe.mcam.position); probe.mcam.updateMatrixWorld();
         m.visible = false; renderer.shadowMap.needsUpdate = true;
         renderer.setRenderTarget(probe.px); renderer.render(scene, probe.cam.children[0]); renderer.setRenderTarget(rt0);
+        for (const r of reflect) r.visible = true;
         probe.mcam.update(renderer, scene); m.visible = true;
+        for (const r of reflect) r.visible = false;
         const old = probe.mrt.get(m), rt = probeGen.fromCubemap(probe.mcam.renderTarget.texture);
         probe.mrt.set(m, rt); if (old) old.dispose();
         m.traverse((x) => {
@@ -1528,7 +1578,7 @@ function create(o) {
       } else if ((fin && fin.on) || renderer.toneMapping === THREE.CustomToneMapping) {
         // Blender's AgX is a table only the output passes carry: the plain frame goes through the finish (at no
         // strength it only tone-maps, and keeps a display the renderer would not tone-map untoned)
-        if (!fin) fin = makeFinish(renderer, scene, camera, W, H, PR);
+        if (!fin) fin = makeFinish(renderer, scene, camera, W, H, PR, DITHER, DSEED);
         renderer.setRenderTarget(fin.hdr); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
         fin.run(fin.hdr.texture, true);
       } else {

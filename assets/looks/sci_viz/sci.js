@@ -12,6 +12,13 @@
 //   SciKit.signalTube     a signal as a lit tube or ribbon; SciKit.ridgeline: N signals as standing rows that hide
 //                         one another (hidden-line correct); SciKit.ramp: a quantity over x as a standing solid (a wedge)
 //   SciKit.plate          a real picture (scan, photo) as a lightbox or print, refused past its own pixels or off focus
+//   SciKit.flow.*         velocity fields from potential flow: uniform, point source, past a cylinder, past a sphere, sum
+//   SciKit.streamlines    a flow's streamlines (RK4) as lit tubes; SciKit.tracers: lit beads on pathlines integrated
+//                         once by RK4, moving at the fluid's real speed (position looked up by age: pure in t)
+//   SciKit.membrane       u_tt = c^2 lap u - 2 gamma u_t on a rectangle, fixed edges: the exact modal solution
+//   SciKit.waveSurface    any u(x, y, t) as a lit slab (a heightfield solid with a lit edge), set(t) pure
+//   SciKit.moves.*        explanation moves on the film's own parts, set(p) pure in progress p: explode (exploded
+//                         view), cutaway (a section plane with capped cut faces), layers (a layered reveal)
 //   SciKit.readout        a value in the Look's type with lining figures, set beside a 3D point (DOM, crisp)
 //
 // Loaded as a classic script after stage3d.js (window.SciKit) or required in node (tests). Builders take three
@@ -572,6 +579,10 @@
     const h = width * ih / iw, group = new THREE.Group(); group.name = name;
     const faceMat = light ? new THREE.MeshBasicMaterial({map: tex, color: new THREE.Color(gain, gain, gain)})
       : new THREE.MeshPhysicalMaterial({map: tex, roughness: 0.6, metalness: 0});
+    // the face lies a hair in front of the body's front: pulled forward in depth too, or the two z-fight at a distance
+    // and the body shows through in blocks (hidden while the body mirrored only the dark ground; with the Look's
+    // reflection cards its bright front read as a grey veil of 8 px blocks over a photo's dark sky, v3 demo 2026-12-17)
+    faceMat.polygonOffset = true; faceMat.polygonOffsetFactor = -2; faceMat.polygonOffsetUnits = -2;
     const face = new THREE.Mesh(new THREE.PlaneGeometry(width, h), faceMat);
     face.position.z = depth / 2 + 1e-4 * width; face.receiveShadow = !light; face.name = name + '_face';
     const body = new THREE.Mesh(new THREE.BoxGeometry(width + 2 * border, h + 2 * border, depth), frame);
@@ -630,6 +641,473 @@
     return img.decode().then(() => img, () => { throw new Error('SciKit.loadImage: cannot load ' + url); });
   }
 
+  // ------------------------------------------------------------------------------------------------------- flow
+  // VELOCITY FIELDS v(p) in m/s at p in metres (3D arrays), from potential-flow closed forms, so a streamline or a
+  // tracer bead goes exactly where the fluid would. Inside a solid body the velocity is zero (a line stops there).
+  //   uniform({U})                  a free stream
+  //   source({Q, at})               a 3D point source of Q m^3/s (a sink: Q < 0): v = Q r_hat / (4 pi r^2)
+  //   cylinder({U, a, at, axis})    2D flow past a circular cylinder of radius a (Milne-Thomson: W = U (z + a^2 / z));
+  //                                 U square to the cylinder's axis; stream function psi = U (r - a^2 / r) sin(theta)
+  //   sphere({U, a, at})            3D flow past a sphere: phi = (U . p)(1 + a^3 / (2 r^3)); Stokes stream function
+  //                                 psi = U r^2 sin^2(theta) (1 - a^3 / r^3) / 2; 1.5 U at the equator
+  //   sum(...fs)                    superposition (potential flow is linear)
+  const flowUniform = ({U}) => () => [U[0], U[1], U[2]];
+  function flowSource({Q, at = [0, 0, 0]}) {
+    if (!Number.isFinite(Q)) throw new Error('SciKit.flow.source: give Q, the volume rate in m^3/s');
+    return (p) => { const d = sub(p, at), r = norm(d); return r > 0 ? mul(d, Q / (4 * Math.PI * r * r * r)) : [0, 0, 0]; };
+  }
+  function flowCylinder({U, a, at = [0, 0, 0], axis = [0, 1, 0]}) {
+    const z = unit(axis), Uz = dot(U, z), Um = norm(U);
+    if (!(a > 0 && Um > 0)) throw new Error('SciKit.flow.cylinder: a > 0 (m) and a free stream U (m/s)');
+    if (Math.abs(Uz) > 1e-9 * Um) throw new Error('SciKit.flow.cylinder: U must be square to the axis (2D flow round the cylinder); add a uniform flow along the axis with flow.sum');
+    const e1 = mul(U, 1 / Um), e2 = cross(z, e1), a2 = a * a;
+    return (p) => {
+      const d = sub(p, at), x = dot(d, e1), y = dot(d, e2), r2 = x * x + y * y;
+      if (r2 < a2) return [0, 0, 0];
+      const r4 = r2 * r2, u = Um * (1 - a2 * (x * x - y * y) / r4), v = -Um * 2 * a2 * x * y / r4;
+      return add(mul(e1, u), e2, v);
+    };
+  }
+  function flowSphere({U, a, at = [0, 0, 0]}) {
+    if (!(a > 0 && norm(U) > 0)) throw new Error('SciKit.flow.sphere: a > 0 (m) and a free stream U (m/s)');
+    const a3 = a * a * a;
+    return (p) => {
+      const d = sub(p, at), r = norm(d);
+      if (r < a) return [0, 0, 0];
+      const r3 = r * r * r;
+      return add(mul(U, 1 + a3 / (2 * r3)), d, -1.5 * a3 * dot(U, d) / (r3 * r * r));
+    };
+  }
+
+  // Streamlines: each seed (m) traced through the velocity field by RK4 (trace: arc-length steps along v / |v|; `both`
+  // also traces upstream from the seed) and drawn as lit tubes (fieldLines: set(t, {grow}), an optional band
+  // {spacing, speed} in scene units). A steady flow's streamlines are its pathlines; the band's speed is a hint of the
+  // direction, not the fluid's speed — for the real speed use tracers.
+  function streamlines(THREE, {field, seeds, metresPerUnit, radius, material, step, maxLength, both = false, stop = null,
+    flow = null, emission = 0, radial = 14}) {
+    if (!Array.isArray(seeds) || !seeds.length) throw new Error('SciKit.streamlines: give seeds, an array of points in metres');
+    const lines = seeds.map((s) => {
+      const fwd = trace(field, s, {step, maxLength, stop});
+      if (!both) return fwd;
+      return trace(field, s, {step, maxLength, stop, dir: -1}).reverse().concat(fwd.slice(1));
+    });
+    if (lines.every((l) => l.length < 4)) throw new Error('SciKit.streamlines: no seed gave a line (each is inside a body or in still fluid); move the seeds into the flow');
+    const fl = fieldLines(THREE, {lines, metresPerUnit, radius, material, flow, emission, radial});
+    fl.group.name = 'streamlines';
+    return fl;
+  }
+
+  // Tracer beads carried by the fluid at its REAL velocity. Each seed's pathline x(s) (s: seconds since release) is
+  // integrated ONCE by RK4 at a fixed dt over `span` s (or until stop(p) / still fluid) and kept as a table; `count`
+  // beads per seed are released every period / count s and each lives `period` s, so bead k's age at t is
+  // (t + k period / count) mod period and it sits at x(age) (linear between table points). A pure function of t: the
+  // same t gives the same instance matrices in any call order. A bead grows from 0 over its first `fade` share of
+  // life and shrinks to 0 over its last (or before its pathline ends), so none pops in or out. One InstancedMesh of lit
+  // spheres (radius in scene units) that casts and takes shadows.
+  function tracers(THREE, {field, seeds, metresPerUnit, radius, material, period, count, dt = 1e-3, span = null, stop = null,
+    fade = 0.1, segments = 16}) {
+    if (!(period > 0 && count >= 1 && dt > 0 && radius > 0 && metresPerUnit > 0)) throw new Error('SciKit.tracers: period > 0 (s), count >= 1, dt > 0 (s), radius > 0 (scene units), metresPerUnit > 0');
+    const S = span == null ? period : span;
+    if (!(S >= period)) throw new Error('SciKit.tracers: span (the seconds of travel kept) must cover a bead\'s life, period');
+    const steps = Math.ceil(S / dt), s = 1 / metresPerUnit, still = (v) => !(norm(v) > 0);
+    const tables = seeds.map((seed) => {
+      const P = [seed.slice()];
+      let p = seed.slice();
+      for (let i = 0; i < steps; i++) {
+        const k1 = field(p); if (still(k1)) break;
+        const k2 = field(add(p, k1, dt / 2)), k3 = field(add(p, k2, dt / 2)), k4 = field(add(p, k3, dt));
+        p = add(p, add(add(k1, k4), mul(add(k2, k3), 2)), dt / 6);
+        P.push(p);
+        if (stop && stop(p)) break;
+      }
+      return P;
+    });
+    const N = seeds.length * count, mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(radius, segments, Math.ceil(segments / 2)), material, N);
+    mesh.name = 'tracers'; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.contactOk = true;
+    mesh.frustumCulled = false;   // the beads move; the mesh's own bounds would be stale
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
+    const at = (P, age) => {   // x(age) by linear interpolation in the table
+      const f = age / dt, i = Math.min(P.length - 2, Math.floor(f)), w = f - i;
+      if (P.length < 2) return P[0];
+      return add(mul(P[i], 1 - w), P[i + 1], w);
+    };
+    const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+    const api = {
+      mesh,
+      trajectory(i) { return tables[i]; },
+      position(i, k, t) { return at(tables[i], ((t + k * period / count) % period + period) % period); },
+      set(t) {
+        let n = 0;
+        tables.forEach((P, i) => {
+          const life = Math.min(period, (P.length - 1) * dt);
+          for (let k = 0; k < count; k++, n++) {
+            const age = ((t + k * period / count) % period + period) % period;
+            const g = life > 0 && age <= life ? Math.min(ease(age / (fade * period)), ease((life - age) / (fade * period))) : 0;
+            const x = at(P, Math.min(age, life));
+            M.compose(V.set(x[0] * s, x[1] * s, x[2] * s), Q, Sc.setScalar(g));
+            mesh.setMatrixAt(n, M);
+          }
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        return this;
+      },
+    };
+    return api.set(0);
+  }
+
+  // ------------------------------------------------------------------------------------------ a wave on a surface
+  // A drum head: u_tt = c^2 (u_xx + u_yy) - 2 gamma u_t on [0, a] x [0, b] (m), fixed edges, released at rest from
+  // init(x, y) (m). The exact solution is the sum of its modes, u = sum A_mn sin(m pi x / a) sin(n pi y / b) T_mn(t),
+  // omega_mn = c pi sqrt((m / a)^2 + (n / b)^2), T_mn the damped oscillator with T(0) = 1, T'(0) = 0; the A_mn are init
+  // projected on the modes by the midpoint rule at 4x the modes (exact for any init that is a sum of the modes kept).
+  // The first modes x modes terms: a pulse narrower than about a / M is smoothed (give more modes). Before t = 0 the
+  // surface holds its initial shape. grid(xs, ys, t) evaluates a whole grid separably (the surface's set(t) uses it).
+  function membrane({a, b, c, init, modes, gamma = 0}) {
+    const [M, N] = modes || [];
+    if (!(a > 0 && b > 0 && c > 0 && Number.isInteger(M) && Number.isInteger(N) && M >= 1 && N >= 1 && gamma >= 0 && typeof init === 'function'))
+      throw new Error('SciKit.membrane: a, b > 0 (m), c > 0 (m/s), init(x, y) (m), modes [M, N] (integers >= 1), gamma >= 0 (1/s)');
+    const omega = (m, n) => c * Math.PI * Math.hypot(m / a, n / b);
+    const Qx = 4 * M, Qy = 4 * N, A = new Float64Array(M * N), W = new Float64Array(M * N);
+    const f = new Float64Array(Qx * Qy);
+    for (let j = 0; j < Qy; j++) for (let i = 0; i < Qx; i++) f[j * Qx + i] = init((i + 0.5) * a / Qx, (j + 0.5) * b / Qy);
+    if (!f.every(Number.isFinite)) throw new Error('SciKit.membrane: init gave a value that is not finite');
+    const G = new Float64Array(Qy * M);   // sum over x first: G[j][m] = sum_i f(x_i, y_j) sin(m pi x_i / a)
+    for (let j = 0; j < Qy; j++) for (let m = 1; m <= M; m++) {
+      let s = 0; for (let i = 0; i < Qx; i++) s += f[j * Qx + i] * Math.sin(m * Math.PI * (i + 0.5) / Qx);
+      G[j * M + m - 1] = s;
+    }
+    for (let m = 1; m <= M; m++) for (let n = 1; n <= N; n++) {
+      let s = 0; for (let j = 0; j < Qy; j++) s += G[j * M + m - 1] * Math.sin(n * Math.PI * (j + 0.5) / Qy);
+      A[(m - 1) * N + n - 1] = 4 * s / (Qx * Qy); W[(m - 1) * N + n - 1] = omega(m, n);
+    }
+    const T = (w, t) => {   // u'' + 2 gamma u' + w^2 u = 0, u(0) = 1, u'(0) = 0
+      if (gamma === 0) return Math.cos(w * t);
+      if (gamma < w) { const wd = Math.sqrt(w * w - gamma * gamma); return Math.exp(-gamma * t) * (Math.cos(wd * t) + gamma / wd * Math.sin(wd * t)); }
+      if (gamma === w) return Math.exp(-gamma * t) * (1 + gamma * t);
+      const q = Math.sqrt(gamma * gamma - w * w), r1 = -gamma + q, r2 = -gamma - q;
+      return (r2 * Math.exp(r1 * t) - r1 * Math.exp(r2 * t)) / (r2 - r1);
+    };
+    const coeffs = (t) => { const C = new Float64Array(M * N), u = Math.max(0, t); for (let k = 0; k < M * N; k++) C[k] = A[k] * T(W[k], u); return C; };
+    function grid(xs, ys, t) {
+      const nx = xs.length, ny = ys.length, C = coeffs(t), u = new Float64Array(nx * ny), ux = new Float64Array(nx * ny), uy = new Float64Array(nx * ny);
+      const X = new Float64Array(nx * M), Xd = new Float64Array(nx * M), P = new Float64Array(M), Pd = new Float64Array(M);
+      for (let i = 0; i < nx; i++) for (let m = 1; m <= M; m++) { const k = m * Math.PI / a; X[i * M + m - 1] = Math.sin(k * xs[i]); Xd[i * M + m - 1] = k * Math.cos(k * xs[i]); }
+      const Y = new Float64Array(N), Yd = new Float64Array(N);
+      for (let j = 0; j < ny; j++) {
+        for (let n = 1; n <= N; n++) { const k = n * Math.PI / b; Y[n - 1] = Math.sin(k * ys[j]); Yd[n - 1] = k * Math.cos(k * ys[j]); }
+        for (let m = 0; m < M; m++) { let s = 0, sd = 0; for (let n = 0; n < N; n++) { s += C[m * N + n] * Y[n]; sd += C[m * N + n] * Yd[n]; } P[m] = s; Pd[m] = sd; }
+        for (let i = 0; i < nx; i++) {
+          let v = 0, vx = 0, vy = 0;
+          for (let m = 0; m < M; m++) { const xm = X[i * M + m]; v += xm * P[m]; vx += Xd[i * M + m] * P[m]; vy += xm * Pd[m]; }
+          u[j * nx + i] = v; ux[j * nx + i] = vx; uy[j * nx + i] = vy;
+        }
+      }
+      return {u, ux, uy};
+    }
+    return {
+      a, b, c, modes: [M, N], omega, coefficients: A, grid,
+      u(x, y, t) { return grid([x], [y], t).u[0]; },
+      grad(x, y, t) { const g = grid([x], [y], t); return [g.ux[0], g.uy[0]]; },
+    };
+  }
+
+  // A wave's displacement u(x, y, t) (m) over [x0, x1] x [y0, y1] (m) as a LIT SOLID: a thin slab (`thickness` scene
+  // units) whose top is the surface, the displacement exaggerated `scale` times, laid from `origin` (scene units) along
+  // `along` (x) and `across` (y) with u along `up` (along x across must be up: a right-handed frame). nx x ny samples;
+  // normals from the gradient (grad(x, y, t) -> [u_x, u_y], or grid(xs, ys, t) -> {u, ux, uy} for a whole grid at once,
+  // e.g. membrane().grid; else central differences). The slab's sides take `edgeMaterial` (else material): its lit
+  // edge is what reads as a solid on the dark ground. set(t) rewrites the vertices from u alone (pure).
+  function waveSurface(THREE, {u = null, grad = null, grid = null, x0, x1, y0, y1, nx = 161, ny = 161, metresPerUnit,
+    origin = [0, 0, 0], along = [1, 0, 0], across = [0, 0, -1], up = [0, 1, 0], scale = 1, thickness, material, edgeMaterial = null}) {
+    if (!grid && typeof u !== 'function') throw new Error('SciKit.waveSurface: give u(x, y, t) (m) or grid(xs, ys, t)');
+    if (!(x1 > x0 && y1 > y0 && nx >= 2 && ny >= 2 && metresPerUnit > 0 && thickness > 0)) throw new Error('SciKit.waveSurface: x1 > x0, y1 > y0 (m), nx, ny >= 2, metresPerUnit > 0, thickness > 0 (scene units)');
+    const ex = unit(along), ey = unit(across), ez = unit(up), s = 1 / metresPerUnit;
+    if (Math.abs(dot(ex, ey)) > 1e-9 || norm(sub(cross(ex, ey), ez)) > 1e-6) throw new Error('SciKit.waveSurface: along, across and up must be square and right-handed (along x across = up)');
+    const xs = Float64Array.from({length: nx}, (_, i) => x0 + (x1 - x0) * i / (nx - 1));
+    const ys = Float64Array.from({length: ny}, (_, j) => y0 + (y1 - y0) * j / (ny - 1));
+    const sample = grid || ((X, Y, t) => {
+      const n = X.length * Y.length, U = new Float64Array(n), Ux = new Float64Array(n), Uy = new Float64Array(n), h = 1e-6 * Math.max(x1 - x0, y1 - y0);
+      for (let j = 0; j < Y.length; j++) for (let i = 0; i < X.length; i++) {
+        const k = j * X.length + i; U[k] = u(X[i], Y[j], t);
+        const g = grad ? grad(X[i], Y[j], t) : [(u(X[i] + h, Y[j], t) - u(X[i] - h, Y[j], t)) / (2 * h), (u(X[i], Y[j] + h, t) - u(X[i], Y[j] - h, t)) / (2 * h)];
+        Ux[k] = g[0]; Uy[k] = g[1];
+      }
+      return {u: U, ux: Ux, uy: Uy};
+    });
+    // vertices: top grid, bottom grid, then the four walls (top and bottom of each edge sample, own normals)
+    const G = nx * ny, edges = [
+      {ks: Array.from({length: nx}, (_, i) => i), run: ex, out: mul(ey, -1)},                       // y0
+      {ks: Array.from({length: nx}, (_, i) => (ny - 1) * nx + i), run: ex, out: ey},                // y1
+      {ks: Array.from({length: ny}, (_, j) => j * nx), run: ey, out: mul(ex, -1)},                  // x0
+      {ks: Array.from({length: ny}, (_, j) => j * nx + nx - 1), run: ey, out: ex},                  // x1
+    ];
+    const NW = edges.reduce((t, e) => t + 2 * e.ks.length, 0), NV = 2 * G + NW;
+    const pos = new Float32Array(3 * NV), nor = new Float32Array(3 * NV), idx = [], side = [];
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const A = j * nx + i, B = A + 1, C = A + nx, D = C + 1;
+      idx.push(A, B, C, B, D, C, G + A, G + C, G + B, G + B, G + C, G + D);   // top faces up (ex x ey = ez), bottom down
+    }
+    let w = 2 * G;
+    for (const e of edges) {
+      e.base = w;
+      const flip = dot(cross(e.run, mul(ez, -1)), e.out) < 0;   // (top_k, top_k+1, bottom_k) faces d x (-up): outward or not
+      for (let k = 0; k < e.ks.length - 1; k++) {
+        const t0 = w + 2 * k, b0 = t0 + 1, t1 = t0 + 2, b1 = t0 + 3;
+        if (flip) side.push(t0, b0, t1, t1, b0, b1); else side.push(t0, t1, b0, t1, b1, b0);
+      }
+      w += 2 * e.ks.length;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setIndex(idx.concat(side)); geo.addGroup(0, idx.length, 0); geo.addGroup(idx.length, side.length, 1);
+    const mesh = new THREE.Mesh(geo, [material, edgeMaterial || material]);
+    mesh.name = 'waveSurface'; mesh.castShadow = mesh.receiveShadow = true;
+    const put = (k, p, n) => { pos[3 * k] = p[0]; pos[3 * k + 1] = p[1]; pos[3 * k + 2] = p[2]; nor[3 * k] = n[0]; nor[3 * k + 1] = n[1]; nor[3 * k + 2] = n[2]; };
+    const api = {
+      mesh,
+      set(t) {
+        const g = sample(xs, ys, t), top = new Array(G);
+        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+          const k = j * nx + i, h = scale * g.u[k] * s;
+          if (!Number.isFinite(h)) throw new Error('SciKit.waveSurface: u is not finite at (' + xs[i] + ', ' + ys[j] + ') m');
+          const p = add(add(add(origin, ex, xs[i] * s), ey, ys[j] * s), ez, h);
+          const n = unit(sub(sub(ez, mul(ex, scale * g.ux[k])), mul(ey, scale * g.uy[k])));   // dh/dX = scale u_x (both in scene units)
+          top[k] = p; put(k, p, n); put(G + k, add(p, ez, -thickness), mul(n, -1));
+        }
+        for (const e of edges) e.ks.forEach((k, q) => { put(e.base + 2 * q, top[k], e.out); put(e.base + 2 * q + 1, add(top[k], ez, -thickness), e.out); });
+        geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true;
+        geo.computeBoundingSphere(); geo.computeBoundingBox();
+        return this;
+      },
+    };
+    return api.set(0);
+  }
+
+  // ------------------------------------------------------------------------------- explanation moves (3D, parametric)
+  // Moves that explain a real object: an exploded view, a cutaway, a layered reveal. Each takes the film's own parts
+  // (Object3Ds) and parameters, never a composition: what the parts are, where they stand and where the camera looks is
+  // the designer's. set(p) takes the move's progress p in [0, 1] (the page maps film time to p, e.g. with
+  // Stage3D.easeOut or its own clock) and is a pure function of p (and the parts' poses it was built on). Directions
+  // and distances are in each part's parent frame (scene units): keep the parts of one move under one unscaled parent.
+  const EASES = {linear: (x) => x, quintic: (x) => x * x * x * (x * (6 * x - 15) + 10), cubic: (x) => 1 - Math.pow(1 - x, 3)};
+  const easeOf = (e) => { const f = typeof e === 'function' ? e : EASES[e]; if (!f) throw new Error('SciKit.moves: ease is ' + Object.keys(EASES).join(', ') + ' or a function'); return f; };
+  const clamp01 = (x) => Math.min(1, Math.max(0, x));
+  // part i (rank r of n in the order) moves over its own window of p: starts stagger r / n in, all windows equal
+  const windowOf = (p, r, n, stagger) => { const d = 1 - stagger * (n - 1) / n; return clamp01((p - stagger * r / n) / d); };
+
+  // world-space bounds of an Object3D from its meshes' geometry boxes (8 corners each through matrixWorld)
+  function worldBox(obj) {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    obj.updateMatrixWorld(true);
+    obj.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      const B = o.geometry.boundingBox, e = o.matrixWorld.elements;
+      for (let c = 0; c < 8; c++) {
+        const x = c & 1 ? B.max.x : B.min.x, y = c & 2 ? B.max.y : B.min.y, z = c & 4 ? B.max.z : B.min.z, w = [
+          e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]];
+        for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], w[k]); hi[k] = Math.max(hi[k], w[k]); }
+      }
+    });
+    if (!(lo[0] <= hi[0])) throw new Error('SciKit.moves: ' + (obj.name || obj.type) + ' has no mesh to place');
+    return {lo, hi, centre: lo.map((v, k) => (v + hi[k]) / 2)};
+  }
+
+  // EXPLODED VIEW. parts move from home along their own directions: `dirs` (one per part), or from the assembly's
+  // centre to each part's centre (projected on `axis` when given: a stack pulled apart along its axis; a part at the
+  // centre stays, the core). `distance` (one number) or `distances` (per part), scene units. `stagger` 0-1: the parts
+  // leave one after another in `order` (default the given order) instead of together.
+  function explode(parts, {dirs = null, axis = null, distance = null, distances = null, stagger = 0, ease = 'quintic', order = null} = {}) {
+    if (!Array.isArray(parts) || !parts.length || !parts.every((x) => x && x.isObject3D)) throw new Error('SciKit.moves.explode: parts is an array of Object3Ds');
+    const n = parts.length, E = easeOf(ease), d = distances || parts.map(() => distance);
+    if (!(d.length === n && d.every(Number.isFinite))) throw new Error('SciKit.moves.explode: give distance (scene units) or distances, one per part');
+    if (!(stagger >= 0 && stagger <= 1)) throw new Error('SciKit.moves.explode: stagger is 0-1');
+    let D;
+    if (dirs) {
+      if (dirs.length !== n) throw new Error('SciKit.moves.explode: one direction per part');
+      D = dirs.map((v) => unit(v));
+    } else {
+      const cs = parts.map((x) => worldBox(x).centre), C = mul(cs.reduce((t, c) => add(t, c), [0, 0, 0]), 1 / n), ax = axis ? unit(axis) : null;
+      D = cs.map((c) => {
+        let v = sub(c, C);
+        if (ax) v = mul(ax, dot(v, ax));
+        return norm(v) > 1e-9 * (1 + norm(C)) ? unit(v) : [0, 0, 0];
+      });
+    }
+    const rank = new Array(n); (order || parts.map((_, i) => i)).forEach((i, r) => { rank[i] = r; });
+    if (rank.some((r) => r == null)) throw new Error('SciKit.moves.explode: order must list every part index once');
+    const home = parts.map((x) => x.position.toArray());
+    return {
+      home, dirs: D,
+      set(p) {
+        parts.forEach((x, i) => { const k = E(windowOf(p, rank[i], n, stagger)) * d[i]; x.position.set(...add(home[i], D[i], k)); });
+        return this;
+      },
+    };
+  }
+
+  // CUTAWAY. A section plane comes in and cuts the parts open, and every cut face is CAPPED with a lit solid face (in
+  // capMaterial), so the inside reads as solid material, not a hollow shell. `normal` points INTO the half that stays;
+  // at p = 1 the plane passes through `point`; at p = 0 it stands `travel` back (default: past the parts, nothing cut).
+  // Each part's materials are cloned with the plane as a clipping plane (shadows clipped too); the page needs
+  // st.renderer.localClippingEnabled = true (set here when st is given). A cap is the exact section of the part's
+  // world-space mesh with the plane: crossing triangles give segments, chained into loops (a vertex on the plane counts
+  // on the kept side, so shared edges always meet), triangulated with holes by containment. A loop that does not
+  // close means the mesh is open (no inside to cap): refused. set(p) recomputes from p and the parts' current poses.
+  function cutaway(THREE, {parts, normal, point, capMaterial, travel = null, ease = 'quintic', st = null}) {
+    if (!Array.isArray(parts) || !parts.length || !parts.every((x) => x && x.isObject3D)) throw new Error('SciKit.moves.cutaway: parts is an array of Object3Ds');
+    if (!capMaterial) throw new Error('SciKit.moves.cutaway: give capMaterial (the lit material of the cut faces)');
+    const n = unit(normal), E = easeOf(ease), plane = new THREE.Plane(new THREE.Vector3(...n), -dot(n, point));
+    if (st) st.renderer.localClippingEnabled = true;
+    const meshes = [];
+    for (const part of parts) part.traverse((o) => {
+      if (!o.isMesh) return;
+      const one = (m) => { const c = m.clone(); c.clippingPlanes = [plane]; c.clipShadows = true; return c; };
+      o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+      meshes.push(o);
+    });
+    let far = travel;
+    if (far == null) {   // the deepest vertex behind the final plane, a hair more
+      far = 0;
+      for (const m of meshes) { const W = worldPoints(m); for (let i = 0; i < W.length; i += 3) far = Math.max(far, -(n[0] * W[i] + n[1] * W[i + 1] + n[2] * W[i + 2] - dot(n, point))); }
+      far *= 1.001; far += 1e-6;
+    }
+    const caps = meshes.map((m) => {
+      const g = new THREE.BufferGeometry(), c = new THREE.Mesh(g, capMaterial);
+      c.name = (m.name || 'part') + '_cap'; c.castShadow = c.receiveShadow = true; c.visible = false; c.userData.contactOk = true;
+      return c;
+    });
+    const group = new THREE.Group(); group.name = 'cutaway_caps'; caps.forEach((c) => group.add(c));
+    const api = {
+      plane, caps, group,
+      set(p) {
+        const q = sub(point, mul(n, far * (1 - E(clamp01(p)))));
+        plane.normal.set(...n); plane.constant = -dot(n, q);
+        meshes.forEach((m, i) => {
+          const W = worldPoints(m), size = boxSize(W), loops = sectionLoops(W, m.geometry.index, n, q, size, m.name);
+          writeSection(THREE, caps[i], loops, n, mul(n, 1e-4 * size));
+        });
+        return this;
+      },
+    };
+    return api.set(0);
+  }
+  function worldPoints(m) {
+    m.updateWorldMatrix(true, false);
+    const P = m.geometry.getAttribute('position'), e = m.matrixWorld.elements, W = new Float64Array(3 * P.count);
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      W[3 * i] = e[0] * x + e[4] * y + e[8] * z + e[12]; W[3 * i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; W[3 * i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+    }
+    return W;
+  }
+  function boxSize(W) {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < W.length; i++) { lo[i % 3] = Math.min(lo[i % 3], W[i]); hi[i % 3] = Math.max(hi[i % 3], W[i]); }
+    return Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) || 1;
+  }
+  // the closed loops where the plane (normal n through q) cuts the triangles of W (indexed or not); vertices are
+  // matched by position (to 1e-7 of the part's size), so a mesh with split normals or seams (three's cylinder, sphere)
+  // still closes
+  function sectionLoops(W, index, n, q, size, name) {
+    const nv = W.length / 3, tri = index ? index.array : Uint32Array.from({length: nv}, (_, i) => i), eps = 1e-7 * size;
+    const key = (i) => Math.round(W[3 * i] / eps) + ',' + Math.round(W[3 * i + 1] / eps) + ',' + Math.round(W[3 * i + 2] / eps);
+    // one representative per position: seam duplicates a hair apart (sin(2 pi) vs sin(0)) must fall on one side together
+    const keys = Array.from({length: nv}, (_, i) => key(i)), c = dot(n, q), first = new Map(), rep = new Uint32Array(nv);
+    for (let i = 0; i < nv; i++) { if (!first.has(keys[i])) first.set(keys[i], i); rep[i] = first.get(keys[i]); }
+    const dist = Float64Array.from({length: nv}, (_, i) => { const r = rep[i]; return n[0] * W[3 * r] + n[1] * W[3 * r + 1] + n[2] * W[3 * r + 2] - c; });
+    const pts = new Map(), adj = new Map(), segs = [];
+    const cut = (i, j) => {   // the crossing of edge i-j, computed from its canonical end so both triangles agree
+      let [a, b] = keys[i] < keys[j] ? [i, j] : [j, i];
+      const k = keys[a] + '|' + keys[b];
+      if (!pts.has(k)) { const t = dist[a] / (dist[a] - dist[b]), A = rep[a], B = rep[b]; pts.set(k, [0, 1, 2].map((d) => W[3 * A + d] + t * (W[3 * B + d] - W[3 * A + d]))); }
+      return k;
+    };
+    for (let f = 0; f + 2 < tri.length; f += 3) {
+      const v = [tri[f], tri[f + 1], tri[f + 2]], kept = v.map((i) => dist[i] >= 0);
+      if (kept[0] === kept[1] && kept[1] === kept[2]) continue;
+      if (keys[v[0]] === keys[v[1]] || keys[v[1]] === keys[v[2]] || keys[v[0]] === keys[v[2]]) continue;   // degenerate (a pole)
+      const ends = [];
+      for (let e = 0; e < 3; e++) { const i = v[e], j = v[(e + 1) % 3]; if (kept[e] !== kept[(e + 1) % 3]) ends.push(cut(i, j)); }
+      if (ends.length !== 2 || ends[0] === ends[1]) continue;
+      segs.push(ends);
+      for (const k of ends) { if (!adj.has(k)) adj.set(k, []); adj.get(k).push(segs.length - 1); }
+    }
+    for (const [k, s] of adj) if (s.length !== 2)
+      throw new Error('SciKit.moves.cutaway: ' + (name || 'a part') + '\'s mesh is open where the plane cuts it (a section loop does not close: ' + s.length + ' segment(s) at one point); give each part a closed (watertight) mesh, or leave it out of the cutaway');
+    const used = new Uint8Array(segs.length), loops = [];
+    for (let s0 = 0; s0 < segs.length; s0++) {
+      if (used[s0]) continue;
+      const loop = [], start = segs[s0][0];
+      let cur = start, s = s0;
+      for (;;) {
+        used[s] = 1;
+        const pt = pts.get(cur), last = loop[loop.length - 1];   // a vertex on the plane is the crossing of several edges: one point
+        if (!last || norm(sub(pt, last)) > eps) loop.push(pt);
+        const nxt = segs[s][0] === cur ? segs[s][1] : segs[s][0];
+        if (nxt === start) break;
+        const cand = adj.get(nxt).find((x) => !used[x]);
+        if (cand == null) throw new Error('SciKit.moves.cutaway: ' + (name || 'a part') + '\'s section does not close; give a closed mesh');
+        cur = nxt; s = cand;
+      }
+      if (loop.length > 1 && norm(sub(loop[0], loop[loop.length - 1])) <= eps) loop.pop();
+      if (loop.length >= 3) loops.push(loop);
+    }
+    return loops;
+  }
+  // the loops (3D, on the plane) as one cap geometry facing -n (toward the removed half), lifted by `off`
+  function writeSection(THREE, cap, loops, n, off) {
+    if (!loops.length) { cap.visible = false; return; }
+    const u = unit(cross(Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], n)), v = cross(n, u);
+    const L2 = loops.map((L) => L.map((p) => new THREE.Vector2(dot(p, u), dot(p, v))));
+    const area = (P) => { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a.x * b.y - b.x * a.y; } return s / 2; };
+    const inside = (pt, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const a = P[i], b = P[j]; if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+    const depth = L2.map((P, i) => L2.reduce((t, Q, j) => t + (j !== i && Math.abs(area(Q)) > Math.abs(area(P)) && inside(P[0], Q) ? 1 : 0), 0));
+    const pos = [], nor = [], nn = mul(n, -1);
+    L2.forEach((P, i) => {
+      if (depth[i] % 2) return;   // a hole: drawn with its outer loop
+      const holes = L2.filter((Q, j) => depth[j] === depth[i] + 1 && inside(Q[0], P));
+      const faces = THREE.ShapeUtils.triangulateShape(P, holes), all = P.concat(...holes);
+      for (const f of faces) {
+        let [a, b, c] = f.map((k) => add(add(mul(u, all[k].x), v, all[k].y), off));
+        const w = dot(cross(sub(b, a), sub(c, a)), nn);
+        if (Math.abs(w) <= 1e-9 * norm(sub(b, a)) * norm(sub(c, a))) continue;   // collinear points of a straight run: no face
+        if (w < 0) [b, c] = [c, b];               // wind to face -n
+        for (const p of [a, b, c]) { pos.push(...p); nor.push(...nn); }
+      }
+    });
+    const g = cap.geometry;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.computeBoundingSphere(); g.computeBoundingBox();
+    cap.visible = pos.length > 0;
+  }
+
+  // LAYERED REVEAL. parts from the outermost layer in: each layer in turn moves `lift` scene units along `dir` (its
+  // parent frame; one number for all, or one per moving layer), so the next layer shows. leave (default true): a layer
+  // fully lifted is hidden (the designer sets lift so it has left the frame); leave false: it stays where it stopped
+  // (a cable stripped back layer by layer, each cut shorter than the one inside it). The last part is the core and
+  // stays (core: false moves it too). stagger 1: one layer after another (default); 0: all together. hold: the share of
+  // each layer's window spent resting on the layer just revealed before the next goes.
+  function layers(parts, {lift, dir = [0, 1, 0], stagger = 1, hold = 0, ease = 'quintic', core = true, leave = true} = {}) {
+    if (!Array.isArray(parts) || !parts.length || !parts.every((x) => x && x.isObject3D)) throw new Error('SciKit.moves.layers: parts is an array of Object3Ds, outermost first');
+    const E = easeOf(ease), D = unit(dir), moving = core ? parts.slice(0, -1) : parts.slice(), n = Math.max(1, moving.length);
+    const lifts = Array.isArray(lift) ? lift : moving.map(() => lift);
+    if (!(lifts.length === moving.length && lifts.every(Number.isFinite) && stagger >= 0 && stagger <= 1 && hold >= 0 && hold < 1))
+      throw new Error('SciKit.moves.layers: lift (scene units, one number or one per moving layer), stagger 0-1, hold 0-<1');
+    const home = parts.map((x) => x.position.toArray());
+    return {
+      home,
+      set(p) {
+        moving.forEach((x, i) => {
+          const w = windowOf(p, i, n, stagger), k = clamp01(w / (1 - hold));
+          x.position.set(...add(home[i], D, E(k) * lifts[i])); x.visible = !leave || k < 1;
+        });
+        return this;
+      },
+    };
+  }
+
   // ---------------------------------------------------------------------------------------------------- readout
   // A number as the Look sets it: lining figures (the type's own), a real minus sign, a no-break space before the
   // unit (SI Brochure 5.4.3), `digits` after the point.
@@ -658,5 +1136,7 @@
 
   return {MU0, ellipKE, field: {loop, dipole, magnet, uniform, sum}, trace, fluxRadii, fieldLines,
     spin: {align, precess, orient}, waveAt, waveTube, signal: {sample, resample, sum: sumSignals}, signalTube, ridgeline, ramp,
-    plate, loadImage, fmt, readout};
+    plate, loadImage, fmt, readout,
+    flow: {uniform: flowUniform, source: flowSource, cylinder: flowCylinder, sphere: flowSphere, sum}, streamlines, tracers,
+    membrane, waveSurface, moves: {explode, cutaway, layers, ease: EASES}};
 });

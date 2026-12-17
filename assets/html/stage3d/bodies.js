@@ -208,7 +208,9 @@ export function crossings(B) {
     if (depth > 0) { res.push({a: nameOf(P), b: nameOf(Q), kind: 'crosses', share: +depth.toFixed(3)}); continue; }
     // no surface crossing: one wholly inside the other (a card swallowed by a box)
     for (const [X, Y, bx, by] of [[P, Q, bp, bq], [Q, P, bq, bp]]) {
-      if (!by.containsBox(bx)) continue;
+      // a ground (userData.ground: a Look's closed cyclorama) is the room everything stands in, never a box that
+      // swallowed it: inside it is where every subject is (sci_viz 0.3.0 preview: 'subject wholly inside look_ground')
+      if (!by.containsBox(bx) || Y.userData.ground) continue;
       const sx = S(X); if (!sx.n) continue; const T = sx.T;
       if (insideOf([(T[0] + T[3] + T[6]) / 3, (T[1] + T[4] + T[7]) / 3, (T[2] + T[5] + T[8]) / 3], S(Y))) {
         res.push({a: nameOf(X), b: nameOf(Y), kind: 'inside', share: 1}); break; }

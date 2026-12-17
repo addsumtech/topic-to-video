@@ -183,3 +183,110 @@ def test_a_real_picture_is_drawn_at_its_pixels_and_refused_past_them(tmp_path):
     assert res["ok"] == "drawn" and res["mag"] == pytest.approx(0.9, rel=0.03)
     assert res["spread"] > 150, "its checks stay black and white at 0.9 frame px per image px (no added blur)"
     assert "past its own pixels" in res["near"] and "blurred by the lens" in res["blur"]
+
+
+@needs_chrome
+def test_metal_sees_the_reflection_cards_the_camera_and_the_diffuse_light_do_not(tmp_path):
+    """0.3.0: chrome on 0.2.0's dark non-glossy ground mirrored only the ground and read near-black. The cards are drawn
+    into the probe's reflection alone: a chrome ball gains them, a matte part's light and the camera's view of the card
+    itself do not change, and they are never in the scene the camera draws."""
+    res = _page(tmp_path, """
+  const run = async (cards) => {
+    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 180;
+    const st = Stage3D.create({canvas: cv, width: 320, height: 180, ...Look.create, passes: 32, pixelRatio: 1, dither: 0});""" + SUBJECT + """
+    const ball = new T.Mesh(new T.SphereGeometry(0.9, 64, 32), Look.material('polished_metal')); ball.position.set(-1.6, 0.9, 2); subject.add(ball);
+    // purely diffuse (no specular lobe at all): what the cards must not light. A Look role would not do: neutral_paint
+    // is car paint, whose clear coat rightly mirrors the cards (+10 levels on the first run of this test)
+    const matte = new T.Mesh(new T.BoxGeometry(1.4, 1.4, 1.4), new T.MeshPhysicalMaterial({color: 0xbbbbbb, roughness: 1, metalness: 0, specularIntensity: 0}));
+    matte.position.set(1.8, 0.7, 2); subject.add(matte);
+    if (!cards) Look.data.light.cards = [];
+    const r = await Look.applyLook(st, {subject, cam: [3, 5, 14]});
+    await st.ready();
+    const px = (pos, look, fov) => { st.render({pos, look, fov});
+      const c2 = document.createElement('canvas'); c2.width = 320; c2.height = 180; const x = c2.getContext('2d'); x.drawImage(cv, 0, 0);
+      return x.getImageData(0, 0, 320, 180).data; };
+    const mean = (d, x0, y0, x1, y1) => { let s = 0, n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = 4 * (y * 320 + x); s += d[i] + d[i + 1] + d[i + 2]; n += 3; } return s / n; };
+    // the ball and the box, close: each fills its own crop
+    const b = px([-1.6, 1.4, 6.5], [-1.6, 0.9, 2], 18), m = px([1.8, 1.2, 6.5], [1.8, 0.7, 2], 22);
+    // straight at the first card's place, from inside: only ground behind it
+    const k = r.cards[0], at = k ? k.position.toArray() : [0, 6, 0];
+    const look = px([0, 4, 9], at, 30);
+    const scene = []; st.scene.traverse((o) => { if (o.userData.lookCard) scene.push([o.visible, o.castShadow]); });
+    return {ball: mean(b, 120, 50, 200, 130), matte: mean(m, 110, 40, 210, 140), look: mean(look, 140, 70, 180, 110), cards: scene, n: r.cards.length};
+  };
+  const saved = JSON.parse(JSON.stringify(Look.data.light.cards));
+  const on = await run(true); Look.data.light.cards = saved; const off = await run(false); Look.data.light.cards = saved;
+  return {on, off};""")
+    assert isinstance(res, dict), res
+    on, off = res["on"], res["off"]
+    assert on["n"] == len(LOOK["light"]["cards"]) and off["n"] == 0
+    assert all(c == [False, False] for c in on["cards"]), "the cards stand hidden from the camera and cast nothing"
+    assert on["ball"] > off["ball"] * 1.4, "chrome mirrors the cards"
+    assert on["matte"] == pytest.approx(off["matte"], abs=1.5), "a matte part gets no light from them"
+    assert on["look"] == pytest.approx(off["look"], abs=1.5), "the camera never sees a card"
+
+
+@needs_chrome
+def test_the_frame_holds_one_ground_tone_to_its_edges_and_the_floor_pool_hugs_the_subject(tmp_path):
+    """0.2.0's wide frames fell to (0, 0, 0) at the top and a rim strip's spill drew a smear on the far cove. The wash
+    holds every part of the shell at the ground tone; the floor's direct light is a pool round the subject's bounds."""
+    res = _page(tmp_path, """
+  const st = Stage3D.create({canvas: cv, width: 320, height: 180, ...Look.create, passes: 32, pixelRatio: 1, dither: 0});""" + SUBJECT + """
+  await Look.applyLook(st, {subject, cam: [8, 12, 31]});
+  await st.ready();
+  // the far shell, the subject out of frame: only the wash (and whatever spill would reach the cove)
+  st.render({pos: [0, 14, 20], look: [0, 20, -40], fov: 40});
+  const c2 = document.createElement('canvas'); c2.width = 320; c2.height = 180; const x = c2.getContext('2d'); x.drawImage(cv, 0, 0);
+  const d = x.getImageData(0, 0, 320, 180).data, row = (y) => { let s = 0; for (let i = 0; i < 320; i++) s += d[4 * (y * 320 + i) + 1]; return s / 320; };
+  const rows = []; for (let y = 0; y < 180; y += 4) rows.push(row(y));
+  return {rows, top: row(2), left: (() => { let s = 0; for (let y = 0; y < 180; y++) s += d[4 * (y * 320 + 2) + 1]; return s / 180; })()};""")
+    assert isinstance(res, dict), res
+    g = int(LOOK["palette"]["ground"]["hex"][3:5], 16)
+    assert res["top"] > 0.55 * g and res["left"] > 0.55 * g, "the frame's top and edge hold the ground tone, never black"
+    assert max(res["rows"]) < 1.1 * g, "no hotspot or smear on the far shell"
+    steps = [abs(a - b) for a, b in zip(res["rows"], res["rows"][1:])]
+    assert max(steps) < 2, "one even tone, no edge in the ground"
+
+
+@needs_chrome
+def test_the_output_is_dithered_the_same_way_every_frame(tmp_path):
+    """CAMBI 9-11 on 0.2.0's encodes: the 8-bit canvas stepped the dark ground. The output carries a TPDF dither of
+    `dither` levels, a hash of the pixel: the mean holds, the steps break up, and the same frame is the same pixels."""
+    res = _page(tmp_path, """
+  const shot = async (dither) => {
+    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 180;
+    const st = Stage3D.create({canvas: cv, width: 320, height: 180, ...Look.create, passes: 32, pixelRatio: 1, dither});""" + SUBJECT + """
+    await Look.applyLook(st, {subject, cam: [8, 12, 31]});
+    await st.ready();
+    const grab = () => { st.render({pos: [8, 12, 31], look: [0, 1, 0], fov: 23});
+      const c2 = document.createElement('canvas'); c2.width = 320; c2.height = 180; const x = c2.getContext('2d'); x.drawImage(cv, 0, 0);
+      return Array.from(x.getImageData(0, 0, 320, 40).data).filter((v, i) => i % 4 === 1); };
+    const a = grab(), b = grab();
+    const mean = a.reduce((s, v) => s + v, 0) / a.length, distinct = new Set(a).size;
+    return {mean, distinct, same: a.every((v, i) => v === b[i])};
+  };
+  let bad = ''; try { Stage3D.create({canvas: document.createElement('canvas'), width: 8, height: 8, dither: 9}); } catch (e) { bad = e.message; }
+  return {off: await shot(0), on: await shot(Look.create.dither), bad};""")
+    assert isinstance(res, dict), res
+    assert LOOK["engine"]["stage"]["dither"] > 0 and "dither" in res["bad"]
+    assert res["on"]["same"] and res["off"]["same"], "seek-pure: no frame counter in the noise"
+    assert res["on"]["mean"] == pytest.approx(res["off"]["mean"], abs=0.6), "the dither adds no light"
+    assert res["on"]["distinct"] > res["off"]["distinct"] + 2, "the flat steps broken into noise"
+
+
+@needs_chrome
+def test_the_closed_ground_is_the_room_not_a_box_that_swallowed_the_subject(tmp_path):
+    """stage_contacts_qa read the closed cyclorama as a body with every subject 'wholly inside' it (sci_viz 0.3.0
+    preview): a ground is the room; a part swallowed by another part is still caught."""
+    res = _page(tmp_path, """
+  const st = Stage3D.create({canvas: cv, width: 320, height: 180, ...Look.create, passes: 32, pixelRatio: 1});""" + SUBJECT + """
+  const big = new T.Mesh(new T.BoxGeometry(2, 2, 2), Look.material('neutral_paint')); big.name = 'big'; big.position.set(-2, 1, 2);
+  const small = new T.Mesh(new T.BoxGeometry(0.4, 0.4, 0.4), Look.material('signal')); small.name = 'small'; small.position.set(-2, 1, 2);
+  st.scene.add(big, small);   // their own bodies (parts of one group are one body to contacts())
+  await Look.applyLook(st, {subject, cam: [8, 12, 31]});
+  await st.ready();
+  st.render({pos: [8, 12, 31], look: [0, 1, 0], fov: 23});
+  return st.contacts().map((c) => [c.a, c.b, c.kind]);""")
+    assert isinstance(res, list), res
+    assert not [c for c in res if "look_ground" in c[:2] and c[2] == "inside"], res
+    assert ["small", "big", "inside"] in res, res

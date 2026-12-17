@@ -82,7 +82,7 @@ def test_look_js_is_look_json():
     assert got["data"] == L
     E = L["engine"]["stage"]
     assert got["create"] == {"toneMapping": E["toneMapping"], "passes": E["passes"], "pixelRatio": E["pixelRatio"],
-                             "background": L["palette"]["ground"]["hex"]}
+                             "dither": E["dither"], "background": L["palette"]["ground"]["hex"]}
     sys.path.insert(0, D)
     import look_blender
     py = look_blender.cyc_profile(2.5)
