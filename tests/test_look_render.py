@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 
+import numpy as np
 import pytest
 
 from test_stage3d_render import CHROME, _fp, needs_chrome  # noqa: F401
@@ -290,3 +291,55 @@ def test_the_closed_ground_is_the_room_not_a_box_that_swallowed_the_subject(tmp_
     assert isinstance(res, list), res
     assert not [c for c in res if "look_ground" in c[:2] and c[2] == "inside"], res
     assert ["small", "big", "inside"] in res, res
+
+
+@needs_chrome
+def test_inside_the_pool_the_floor_keeps_its_contact_shadow_deep_and_the_frame_stays_off_black(tmp_path):
+    """0.3.0 added the wash, an even and unshadowed light, to the whole shell, the floor under the subject too: it
+    filled the contact shadows (arm A's spinning top: under its rim / the floor beside it 0.12 on 0.2.0, 0.78 on 0.3.0). 0.3.1:
+    inside the pool the floor has only its own, shadowed light x ground.pool_gain, past it only the wash. Against the
+    0.3.0 floor (rebuilt here: gain 1, the wash unmasked) the shadow must be clearly deeper. Where the pool hands over
+    to the wash the flagged lights have run out, so a pool wider than their reach dips there: at pool [0.08, 0.6] a dark
+    ring across the far floor, 0.4-0.7 x the wash on the v3 demo and arm A (0.59 in this frame), at [0.08, 0.3] still
+    0.84-0.88 there (0.91 here); the shipped [0.08, 0.2] holds >= 0.98 on all of them (1.00 here). So every floor pixel
+    clear of the subject and its shadow stays >= 0.95 x the wash, and the frame's top and edges hold the ground tone."""
+    res = _page(tmp_path, """
+  const st = Stage3D.create({canvas: cv, width: 320, height: 180, ...Look.create, passes: 32, pixelRatio: 1, dither: 0});""" + SUBJECT + """
+  await Look.applyLook(st, {subject, cam: [8, 12, 31]});
+  await st.ready();
+  const grab = () => { st.render({pos: [8, 12, 31], look: [0, 1, 0], fov: 23});
+    const c2 = document.createElement('canvas'); c2.width = 320; c2.height = 180; const x = c2.getContext('2d'); x.drawImage(cv, 0, 0);
+    return Array.from(x.getImageData(0, 0, 320, 180).data).filter((v, i) => i % 4 === 1); };
+  // three frames: the subject casting its shadow, the subject casting none, no subject (the bare floor)
+  const three = () => { const A = grab(); rod.castShadow = false; const O = grab(); rod.visible = false; const F = grab();
+    rod.castShadow = true; rod.visible = true; return {A, O, F}; };
+  const now = three();
+  const g = st.scene.getObjectByName('look_ground'), m = g.material, patch = m.onBeforeCompile;
+  let rebuilt = false;
+  m.onBeforeCompile = (sh, r) => { patch(sh, r); sh.uniforms.lookGain.value = 1; const f = sh.fragmentShader;
+    sh.fragmentShader = f.replace(' totalEmissiveRadiance *= 1.0 - lookW;', ''); rebuilt = sh.fragmentShader !== f; };
+  m.customProgramCacheKey = () => 'look_ground_0.3.0'; m.needsUpdate = true;
+  const old = three();
+  st.render({pos: [0, 14, 20], look: [0, 20, -40], fov: 40});   // the far shell alone: the wash's own level
+  const c3 = document.createElement('canvas'); c3.width = 320; c3.height = 180; const x3 = c3.getContext('2d'); x3.drawImage(cv, 0, 0);
+  const far = Array.from(x3.getImageData(0, 0, 320, 180).data).filter((v, i) => i % 4 === 1);
+  return {now, old, rebuilt, wash: far.reduce((a, v) => a + v, 0) / far.length};""")
+    assert isinstance(res, dict), res
+    assert res["rebuilt"], "the 0.3.0 floor could not be rebuilt: the ground's pool patch changed"
+    now = {k: np.array(v, float).reshape(180, 320) for k, v in res["now"].items()}
+    old = {k: np.array(v, float).reshape(180, 320) for k, v in res["old"].items()}
+    floor = np.abs(now["O"] - now["F"]) < 2                 # the subject covers none of it
+    shadow = floor & (now["F"] - now["A"] > 4)              # and its cast shadow darkens it
+    assert shadow.sum() > 200, "the rod casts a contact shadow on the floor in frame (%d px)" % shadow.sum()
+    depth = lambda s: s["A"][shadow].mean() / s["F"][shadow].mean()   # the shadow / the same floor with no subject
+    assert depth(now) < depth(old) - 0.15, "inside the pool the contact shadow is clearly deeper than 0.3.0's (%.2f vs %.2f)" % (depth(now), depth(old))
+    gr = int(LOOK["palette"]["ground"]["hex"][3:5], 16)
+    A = now["A"]
+    near = ~floor | (now["F"] - now["A"] > 2)               # the subject and its shadow, grown by 4 px
+    for _ in range(4):
+        near = near | np.roll(near, 1, 0) | np.roll(near, -1, 0) | np.roll(near, 1, 1) | np.roll(near, -1, 1)
+    box = sum(np.roll(np.roll(A, i, 0), j, 1) for i in range(-2, 3) for j in range(-2, 3)) / 25   # 5 x 5 mean: the band, not one pixel
+    clear = ~near
+    clear[:2] = clear[-2:] = False; clear[:, :2] = clear[:, -2:] = False
+    assert box[clear].min() >= 0.95 * res["wash"], "no dark ring where the pool hands over to the wash (%.1f vs the wash %.1f)" % (box[clear].min(), res["wash"])
+    assert min(A[:4].mean(), A[:, :4].mean(), A[:, -4:].mean()) > 0.55 * gr, "the frame's top and edges hold the ground tone"

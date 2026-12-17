@@ -41,6 +41,7 @@ ems = [n.inputs["Strength"].default_value for n in nt.nodes if n.type == "EMISSI
 centre = sum((rod.matrix_world @ v.co for v in rod.data.vertices), rod.matrix_world.translation * 0) / len(rod.data.vertices)
 out["ground_surface"] = surf.type
 out["ground_emission"] = sorted(ems)
+out["ground_emission_color"] = [list(n.inputs["Color"].default_value)[:3] for n in nt.nodes if n.type == "EMISSION"]
 out["cards"] = [{"name": c.name, "camera": c.visible_camera, "diffuse": c.visible_diffuse, "shadow": c.visible_shadow,
                  "glossy": c.visible_glossy, "transmission": c.visible_transmission,
                  "dist": (c.matrix_world.translation - centre).length / r["size"],

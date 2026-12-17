@@ -89,6 +89,7 @@ For an invisible physical mechanism shown as real lit objects on a calm dark gro
 - **The ground's pool and wash** (`ground.pool`, `ground.wash`): the floor's light is a pool that hugs the subject's
   bounds and falls smoothly to the cyclorama's even wash: one ground tone to the frame's edges and top, no black void,
   no light spilling onto the cove as a smear.
+  Inside the pool the floor has only its own, shadowed light x `ground.pool_gain` (the wash would fill the contact shadows), set so the pool keeps the brightness the wash gave it.
 - **Dither** (`engine.stage.dither`, Stage3D.create({dither})): a 3-level TPDF dither at the output, a hash of the
   pixel and the camera's pose (seek-pure; still on a held shot, moving like grain under a moving camera), so the dark
   ground's gradients survive the JPEG frames and an H.264 encode (CAMBI <= 5).
