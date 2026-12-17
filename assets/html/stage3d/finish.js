@@ -209,6 +209,17 @@ export function makeFinish(renderer, scene, camera, W, H, PR, dither = 0, dither
     if (!keepMats.has(k)) keepMats.set(k, new THREE.MeshBasicMaterial({color: new THREE.Color(v, 0, 0), blending: THREE.NoBlending, side,
       fog: false, toneMapped: false, colorWrite: !skip, depthWrite: !clear}));
     return keepMats.get(k); };
+  // PICTURES AT THEIR ONE-PASS SHARPNESS UNDER ACCUMULATION (run's `pin`): each pass moves the camera a sub-pixel (the
+  // anti-aliasing), and their average is a box filter over a picture's own pixels (a Gemini UI crop lost 6-9 % of its
+  // Laplacian variance at 96 passes, aligned to 0 px). A pixel wholly on an unlit picture (pinned: no light moves it, so
+  // one pass is exact) comes from one unjittered pass; its silhouette's partly covered pixels (the mask's 4 samples)
+  // and all else keep the sum, so the picture's edge stays anti-aliased against what is around it.
+  const pinned = (o, m) => !!(m.isMeshBasicMaterial && m.map && !m.transparent && !blurOk(o));
+  const pinT = tgt(RW, RH, 4), pinnedT = tgt(RW, RH);
+  const pinM = raw(`uniform sampler2D tSrc, tPin, tK; void main() {
+    gl_FragColor = texture2D(tK, vUv).r > 0.999 ? texture2D(tPin, vUv) : texture2D(tSrc, vUv); }`,
+  {tSrc: {value: null}, tPin: {value: null}, tK: {value: pinT.texture}});
+  const pinFor = (o, m, skip, clear) => keepMat(pinned(o, m) && !skip ? 1 : 0, m.side, skip, clear);
   const maskFor = (o, m, skip, clear) => maskMat(isCrisp(o, m) ? 1 : 0, m.toneMapped === false ? 1 : 0, isPicture(o, m) ? 1 : 0, isEmitter(m) ? 1 : 0, m.side, skip, clear);
   const keepFor = (o, m, skip, clear) => keepMat(keepOf(o, m), m.side, skip, clear);
   const fogMats = new Map();   // black fogged toward white: the fog's share
@@ -250,9 +261,12 @@ export function makeFinish(renderer, scene, camera, W, H, PR, dither = 0, dither
     },
     get on() { return !!P; },
     get dof() { return P && P.dof; },
+    // whether the scene shows a picture `pin` would keep (the accumulation renders the unjittered pass only then)
+    pins() { let n = false; scene.traverseVisible((o) => { if (o.isMesh && [].concat(o.material).some((m) => pinned(o, m))) n = true; }); return n; },
     // src: the frame in linear light (render-size texture); untoned: the plain stage, whose unlit displays skip tone mapping;
     // target: where the frame goes (the canvas when null). With the finish off it only tone maps (motion blur's exposure).
-    run(src, untoned, target) {
+    // pin: an unjittered pass of the accumulated frame, whose pixels the pictures take (above)
+    run(src, untoned, target, pin) {
       const P0 = P; P = P || ZERO;
       const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), ac = renderer.autoClear;
       renderer.autoClear = true;
@@ -260,6 +274,7 @@ export function makeFinish(renderer, scene, camera, W, H, PR, dither = 0, dither
       if (P.dof) renderMask(keep, keepFor);
       if (untoned && scene.fog) { const f = scene.fog; scene.fog = f.isFogExp2 ? new THREE.FogExp2(0xffffff, f.density) : new THREE.Fog(0xffffff, f.near, f.far);
         try { renderMask(fogT, fogFor); } finally { scene.fog = f; } }
+      if (pin) { renderMask(pinT, pinFor); pinM.uniforms.tSrc.value = src; pinM.uniforms.tPin.value = pin; pass(pinM, pinnedT); src = pinnedT.texture; }
       renderer.setClearColor(0x000000, 0);
       if (P.dof) src = runDof(src, P.dof);
       const needBright = P.bloom || P.rays;

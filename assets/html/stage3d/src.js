@@ -410,6 +410,7 @@ function create(o) {
     const RW = Math.round(W * PR), RH = Math.round(H * PR);
     const one = new THREE.WebGLRenderTarget(RW, RH, {type: THREE.HalfFloatType});
     const sum = new THREE.WebGLRenderTarget(RW, RH, {type: THREE.HalfFloatType});
+    const pin = new THREE.WebGLRenderTarget(RW, RH, {type: THREE.HalfFloatType});
     // add each pass at weight 1/K: one + one blending (three's AdditiveBlending multiplies by alpha: 1/K squared)
     const qm = new THREE.ShaderMaterial({uniforms: {t: {value: one.texture}, w: {value: 1 / K}},
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -417,7 +418,7 @@ function create(o) {
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, depthTest: false, depthWrite: false, transparent: true});
     const qs = new THREE.Scene(); qs.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), qm));
-    acc = {one, sum, qs, qc: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), RW, RH};   // tone mapping + sRGB: the finish, once, at the end
+    acc = {one, sum, pin, qs, qc: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), RW, RH};   // tone mapping + sRGB: the finish, once, at the end
   }
   const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 
@@ -1559,12 +1560,15 @@ function create(o) {
         for (const r of areas) r.L.position.copy(r.pos);
         if (envFit) envFit.E.D.color.setRGB(0, 0, 0);
         camera.clearViewOffset(); camera.position.copy(base); camera.quaternion.copy(q);
+        if (!fin) fin = makeFinish(renderer, scene, camera, W, H, PR, DITHER, DSEED);
+        // and one pass unjittered, the area lights at their centres, for the pictures' own pixels (finish.js, pin)
+        const pin = fin.pins();
+        if (pin) { renderer.setRenderTarget(acc.pin); renderer.setClearColor(clear, clearA); renderer.clear(); renderer.render(scene, camera); }
         renderer.setRenderTarget(null); renderer.setClearColor(clear, clearA);
         // the sum goes through the finish as the one-pass frame does (untoned): what the renderer does not tone-map
         // (toneMapped: false, a screenshot, a design-colour wall) stays itself; an OutputPass here tone-mapped every
         // pixel (a Look's #edf0f5 wall came out #c9cacb at 96 passes under AgX, 2026-12-17)
-        if (!fin) fin = makeFinish(renderer, scene, camera, W, H, PR, DITHER, DSEED);
-        fin.run(acc.sum.texture, true);
+        fin.run(acc.sum.texture, true, null, pin ? acc.pin.texture : null);
       } else if (bokeh) {
         const look = new THREE.Vector3(...(c.look || [0, 2, 0]));
         bokeh.uniforms.focus.value = c.focus == null ? camera.position.distanceTo(look) : c.focus;

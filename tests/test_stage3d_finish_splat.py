@@ -320,3 +320,51 @@ def test_accumulation_leaves_what_the_one_pass_route_does_not_tone_map_untouched
         assert np.abs(a - b).max() <= 2, "the see-through overlay at (%s, %s): 1 pass %s, 8 passes %s" % (x, y, a.round(1), b.round(1))
     lit, raw_ = mean(acc, 3.2, 0.4, 4), mean(acc_unt, 3.2, 0.4, 4)   # its right face, lit past 1.0
     assert np.abs(lit - raw_).max() > 8, "the lit box is no longer tone-mapped under passes: %s vs untoned %s" % (lit.round(1), raw_.round(1))
+
+
+# a real picture is never softened (the user: "no blur on real pictures"): under accumulation each pass moves the camera
+# a sub-pixel (the anti-aliasing), and the average of those passes is a box filter over the screenshot's own pixels: a
+# Gemini UI crop at 96 passes lost 6-9 % of its Laplacian variance against the 1-pass render, aligned to 0 px. The
+# picture's pixels must come out as the one pass draws them, while a lit box's edges keep the accumulated anti-aliasing.
+PICTURE = """
+const P = +(q.get('p') || 1);
+const st = Stage3D.create({canvas: document.getElementById('c'), background: '#05070c', toneMapping: 'agx', passes: P, pixelRatio: 1});
+const key = new T.DirectionalLight('#ffffff', 6); key.position.set(3, 4, 6); st.scene.add(key);
+st.scene.add(new T.AmbientLight('#ffffff', 0.4));
+const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 768; const g = cv.getContext('2d');
+const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8;
+const pic = new T.Mesh(new T.PlaneGeometry(4.0, 3.0), new T.MeshBasicMaterial({map: tx, toneMapped: false}));
+pic.position.set(-1.6, 0.2, 0); pic.rotation.y = 0.12; st.scene.add(pic);
+const box = new T.Mesh(new T.BoxGeometry(1.3, 1.3, 1.3), new T.MeshStandardMaterial({color: '#e0e0e0', roughness: 0.6}));
+box.position.set(2.6, 0.4, 0); box.rotation.set(0.35, -0.6, 0.2); st.scene.add(box);
+window.filmReady = document.fonts.load('15px sans-serif').then(() => {
+  g.fillStyle = '#f7f8fa'; g.fillRect(0, 0, 1024, 768); g.fillStyle = '#1b1d24'; g.font = 'bold 34px sans-serif'; g.fillText('Inbox — 1,204 unread', 40, 60);
+  g.font = '15px sans-serif';
+  for (let i = 0; i < 34; i++) g.fillText('Row ' + i + '   Re: quarterly numbers, margin 12.' + (i % 10) + ' %   small text must stay crisp   ' + (1000 + 37 * i), 40, 110 + i * 19);
+  tx.needsUpdate = true; return st.ready(); }).then(() => 'ok', (e) => 'ERR ' + e.message);
+window.seek = (t) => st.render({pos: [0, 0, 10], look: [0, 0, 0], fov: 30});
+"""
+
+
+def _lapvar(L):
+    lap = L[1:-1, :-2] + L[1:-1, 2:] + L[:-2, 1:-1] + L[2:, 1:-1] - 4 * L[1:-1, 1:-1]
+    return lap.var()
+
+
+@needs_chrome
+def test_accumulation_keeps_a_real_picture_at_its_one_pass_sharpness_and_lit_edges_antialiased(tmp_path):
+    _page(tmp_path, PICTURE)
+    [one], [acc] = (_shoot(tmp_path, q, [0]) for q in ("p=1", "p=8"))
+    # 67.2 px a metre at z 0: the picture spans x ~55..325, y ~65..265 of the frame; a crop well inside its face
+    a, b = one[110:250, 130:230], acc[110:250, 130:230]
+    va, vb = _lapvar(_lum(a)), _lapvar(_lum(b))
+    assert vb >= 0.98 * va, "the picture's Laplacian variance: 1 pass %.1f, 8 passes %.1f (%.1f %%)" % (va, vb, 100 * vb / va)
+    d = np.abs(a - b).max()
+    assert d <= 2, "the picture's pixels moved under accumulation: max %d levels off the 1-pass render" % d
+    # the lit box against the dark ground: a hard step is a neighbour-to-neighbour jump of most of the edge's contrast
+    def hard(f):
+        L = _lum(f[90:230, 410:570]); c = L.max() - L.min()
+        j = np.concatenate([np.abs(np.diff(L, axis=1)).ravel(), np.abs(np.diff(L, axis=0)).ravel()])
+        return int((j > 0.7 * c).sum())
+    h1, h8 = hard(one), hard(acc)
+    assert h8 < h1, "the lit box's edges lost their anti-aliasing at 8 passes: %d hard steps vs %d at 1 pass" % (h8, h1)
