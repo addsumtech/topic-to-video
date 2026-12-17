@@ -28,7 +28,7 @@ chosen per film at install: `look.py install <id> <film_dir> --preset low_key` w
 
 ## Using one in a film
 
-1. Name it in the craft plan: `"look_kit": {"id": "sci_viz", "version": "0.3.0"}` in `shot_plan.json`, and read its
+1. Name it in the craft plan: `"look_kit": {"id": "sci_viz", "presets": []}` in `shot_plan.json`, and read its
    `look.json` (`use_when`, `avoid_when`, `quality_checks`).
 2. `python3 scripts/look.py install sci_viz <film_dir>`: copies `look/` (css, js, components, fonts), `stage3d.js`
    and the rig's HDRI into the film.
@@ -57,7 +57,7 @@ chosen per film at install: `look.py install <id> <film_dir> --preset low_key` w
 4. A Cycles hero shot uses the same Look: `look_blender.apply_look(objs, cam)`, `look_blender.material(role)`,
    `look_blender.lens(cam, framing)`.
 
-## sci_viz (Scientific Visualization, 0.3.0)
+## sci_viz (Scientific Visualization, 0.3.1)
 
 For an invisible physical mechanism shown as real lit objects on a calm dark ground. Its components (`sci.js`,
 `window.SciKit`) take SI quantities and are computed, lit and seek-pure (`set(t)` depends on t alone):
