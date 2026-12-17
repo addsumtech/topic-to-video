@@ -20,6 +20,10 @@ the colours. Never copy a specific studio's characters, mascots or signature art
 Each look: **what it is** · **made of** (palette, type, texture) · **moves like** · **best for** · **avoid when** ·
 **sub-registers** (`visual-styles.md` keys for `theme.py --style`) · **engine**.
 
+> **Code Looks come first for the finish.** `assets/looks/` holds Looks built as code (`python3 scripts/look.py list`):
+> light, material, lens, grade, type pair, motion timing and caption ink, installed into the film. When one fits the
+> film, it takes precedence over this file for the finish; this file still serves the concept and the technique.
+
 ## 1. Flat illustrated explainer
 - **What:** a world of bold flat vector shapes, rich saturated colour, soft glows, rounded geometry; the science-
   channel look. Objects are simplified to their meaning.

@@ -30,7 +30,7 @@ Always:    `final.srt` beside the video: the captions film.html shows (its `[dat
            name and moves the film's own earlier copy into work/superseded; a file the user made is never touched),
            and `remember` keeps a strip of six of its frames in ~/.topic-to-video/films/<film>.jpg (TTV_FILMS
            overrides): the films this skill delivered, which the next designer must not repeat; and
-           scripts/user_profile.py `record` adds the film's choices (purpose, language, length, voice, music, aspect)
+           scripts/user_profile.py `record` adds the film's choices (purpose, language, length, voice, music, aspect, look)
            to the user's profile, so the next intake offers them first.
 A stand-alone shot (no timeline.json and no mix; _plan.json optional) is delivered the same way, silent and without
 subtitles: the video is the plan's, else final.mp4, and --frames may name a Blender clip's frames (blender_clip.py rgba/NNNN.png,

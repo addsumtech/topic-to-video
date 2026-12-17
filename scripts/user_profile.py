@@ -13,9 +13,10 @@ WHY. Every user brings their own job, viewers and taste, and every film asked th
 language, the length, the voice, whether there is music. The taste ledger (scripts/taste_ledger.py) keeps what they
 CORRECTED, as rules; this keeps who they are and what they CHOSE, so the intake offers last time's answers first.
   who       their own words about themselves: role, usual viewers, where the films play (<= 6 keys)
-  defaults  per purpose (teach, promo, ...): language, length, voice, music, aspect
+  defaults  per purpose (teach, promo, ...): language, length, voice, music, aspect, look (the code Look, assets/looks/,
+            the user approved at checkpoint 2: SKILL.md step 5 sets it, the designer offers it first next time)
   dials     graded preferences in their words (pace: brisk; density: rich; boldness: bold) (<= 10)
-  films     the last 10 delivered: purpose, language, length, voice, music, aspect, concept, signature
+  films     the last 10 delivered: purpose, language, length, voice, music, aspect, look, concept, signature
 
 PRECEDENCE: this request > this film's checkpoint answers > the profile. The profile makes an option the RECOMMENDED
 one; it never skips a question, never overrides what the user says now, and a remembered paid voice is never spent
@@ -38,7 +39,7 @@ import subprocess
 import sys
 import time
 
-FIELDS = ("language", "length", "voice", "music", "aspect")
+FIELDS = ("language", "length", "voice", "music", "aspect", "look")
 CAPS = {"who": 6, "dials": 10}
 KEEP_FILMS = 10
 ANY = "any"
@@ -168,12 +169,14 @@ def film_line(d, video=None):
                                  else None) if mix else None)
     sig = sp.get("signature")
     sig = sig.get("idea") if isinstance(sig, dict) else sig
+    kit = sp.get("look_kit")
     line = {"film": os.path.basename(os.path.normpath(d)), "date": time.strftime("%Y-%m-%d"),
             "purpose": cp.get("purpose"), "language": sc.get("language") or cp.get("language"),
             "seconds": round(float(secs), 1) if isinstance(secs, (int, float)) else None,
             "length": length_label(float(secs), aspect) if isinstance(secs, (int, float)) else None,
             "voice": voice, "music": None if mix is None else ("score" if mix.get("music") else "none"),
-            "aspect": aspect, "concept": str(sp.get("concept") or "")[:90] or None,
+            "aspect": aspect, "look": kit.get("id") if isinstance(kit, dict) else None,
+            "concept": str(sp.get("concept") or "")[:90] or None,
             "signature": str(sig or "")[:90] or None}
     return {k: v for k, v in line.items() if v is not None}
 
@@ -229,8 +232,9 @@ def brief(path=None):
     if data["films"]:
         out.append("  recent films, newest first (design away from them):")
         for f in reversed(data["films"]):
-            said = " · ".join(("music: %s" if k == "music" else "%s") % f[k]
-                              for k in ("purpose", "language", "length", "voice", "music", "aspect", "concept") if f.get(k))
+            said = " · ".join((k + ": %s" if k in ("music", "look") else "%s") % f[k]
+                              for k in ("purpose", "language", "length", "voice", "music", "aspect", "look", "concept")
+                              if f.get(k))
             out.append("    - %s %s%s" % (f.get("date", ""), f["film"], ": " + said if said else ""))
     return out
 

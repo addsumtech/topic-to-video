@@ -10,6 +10,10 @@ look** (backward-compatible). Data-forms (charts/timelines/stats) stay in the se
 never distorted. Litmus: hide the text — a viewer must still tell what the video is ABOUT (style OF the subject,
 not generic style decoration).
 
+> **Code Looks come first for the finish.** `assets/looks/` holds Looks built as code (`python3 scripts/look.py list`):
+> light, material, lens, grade, type pair, motion timing and caption ink, installed into the film. When one fits the
+> film, its palette, type and finish take precedence over a style here (a style here still serves a film no Look fits).
+
 > **Hex below is ILLUSTRATIVE.** When you AUTHOR a page, use the semantic theme vars — `var(--accent)`,
 > `var(--fg)`, `var(--border-ink)`, `var(--radius)`, `var(--border-weight)` — never a raw `#hex` in a
 > `style=`/SVG-`fill`/`<style>` (validate lints it, the critic REVISEs it). Most of the style's DNA (palette,

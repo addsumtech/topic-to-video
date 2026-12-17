@@ -165,6 +165,21 @@ after, cause → effect, a flow, labelled parts, split / merge, a cutaway) are `
 `references/explainer-moves.md`, overview `docs/assets/explainer_moves.jpg`; charts, recorder traces, globes and seeded
 noise are `assets/html/motionkit.js` (director-toolbox "Data, maps and texture"). A reference
 is studied, never copied: no frame, asset or brand of it enters the film.
+**Then pick the finish: a code Look, or none.** `python3 scripts/look.py list` prints each Look in `assets/looks/`
+(`sci_viz`: an invisible mechanism; `cinematic_product`: a real product, hardware or software) with its best_for,
+avoid_when, presets and reference frames. A `look` default in the profile brief for this purpose is the one the user
+last approved: weigh it first. Pick one or none, with one line of why (a Look adds little to a flat, head-on UI world),
+then read `assets/looks/README.md` by part (`scripts/doc_section.py <doc> --toc`) and only the `look.json` keys you
+use. A Look is the FINISH (light, material, lens, grade, type pair, motion timing, caption ink); it never supplies
+the concept, the world, the stage or the signature idea, which still belong to this subject alone: two films in one
+Look share their finish and nothing else, and its reference frames show that finish, never a composition to copy.
+In `design/concepts.md` state which Look and why; which of its components and moves you reuse as they are, which parameters you change, what you must build new; and, for the chosen concept,
+each shot's engine (Blender, Stage3D or 2D, by section 3's rules). Its known edges: sci_viz stands the subject on a
+floor (where air or space is the world, drop the floor below it with `applyLook({bounds})`, a `min` under the subject);
+cinematic_product's linear-light output alters see-through overlays (bake or compensate them); `st.motion` is refused
+under passes > 1; a slide may be printed as card (`materials.print`). Record it in `shot_plan.json` as
+`"look_kit": {"id": "<id>", "presets": [...]}` and install it before the keyframes:
+`python3 scripts/look.py install <id> <film_dir> [--preset a,b]`.
 **Every element earns its place.** For each object, label and line on a frame, say what it tells the viewer and what
 is lost without it; nothing is lost, so remove it. Screens that carry content face the viewer when they settle.
 A technique is never the point: 3D only where physicality is the content, never a 2D chart, slide or screen extruded
@@ -261,7 +276,7 @@ Say why, and what you take from the other two.
 
 ## 4. Hero keyframes — `design/keyframes/*.png` + `design/keyframes.jpg`
 Render the chosen concept's three hero moments as FINISHED frames (1920x1080, real assets, real type, real light), with
-the same engine the film will use — not sketches, not mood boards — each with its spoken caption drawn at the caption
+the same engine the film will use, and its Look installed when it has one — not sketches, not mood boards — each with its spoken caption drawn at the caption
 home at the film's real size: about 56 px at 1080p (film_qc's floor is 4.6 % ink; the MRI baseline's designer drew 44 px,
 so the keyframes were judged with type the build then had to enlarge, 2026-12-15). Then judge each:
 - Read it cold for one second: what does it say, and is that the line? Can every word and screen on it be read?

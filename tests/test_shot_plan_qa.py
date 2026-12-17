@@ -240,3 +240,13 @@ def test_the_cli_reads_reference_paths_against_the_film_folder(tmp_path):
     assert sq.main([str(tmp_path)]) == 0
     (tmp_path / "input" / "ref_b.jpg").unlink()
     assert sq.main([str(tmp_path)]) == 1
+
+
+def test_look_kit_is_optional_and_names_a_real_look_and_its_presets():
+    assert sq.evaluate(GOOD)[0] == []
+    assert sq.evaluate(_with(look_kit={"id": "cinematic_product", "presets": ["low_key"]}))[0] == []
+    assert sq.evaluate(_with(look_kit={"id": "sci_viz"}))[0] == []
+    for kit, says in (({"id": "no_such_look"}, "not a Look"), ({"id": "cinematic_product", "presets": ["neon"]}, "'neon'"),
+                      ("sci_viz", "must be"), ({"id": "sci_viz", "presets": "low_key"}, "must be")):
+        err = sq.evaluate(_with(look_kit=kit))[0]
+        assert len(err) == 1 and says in err[0], (kit, err)

@@ -277,8 +277,10 @@ and forgettable.
    physics, not honest: add the missing term from the sources, or show the real phenomenon (a real photograph, credited);
    never ship a picture that contradicts its narration. If a film on
    this subject already exists, give the designer its path: the new one is judged side by side with it.
-2. **Checkpoint 2.** Show the user the three concepts (one line each), `design/keyframes.jpg` and `design/objects.jpg`, and ask
-   (`AskUserQuestion`): go with this concept, take another of the three, or push it further. **Non-interactive:** one
+2. **Checkpoint 2.** Show the user the three concepts (one line each), `design/keyframes.jpg` (rendered with the chosen
+   Look installed), `design/objects.jpg` and that Look's reference frames (`look.py list`; its `ref/preview_sheet.jpg`),
+   and ask (`AskUserQuestion`): go with this concept, take another of the three, or push it further. An approved Look is
+   remembered: `user_profile.py set default look <id> --said "<their words>" --purpose <purpose>`. **Non-interactive:** one
    round of `agents/keyframe-review.md` (a fresh-eyed reviewer, effort "high") on the keyframes, given each frame's
    spoken line and the baseline film when one exists; the designer revises
    every frame it calls unclear or forgettable, then the build starts. One round, not a loop.
@@ -352,7 +354,9 @@ the voice (wide, close, the insert on what is named: `references/shot-language.m
 **Engine.** Default: one HTML page for the whole film (`film.html`) in which **every frame is a pure function of
 time** (`window.seek(t)`: no CSS transitions, no timers, no randomness; canvas text drawn only after its fonts load),
 captured frame by frame with `scripts/film_frames.py` (headless Chrome at 1920x1080, 30 fps; it refuses text drawn
-before its font and probes that a frame is the same in any page), encoded with ffmpeg. **The hero moments are built first**, from the designer's
+before its font and probes that a frame is the same in any page), encoded with ffmpeg. A plan with `look_kit` is
+installed first (`python3 scripts/look.py install <id> <film_dir> [--preset a,b]`; `assets/looks/README.md`, "Using
+one in a film"). **The hero moments are built first**, from the designer's
 keyframes, and every other shot is built to its line in the treatment: the shots between the heroes are where
 labels, tilts and filler creep in. **3D where physicality is the content**: the product's characters or mascot as
 soft lit bodies that ACT (`assets/html/stage3d.js`: `st.inflate` builds the body with its eyes as separate raised

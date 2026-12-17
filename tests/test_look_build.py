@@ -120,6 +120,15 @@ def test_look_json_references_resolve():
     assert L["engine"]["stage"]["passes"] >= 32, "the probe's occluded environment and the lens need 32+ passes"
 
 
+def test_list_gives_each_look_its_fit_and_frames():
+    out = "\n".join(look.listing())
+    for look_id in ("sci_viz", "cinematic_product"):
+        assert out.count("\n%s " % look_id) + out.startswith(look_id + " ") == 1, look_id
+    assert "avoid_when · product launch / promo:" in out and "presets: low_key (the dark studio" in out
+    for f in L["reference_frames"]["frames"]:
+        assert "assets/looks/sci_viz/" + f["file"] in out and os.path.isfile(os.path.join(D, f["file"]))
+
+
 def test_install_copies_what_the_page_loads(tmp_path):
     hd = os.path.join(os.path.expanduser("~"), ".topic-to-video", "assets", "polyhaven", L["light"]["hdri"])
     if not os.path.isdir(hd):

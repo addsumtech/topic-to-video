@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """look — a Look's generated files and its hand-off into a film (assets/looks/README.md).
 
+    python3 scripts/look.py list                    # every Look: purpose, best_for / avoid_when, presets, reference frames
     python3 scripts/look.py build <id>              # assets/looks/<id>/look.json -> look.css, look.js, look_blender.py
     python3 scripts/look.py check <id>              # exit 1 if a generated file or palette.measured is out of date
     python3 scripts/look.py install <id> <film_dir> [--preset a,b]   # copy the Look, its fonts, stage3d.js and HDRI into the film
@@ -29,7 +30,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOOKS = os.path.join(ROOT, "assets", "looks")
 FONTS = os.path.join(ROOT, "assets", "fonts")
-_USAGE = "usage: look.py build <id> | check <id> | install <id> <film_dir> [--preset a,b]"
+_USAGE = "usage: look.py list | build <id> | check <id> | install <id> <film_dir> [--preset a,b]"
 
 MIN_CONTRAST = 4.5        # WCAG 2.x AA for text; the ink and both colours must hold it on the ground
 MIN_CVD_DE = 20.0         # CIE76: signal vs secondary must stay clearly apart under every simulated deficiency
@@ -810,7 +811,29 @@ def install(look_id, film_dir, presets=()):
         look_id, L["version"], " (" + L["preset"] + ")" if presets else "", film_dir, L["light"]["hdri"]))
 
 
+def listing():
+    """What a designer needs to pick a Look or none: each one's purpose, best_for / avoid_when, presets and frames."""
+    out = []
+    for look_id in sorted(os.listdir(LOOKS)):
+        p = os.path.join(LOOKS, look_id, "look.json")
+        if not os.path.isfile(p):
+            continue
+        L = json.load(open(p, encoding="utf-8"))
+        out.append("%s %s (%s): %s" % (look_id, L["version"], L["name"], L["purpose"]))
+        for k in ("best_for", "avoid_when"):
+            out += ["  %s · %s: %s" % (k, a, b) for a, b in L.get(k, {}).items()]
+        out.append("  presets: " + ("; ".join("%s (%s)" % (n, P.get("about", "tunable params"))
+                                             for n, P in L.get("presets", {}).items()) or "none"))
+        frames = [f["file"] for f in L.get("reference_frames", {}).get("frames", [])]
+        sheet = (L.get("preview") or {}).get("sheet")
+        out.append("  frames: " + ", ".join(os.path.join("assets/looks", look_id, f) for f in frames + ([sheet] if sheet else [])))
+    return out
+
+
 def main(argv):
+    if argv == ["list"]:
+        print("\n".join(listing()))
+        return 0
     presets = []
     if "--preset" in argv:
         i = argv.index("--preset")

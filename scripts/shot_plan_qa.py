@@ -6,6 +6,8 @@
 The plan is the director's commitment to HOW each moment is made (references/promo-shotcraft.md §2, "the method"):
 {
   "kind": "product" | "explainer",
+  "look_kit": {"id": "cinematic_product", "presets": ["low_key"]},   # optional: the film's finish Look (assets/looks/,
+                                                                     # look.py list), set up by look.py install
   "motion_voice": {"preset": "trusted|refined|bold|playful|calm|friendly|<own>", "main_frames": 21,
                    "easing": "cubic-bezier(0,0,0.2,1)", "overshoot": 1.0},
   "signature": {"idea": "the one visual idea only this subject could have", "shot": "s05"},
@@ -39,6 +41,7 @@ ERRORS (the plan breaks the method):
     have (SKILL.md "Clever moments": ONE thing keeping its identity while it changes what it means).
   - a `"look": "photoreal"` shot whose `cine` spec misses a field or leaves it empty, names fewer than 2 reference
     files that exist under the film dir (each with a purpose), or judges stills outside 2-3 frames inside the shot.
+  - a `look_kit` that is not a Look in assets/looks/, or names a preset that Look does not have.
   --realism: a photoreal shot without design/realism/<shot>.json holding 1+ judged round and a result of "pass", or
     "accepted-loss" with its why (the realism loop ran before the clip was rendered).
 WARNINGS: two adjacent shots with the same job and technique (sameness; not when their framings differ); a straight
@@ -58,6 +61,7 @@ CINE = ("reference", "scale", "camera", "light", "detail", "wear", "variation", 
 CINE_PARTS = {"camera": ("sensor", "focal_mm", "aperture", "focus_m", "shutter_deg", "move"),
               "detail": ("near", "mid", "far")}
 _PHOTOREAL = 'references/3d-engines.md, "Photoreal shots"'
+LOOKS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "looks")
 _USAGE = "usage: shot_plan_qa.py <film_dir> [--json] [--realism]"
 
 
@@ -105,6 +109,19 @@ def _cine_errors(s, fps, film_dir):
     elif isinstance(budget, dict) and budget:
         err.append("%s: cine.budget.stills is missing or empty: name the 2-3 frames to judge" % sid)
     return err
+
+
+def _look_kit_errors(kit):
+    """The film's Look, when it names one: a Look that exists, with presets that Look has (look.py install's input)."""
+    if not (isinstance(kit, dict) and str(kit.get("id", "")).strip() and isinstance(kit.get("presets", []), list)):
+        return ['look_kit %r must be {"id": "<a Look>", "presets": [...]} (scripts/look.py list)' % (kit,)]
+    try:
+        presets = json.load(open(os.path.join(LOOKS, kit["id"], "look.json"), encoding="utf-8")).get("presets", {})
+    except (OSError, ValueError):
+        return ["look_kit %r is not a Look in assets/looks/ (scripts/look.py list)" % kit["id"]]
+    bad = [p for p in kit.get("presets", []) if p not in presets]
+    return ["look_kit %s has no preset %s (it has: %s)" % (kit["id"], ", ".join(map(repr, bad)), ", ".join(presets) or "none")
+            ] if bad else []
 
 
 def realism(plan, film_dir):
@@ -212,6 +229,8 @@ def evaluate(plan, film_dir=None):
         if s.get("look") == "photoreal":
             assert film_dir is not None, "a photoreal shot's reference paths are checked against the film folder"
             err += _cine_errors(s, float(plan.get("fps", 30)), film_dir)
+    if "look_kit" in plan:
+        err += _look_kit_errors(plan["look_kit"])
     hits = sum(1 for s in shots if s.get("seam_out") == "beat-cut")
     if hits > 3:
         warn.append("%d beat-cuts: whole-frame hits read as shaking beyond about 3 per film" % hits)

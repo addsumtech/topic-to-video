@@ -895,7 +895,7 @@ the opacity cap — together these once let five PAID generated images ship cont
   satellites, wireframe 3D) and nothing carried the next mistake of the same kind.
 - `scripts/user_profile.py brief` (also `set who|default|dial <key> <value> --said ... [--purpose P]`, `forget`,
   `record <film_dir>`, `show`) — who the user is and what they usually choose: their role and viewers, per-purpose
-  defaults (language, length, voice, music, aspect), graded dials, the last 10 films. `~/.topic-to-video/profile.json`
+  defaults (language, length, voice, music, aspect, look), graded dials, the last 10 films. `~/.topic-to-video/profile.json`
   (`TTV_PROFILE` overrides; the suite points it at a temp file). The intake offers a remembered answer as the
   recommended option, still asked; `film_deliver` runs `record`, and a default is inferred only when the last two films
   of a purpose agree (a default the user said is never overwritten). No file: no profile; a broken file is an error.

@@ -97,3 +97,15 @@ def test_rows_need_the_users_words_and_respect_caps(prof):
         up.set_entry("dial", "d10", "v", "said")
     up.forget("dial", "d0")
     assert "d0" not in up.load()["dials"]
+
+
+def test_the_look_approved_at_checkpoint_2_is_offered_first_for_that_purpose(prof):
+    up.set_entry("default", "look", "sci_viz", "go with this concept", purpose="teach")
+    assert any(line.startswith("  default · teach · look: sci_viz") for line in up.brief())
+    up.set_entry("default", "look", "cinematic_product", "this one", purpose="promo")
+    assert up.load()["defaults"]["teach"]["look"]["value"] == "sci_viz"
+    d = _film(prof.parent, "a", purpose="promo")
+    with open(d + "/shot_plan.json", "w") as fh:
+        json.dump({"look_kit": {"id": "cinematic_product", "presets": ["low_key"]}}, fh)
+    assert up.record(d)["look"] == "cinematic_product"
+    assert any("look: cinematic_product" in line for line in up.brief())
