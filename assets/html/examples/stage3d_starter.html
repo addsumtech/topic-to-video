@@ -1,0 +1,150 @@
+<!doctype html>
+<!-- stage3d_starter.html — writing your own on the 3D stage (references/director-toolbox.md, "Writing your own"). One 8 s
+     shot, three things no kit piece makes, each a pure function of t:
+       left    a time-driven ShaderMaterial: a sphere whose surface deforms and recolours with uT (vertex + fragment);
+       middle  force-field particles: 3,000 instances advected through a vortex, a swirl and curl noise,
+               integrated ONCE in filmReady and looked up by t (an InstancedMesh: frustumCulled = false);
+       right   geometry broken into pieces: an icosahedron's faces fly apart and reassemble, recomputed from the rest
+               pose every frame (bounds refreshed with computeBoundingSphere).
+     It loads ../stage3d.js (open it from assets/html/examples/). To capture it with scripts/film_frames.py, copy it into
+     a folder as film.html with stage3d.js beside it, src="stage3d.js", and a timeline.json {"fps": 30, "duration": 8}:
+     the capture serves that folder only. No text, no files. Sheet: stage3d_starter.jpg. -->
+<html><head><meta charset="utf-8"><meta name="film-size" content="1920x1080"><title>stage3d starter</title>
+<style>html,body{margin:0;background:#0a0c10;overflow:hidden} canvas{position:absolute;left:0;top:0;width:1920px;height:1080px}</style></head>
+<body><canvas id="c" width="1920" height="1080"></canvas>
+<script src="../stage3d.js"></script>
+<script>
+const T = Stage3D.THREE, ease = Stage3D.ease, DUR = 8, FPS = 30;
+const st = Stage3D.create({canvas: document.getElementById('c'), background: '#0a0c10', toneMapping: 'agx', pixelRatio: 1});
+st.studio({key: 1.2, rim: 1.0, fill: 0.35, env: 0.4});
+st.floor({color: '#12151b'});
+// st.scene, st.camera, st.renderer and st.THREE are plain three.js (r180): anything three can make goes in st.scene.
+
+// ── 1. a time-driven ShaderMaterial ───────────────────────────────────────────────────────────────────────────────
+// The only time input is the uniform uT, set in pose(t). The two #includes at the end let the stage's tone mapping
+// and colour space apply to it as they do to its built-in materials.
+const blob = new T.Mesh(new T.SphereGeometry(0.55, 160, 80), new T.ShaderMaterial({
+  uniforms: {uT: {value: 0}},
+  vertexShader: `
+    uniform float uT; varying float vH; varying vec3 vN, vV;
+    float h(vec3 p) { return 0.07 * sin(5.0 * p.y + 1.7 * uT) * cos(4.0 * p.x - 1.1 * uT) + 0.04 * sin(9.0 * p.z + 2.3 * uT); }
+    void main() {
+      vH = h(position);
+      vec3 p = position + normal * vH;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    uniform float uT; varying float vH; varying vec3 vN, vV;
+    void main() {
+      float k = smoothstep(-0.09, 0.09, vH), rim = pow(1.0 - max(dot(vN, vV), 0.0), 3.0);
+      vec3 c = mix(vec3(0.05, 0.16, 0.42), vec3(0.95, 0.55, 0.18), k) * (0.35 + 0.65 * max(dot(vN, normalize(vec3(-0.5, 0.8, 0.6))), 0.0));
+      gl_FragColor = vec4(c + rim * vec3(0.35, 0.55, 1.0), 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`}));
+blob.position.set(-1.9, 0.9, 0);
+st.scene.add(blob);
+
+// ── 2. force-field particles ───────────────────────────────────────────────────────────────────────────────────────
+// The field, all divergence-free so the cloud never bunches into a sink: Hill's spherical vortex (a smoke ring's flow,
+// tangent to the sphere of radius R), a swirl round the vertical axis, and curl noise curl(n A), A a sum of seeded
+// sine waves and n fading to 0 at the sphere, so the turbulence stays inside it. (n x curl A alone is NOT
+// divergence-free: the particles piled up in one spot.) Integrated once (RK2, 4 sub-steps a frame) from seeded starts;
+// pose(t) only looks the table up, so any t can be drawn first. Colour = starting height: the flow shows as the bands bend.
+const N = 3000, C = new T.Vector3(0, 0.95, 0), R = 0.75, rnd = Stage3D.rng(11);
+const waves = [0, 1, 2].map(() => [0, 1, 2].map(() => ({
+  w: [rnd() * 6 - 3, rnd() * 6 - 3, rnd() * 6 - 3], ph: rnd() * 6.283, a: 0.35 + 0.3 * rnd()})));
+const g = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], A = [0, 0, 0];
+function field(x, y, z, out) {
+  for (let i = 0; i < 3; i++) { A[i] = 0; g[i][0] = g[i][1] = g[i][2] = 0;
+    for (const {w, ph, a} of waves[i]) { const q = w[0] * x + w[1] * y + w[2] * z + ph, c = a * Math.cos(q);
+      A[i] += a * Math.sin(q); g[i][0] += c * w[0]; g[i][1] += c * w[1]; g[i][2] += c * w[2]; } }   // g[i][j] = dA_i/dp_j
+  const dx = x - C.x, dy = y - C.y, dz = z - C.z, rho2 = dx * dx + dz * dz, r2 = rho2 + dy * dy, inside = r2 < R * R;
+  const K = 0.35, n = inside ? K * (1 - r2 / (R * R)) : 0, gn = inside ? -2 * K / (R * R) : 0, nx = gn * dx, ny = gn * dy, nz = gn * dz;
+  const U = 0.8, ur = 2 * U * dy, uy = 2 * U * (R * R - 2 * rho2 - dy * dy), SW = 0.9;   // Hill: u_rho = 2U rho y, u_y = 2U(R^2 - 2 rho^2 - y^2)
+  const back = inside ? 0 : -6 * (1 - R / Math.sqrt(r2));   // integration error that steps outside is pulled back
+  out[0] = n * (g[2][1] - g[1][2]) + (ny * A[2] - nz * A[1]) + ur * dx - SW * dz + back * dx;
+  out[1] = n * (g[0][2] - g[2][0]) + (nz * A[0] - nx * A[2]) + uy + back * dy;
+  out[2] = n * (g[1][0] - g[0][1]) + (nx * A[1] - ny * A[0]) + ur * dz + SW * dx + back * dz;
+}
+const STEPS = DUR * FPS + 1, table = new Float32Array(STEPS * N * 3);
+function integrate() {
+  const p = new Float32Array(N * 3), v1 = [0, 0, 0], v2 = [0, 0, 0], SUB = 4, h = 1 / (FPS * SUB), col = new T.Color();
+  for (let i = 0; i < N; i++) {
+    let x, y, z; do { x = 2 * rnd() - 1; y = 2 * rnd() - 1; z = 2 * rnd() - 1; } while (x * x + y * y + z * z > 1);
+    p[3 * i] = C.x + R * x; p[3 * i + 1] = C.y + R * y; p[3 * i + 2] = C.z + R * z;
+    dots.setColorAt(i, col.setHSL(0.6 - 0.55 * (y + 1) / 2, 0.8, 0.55));
+  }
+  dots.instanceColor.needsUpdate = true;
+  for (let s = 0; s < STEPS; s++) {
+    table.set(p, s * N * 3);
+    for (let k = 0; k < SUB; k++) for (let i = 0; i < N; i++) {
+      const j = 3 * i, x = p[j], y = p[j + 1], z = p[j + 2];
+      field(x, y, z, v1); field(x + h * v1[0], y + h * v1[1], z + h * v1[2], v2);
+      p[j] += h * 0.5 * (v1[0] + v2[0]); p[j + 1] += h * 0.5 * (v1[1] + v2[1]); p[j + 2] += h * 0.5 * (v1[2] + v2[2]);
+    }
+  }
+}
+const dots = new T.InstancedMesh(new T.IcosahedronGeometry(0.012, 1), new T.MeshStandardMaterial({roughness: 0.35, metalness: 0.1}), N);
+dots.frustumCulled = false;   // the instances move every frame; the mesh's own bounds are its rest geometry's, so three would cull them
+dots.setColorAt(0, new T.Color());   // allocates instanceColor; integrate() writes every particle's colour
+st.scene.add(dots);
+const M = new T.Matrix4();
+function placeDots(t) {
+  const f = Math.min(Math.max(t * FPS, 0), STEPS - 1), a = Math.floor(f), b = Math.min(a + 1, STEPS - 1), u = f - a;
+  const A = a * N * 3, B = b * N * 3;
+  for (let i = 0; i < N; i++) {
+    const j = 3 * i;
+    M.makeTranslation(table[A + j] + (table[B + j] - table[A + j]) * u, table[A + j + 1] + (table[B + j + 1] - table[A + j + 1]) * u,
+      table[A + j + 2] + (table[B + j + 2] - table[A + j + 2]) * u);
+    dots.setMatrixAt(i, M);
+  }
+  dots.instanceMatrix.needsUpdate = true;
+}
+
+// ── 3. geometry broken into pieces ─────────────────────────────────────────────────────────────────────────────────
+// Non-indexed, so every face owns its three vertices. Each face is a piece: its centroid, an outward direction, a spin
+// axis and a delay, all seeded. Every frame recomputes the faces from the REST arrays (never from last frame's).
+const geo = new T.IcosahedronGeometry(0.55, 1).toNonIndexed();
+const rest = geo.attributes.position.array.slice(), restN = geo.attributes.normal.array.slice(), F = rest.length / 9;
+const pieces = [];
+for (let f = 0; f < F; f++) {
+  const c = new T.Vector3(); for (let k = 0; k < 3; k++) c.add(new T.Vector3().fromArray(rest, 9 * f + 3 * k)); c.divideScalar(3);
+  pieces.push({c, dir: c.clone().normalize().add(new T.Vector3(rnd() - 0.5, rnd() * 0.6, rnd() - 0.5).multiplyScalar(0.5)).normalize(),
+    axis: new T.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), delay: 0.5 * rnd(), dist: 0.25 + 0.3 * rnd()});
+}
+const gem = new T.Mesh(geo, new T.MeshStandardMaterial({color: '#d8dde6', roughness: 0.28, metalness: 0.6, flatShading: true, side: T.DoubleSide}));
+gem.position.set(1.9, 0.9, 0);
+st.scene.add(gem);
+const Q = new T.Quaternion(), v = new T.Vector3();
+function breakGem(t) {
+  const pos = geo.attributes.position.array, nor = geo.attributes.normal.array;
+  pieces.forEach((p, f) => {
+    const e = ease((t - 2.2 - p.delay) / 1.6) - ease((t - 5.4 - p.delay) / 1.6);   // apart 2.2-4.3 s, back 5.4-7.5 s
+    Q.setFromAxisAngle(p.axis, 2.4 * e);
+    for (let k = 0; k < 3; k++) {
+      const j = 9 * f + 3 * k;
+      v.fromArray(rest, j).sub(p.c).applyQuaternion(Q).add(p.c).addScaledVector(p.dir, p.dist * e).toArray(pos, j);
+      v.fromArray(restN, j).applyQuaternion(Q).toArray(nor, j);
+    }
+  });
+  geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true;
+  geo.computeBoundingSphere();   // the pieces left the rest bounds: refresh them (or set frustumCulled = false)
+}
+
+window.filmReady = st.ready().then(() => { integrate(); return 'ok'; }, (e) => 'ERR ' + e.message);
+
+// ── every frame: a pure function of t (no clock, no Math.random, nothing carried from the frame before) ──────────────
+function pose(t) {
+  blob.material.uniforms.uT.value = t;
+  blob.rotation.y = 0.25 * t;
+  placeDots(t);
+  breakGem(t);
+  gem.rotation.y = 0.3 * t;
+  const k = ease(t / DUR);
+  return {pos: [0, 1.55, 5.6 - 0.5 * k], look: [0, 0.85, 0], fov: 36};
+}
+window.seek = (t) => st.render(pose(t));
+</script></body></html>

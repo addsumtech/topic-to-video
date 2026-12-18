@@ -193,6 +193,36 @@ which never blurs a word or a real picture (`create({dof})` stays as it was for 
   stray bright line). When a region will not name itself, colour each suspect mesh a flat red/green in a one-frame debug
   copy of the page: what the region IS settles in one render.
 
+**Writing your own** (`assets/html/examples/stage3d_starter.html`, sheet `stage3d_starter.jpg`: a time-driven shader,
+force-field particles and geometry in pieces in one 8 s shot). The stage is plain three.js r180: `st.THREE` (=
+`Stage3D.THREE`, with r169's `ExtrudeGeometry`), `st.scene`, `st.camera`, `st.renderer`. Anything three can make goes
+in `st.scene` and is lit, tone-mapped and captured with the rest. What makes it a film frame:
+- **Every frame a pure function of t.** `seek(t)` sets everything from t and the rest state: geometry rebuilt from its
+  rest arrays, never from the frame before; no clock, no `Math.random` (`Stage3D.rng(seed)`), nothing carried between
+  seeks. Heavy work goes in `filmReady` (it resolves to `'ok'`); seek only looks up and sets. film_frames' probe draws
+  moments in two fresh pages in opposite orders and fails on any difference.
+- **A time-driven shader**: a `ShaderMaterial` whose uniform seek sets (`mat.uniforms.uT.value = t`); its fragment
+  shader ends with `#include <tonemapping_fragment>` and `#include <colorspace_fragment>`, so the stage's tone mapping
+  and colour space apply to it as to the built-in materials.
+- **Many moving copies**: one `InstancedMesh`. Moved instances need `mesh.frustumCulled = false` or bounds refreshed
+  after the move (`computeBoundingSphere()`): three culls by the rest geometry's bounds, so instances that left them
+  vanish with no warning. The same holds for any geometry whose vertices move.
+- **Force-field particles**: a closed-form path is evaluated at t. A field with no closed form (curl noise, a vortex,
+  an attractor) is integrated ONCE in `filmReady` from seeded starts at a fixed step into a table that seek
+  interpolates. Keep the field divergence-free (the curl of a vector potential, a swirl, Hill's spherical vortex) or the
+  particles pile into its sinks: curl noise faded by n is curl(n A), not n curl(A).
+- **Geometry in pieces**: `geometry.toNonIndexed()` so each face owns its vertices; per piece a centroid, a direction,
+  a spin axis and a delay from the seed; seek rebuilds positions and normals from rest and sets `needsUpdate`. Other
+  fractures (Voronoi cells) follow the same rule: cut once in `filmReady`, move from rest by t.
+- **Growth**: grow the structure once in `filmReady` (seeded); reveal it by t with `geometry.setDrawRange(0, n)` or an
+  instance count.
+- **Computed physics without a Look**: `assets/looks/sci_viz/sci.js` (`window.SciKit`: B-fields and field lines, waves,
+  membranes, potential flows and tracers, spins, explode and cutaway) needs no Look: copy it beside the page, load it
+  after `stage3d.js`, and pass `Stage3D.THREE` and your own materials (`SciKit.waveTube(THREE, {components, x0, x1,
+  metresPerUnit, radius, material})`); its API: `assets/looks/README.md`, "sci_viz".
+- Judge on frames: `film_frames.py <film_dir> --at …` for one sheet, then a short range with the probe on. Fine detail
+  under a move shimmers (MotionKit.noise rejects features under 60 px).
+
 **An object at the stage's ceiling** (a product, a device, a scanner; the boundary with Cycles:
 `references/3d-engines.md`). Model it in Blender (a scene script, finishes from `blender/kit/materials.py`), export it,
 copy the kit's HDRI next to the page, and render with passes:
@@ -379,8 +409,9 @@ Write a film's own shot or object in its workshop and let it wrap any library sh
 **Generated imagery** states no fact. Generate: a design target (film-designer §4, never shipped); a 3D background layer
 that names no real place; non-factual surface art (a painting on a wall, a fabric pattern, paper grain); 2D atmosphere
 or illustration in the film's one declared style. Never: a real object, place, person or product; a data or mechanism
-diagram; UI or a logo; any text in the image; lighting (a generated image has no HDR range: a real HDRI lights, a plate
-is only seen); material physics (measured materials stay). `python3 scripts/imagegen.py --prompt "…" --out x.png
+diagram; UI or a logo; any text in the image; the key light (a generated image has no HDR range: never an HDRI or
+a light source of its own; a plate behind a modelled object, projected on a proxy room, gives that object its
+reflections and a soft fill, and lights placed at the plate's lamps light it: `references/3d-engines.md`); material physics (measured materials stay). `python3 scripts/imagegen.py --prompt "…" --out x.png
 [--ref frame.png]` adds the no-text tail; `--ref` (repeatable) keeps a picture's subject. Providers, in order: the Codex
 subscription (~1672 x 941; a plan limit prints when it resets); the paid OpenAI API only after the user agreed to a
 budget — `--key "$(cat ~/.openai_key)" --budget <USD agreed>`, 2048x1152 (`--size 1152x2048` vertical), ~$0.17 a
