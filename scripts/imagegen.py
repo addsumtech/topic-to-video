@@ -218,6 +218,23 @@ def _styled_cached(out_dir, raw, meta, model, size, quality):
             return raw, old
     return prompt, cp
 
+def _board_paid(prompt, cp, key, size, quality, out_dir, meta):
+    """A storyboard's paid image: only under `meta.image_budget`, the USD the user approved (the key alone is not
+    consent: the key file is read on its own), through the same ledger as `one`."""
+    if meta.get("image_budget") is None:
+        raise RuntimeError("the paid API needs meta.image_budget (the USD the user approved) — ask the user first")
+    _paid(prompt, cp, key, size, quality, [], os.path.join(out_dir, os.path.basename(cp)), float(meta["image_budget"]))
+
+
+def _record(cp, fields):
+    """Write an image's record, keeping what the paid call already put there (its usage and USD)."""
+    path = cp[:-4] + ".json"
+    rec = json.load(open(path)) if os.path.exists(path) else {}
+    rec.update(fields)
+    with open(path, "w") as f:
+        json.dump(rec, f, indent=2)
+
+
 def synthesize_soft_textures(out_dir, data, key, provider, size, quality, date=""):
     """Generate a SMALL reusable set (<=3) of on-topic soft background textures for the AI look
     (from meta.soft_texture_prompts) into meta.soft_textures — atmospheric b-roll the design-director
@@ -241,12 +258,10 @@ def synthesize_soft_textures(out_dir, data, key, provider, size, quality, date="
             if provider == "codex":
                 _generate_codex(prompt, cp, size, quality)
             else:
-                generate(prompt, cp, key, size, quality, DEFAULT_MODEL)
-            with open(cp[:-4] + ".json", "w") as f:
-                json.dump({"prompt": prompt, "provider": provider, "model": model, "size": size,
-                           "quality": quality, "tag": "broll", "kind": "soft_texture",
-                           "visual_style": meta.get("visual_style"), "date": date},
-                          f, indent=2)
+                _board_paid(prompt, cp, key, size, quality, out_dir, meta)
+            _record(cp, {"prompt": prompt, "provider": provider, "model": model, "size": size,
+                         "quality": quality, "tag": "broll", "kind": "soft_texture",
+                         "visual_style": meta.get("visual_style"), "date": date})
             rels.append(rel); made += 1
         except Exception as e:
             print(f"[imagegen] soft texture failed ({e}); skipping")
@@ -308,13 +323,10 @@ def synthesize_images(out_dir, key=None, date=""):
             if provider == "codex":
                 _generate_codex(prompt, cp, size, quality)
             else:
-                generate(prompt, cp, key, size, quality, DEFAULT_MODEL)
+                _board_paid(prompt, cp, key, size, quality, out_dir, meta)
             px = _pixels(cp, label)
-            with open(cp[:-4] + ".json", "w") as f:
-                json.dump({"prompt": prompt, "provider": provider, "model": model, "size": size, "pixels": px,
-                           "quality": quality, "tag": tag,
-                           "visual_style": meta.get("visual_style"), "date": date},
-                          f, indent=2)
+            _record(cp, {"prompt": prompt, "provider": provider, "model": model, "size": size, "pixels": px,
+                         "quality": quality, "tag": tag, "visual_style": meta.get("visual_style"), "date": date})
             owner[dest] = rel; made += 1
         except Exception as e:
             print(f"[imagegen] {label} failed ({e}); leaving for free-tier fallback")

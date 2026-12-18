@@ -175,8 +175,9 @@ finding it prints that you do not understand.
   under a preset. The html tier's `theme.py` is untouched — its palette still comes from frames/logo/flags.
 - `scripts/imagegen.py <out_dir> [--key KEY]` — OPTIONAL paid step: generate AI **background/atmosphere
   art** via OpenAI `gpt-image-2` for scenes/pages that carry an `image_prompt`, cached under `.assets/`
-  (re-runs are free). Auto-uses the Codex CLI (no key) when installed, else needs
-  `OPENAI_API_KEY`/`~/.openai_key`; `meta.image_provider` (`auto`/`codex`/`openai`) selects
+  (re-runs are free). Auto-uses the Codex CLI (no key) when installed, else the paid API
+  (`OPENAI_API_KEY`/`~/.openai_key`) ONLY under `meta.image_budget` = the USD the user approved (no budget: no
+  call, the free fallback; each call's usage + USD in `.assets/imagegen_spend.jsonl`); `meta.image_provider` (`auto`/`codex`/`openai`) selects
   the path. Only acts when `meta.image_source == "openai"`. This is the **`atmosphere`/broll** class —
   generic, no facts — and it lives **behind HTML pages** (soft `.bg-soft` textures / a hero cover),
   never a standalone slideshow of generated stills (data stays in real HTML/charts — the "AI =

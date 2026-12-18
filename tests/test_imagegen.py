@@ -48,7 +48,7 @@ def test_generate_no_key_raises(tmp_path):
 
 def _board(tmp_path, source="openai", provider="auto", prompt="a generic rocket"):
     out = tmp_path / "proj"; os.makedirs(out, exist_ok=True)
-    meta = {"image_source": source, "image_quality": "medium", "image_size": "1536x1024"}
+    meta = {"image_source": source, "image_quality": "medium", "image_size": "1536x1024", "image_budget": 5.0}
     if provider != "auto":  # only add provider if it's not auto
         meta["image_provider"] = provider
     d = sb.new_storyboard(meta)
@@ -67,7 +67,7 @@ def test_synthesize_noop_when_free(tmp_path, monkeypatch):
 
 def test_synthesize_generates_and_fills_image(tmp_path, monkeypatch):
     out = _board(tmp_path, source="openai", provider="openai")
-    def fake_gen(prompt, path, key, size, quality, model):
+    def fake_gen(prompt, path, key, size, quality, model=None, refs=()):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         from PIL import Image
         Image.new("RGB", (64, 36), (40, 40, 40)).save(path)       # a real (small) PNG: its pixels are read now
@@ -79,7 +79,8 @@ def test_synthesize_generates_and_fills_image(tmp_path, monkeypatch):
 
 def _board_aspect(tmp_path, aspect, image_size=None):
     out = tmp_path / f"proj_{aspect.replace(':','x')}"; os.makedirs(out, exist_ok=True)
-    meta = {"image_source": "openai", "image_provider": "openai", "image_quality": "medium", "aspect": aspect}
+    meta = {"image_source": "openai", "image_provider": "openai", "image_quality": "medium", "aspect": aspect,
+            "image_budget": 5.0}
     if image_size is not None:
         meta["image_size"] = image_size
     d = sb.new_storyboard(meta)
@@ -91,7 +92,7 @@ def _board_aspect(tmp_path, aspect, image_size=None):
 
 def test_image_size_defaults_from_aspect(tmp_path, monkeypatch):
     seen = {}
-    def fake_gen(prompt, path, key, size, quality, model):
+    def fake_gen(prompt, path, key, size, quality, model=None, refs=()):
         seen["size"] = size
         os.makedirs(os.path.dirname(path), exist_ok=True)
         from PIL import Image
@@ -104,7 +105,7 @@ def test_image_size_defaults_from_aspect(tmp_path, monkeypatch):
 
 def test_image_size_explicit_overrides_aspect(tmp_path, monkeypatch):
     seen = {}
-    def fake_gen(prompt, path, key, size, quality, model):
+    def fake_gen(prompt, path, key, size, quality, model=None, refs=()):
         seen["size"] = size
         os.makedirs(os.path.dirname(path), exist_ok=True)
         from PIL import Image
@@ -115,7 +116,8 @@ def test_image_size_explicit_overrides_aspect(tmp_path, monkeypatch):
 
 def _soft_board(tmp_path, prompts=None):
     out = tmp_path / "proj_soft"; os.makedirs(out, exist_ok=True)
-    meta = {"image_source": "openai", "image_provider": "openai", "image_quality": "medium", "image_size": "1536x1024"}
+    meta = {"image_source": "openai", "image_provider": "openai", "image_quality": "medium", "image_size": "1536x1024",
+            "image_budget": 5.0}
     if prompts is not None:
         meta["soft_texture_prompts"] = prompts
     d = sb.new_storyboard(meta)
@@ -126,7 +128,7 @@ def _soft_board(tmp_path, prompts=None):
 
 def test_soft_textures_populate_meta_and_cache(tmp_path, monkeypatch):
     calls = {"n": 0}
-    def fake_gen(prompt, path, key, size, quality, model):
+    def fake_gen(prompt, path, key, size, quality, model=None, refs=()):
         calls["n"] += 1
         os.makedirs(os.path.dirname(path), exist_ok=True)
         from PIL import Image
@@ -217,9 +219,9 @@ def test_synthesize_auto_falls_to_openai_when_no_codex(tmp_path, monkeypatch):
     monkeypatch.setattr(imagegen, "_codex_available", lambda: False)
     calls = []
     monkeypatch.setattr(imagegen, "generate",
-        lambda prompt, cp, key, size, quality, model: (calls.append(model), _valid_png(cp)))
+        lambda prompt, cp, key, size, quality, model=None, refs=(): (calls.append(key), _valid_png(cp)))
     imagegen.synthesize_images(out, key="sk-test")
-    assert calls and calls[0] == imagegen.DEFAULT_MODEL          # openai path, gpt-image-2
+    assert calls == ["sk-test"]                                   # the paid API path, under the board's budget
 
 def test_synthesize_codex_cache_path_distinct(tmp_path):
     # codex (model 'codex') and openai (DEFAULT_MODEL) hash to different cache files
@@ -257,7 +259,7 @@ def test_the_record_holds_the_pixels_received_and_says_when_they_are_short(tmp_p
     """Codex ignores the size asked (1672 x 941 is its commonest answer): the record keeps the real pixels and a plate
     narrower than the frame is said, so the move is planned from what exists."""
     out = _board(tmp_path, source="openai", provider="openai")
-    def fake_gen(prompt, path, key, size, quality, model):
+    def fake_gen(prompt, path, key, size, quality, model=None, refs=()):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         from PIL import Image
         Image.new("RGB", (1672, 941), (40, 40, 40)).save(path)
@@ -381,3 +383,39 @@ def test_codex_keeps_its_size_and_the_cli_prints_a_failure_as_one_line(tmp_path,
     with pytest.raises(SystemExit) as e:
         imagegen.main()
     assert seen["size"] == "1536x1024" and "Jan 11th" in str(e.value) and "Traceback" not in str(e.value)
+
+
+def _two_slide_board(tmp_path, **meta_extra):
+    out = _board(tmp_path, source="openai", provider="openai")
+    p = os.path.join(out, "storyboard.json"); d = sb.load(p)
+    d["meta"].pop("image_budget")
+    d["meta"].update(meta_extra)
+    s = sb.new_slide(2, None); s["image"] = None; s["image_prompt"] = "a generic launch pad"; s["image_tag"] = "broll"
+    s["narration"] = "two"; d["slides"].append(s)
+    sb.save(d, p)
+    return out
+
+
+def test_the_storyboard_s_paid_images_need_the_budget_the_user_approved(tmp_path, monkeypatch, capsys):
+    # the storyboard path read ~/.openai_key on its own and paid with no cap (2026-12-18): no meta.image_budget, no call
+    out = _two_slide_board(tmp_path)
+    calls = []
+    monkeypatch.setattr(imagegen, "generate", lambda *a, **k: calls.append(a))
+    d = imagegen.synthesize_images(out, key="sk-x")
+    assert calls == [] and all(s["image"] is None for s in d["slides"])
+    assert "image_budget" in capsys.readouterr().out
+
+
+def test_the_storyboard_s_paid_images_keep_the_ledger_and_stop_at_the_budget(tmp_path, monkeypatch, capsys):
+    out = _two_slide_board(tmp_path, image_budget=0.05)        # one medium 1536x1024 call (~$0.04) fits, two do not
+    calls = []
+    def fake_gen(prompt, path, key, size, quality, model=None, refs=()):
+        calls.append(path); _valid_png(path)
+    monkeypatch.setattr(imagegen, "generate", fake_gen)
+    d = imagegen.synthesize_images(out, key="sk-x")
+    assert len(calls) == 1 and sum(1 for s in d["slides"] if s["image"]) == 1
+    rows = [json.loads(l) for l in open(os.path.join(out, ".assets", imagegen.LEDGER))]
+    assert len(rows) == 1
+    rec = json.load(open(rows[0]["record"]))
+    assert rec["usd"] == rows[0]["usd"] and rec["tag"] == "broll"       # the storyboard's record keeps the cost
+    assert "ask the user" in capsys.readouterr().out
