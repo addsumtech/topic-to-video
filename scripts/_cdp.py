@@ -9,7 +9,7 @@ No third-party deps: a tiny WebSocket client (RFC 6455 handshake + framing) over
 Everything here is best-effort — callers MUST catch `CDPUnavailable` and fall back to the
 `--screenshot` path, so a missing/old/edge-case Chrome never breaks a render.
 """
-import socket, base64, os, json, struct, subprocess, re, time, threading, atexit
+import socket, base64, os, json, struct, subprocess, re, select, sys, time, threading, atexit
 
 # Every launched headless Chrome is tracked here and KILLED on interpreter exit, so a render that
 # crashes / is interrupted before close() can't leave a stale Chrome behind. (A pile of orphaned
@@ -110,10 +110,15 @@ class Chrome:
         self.device_scale = device_scale           # >1 supersamples: layout stays W×H CSS px, rasterized N×
         self._id = 0
         self.ws = None
-        self.proc = subprocess.Popen(
-            [chrome_bin, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-sandbox",
-             "--remote-debugging-port=0", f"--window-size={W},{H}", "about:blank"],
-            stderr=subprocess.PIPE, stdout=subprocess.DEVNULL)
+        self.proc = None
+        try:
+            self.proc = subprocess.Popen(
+                [chrome_bin, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-sandbox",
+                 "--remote-debugging-port=0", f"--window-size={W},{H}", "about:blank"],
+                stderr=subprocess.PIPE, stdout=subprocess.DEVNULL)
+        except OSError as e:
+            print(f"[_cdp] cannot run Chrome at {chrome_bin}: {e}", file=sys.stderr, flush=True)
+            raise CDPUnavailable(f"cannot run Chrome at {chrome_bin}: {e}") from e
         _LIVE_PROCS.add(self.proc)                  # track for the atexit reaper the moment it exists
         try:
             host, port, path = self._read_endpoint()
@@ -128,7 +133,11 @@ class Chrome:
             # "87px overflow" (1080-993) keyframe report. Device-metrics override closes all of it.
             self._cmd("Emulation.setDeviceMetricsOverride",
                       {"width": W, "height": H, "deviceScaleFactor": device_scale, "mobile": False}, self.sid)
-        except Exception:
+        except Exception as e:
+            # logged here as well as raised: a caller that turns a failed launch into a fallback (keyframe_qa's
+            # _open_cdp returns None) must not lose the reason — a bare `assert chrome` was all a flaky run showed
+            print(f"[_cdp] headless Chrome did not start ({chrome_bin}): {type(e).__name__}: {e}",
+                  file=sys.stderr, flush=True)
             self.close()                            # a FAILED init must not leak the just-spawned Chrome
             raise
 
@@ -139,18 +148,31 @@ class Chrome:
         self.close()
 
     def _read_endpoint(self):
-        # Chrome prints "DevTools listening on ws://127.0.0.1:PORT/devtools/browser/GUID" to stderr.
+        # Chrome prints "DevTools listening on ws://127.0.0.1:PORT/devtools/browser/GUID" to stderr. A select()
+        # bounds each wait (a bare readline() blocks past the deadline while Chrome is silent), and what Chrome did
+        # print goes into the error.
         deadline = time.monotonic() + self.timeout
-        while time.monotonic() < deadline:
+        said = []
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise CDPUnavailable("no DevTools endpoint within %.1f s of launching Chrome (a hung launch: GPU / "
+                                     "WindowServer busy?); it printed: %s" % (self.timeout, " | ".join(said[-5:]) or
+                                                                              "nothing"))
+            if not select.select([self.proc.stderr], [], [], left)[0]:
+                continue
             line = self.proc.stderr.readline().decode("utf-8", "replace")
             if not line:
-                if self.proc.poll() is not None:
-                    raise CDPUnavailable("chrome exited before listening")
-                continue
+                try:
+                    code = self.proc.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    code = None
+                raise CDPUnavailable("chrome exited (exit %s) before listening; it printed: %s"
+                                     % (code, " | ".join(said[-5:]) or "nothing"))
+            said.append(line.strip())
             m = re.search(r"ws://([\d.]+):(\d+)(/devtools/\S+)", line)
             if m:
                 return m.group(1), int(m.group(2)), m.group(3)
-        raise CDPUnavailable("timed out waiting for DevTools endpoint")
 
     def _cmd(self, method, params=None, sid=None):
         self._id += 1
@@ -160,7 +182,10 @@ class Chrome:
             msg["sessionId"] = sid
         self.ws.send(msg)
         while True:
-            m = self.ws.recv()
+            try:
+                m = self.ws.recv()
+            except (socket.timeout, TimeoutError) as e:
+                raise CDPUnavailable(f"{method}: no answer from Chrome within {self.timeout} s (busy or hung)") from e
             if m.get("id") == i:
                 if "error" in m:
                     raise CDPUnavailable(f"{method} error: {m['error']}")
@@ -171,12 +196,16 @@ class Chrome:
         # wait for load (poll readyState — simpler than event bookkeeping), then a short settle so
         # fonts/paint land before the grab
         deadline = time.monotonic() + self.timeout
+        state = None
         while time.monotonic() < deadline:
             r = self._cmd("Runtime.evaluate",
                           {"expression": "document.readyState", "returnByValue": True}, self.sid)
-            if r.get("result", {}).get("result", {}).get("value") == "complete":
+            state = r.get("result", {}).get("result", {}).get("value")
+            if state == "complete":
                 break
             time.sleep(0.01)
+        else:                                   # an unloaded page would be shot and measured as if it were the frame
+            raise CDPUnavailable(f"{url} still {state!r} after {self.timeout} s: not shot")
         # let webfonts resolve so CJK glyphs aren't tofu in the first paint
         self._cmd("Runtime.evaluate",
                   {"expression": "document.fonts ? document.fonts.ready.then(()=>1) : 1",
