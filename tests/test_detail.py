@@ -114,3 +114,53 @@ def test_the_pass_clears_razor_and_clay_and_draws_the_seam(tmp_path):
     face = row[60:100]
     k = int(np.argmin(face))
     assert face[k] < 0.9 * np.median(face), (k, face.round(0).tolist())
+
+
+BL_RIG = r'''
+import sys, os, bpy
+sys.path.insert(0, %(root)r)
+from blender.kit import detail
+T = %(tmp)r
+sc = bpy.context.scene
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+rig = bpy.data.objects.new("rig", None)           # a model in inches: its rig scales it to metres (NASA's X-57)
+sc.collection.objects.link(rig)
+rig.scale = (0.0254,) * 3
+in_ = 1 / 0.0254
+bpy.ops.mesh.primitive_cube_add(size=0.3 * in_, location=(0, 0, 0.15 * in_))
+ob = bpy.context.object
+ob.parent = rig
+m = detail.material("shell", "car_paint", "#f2f1ee", roughness=0.2)
+detail.seams(m, [dict(point=(0.02 * in_, 0, 0), normal=(1, 0, 0), width=0.004)], space_ob=rig)   # width in metres
+detail.assign({m: [ob]})
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+sc.collection.objects.link(cam)
+sc.camera = cam
+cam.location, cam.rotation_euler = (0, -1.0, 0.15), (1.5708, 0, 0)
+cam.data.lens = 50
+sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+sc.collection.objects.link(sun)
+sun.rotation_euler = (0.6, 0.2, 0.3)
+sc.render.engine = "CYCLES"
+sc.cycles.device = "CPU"
+sc.cycles.samples = 8
+sc.render.resolution_x, sc.render.resolution_y = 160, 120
+sc.render.filepath = os.path.join(T, "r.png")
+bpy.ops.render.render(write_still=True)
+print("DETAIL-OK")
+'''
+
+
+@needs_blender
+def test_a_seam_s_width_is_metres_on_a_scaled_rig(tmp_path):
+    # W2 (2026-12-18): on the X-57's inches rig a 4 mm gap compared against inch coordinates came out 0.1 mm wide
+    from PIL import Image
+    f = tmp_path / "t.py"
+    f.write_text(BL_RIG % dict(root=ROOT, tmp=str(tmp_path)))
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0 and "DETAIL-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
+    im = np.asarray(Image.open(tmp_path / "r.png").convert("L"), np.float32)
+    face = im[45:75].mean(0)[60:100]
+    assert face.min() < 0.9 * np.median(face), face.round(0).tolist()

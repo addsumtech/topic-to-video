@@ -225,24 +225,30 @@ def seams(m, planes, space_ob=None, shadow=0.7):
     """Panel gaps on material `m`: each plane (check_seam: point, normal, width m, depth m, within box) cuts a groove
     `width` wide where the surface crosses it — a bump `depth` deep on the base and the coat normal, the colour
     darkened by `shadow` in the gap (a real gap is dark: its walls hide the light), the gloss gone inside it.
-    Coordinates are `space_ob`'s local space (the model's rig, so the seams ride with it), or world when None. Only
+    Points and boxes are in `space_ob`'s local space (the model's rig, so the seams ride with it), or world when None;
+    the width is always metres. Only
     seams the real object has (read off the reference). Returns m."""
     from . import lookdev as L
     if not planes:
         return m
     pl = [check_seam(s) for s in planes]
     g = L._G.on(m)
+    unit = 1.0                                         # metres per unit of the space the planes are given in
     if space_ob is None:
         co = g.node("ShaderNodeNewGeometry").outputs["Position"]
     else:
         tc = g.node("ShaderNodeTexCoord")
         tc.object = space_ob
         co = tc.outputs["Object"]
+        k = space_ob.matrix_world.to_scale()
+        assert max(k) - min(k) < 1e-6 * max(k), "detail.seams: the rig's scale must be uniform, got %r" % (tuple(k),)
+        unit = k[0]                                    # an inches rig (X-57): 0.0254, so a 4 mm gap is 0.157 units
     sep = g.node("ShaderNodeSeparateXYZ", {"Vector": co}).outputs
     groove = None
     for s in pl:
         d = g.m_("ABSOLUTE", g.v("DOT_PRODUCT", g.v("SUBTRACT", co, s["point"]), s["normal"]))
-        gv = g.mapr(d, s["width"] / 2, s["width"] * 0.15, smooth=True)          # 1 in the gap, 0 off it
+        w = s["width"] / unit                                                   # the gap in the rig's units
+        gv = g.mapr(d, w / 2, w * 0.15, smooth=True)                            # 1 in the gap, 0 off it
         if s["within"] is not None:
             for i in range(3):
                 lo, hi = s["within"][0][i], s["within"][1][i]
