@@ -89,3 +89,31 @@ def test_the_shot_plan_check_holds_the_page_to_the_plan_when_there_is_a_page(tmp
     assert cmd()[1:] == [PLAN_QA, str(tmp_path)]
     (tmp_path / "film.html").write_text("<!doctype html>")
     assert cmd()[1:] == [PLAN_QA, str(tmp_path), "--page"]
+
+
+def test_frames_mode_works_before_the_film_is_assembled(tmp_path):
+    """A sequence checked before assembly has a shot_plan.json and a timeline.json but no _plan.json; --frames
+    refused it (diamond / QR benches, 2026-12-18). The plan is cut from the shots, the stretch carries the voice."""
+    import numpy as np
+    from PIL import Image
+    (tmp_path / "shot_plan.json").write_text(json.dumps({"shots": [{"id": "a", "start": 0, "end": 0.5},
+                                                                    {"id": "b", "start": 0.5, "end": 1.2}]}))
+    (tmp_path / "timeline.json").write_text(json.dumps({"fps": 30, "duration": 1.2, "lines": []}))
+    p = film_qc.plan_of(str(tmp_path))
+    assert p["frames"] == 36 and p["cuts"] == [15] and [(g["start"], g["end"]) for g in p["segments"]] == [(0, 15), (15, 36)]
+    fr = tmp_path / "work" / "frames"
+    fr.mkdir(parents=True)
+    for i in range(36):
+        Image.fromarray(np.full((180, 320, 3), 40 + i, np.uint8)).save(fr / ("f_%05d.jpg" % i))
+    (tmp_path / "audio").mkdir()
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=f=220:d=1.2", str(tmp_path / "audio" / "voice.wav")],
+                   check=True)
+    r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--frames", "10-30", "--only", "flash"],
+                       capture_output=True, text=True, timeout=300)
+    assert "no _plan.json" not in r.stderr and "frames 10-30 only" in r.stdout, r.stdout + r.stderr
+    a = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0",
+                        str(tmp_path / "work" / "qc_10-30" / "final.mp4")], capture_output=True, text=True).stdout
+    assert "audio" in a, a
+    (tmp_path / "shot_plan.json").unlink()
+    r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--frames", "10-30"], capture_output=True, text=True)
+    assert r.returncode == 2 and "shot_plan.json" in r.stderr and "timeline.json" in r.stderr, r.stderr

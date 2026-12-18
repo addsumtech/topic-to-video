@@ -93,3 +93,34 @@ def test_a_reason_given_as_an_object_counts_as_fact_qa_reads_it():
     assert bad == [] and bad_ok == []
     bad, bad_ok = fcq.judge(strings, fcq.norm(DOCS), {"To: 5 account contacts": {"reason": " "}})
     assert [s for s, _, _ in bad] == ["To: 5 account contacts"] and bad_ok == ["To: 5 account contacts"]
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_canvas_text_declared_texture_is_counted_not_judged(tmp_path):
+    """The LLM film (2026-12-18) drew all 151,665 tokens of a vocabulary into a type case's texture atlas; every one was
+    judged as copy. A canvas declared texture is not copy; a label on any other canvas still is."""
+    _film(tmp_path)
+    page = PAGE.replace("</script>", """
+const a = document.createElement('canvas'); a.dataset.copy = 'texture'; const ga = a.getContext('2d');
+for (let i = 0; i < 2000; i++) ga.fillText('tok' + i + 'zz', 0, 10);
+const o = new OffscreenCanvas(64, 64); o.copyTexture = true; o.getContext('2d').fillText('offscreen atlas', 0, 10);
+</script>""")
+    (tmp_path / "film.html").write_text(page)
+    r, j = _run(tmp_path)
+    assert r.returncode == 1 and [u["text"] for u in j["unsourced"]] == ["To: 5 account contacts"], r.stdout + r.stderr
+    r2 = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--every", "0.5"], capture_output=True, text=True,
+                        timeout=300)
+    assert "2001 string(s) drawn into canvases declared texture" in r2.stdout, r2.stdout
+
+
+def test_judging_a_page_of_150000_strings_takes_seconds_not_half_an_hour():
+    """The prefix test compared every string with every other (151,665^2) and excerpt scanned every sentence."""
+    import random
+    import time
+    rnd = random.Random(0)
+    corp = fcq.norm(" ".join("word%d sentence part%d." % (i, i % 97) for i in range(20000)))
+    strings = {"tk%dq%s" % (i, "".join(rnd.choice("abcdefgh") for _ in range(4))): ("canvas", None) for i in range(150000)}
+    strings["word5 sentence"] = ("page", 0.0)
+    t0 = time.time()
+    bad, _ = fcq.judge(strings, corp, {})
+    assert time.time() - t0 < 20 and len(bad) == 150000, (time.time() - t0, len(bad))

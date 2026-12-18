@@ -14,6 +14,9 @@ and the page checks step through only those seconds. The film-wide checks (repet
 whole film. WHY: the MRI film (2026-11-19) met film_qc only once all four builders were done; seven checks went red
 across every builder's shots and the fix round (re-render, re-encode, re-check) cost an hour; each builder checking
 its own frames first finds the same defects while the shot is still open. The whole film is still checked at the end.
+Before the film is assembled there may be no _plan.json: --frames then cuts the plan from shot_plan.json (each shot's
+start, the first frame at or after it) and timeline.json (duration, fps), and the stretch carries the voice
+(audio/mix.wav, else audio/voice.wav) when there is one.
 
 Runs, in order: flash_qa (a frame unlike both neighbours), rewind_qa (the picture going back after a cut, read
 against the plan's cuts), picture_glide_qa (a picture stepping instead of gliding under a moving camera),
@@ -113,6 +116,26 @@ def checks(d, video, plan, span=None, page_dir=None):
     return [c for c in out if not span or c[0] not in FILM_WIDE]
 
 
+def plan_of(d):
+    """The film's cut plan: its _plan.json, else (a sequence checked before the film is assembled) one made from
+    shot_plan.json's shots and timeline.json's duration: a cut at the first frame with t >= each shot's start, the
+    page's rule. None when the folder has neither a _plan.json nor a shot_plan.json with a timeline.json."""
+    pp = os.path.join(d, "_plan.json")
+    if os.path.isfile(pp):
+        return json.load(open(pp, encoding="utf-8"))
+    sp, tp = os.path.join(d, "shot_plan.json"), os.path.join(d, "timeline.json")
+    if not (os.path.isfile(sp) and os.path.isfile(tp)):
+        return None
+    import math
+    shots = json.load(open(sp, encoding="utf-8")).get("shots") or []
+    tl = json.load(open(tp, encoding="utf-8"))
+    fps = float(tl.get("fps") or 30)
+    n = int(round(max([float(tl.get("duration") or 0)] + [float(x["end"]) for x in shots]) * fps))
+    starts = sorted({min(n, math.ceil(float(x["start"]) * fps - 1e-6)) for x in shots} | {0})
+    return {"video": "final.mp4", "fps": fps, "frames": n, "cuts": [c for c in starts if 0 < c < n],
+            "segments": [{"start": a, "end": b, "kind": "shot"} for a, b in zip(starts, starts[1:] + [n]) if b > a]}
+
+
 def stretch(d, span):
     """Frames A..B-1 of work/frames encoded as the film will be, in work/qc_A-B/ with _plan.json (and shot_plan.json)
     cut to that stretch and shifted to start at 0. Returns that folder; exits 2 naming missing frames."""
@@ -124,7 +147,7 @@ def stretch(d, span):
         print("film_qc: --frames %d-%d: %d frame(s) not rendered in %s (first %d): render them with film_frames.py --from %d --to %d"
               % (a, b, len(missing), src, missing[0], a, b), file=sys.stderr)
         raise SystemExit(2)
-    plan = json.load(open(os.path.join(d, "_plan.json"), encoding="utf-8"))
+    plan = plan_of(d)
     fps = float(plan.get("fps", 30))
     out = os.path.join(d, "work", "qc_%d-%d" % span)
     os.makedirs(out, exist_ok=True)
@@ -141,7 +164,8 @@ def stretch(d, span):
         json.dump(shp, open(os.path.join(out, "shot_plan.json"), "w"), indent=1)
     elif os.path.isfile(os.path.join(out, "shot_plan.json")):
         os.remove(os.path.join(out, "shot_plan.json"))
-    film_deliver.encode(out, src, None, os.path.join(out, "final.mp4"), 3, start=a, count=b - a)
+    voice = next((p for p in (os.path.join(d, "audio", n) for n in ("mix.wav", "voice.wav")) if os.path.isfile(p)), None)
+    film_deliver.encode(out, src, voice, os.path.join(out, "final.mp4"), 3, start=a, count=b - a)
     return out
 
 
@@ -211,13 +235,17 @@ def main(argv):
         todo = [(n, c) for n, c in checks(d, os.path.join(d, "final.mp4"), plan) if n in PAGE_CHECKS]
         if only is not None:
             todo = [(n, c) for n, c in todo if n in only]
-    elif not os.path.isfile(plan):
+    elif span and plan_of(d) is None:
+        print("film_qc: --frames needs the film's cut plan: %s has no _plan.json, and no shot_plan.json (its shots' "
+              "start/end) with a timeline.json (its duration, fps) to make one from" % d, file=sys.stderr)
+        return 2
+    elif not span and not os.path.isfile(plan):
         print("film_qc: %s has no _plan.json — the renderer must write it (see this script's doc)" % d, file=sys.stderr)
         return 2
     if before:
         pass
     elif span:
-        n = int(json.load(open(plan, encoding="utf-8")).get("frames") or 0)
+        n = int(plan_of(d).get("frames") or 0)
         if n and span[1] > n:
             print("film_qc: --frames %d-%d runs past the film's %d frames" % (span[0], span[1], n), file=sys.stderr)
             return 2

@@ -58,3 +58,41 @@ def test_a_montage_flipping_stills_on_a_beat_is_cuts_not_a_stutter():
     for i in range(0, 90, 4):
         D[i] = rng.uniform(20, 120, (16, 30))
     assert cq.stutters(D, 30.0) == []
+
+
+def _readout(path, fps=30, secs=3, w=960, h=540, slide=0.0):
+    """A number drawn in place, counting up one step every 2.5 frames (an integer readout of a value moving smoothly:
+    the diamond film's "入射角 N°", 2026-12-18); `slide` px a frame also moves the readout, sampled at 12 fps."""
+    from PIL import Image, ImageDraw, ImageFont
+    font = None
+    for f in ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/System/Library/Fonts/Helvetica.ttc",
+              "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
+        if os.path.isfile(f):
+            font = ImageFont.truetype(f, 44)
+            break
+    assert font, "no font to draw the readout with"
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "%dx%d" % (w, h),
+                          "-r", str(fps), "-i", "-", "-vf", "noise=c0s=3:c0f=t+u", "-c:v", "libx264", "-crf", "17",
+                          "-pix_fmt", "yuv420p", str(path)], stdin=subprocess.PIPE)
+    for i in range(secs * fps):
+        im = Image.new("L", (w, h), 40)
+        x = 100 + slide * (np.floor(i / fps * 12) / 12 * fps)
+        ImageDraw.Draw(im).text((x, 300), "angle %d deg" % int(i / 2.5), fill=230, font=font)
+        p.stdin.write(im.tobytes())
+    p.stdin.close()
+    assert p.wait() == 0
+    return str(path)
+
+
+def test_a_readout_ticking_in_place_is_not_a_stutter(tmp_path):
+    """A number changing where it stands moves nothing: its regular changes are not motion held on a coarse clock."""
+    v = _readout(tmp_path / "r.mp4")
+    r = subprocess.run([sys.executable, SCRIPT, v], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0 and "OK" in r.stdout, r.stdout + r.stderr
+
+
+def test_a_readout_that_slides_at_12_fps_is_still_a_stutter(tmp_path):
+    """The same readout carried across the frame on a 12 fps clock: the words move, held every few frames."""
+    v = _readout(tmp_path / "r.mp4", slide=6.0)
+    r = subprocess.run([sys.executable, SCRIPT, v], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 1 and "STUTTER" in r.stdout, r.stdout + r.stderr

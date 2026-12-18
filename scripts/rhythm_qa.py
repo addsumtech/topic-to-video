@@ -31,7 +31,7 @@ import _common as _c
 # ── thresholds (video-pacing heuristics) ──────────────────────────────────────────────────────
 MIN_SCENES_UNIFORMITY = 5        # need a few scenes before "too uniform" means anything
 UNIFORMITY_CV_MIN     = 0.15     # coefficient of variation below this = monotone durations
-CLIMAX_POS_LO, CLIMAX_POS_HI = 0.65, 0.88   # the payoff belongs ~70-85% through (a little tolerance)
+CLIMAX_POS_LO, CLIMAX_POS_HI = 0.65, 0.88   # the payoff is planned at ~75-80 % (content-planner); accepted 65-88 % at its midpoint
 NO_CLIMAX_DURATION    = 75.0     # a video longer than this should have a marked climax
 STATIC_IMAGE_SOFT     = 10.0     # a held image beyond this drags (WARN)
 STATIC_SHOT_SOFT      = 5.0      # a register beat whose RENDERED frame holds still this long reads as a slide (WARN)
@@ -168,7 +168,7 @@ def evaluate(data, meta=None):
                     f"equal beats reads as auto-generated (an expository/reference video may legitimately "
                     f"use even beats — set meta.arc_kind=\"expository\" to relax this).")
 
-    # 2. climax placement — one payoff, ~70-85% through
+    # 2. climax placement — one payoff, planned ~75-80% through, accepted 65-88% (at the beat's midpoint)
     cum = 0.0
     climax_positions = []
     for s, d in zip(slides, durs):
@@ -184,8 +184,8 @@ def evaluate(data, meta=None):
         for idx, pos in climax_positions:
             if not (CLIMAX_POS_LO <= pos <= CLIMAX_POS_HI):
                 warnings.append(
-                    f"scene {idx}: climax lands at ~{pos*100:.0f}% of runtime — the payoff reads best at "
-                    f"~70-85%. Move the climax beat, or drop `props.climax` here.")
+                    f"scene {idx}: climax lands at ~{pos*100:.0f}% of runtime (its midpoint) — the payoff is planned "
+                    f"at ~75-80% and accepted at 65-88%. Move the climax beat, or drop `props.climax` here.")
         if len(climax_positions) > 1:
             warnings.append(
                 f"{len(climax_positions)} scenes marked `props.climax` — a video has ONE payoff peak; "

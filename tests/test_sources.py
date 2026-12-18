@@ -25,3 +25,38 @@ def test_a_source_that_spells_a_number_supports_the_digits():
     assert s.supports_number(p, "1") and s.supports_number(p, "21")
     assert not s.supports_number(p, "2")
     assert s.spell_digits("someone, oneself, alone") == "someone, oneself, alone"
+
+
+def test_a_fetched_pdf_is_stored_as_its_text_never_its_bytes(tmp_path, monkeypatch):
+    """The LLM bench (2026-12-18): the GPT-2 paper was stored as raw `%PDF-1.5` bytes in a .txt, which no anchor can
+    match. A PDF is read as text (pdftotext, else pypdf), or refused by name."""
+    import io
+    import sources as s
+    pypdf = __import__("pytest").importorskip("pypdf")
+    w = pypdf.PdfWriter()
+    w.add_blank_page(200, 200)
+    buf = io.BytesIO()
+    w.write(buf)
+    blank = buf.getvalue()
+
+    class R(io.BytesIO):
+        headers = type("H", (), {"get_content_type": lambda self: "application/pdf",
+                                 "get_content_charset": lambda self: None})()
+        def __enter__(self): return self                       # noqa: E704
+        def __exit__(self, *a): return False                   # noqa: E704
+    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=30: R(blank))
+    with __import__("pytest").raises(RuntimeError, match="PDF"):
+        s.fetch(str(tmp_path), "paper", "https://example.test/paper.pdf")
+    assert not (tmp_path / "sources" / "paper.txt").exists()
+    monkeypatch.setattr(s, "pdf_text", lambda data: "Language models are unsupervised multitask learners. " * 40)
+    m = s.fetch(str(tmp_path), "paper", "https://example.test/paper.pdf")
+    body = (tmp_path / "sources" / "paper.txt").read_text()
+    assert m["kind"] == "pdf" and body.startswith("Language models") and "%PDF" not in body
+
+
+def test_the_sources_folder_given_as_the_film_folder_resolves_to_the_film(tmp_path):
+    """`sources.py add film/sources` wrote film/sources/sources/index.json, an index no check reads (LLM bench)."""
+    import sources as s
+    s.add(str(tmp_path / "sources"), "x", "a passage", "https://example.test", "web")
+    assert (tmp_path / "sources" / "index.json").is_file() and not (tmp_path / "sources" / "sources").exists()
+    assert "x" in s.load(str(tmp_path))

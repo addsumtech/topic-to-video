@@ -94,6 +94,41 @@ def evaluate(data):
     return {"ok": not errors, "errors": errors, "warnings": warnings, "beats": len(beats)}
 
 
+LENGTH_TOLERANCE = 0.20     # the voiced film may run this share over or under the plan's length before it is said
+
+
+def _script_text(data):
+    """Every spoken line of a script.json ({sequences: [{lines: [{text}]}]} or {lines: [...]}), joined."""
+    seqs = data.get("sequences") or [data]
+    return " ".join(str(l.get("text") or "") for q in seqs for l in (q.get("lines") or []) if isinstance(l, dict))
+
+
+def evaluate_script(plan, script, voiced=None):
+    """The plan held to the script that ships: warnings when a concept the plan teaches (a beat's `introduces`) is
+    never SAID — the later beats build on a word the viewer never heard, or the plan names it otherwise than the
+    script does — and when the voiced length (timeline.json `duration`) is off the plan's length (`target_seconds`,
+    else the beats' `est_seconds`) by more than LENGTH_TOLERANCE."""
+    warnings = []
+    said = _norm(_script_text(script))
+    unsaid = []
+    for b in plan.get("beats") or plan.get("slides") or []:
+        intro = b.get("introduces")
+        for c in (intro if isinstance(intro, list) else [intro]):
+            if _norm(c) and _norm(c) not in said:
+                unsaid.append(f"'{c}' (beat {b.get('index', b.get('id', '?'))})")
+    if unsaid:
+        warnings.append(f"the script never says {len(unsaid)} concept(s) the plan teaches: {', '.join(unsaid)} — say "
+                        f"the term where the beat introduces it, or rename the concept in content_plan.json to the "
+                        f"words the script uses (later beats build on it by that name)")
+    target = plan.get("target_seconds") or (plan.get("meta") or {}).get("target_seconds") or \
+        sum(float(b.get("est_seconds") or 0) for b in plan.get("beats") or [])
+    if voiced and target and abs(float(voiced) - float(target)) > LENGTH_TOLERANCE * float(target):
+        warnings.append(f"the voiced script runs {float(voiced):.0f} s against the plan's {float(target):.0f} s "
+                        f"({(float(voiced) / float(target) - 1) * 100:+.0f} %) — cut or add lines to the plan's length, "
+                        f"or re-plan the beats to the length the film is")
+    return warnings
+
+
 def check(out_dir):
     path = os.path.join(out_dir, "content_plan.json")
     if not os.path.exists(path):
@@ -102,7 +137,15 @@ def check(out_dir):
         data = json.load(open(path, encoding="utf-8"))
     except (OSError, ValueError) as e:
         return {"ok": False, "errors": [f"content_plan.json unreadable: {e}"], "warnings": [], "beats": 0}
-    return evaluate(data)
+    r = evaluate(data)
+    sp, tp = os.path.join(out_dir, "script.json"), os.path.join(out_dir, "timeline.json")
+    if os.path.isfile(sp):        # the script that ships, once it is written (and voiced)
+        try:
+            voiced = json.load(open(tp, encoding="utf-8")).get("duration") if os.path.isfile(tp) else None
+            r["warnings"] += evaluate_script(data, json.load(open(sp, encoding="utf-8")), voiced)
+        except (OSError, ValueError) as e:
+            r["warnings"].append(f"script.json / timeline.json unreadable, the script not checked: {e}")
+    return r
 
 
 def main():

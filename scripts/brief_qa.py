@@ -132,13 +132,18 @@ def evaluate(data, out_dir=None):
                 continue
 
             tiers = [m.get("tier", "secondary") for _, m in metas]
+            # a reference work is the authority for SETTLED knowledge (a constant, a law): it stands for a primary
+            # source unless the claim has a shelf life (a price, a version, a current count), where it does not
+            if "reference" in tiers and not _src.is_time_sensitive(ev.get("claim")):
+                tiers = ["primary" if t == "reference" else t for t in tiers]
             # (a) NOTHING primary behind it. Not automatically wrong — but "this rests only on
             #     tutorials" must be visible to a critic rather than living in the researcher's head.
             #     The real case: every third-party guide said "5000 credits on signup"; the official
             #     page said 500/month. Both would have resolved; only the tier distinguishes them.
             if "primary" not in tiers and "self" not in tiers:
                 warnings.append(f"claim rests on no PRIMARY source (tiers: {', '.join(sorted(set(tiers)))}) — "
-                                f"«{claim}» — find the thing itself (official doc / paper / repo), or "
+                                f"«{claim}» — find the thing itself (official doc / paper / repo / the standard's own text; for "
+                                f"settled knowledge such as a constant, a reference work: --tier reference), or "
                                 f"state it as reported rather than as fact")
             # (b) a single NON-primary source = no corroboration
             elif len(metas) == 1 and tiers[0] not in ("primary", "self"):

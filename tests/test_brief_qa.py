@@ -335,3 +335,38 @@ def test_a_claim_s_number_must_be_in_the_passage_it_cites(tmp_path):
     assert errs("it ships in 2-3 days", "ships in 2 or 3 days") == []          # a range given by both its ends
     bad = errs("it sells for 35 dollars", "sells for 3.5 dollars")
     assert len(bad) == 1 and "35" in bad[0], bad
+
+def test_a_reference_work_is_the_authority_for_a_constant_but_not_for_a_shelf_life(tmp_path):
+    """The diamond film (2026-12-18): every claim rested on encyclopedia entries for textbook optics (n = 2.417, a
+    critical angle of 24.4°) and warned "no PRIMARY source" — and "time-sensitive", every decimal read as a version.
+    A reference work is the authority for settled knowledge; a price, a version or a launch year still wants the
+    thing itself and its date."""
+    import sources
+    sources.add(str(tmp_path), "wp", "The refractive index of diamond is 2.417 at 589.3 nm; its critical angle is 24.4°. "
+                "Model v3.2 was released in 2025 at $20/month.", "https://en.wikipedia.org/wiki/Diamond", "web",
+                tier="reference")
+    _srcbrief(tmp_path, [{"claim": "Diamond's refractive index is 2.417 at 589.3 nm", "source_ref": "wp#2.417 at 589.3 nm"},
+                         {"claim": "critical angle 24.4 degrees", "source_ref": "wp#critical angle is 24.4°"}],
+              coverage={"read_in_full": ["wp"]})
+    assert not bq.check(str(tmp_path))["warnings"], bq.check(str(tmp_path))["warnings"]
+    for claim, anchor in (("v3.2 shipped", "Model v3.2 was released"), ("2025 年发布", "released in 2025"),
+                          ("costs $20 a month", "$20/month")):
+        _srcbrief(tmp_path, [{"claim": claim, "source_ref": "wp#" + anchor}], coverage={"read_in_full": ["wp"]})
+        w = bq.check(str(tmp_path))["warnings"]
+        assert any("no PRIMARY source" in x for x in w) and any("time-sensitive" in x for x in w), (claim, w)
+
+
+def test_digits_inside_a_name_are_not_a_figure(tmp_path):
+    """The LLM film (2026-12-18): "GPT-4o uses o200k_base" was a blocking ERROR — its 4 and 200 were "figures" no
+    anchor gave. A name's digits are the name; a figure with a unit (0.5B, 200k) is still a figure."""
+    import sources
+    assert sources.number_groups("GPT-4o uses o200k_base; Qwen2.5-0.5B, H100, COVID-19") == []
+    assert sources.number_groups("a 0.5B model, 200k context, 80GB, 3x faster, 第4代") == ["0.5", "200", "80", "3", "4"]
+    sources.add(str(tmp_path), "tk", "tiktoken.encoding_name_for_model('gpt-4o') = o200k_base; n_vocab = 200019",
+                "https://github.com/openai/tiktoken", "code", tier="primary")
+    _srcbrief(tmp_path, [{"claim": "GPT-4o 用的分词器是 o200k_base", "source_ref": "tk#encoding_name_for_model"}],
+              coverage={"read_in_full": ["tk"]})
+    assert bq.check(str(tmp_path))["ok"], bq.check(str(tmp_path))
+    _srcbrief(tmp_path, [{"claim": "GPT-4o 的词表有 300000 个", "source_ref": "tk#encoding_name_for_model"}],
+              coverage={"read_in_full": ["tk"]})
+    assert not bq.check(str(tmp_path))["ok"]                              # a figure no passage gives still blocks
