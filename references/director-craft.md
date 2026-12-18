@@ -69,9 +69,14 @@ coverage inside a sequence).
 ## 4. Motion — physics the eye believes
 - **Easing:** nothing starts or stops at full speed. Entrances decelerate (ease-out), exits accelerate (ease-in),
   moves between states ease in-out. Linear motion only for continuous processes (a conveyor, a scan line).
-- **Durations:** small UI-scale changes 0.2-0.4 s; an element entering 0.4-0.8 s; a camera move 1-3 s. Faster
-  reads nervous, slower reads sluggish.
-- **Stagger** related elements by ~0.05-0.12 s so a group reads as a group arriving, not a block appearing.
+- **Durations** (starting points, re-timed to the voice and the film's tempo): small UI-scale changes 0.2-0.4 s; an
+  element entering 0.4-0.8 s; a camera move 1-3 s. Faster reads nervous, slower reads sluggish.
+- **Stagger** related elements (a starting point too) by ~0.05-0.12 s so a group reads as a group arriving, not a block
+  appearing. Rows inside a UI keep the UI's own ~20 ms inside a 500 ms whole (`motion-grammar.md`, "Stagger").
+- **Weight and inertia:** a heavier thing takes longer to start and to stop, and moves less far for the same push; a
+  light one starts at once and settles fast. Give each object the mass it has, so size and material read in the motion.
+- **Complexity rises and falls:** how much moves at once climbs toward the payoff and drops after it; a frame where
+  everything moves all the time has no peak, and the moment after the payoff is the quietest.
 - **Anticipation and settle** (the Disney principles that transfer): a small wind-up before a big move, a slight
   overshoot and settle at the end. Use sparingly; on every element it reads cartoonish.
 - **Motion has a job:** reveal, connect, compare, transform or direct attention. Motion for its own sake (a

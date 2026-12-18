@@ -149,9 +149,9 @@ reads it); the lines ride ON that stage (beside or over the product, in its own 
 The brand colour is a SIGNAL (the scan line, a bracket, a ring, the mark: a few % of the frame), not a ground to fill
 the frame with. A blind round (2026-11-21) settled it: a cut that alternated flat brand-green type cards with redrawn UI
 lost to one that never left the real product ("stays in the real UI", "overall look"). The clever moments act on the
-real UI, the logo comes early and the lockup holds >= 1 s. **Compose its shots from the tuned shot moves** in
+real UI, the logo comes early and the lockup holds >= 1 s. **Its UI moves come from the tuned shot moves** in
 `assets/html/promo.js` (openings, transitions, camera, batches, interactions, closes; catalogue
-`references/promo-moves.md`, overview `docs/assets/promo_moves.jpg`), in the film's own look, before improvising new ones. Type sizes, layout and finish that read as a company launch (headline ~104-124 px, a
+`references/promo-moves.md`, overview `docs/assets/promo_moves.jpg`), in the film's own look; its signature and hero moments come from the product itself. Type sizes, layout and finish that read as a company launch (headline ~104-124 px, a
 heavy/light pair, an eyebrow, one left-aligned block) and the commands: toolbox, "The short promo".
 **What a product film must do for a first-time viewer** (a head-to-head, 2026-12-09: three blind judges preferred this
 skill's slide-maker promo 3-0 for its real proof, and all three docked it for the opening): the first 3 s name the
@@ -186,9 +186,8 @@ their language: who watches and what they will do with it; how the thing works, 
 sources say it (a link that is our inference is marked as such); the one thing the viewer leaves with; the
 misconception the film corrects; and the key terms it will use, each with a one-line meaning. Then one
 `AskUserQuestion`: right, write the script (recommended) · something is off (they say what in Other). A
-correction goes into `brief.json` and the plan before step 3. WHY: the Gemini 4 brief already said the models were
-split by thinking depth; the user first met that understanding as a finished script and film, and a viewer caught
-it (2026-12-12). The user asked for this screen; a misunderstanding is cheapest here.
+correction goes into `brief.json` and the plan before step 3. WHY: the user asked for this screen; a misunderstanding
+is cheapest here (`agents/fact-checker.md`, "Why you exist").
 
 ### 3. Script — for the ear
 
@@ -204,18 +203,16 @@ every claim, including the unspoken ones (what a thing IS, how two things DIFFER
 like each / all / only / the same), against the passage in a primary source that asserts it. It writes
 `fact_check.json`; apply every fix (its smallest true wording), send back only the changed lines, and repeat until
 `python3 scripts/fact_qa.py <film_dir>` is OK. A line edited later reads as unchecked: re-check it before it is
-re-voiced. WHY: the Gemini 4 explainer (2026-12-11) traced every number to Google and still said "What changes is
-how deep they think" and "each has a dial, from low to extra high". The three are separate models of different
-strength, the thinking level is a per-request setting, and Carbon's stops at high. A positioning phrase had been read
-as the mechanism and one model's fact said of all three, and a viewer who knew the models called the film "straight
-ai slop". In a product or explainer film, being right about how the thing works is the content.
+re-voiced. WHY: every number can trace and the framing still be wrong (`agents/fact-checker.md`, "Why you exist"). In
+a product or explainer film, being right about how the thing works is the content.
 
 ### 4. Hear the script, choose the voice — then lock the cut
 
 **The script is approved by EAR, not by reading** (a script that passed every metric was called machine-written on
 its first listen). `python3 scripts/script_audition.py <film_dir>` speaks five lines (hook, a middle pair, the
 payoff, the close) in the film's voice into `audition.mp3`; `python3 scripts/voice_qa.py <film_dir>` marks places to
-listen for (advisory). Listen yourself, fix what sounds written, then **checkpoint 1**: show the script and the
+listen for (advisory). Listen yourself (an agent without ears uses `voice_asr_qa.py`, below, and says so: the user's
+ear still decides), fix what sounds written, then **checkpoint 1**: show the script and the
 audition, and ask (`AskUserQuestion`): **keep this voice** (free, recommended for an explainer) · **MiniMax** (paid,
 the most natural, especially Chinese) · **OpenAI** (paid) · Other (an accent, a gender). A paid pick: say how many
 characters the full film sends, get the key out of band (never pasted into chat), then for MiniMax ask the gender
@@ -272,11 +269,11 @@ and forgettable.
    keyframes (`design/keyframes.jpg`, redesigned until each reads in a second and stays in the memory), a
    `design/treatment.md` with every shot's picture (not only the heroes'), and a draft `shot_plan.json` whose
    `objects` lists the film's recurring objects, each modelled to its real reference and rendered beside it
-   (`design/objects.jpg`, written by `animatic.py`), and whose `physics` says how each physical process the film
-   shows really behaves, with its source. A simulation that fails to show the phenomenon its line claims is missing
-   physics, not honest: add the missing term from the sources, or show the real phenomenon (a real photograph, credited);
-   never ship a picture that contradicts its narration. If a film on
-   this subject already exists, give the designer its path: the new one is judged side by side with it.
+   (`design/objects.jpg`, written by `animatic.py`; a metaphor object for an abstract mechanism: the designer's §3), and
+   whose `physics` says how each physical process the film shows really behaves, with its source. A simulation that
+   fails to show the phenomenon its line claims is missing physics, not honest: add the missing term from the sources,
+   or show the real phenomenon (a real photograph, credited); never ship a picture that contradicts its narration. If a
+   film on this subject already exists, give the designer its path: the new one is judged side by side with it.
 2. **Checkpoint 2.** Show the user the three concepts (one line each), `design/keyframes.jpg` (rendered with the chosen
    Look installed; any design target in `design/targets/` beside its keyframe, labelled not shipped), `design/objects.jpg` and that Look's reference frames (`look.py list`; its `ref/preview_sheet.jpg`),
    and ask (`AskUserQuestion`): go with this concept, take another of the three, or push it further. An approved Look is
@@ -296,9 +293,9 @@ and forgettable.
 Before the full build, block the WHOLE film in `film.html`: every shot placed on the timeline with its subject,
 framing and camera move, the heroes from the keyframes, the rest rough in polish and motion, but every recurring
 object already its real model from `objects` (a box stand-in in the blocking becomes the build's object: the Titanic
-film's ship stayed a box from 0:13 to the build, 2026-11-27). A page with a Look blocks in draft (`const DRAFT = true`:
-`passes: 1, pixelRatio: 1`, no lens; at full quality a seek took ~3 s and the animatic's tools timed out, MRI
-2026-12-17); the build sets it false. Then
+film's ship stayed a box from 0:13 to the build, 2026-11-27). A page whose full-quality frame takes over ~1 s to seek
+(passes > 1, a lens, heavy geometry, a Look) blocks in draft (`const DRAFT = true`: `passes: 1, pixelRatio: 1`, no
+lens: the animatic's tools time out on slow seeks); the build sets it false. Then
 `python3 scripts/animatic.py <film_dir> --page film.html` cuts it to the real voice in seconds (`design/animatic.mp4`,
 each shot at 20/50/85 %, the caption drawn at its home; `design/boards/<shot>.png` overrides a shot). With `--page` it
 also runs the fast layout checks on the blocking: a caption home that is not clear ground, and words colliding or cut
@@ -388,7 +385,8 @@ categories, roles or steps carries one icon each, of one family (`references/ico
 "Devices, app screens, cards, marks". Create stages with `pixelRatio: 2`
 (supersampled; the default read as low resolution) and no `dof` near words or marks (its few-tap blur ghosts them).
 **Which 3D engine is decided per shot** (`references/3d-engines.md`: the boundary, measured on one scanner rendered
-every way). An object or device is modelled in Blender with a named finish per part; an opaque one that moves with
+every way). An object or device comes from a real model first (CAD, a CC0 museum or agency model), else is modelled
+in Blender to the standard there, with a named finish per part; an opaque one that moves with
 the voice or carries words is rendered on the page's stage at its ceiling — `hdri()`, `areaLight()`, `passes: 64`,
 AgX, the model by `blender_clip.py --glb --ao` (within ~10 % of Cycles at ~1/100 of the time); a hero whose look IS
 light transport (glass through glass, caustics, subsurface, volumes, simulation) is a Cycles clip under
@@ -396,13 +394,13 @@ light transport (glass through glass, caustics, subsurface, volumes, simulation)
 screen as a tilted panel on a dark floor turns into a visible device (rejected on Grok Bot twice, 2026-11-12 and
 -17); alternate grounds (light UI shots, dark 3D shots) for rhythm. Commands in the toolbox. Pieces made elsewhere (a
 Blender clip, a library shot rendered through the workshop) are placed as frames the page draws by frame number.
-**A 3D shot meant to read as filmed** (terrain, weather, a vehicle, a real place: `"look": "photoreal"` in its
+**A 3D shot meant to read as filmed** (weather, a vehicle, a generic world, terrain rebuilt from real data such as a
+DEM, called a reconstruction where a viewer could take it for footage; never a stand-in for a real place's own
+pictures: `"look": "photoreal"` in its
 `shot_plan.json` entry) gets a `cine` spec before it is modelled (real reference photos, true scale, lens and shutter,
 light ratios and colour temperatures, a near/mid/far detail inventory, wear, variation, optics) and is judged on 2-3
 stills by `agents/realism-judge.md`, blind and fresh, before its clip is rendered once; at most 3 rounds, each in
-`design/realism/<shot>.json` (`references/3d-engines.md`, "Photoreal shots"). Cycles and AgX were not enough: the
-Astra trial's renders were called CG at 85-97 % for a void-black shadow, a stamped crater field and a near field
-without geometry (2026-12-13).
+`design/realism/<shot>.json` (`references/3d-engines.md`, "Photoreal shots": the engine alone was never enough).
 Lit displays and night scenes can take the stage's lens finish (`st.finish`: bloom only from emitters, never over a picture or text; one grade per film), and a real place or object a legal scan exists for can be a Gaussian splat (`st.splat`).
 
 **The kit, where the look calls for it** (commands in the toolbox): light and material from the Remotion runtime;
@@ -445,10 +443,11 @@ moves (`assets/html/math.js`: a derivation written on and carried form to form, 
   blurry original, not as an effect (Airbnb 2026-11-25; the user: "anyone who doesn't know would think the original picture is blurry"). Push one back by size,
   dimming or overlap; blur only as motion inside a whip (under 0.5 s). `blur` in film_qc (`blur_qa.py`) is red on a
   picture held out of focus; a blur that IS the point says why in `data-blur-ok="<why>"`. A CG render (a Blender clip)
-  is not a real picture: it may carry motion blur and depth of field.
+  is not a real picture and `blur` exempts it: a photoreal shot's shutter and lens follow its `cine` spec, a designed
+  shot keeps the designer's blur limits (`agents/film-designer.md`).
 - Text on screen is labels, keywords and numbers, never the narration as body text.
-- **Text is either read or texture.** Words meant to be read are big enough on a phone: captions ≥ ~56 px at 1080p
-  (about 5 % of the frame height; `caption_size_qa` measures it), labels ≥ ~32 px, counted on the rendered frame
+- **Text is either read or texture.** Words meant to be read are big enough on a phone: captions ≥ ~56 px on a 1080 px
+  short side (about 5 % of the frame's short side; `caption_size_qa` measures it), labels ≥ ~32 px, counted on the rendered frame
   with every scale applied. Small text not meant to be read is visibly dimmed (softened only when it is not
   a real picture); nothing in between.
   Inside a product's screen the floor is met by FRAMING (the camera closer on the whole screen), never by resizing
@@ -483,8 +482,8 @@ straight `cut` inside one `sequence`). An explainer may write one too, and gets 
 as physical objects in a lit space, the look grown from the product's own design system, each technique the star
 once, a focused opening climbing to the close, designed holds, no bare cuts, demos as causal chains — is
 `references/promo-shotcraft.md`; read it before building one. Its moves are CODE in `assets/html/moments.js`
-(tuned values, tested; toolbox "Moments"): use them instead of re-improvising a press, a slot or a morph per film —
-a move rewritten from its description loses the tuning that made it read.
+(tuned values, tested; toolbox "Moments"): a UI micro-move (a press, a slot, a morph) uses them, since one rewritten
+from its description loses its tuning; a signature or hero moment is drawn from the subject first.
 
 **Render** once the page is clean: `python3 scripts/film_qc.py <film_dir> --page` runs the checks that read the page,
 not frames (copy, images, overlaps, pictures, contacts, voice, shot plan), so a red costs an edit, not a second full
@@ -545,7 +544,7 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
    in film_qc lists those cuts): fix before delivering.
 3. **Accuracy, of words AND pictures**: every number, name and quote on screen or in the voice traces to the
    brief's sources, and every claim, framing and cause too: `fact_qa` (in film_qc) is OK on the words as they ship,
-   and a picture's encoding (an axis, an order, a size: models hung at three depths say they differ by depth) says
+   and a picture's encoding (an axis, an order, a size) says
    only what the fact check passed; and every drawn subject is checked on a close settled frame against its real reference: count
    its parts (legs, fingers, wheels, keys), check proportions, direction and labels. A wrong drawing is a factual
    error, fixed before delivery like a wrong number; so is a picture that contradicts its narration (a simulation
@@ -574,7 +573,7 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
 - **Real brand assets only.** A product film uses the product's real logo, colours and screens; never redraw a
   logo, never invent UI. Render a logo and look at it before deriving colours from it.
 - **Imagery is faithful:** a generated image states no fact — never a real object, place, person, product, data, UI or
-  text, never the light (toolbox "Generated imagery"). A real one is shown with its real picture, from the user's material or an open source with its licence on record
+  text, never the key light (toolbox "Generated imagery"). A real one is shown with its real picture, from the user's material or an open source with its licence on record
   (`imagefetch.py`); the film's credits are written from those records.
 - **A somber subject gets a sober look** (the style vetoes in `visual-styles.md`).
 - **Ask before spending money** (cloud TTS, paid image generation: `imagegen --budget` = the USD the user agreed).

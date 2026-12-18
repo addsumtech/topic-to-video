@@ -57,10 +57,19 @@ chosen per film at install: `look.py install <id> <film_dir> --preset low_key` w
 4. A Cycles hero shot uses the same Look: `look_blender.apply_look(objs, cam)`, `look_blender.material(role)`,
    `look_blender.lens(cam, framing)`.
 
+### Known edges (moved from agents/film-designer.md)
+
+- sci_viz stands the subject on a floor: where air or space is the world, drop the floor below it with
+  `applyLook({bounds})`, a `min` under the subject.
+- cinematic_product's linear-light output alters see-through overlays: bake or compensate them.
+- Either Look: `st.motion` is refused under passes > 1; a slide may be printed as card (`materials.print`).
+
 ## sci_viz (Scientific Visualization, 0.3.1)
 
 For an invisible physical mechanism shown as real lit objects on a calm dark ground. Its components (`sci.js`,
-`window.SciKit`) take SI quantities and are computed, lit and seek-pure (`set(t)` depends on t alone):
+`window.SciKit`) take SI quantities and are computed, lit and seek-pure (`set(t)` depends on t alone). They need no Look: a
+film in any finish (or none) copies `sci.js` beside its page, loads it after `stage3d.js`, and passes `Stage3D.THREE` and
+its own materials (director-toolbox "Writing your own"):
 
 - `SciKit.field.{magnet, loop, dipole, uniform, sum}` — B(p) in tesla from the physical source (a uniformly
   magnetised rod, an exact current loop, a dipole).

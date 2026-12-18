@@ -458,3 +458,11 @@ lead-ins; its test went with the two-tier workflow to branch `classic-frozen`).
 >    register-only module does anything on load (pinned). Proof was a render, not a test: on ANC an edit to
 >    kineticWord re-rendered 3 beats (2:19 vs 6:56) and the joined film matched a cache-less render of the same code
 >    to the run-to-run noise on every beat, while the edited beat moved 4.9, so a stale reuse would have shown.
+
+**W9 · A DESIGN TARGET IS CHECKED AGAINST THE REAL THING BEFORE IT IS FOLLOWED** (director-path step 5,
+`agents/film-designer.md` §4; moved there from the rule itself, 2026-12-18).
+> **Precedent — MRI Phase 5, 2026-12-17/18:** a generated target read well only because its head coil was twice the
+> head's size; a real one sits 2-3 cm from the scalp, so no build could reach it. On the same film physics capped what
+> a moment could show (T2 decay shrinks the echoes by the time they arrive), so the keyframe picked the instant in
+> the shot where the echoes still read. And the baseline designer drew keyframe captions at 44 px, so the keyframes
+> were judged with type the build then had to enlarge to the ~56 px floor (2026-12-15).

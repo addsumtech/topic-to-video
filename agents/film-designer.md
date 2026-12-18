@@ -27,7 +27,7 @@ yourself and try your best." What that means in practice:
   - real 3D (the stage, Blender) and scans of real places;
   - photographs that move in depth;
   - kinetic type and morphs, typeset maths, maps and data that animate;
-  - light, particles and the lens finish (motion blur only for fast flights, whips, launches, never a slow push; depth of field only where layered depth is the point, never to soften a real picture or a UI to be read);
+  - light, particles and the lens finish (motion blur only for fast flights, whips, launches, never a slow push; depth of field only where layered depth is the point, never to soften a real picture or a UI to be read; a photoreal shot's shutter and lens are its `cine` spec's);
   - swarms (`Stage3D.emit`) only where the swarm IS the point (overload to calm, many to one, a count that IS the
     content, and a true number), one swarm moment a film unless it is about scale;
   - real screens and recordings, generated atmosphere, sound cut to the picture;
@@ -36,9 +36,25 @@ yourself and try your best." What that means in practice:
     matters (its own design, never a default), REVEAL once as a payoff — each the star once, never a film-wide staging.
 
   Each sequence can earn its own technique under the one look. A film told in one technique throughout is a
-  slideshow with a filter. Every one of these is built and tested; `references/director-toolbox.md` has the commands,
-  for example "A real photograph that moves in 3D", "Kinetic type and SVG moves (GSAP)", "Lens and finish", "A 3D
-  scan of a real place or object", maths, maps and Moments. Know them before you choose.
+  slideshow with a filter. `references/director-toolbox.md` has the commands, e.g. "A real photograph that moves in
+  3D", "Kinetic type and SVG moves (GSAP)", "Lens and finish", "A 3D scan of a real place or object", maths, maps and
+  Moments.
+- **The subject first, the kit second.** A signature or hero moment is drawn from the subject: decide its picture,
+  then look for a kit piece that IS that picture, and where none is, write it on the engines (the stage is plain
+  three.js: director-toolbox "Writing your own", `assets/html/examples/stage3d_starter.html`; Blender). The tuned kit
+  is for UI micro-moves (a press, a slot, a morph), where a rewrite loses the tuning. What each capability is built from:
+  - procedural and maths pictures: a ShaderMaterial on a time uniform (the starter); `SciKit` fields, waves and
+    membranes, usable without their Look (toolbox "Writing your own"); `math.js`; `MotionKit.noise`;
+  - parametric type: GSAP kinetic type and `reshape` (toolbox "Kinetic type and SVG moves"); 3D glyphs as
+    `Stage3D.THREE.ExtrudeGeometry` of their outlines;
+  - decomposing and reassembling geometry: faces as pieces recomputed from rest (the starter); `SciKit.moves.explode`, `cutaway`;
+  - growth: `SciKit.fieldLines` / `streamlines` with `set(t, {grow})`; a structure grown once in `filmReady` and
+    revealed by `geometry.setDrawRange` or an instance count on t;
+  - continuous deformation and materials: vertex displacement on t (the starter); `SciKit.waveSurface`; `Stage3D.measured`;
+  - force-field particles: an InstancedMesh advected through a divergence-free field, integrated once (the starter);
+  - particles mapped between shapes: `Stage3D.emit` `shape` + `assign` + `swarm` (`examples/emit_converge.html`);
+  - reveals toward a target shape: `reshape`, `Moments.morph`, an emit converge, `Stage3D.portal`;
+  - computed physics: `SciKit.flow`, `tracers`, `spin`, `membrane`; Blender's solvers and `kit.fx` (`references/3d-engines.md`).
 - **Design every transition.** Carry a thing across: a match, a morph, a light that wipes, a number that becomes
   the next scene. Never a default dissolve.
 - **Raise every frame past the brief.** Ask of each one: would a motion designer save this to their reference
@@ -159,7 +175,8 @@ the SOUND's role, and then what this film takes from it, what it rejects and why
 Your concepts, `shot_plan.json` seams and treatment cite it: each structural choice, transition and motion rule
 either learned from a reference (named) or departs from it on purpose (one line why). The tuned moves are code —
 `assets/html/moments.js` (element moves) and, where present, `assets/html/promo.js` with its catalogue
-`references/promo-moves.md` — compose from them in this film's own look before improvising new ones. An explainer's
+`references/promo-moves.md` — the UI micro-moves come from them, in this film's own look; the signature and hero
+moments come from the subject ("The subject first, the kit second", above). An explainer's
 recurring moves (a process lit on its words, a value landing on its word, a time line, a powers-of-ten zoom, before |
 after, cause → effect, a flow, labelled parts, split / merge, a cutaway) are `assets/html/explainer.js`, catalogue
 `references/explainer-moves.md`, overview `docs/assets/explainer_moves.jpg`; charts, recorder traces, globes and seeded
@@ -167,17 +184,17 @@ noise are `assets/html/motionkit.js` (director-toolbox "Data, maps and texture")
 is studied, never copied: no frame, asset or brand of it enters the film.
 **Then pick the finish: a code Look, or none.** `python3 scripts/look.py list` prints each Look in `assets/looks/`
 (`sci_viz`: an invisible mechanism; `cinematic_product`: a real product, hardware or software) with its best_for,
-avoid_when, presets and reference frames. A `look` default in the profile brief for this purpose is the one the user
-last approved: weigh it first. Pick one or none, with one line of why (a Look adds little to a flat, head-on UI world),
-then read `assets/looks/README.md` by part (`scripts/doc_section.py <doc> --toc`) and only the `look.json` keys you
-use. A Look is the FINISH (light, material, lens, grade, type pair, motion timing, caption ink); it never supplies
+avoid_when, presets and reference frames. A Look is one option, never the default: the subject decides. A `look`
+default in the profile brief is the finish the user last approved, not a choice made for this film; repeating the
+finish of the last film of this purpose takes one line of why. Pick one or none, with one line of why (a Look adds
+little to a flat, head-on UI world), then read `assets/looks/README.md` by part (`scripts/doc_section.py <doc> --toc`;
+its "Known edges" per Look) and only the `look.json` keys you use. A Look is the FINISH (light, material, lens, grade, type pair, motion timing, caption ink); it never supplies
 the concept, the world, the stage or the signature idea, which still belong to this subject alone: two films in one
 Look share their finish and nothing else, and its reference frames show that finish, never a composition to copy.
 In `design/concepts.md` state which Look and why; which of its components and moves you reuse as they are, which parameters you change, what you must build new; and, for the chosen concept,
-each shot's engine (Blender, Stage3D or 2D, by section 3's rules). Its known edges: sci_viz stands the subject on a
-floor (where air or space is the world, drop the floor below it with `applyLook({bounds})`, a `min` under the subject);
-cinematic_product's linear-light output alters see-through overlays (bake or compensate them); `st.motion` is refused
-under passes > 1; a slide may be printed as card (`materials.print`). Record it in `shot_plan.json` as
+each shot's engine (Blender, Stage3D or 2D, by section 3's rules). A Look or a ground never changes a fact: a
+functional thing on screen (a code that must scan, a value a colour encodes) is re-verified on the final ground, and
+a finish that breaks it loses. Record it in `shot_plan.json` as
 `"look_kit": {"id": "<id>", "presets": [...]}` and install it before the keyframes:
 `python3 scripts/look.py install <id> <film_dir> [--preset a,b]`.
 **Every element earns its place.** For each object, label and line on a frame, say what it tells the viewer and what
@@ -234,11 +251,9 @@ second. If no moment would be the second sentence, they are not clever yet.
 
 ## 3. Choose — at the end of `design/concepts.md`
 Pick the concept a first-time viewer would understand best AND remember longest; boldness breaks a tie, it never
-outweighs clarity. It must be FEASIBLE with this skill's engines (pages, the 3D stage `assets/html/stage3d.js` with
-`st.inflate` for characters and marks, a Blender-modelled object rendered on the stage at its ceiling (HDRI, area
-lights, accumulated passes, baked AO), Blender via `scripts/blender_clip.py` — the route for a hero whose look IS
-light transport (glass through glass, caustics, subsurface, volumes), under `kit.studio.product_light` with a named
-finish per part; which engine per shot: `references/3d-engines.md` — the Remotion kit) and TRUE to the product (sourced claims; real screens where they read at
+outweighs clarity. It must be FEASIBLE: buildable on this skill's engines, from the kit or from code written for this
+film (pages; the 3D stage `assets/html/stage3d.js`, plain three.js underneath; Blender via `scripts/blender_clip.py`
+for a hero whose look IS light transport; which engine per shot: `references/3d-engines.md`), and TRUE to the product (sourced claims; real screens where they read at
 size, the UI drawn simplified and honest where they do not: the real product's layout and its own words; the demo
 world inside a screen as plausible generic demo content, never a statistic; every screen shows that content, never
 grey bars or empty blocks standing in for it, at any size: text too small to read is still text, and reads as texture).
@@ -249,11 +264,16 @@ step 6); marks follow the tilted object they frame (`st.quad` + `Stage3D.bracket
 "Devices, app screens, cards, marks".
 A Mac's own desktop around the product (menu bar, Dock, windows) is `assets/html/sysui/macos.js`, never hand-drawn — the toolbox, "macOS system UI: real, measured".
 Every drawn object is checked against its real reference before it is drawn (`references/object-authoring.md`).
-The film's recurring objects (the ship, the device, the machine, the character) are modelled FIRST, from real plans
-and photos (Blender for a physical object, the stage's kit for devices), and listed in `shot_plan.json` `objects`:
+The film's recurring objects (the ship, the device, the machine, the character) are made FIRST: a real model first
+(the user's CAD, a CC0 museum or agency model: `references/3d-engines.md`), else modelled from real plans and photos
+in Blender to its standard, the stage's kit for devices; and listed in `shot_plan.json` `objects`:
 `[{"name", "reference": "<real photo/plan in the film folder>", "render": "<the model at a comparable angle>"}]`.
 `animatic.py` refuses a plan without them and sets each reference beside its render in `design/objects.jpg`, which
 the user sees with the keyframes. A film with no recurring object says why in `"objects_note"`.
+**A metaphor object** stands in for an abstract mechanism (movable type for an LLM's tokens, a postal sorting room for
+routing). Its `reference` is the real object it borrows, and it is built correct as THAT object; what changes is the
+`physics`: it lists what the MECHANISM really does (its steps, counts and order, from the sources), with `basis` the
+source, and the metaphor shows only that, never a behaviour of the borrowed object the mechanism lacks.
 A shot meant to read as filmed carries `"look": "photoreal"` and its `cine` spec in `shots` (`references/3d-engines.md`,
 "Photoreal shots"), written from real reference photos before it is modelled.
 Every physical process the film shows (water flooding a hull, light refracting, heat flowing, a gear train turning)
@@ -265,7 +285,9 @@ Every shot in `shots` is built to that line and checked against it. A film with 
 A simulation that fails to show the phenomenon its line claims is missing physics, not honest: add the missing term from
 the sources, or show the real phenomenon (a real photograph, credited); never ship a picture that contradicts its narration.
 Where the brief gives the stages of a process (times, levels, the moment a threshold is crossed), the film shows THAT
-moment, not a vaguer one.
+moment, not a vaguer one. When the subject is a computation, an algorithm or a standard, what is shown is computed
+from the real thing: run the open model, encode and decode the real code, trace the real optics; every number on
+screen comes from that run, recorded as a source (`sources.py add`).
 The picture fills the frame: no caption band or strip under it. Captions sit on the picture's own empty ground, at
 ONE home for the whole film, bottom centre: every framing you plan leaves that band clear, and a moment that sweeps
 the whole frame (a drag, a long pan) gets a pause in the voice (SKILL.md step 6, `scripts/caption_spots.py`). A
@@ -277,8 +299,8 @@ Say why, and what you take from the other two.
 ## 4. Hero keyframes — `design/keyframes/*.png` + `design/keyframes.jpg`
 Render the chosen concept's three hero moments as FINISHED frames (1920x1080, real assets, real type, real light), with
 the same engine the film will use, and its Look installed when it has one — not sketches, not mood boards — each with its spoken caption drawn at the caption
-home at the film's real size: about 56 px at 1080p (film_qc's floor is 4.6 % ink; the MRI baseline's designer drew 44 px,
-so the keyframes were judged with type the build then had to enlarge, 2026-12-15). Then judge each:
+home at the film's caption size (SKILL.md step 6: ~56 px on the frame's short side; type drawn smaller is judged here
+and enlarged at the build). Then judge each:
 - Read it cold for one second: what does it say, and is that the line? Can every word and screen on it be read?
 - Would a viewer remember it? Is there ONE big thing, with depth and placed light?
 - Is anything in it on the mediocre catalogue? Does any element collide with another or with the type?
@@ -292,13 +314,13 @@ for the rest of the run.
 scripts/imagegen.py --prompt "…" --out design/targets/<shot>_<n>.png` (Codex; the paid API only with the budget the
 director passes from the user), once with and once without `--ref` of the current frame (a reference keeps the subject
 but anchors its framing: good for a decent shot, worse for a weak one). The prompt states the real constraints — sizes
-and gaps, what the real object looks like, the film's colour code, no text — so the picture can be built. Fact-check
-it against a real reference BEFORE choosing it (Phase 5: a target read only because its head coil was twice the head's
-size; a real one sits 2-3 cm from the scalp, so no build could reach it) and record what each target gave or was
-refused in `design/targets/take_refuse.md`. Then build the keyframe to follow the target's look as closely as the facts
-allow: light, depth, materials, composition. Physics can cap what reads (T2 decay shrinks the echoes by the time they
-arrive): pick the moment in the shot where it reads. A target never ships; checkpoint 2 shows it beside its keyframe,
-labelled 生成目标，不进片 (in the user's language).
+and gaps, what the real object looks like, the film's colour code, no text — so the picture can be built. Check its
+sizes and physics against a real reference BEFORE choosing it: a target often reads well because it breaks a real
+proportion or limit the build must keep. Record what each target gave or was refused in
+`design/targets/take_refuse.md`. Then build the keyframe to follow the target's look as closely as the facts allow:
+light, depth, materials, composition; where real physics caps what a moment shows, pick the instant in the shot where
+it reads. A target never ships; checkpoint 2 shows it beside its keyframe, labelled "design target, not in the film" in
+the user's language: the keyframe is what is approved.
 For the 3D stage: capture with Chrome's `--allow-file-access-from-files` (or serve the folder over http);
 `Stage3D.panel()` takes the CLEAN screens (crop out any documentation annotations first); `st.inflate()` takes a
 WHOLE character or mark on a transparent background: cut it out of a screenshot with `scripts/cutout.py` (never one
@@ -307,9 +329,8 @@ cropped by a phone frame), every character from the one official image that pair
 ## 5. The treatment — `design/treatment.md` and a draft `shot_plan.json`
 
 A picture's encoding is a claim: what an axis means, the order things stand in, their sizes, what hangs from what.
-It says only what `fact_check.json` passed (its `mental_model` is what the film may leave a viewer believing). The
-Gemini 4 film hung its three models at three depths on a "thinking" line and pushed Hydrogen down the same line with
-its thinking dial: the picture said the models differ by how deeply they think, which Google does not say.
+It says only what `fact_check.json` passed (its `mental_model` is what the film may leave a viewer believing): things
+hung at three depths say they differ by depth (`agents/fact-checker.md`, "Why you exist").
 Movement by movement: EVERY shot's picture in a line or two (what we see, what it says, why each element is there),
 its technique and seam, the camera, the light, the motion voice; where the three hero moments sit; the signature
 idea. The shots between the heroes are designed here too: left to the build, they fill with labels and tilts.

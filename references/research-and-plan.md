@@ -23,8 +23,8 @@ don't carry. This step is what makes the script good.
   - `mechanism` — the causal **how/why**: ≥1 because/therefore chain, the load-bearing reason it works, in your
     OWN words (not copied verbatim off one slide — that's paraphrase, not understanding). Your words, the
     SOURCE's causes: each because/therefore link cites the passage that states it, or is marked `(our inference)`
-    and goes to the fact-checker as such — the Gemini 4 brief's "Google therefore ships three models … each with a
-    thinking dial" was an inference, became the film's spine, and was wrong.
+    and goes to the fact-checker as such: an unmarked inference can become a film's spine (`agents/fact-checker.md`,
+    "Why you exist").
   - `evidence` — array: each thesis/contribution → the specific figure/table/number/result that proves it, each
     with a `source_ref`.
   - `why_it_matters` — the stakes the hook will use · `the_one_thing` — a **single** sentence the viewer must
@@ -38,8 +38,8 @@ don't carry. This step is what makes the script good.
 - **CAPTURE THE SOURCE TEXT as you read — `scripts/sources.py`.** A web page is captured WHOLE, in its own words:
   `python scripts/sources.py fetch <film_dir> --sid <slug> --url <url> --tier primary|secondary|community --fetched <today> [--as-of <date>]`
   (a JS-rendered docs page goes through headless Chrome). Never your notes on it, and never a summary tool's answer
-  (WebFetch summarises): the Gemini 4 film's "sources" were 600-character notes, so its refs resolved against the
-  researcher's paraphrase and a framing Google never wrote shipped (2026-12-11). A page that will not fetch is copied
+  (WebFetch summarises): refs that resolve against a researcher's paraphrase let a framing the maker never wrote ship
+  (`agents/fact-checker.md`, "Why you exist"). A page that will not fetch is copied
   by hand from the page itself (browser page text). A file, deck or transcript passage is persisted verbatim with:
   `python scripts/sources.py add <film_dir> --sid <slug> --origin <url|path> --kind web|pdf|doc|code|notes|transcript --title … --tier primary|secondary|community|self --fetched <today> [--as-of <date>] --text-file <extract>`
   Then write each evidence `source_ref` as **`<sid>#<a literal quote from that extract>`** — or a **list** of such
