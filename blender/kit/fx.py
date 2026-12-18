@@ -542,12 +542,17 @@ def streak_px(P, V, M, th, width_px, shutter_s):
     return np.where(ok, d, 0.0), ok
 
 
-def lit_streaks(L, E, min_px=4.0):
+def lit_streaks(L, E, min_px=4.0, irr=None):
     """From streak lengths L (px) and the light each drop sends the lens E (any linear unit: `streak_report` uses
     irradiance x the streak's on-screen area): the E-weighted median length of the rain that will be seen lit, and
-    whether it reads as rain (>= min_px) or as noise. Returns {"median_px", "p90_px", "lit": drops with E > 1e-3 of the brightest, "reads": bool}."""
+    whether it reads as rain (>= min_px) or as noise. With `irr` (each drop's irradiance) only drops within 1 %
+    of the best-lit one count as lit: a near drop barely touched by a far lamp is dark against the night, however
+    large it is on screen. Returns {"median_px", "p90_px", "lit": drops with E > 1e-3 of the brightest, "reads": bool}."""
     L, E = np.asarray(L, float), np.asarray(E, float)
     keep = E > 1e-3 * E.max() if len(E) and E.max() > 0 else np.zeros(len(E), bool)
+    if irr is not None and len(E):
+        irr = np.asarray(irr, float)
+        keep &= irr > 1e-2 * irr.max()
     if not keep.any():
         return {"median_px": 0.0, "p90_px": 0.0, "lit": 0, "reads": False}
     o = np.argsort(L[keep])
@@ -581,7 +586,7 @@ def streak_report(scene, objects, lamps=None, *, samples=3, min_px=4.0):
         rad.append(r[0::2])
     X0, V, T0, RAD = np.concatenate(heads), np.concatenate(vel), np.concatenate(t0s), np.concatenate(rad)
     f0 = sc.frame_current
-    Ls, Es, per = [], [], {}
+    Ls, Es, Is, per = [], [], [], {}
     for f in np.linspace(sc.frame_start, sc.frame_end, samples).round().astype(int):
         sc.frame_set(int(f))
         t = (f - 1) / _fps(sc)
@@ -591,7 +596,7 @@ def streak_report(scene, objects, lamps=None, *, samples=3, min_px=4.0):
         ok &= _in_view(P, M, th, tv, 0.05, 1e9, margin=0.0)
         z = np.maximum(-(P @ M[:3, :3].T + M[:3, 3])[:, 2], 1e-3)
         area = np.maximum(L, 1.0) * (2 * RAD / z) * (W / 2 / th)       # the streak's true on-screen area, px^2
-        E = np.zeros(len(P))
+        E, I = np.zeros(len(P)), np.zeros(len(P))
         for lo in lamps:
             mw = lo.matrix_world
             d = P - np.array(mw.translation)
@@ -601,13 +606,14 @@ def streak_report(scene, objects, lamps=None, *, samples=3, min_px=4.0):
                 axis = -np.array(mw.col[2].xyz.normalized())
                 cos = (d @ axis) / np.sqrt(r2)
                 e = e * (cos > math.cos(lo.data.spot_size / 2))
+            I += e * ok
             e = e * ok * area
             E += e
             per[lo.name] = per.get(lo.name, 0.0) + float(e.sum())
             per.setdefault("_px_" + lo.name, []).append((L, e))
-        Ls.append(L[ok]); Es.append(E[ok])
+        Ls.append(L[ok]); Es.append(E[ok]); Is.append(I[ok])
     sc.frame_set(f0)
-    rep = lit_streaks(np.concatenate(Ls), np.concatenate(Es), min_px)
+    rep = lit_streaks(np.concatenate(Ls), np.concatenate(Es), min_px, np.concatenate(Is))
     top = sorted((k for k in per if not k.startswith("_px_")), key=lambda k: -per[k])[:5]
     rep["lamps"] = {}
     for k in top:

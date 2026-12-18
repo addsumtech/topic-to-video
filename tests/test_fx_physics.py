@@ -132,3 +132,6 @@ def test_streak_px_and_lit_streaks():
     assert near["reads"] and near["median_px"] == pytest.approx(L[0])
     assert not far["reads"] and far["median_px"] == pytest.approx(L[1])
     assert fx.lit_streaks(L[:2], [0.0, 0.0])["lit"] == 0
+    # a near drop with a big on-screen area but barely lit (irradiance 1e-4 of the far one's) does not count
+    dim = fx.lit_streaks(L[:2], [5.0, 1.0], irr=[1e-4, 1.0])
+    assert not dim["reads"] and dim["median_px"] == pytest.approx(L[1])
