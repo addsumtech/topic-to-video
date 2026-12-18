@@ -326,7 +326,8 @@ def _open_cdp(meta, W, H):
     try:
         import _cdp
         return _cdp.Chrome(scenes._chrome_bin(meta), W, H)
-    except Exception:
+    except Exception as e:
+        print("[keyframe_qa] no CDP Chrome (%s: %s); per-shot screenshots instead" % (type(e).__name__, e), file=sys.stderr)
         return None
 
 
