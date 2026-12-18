@@ -316,14 +316,12 @@ try:
     fx.rain(sc.collection, cam, 10.0, far=10.0, region=box); raise SystemExit("a region out of view must be refused")
 except ValueError:
     pass
-# a lamp on a moving rig: the drop shader's lamp position follows it (drivers), a still lamp stays a constant
+# a lamp on a moving rig: the drop shader's lamp position follows it (drivers on its evaluated world transform)
 rig = bpy.data.objects.new("rig", None); sc.collection.objects.link(rig)
 rig.location = (0, 10, 5); rig.keyframe_insert("location", frame=1)
 rig.location = (0, 30, 5); rig.keyframe_insert("location", frame=30)
 L = bpy.data.objects.new("spot", bpy.data.lights.new("spot", "SPOT")); sc.collection.objects.link(L)
 L.parent = rig; L.rotation_euler = (math.radians(90), 0, 0)
-still = bpy.data.objects.new("still", bpy.data.lights.new("still", "POINT")); sc.collection.objects.link(still)
-assert fx._moves(L) and not fx._moves(still)
 m = bpy.data.materials.new("m"); m.use_nodes = True
 b = fx._Nodes(m.node_tree)
 sock = fx._driven_xyz(b, L, ("LOC_X", "LOC_Y", "LOC_Z"))
@@ -436,3 +434,84 @@ def test_an_empty_point_set_is_refused_by_name_not_a_segfault(tmp_path):
     lines = [l for l in r.stdout.splitlines() if l.startswith("REFUSED")]
     assert len(lines) == 5, r.stdout[-3000:]
     assert "region" in lines[0] and "view" in lines[0], lines[0]
+
+
+FOLLOW = r'''
+import sys, math, bpy, mathutils
+import numpy as np
+sys.path.insert(0, %r)
+from blender.kit import fx
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+sc = bpy.context.scene
+sc.render.fps, sc.frame_start, sc.frame_end = 30, 1, 30
+def empty(name, keys):
+    e = bpy.data.objects.new(name, None); sc.collection.objects.link(e)
+    for f, loc, rot in keys:
+        e.location, e.rotation_euler = loc, rot
+        e.keyframe_insert("location", frame=f); e.keyframe_insert("rotation_euler", frame=f)
+    return e
+def lamp(name, kind="SPOT"):
+    o = bpy.data.objects.new(name, bpy.data.lights.new(name, kind)); sc.collection.objects.link(o)
+    return o
+mover = empty("mover", [(1, (0, 10, 5), (0, 0, 0)), (30, (4, 30, 2), (0.7, -0.4, 1.2))])
+lamps = []
+L = lamp("constraint"); c = L.constraints.new("COPY_TRANSFORMS"); c.target = mover; lamps.append(L)
+L = lamp("parent"); L.parent = mover; L.location = (1, 0, 0); L.rotation_euler = (1.5708, 0, 0.3); lamps.append(L)
+L = lamp("driver", "POINT")
+for i, ch in enumerate(("LOC_X", "LOC_Y", "LOC_Z")):
+    fc = L.driver_add("location", i); dr = fc.driver; dr.type = "AVERAGE"
+    v = dr.variables.new(); v.type = "TRANSFORMS"
+    v.targets[0].id, v.targets[0].transform_type, v.targets[0].transform_space = mover, ch, "WORLD_SPACE"
+lamps.append(L)
+L = lamp("child of"); c = L.constraints.new("CHILD_OF"); c.target = mover; c.inverse_matrix = mathutils.Matrix()
+L.location = (0, 2, 0); lamps.append(L)                      # not built for: a Child Of constraint
+L = lamp("track to", "AREA"); L.location = (3, 0, 4)
+c = L.constraints.new("TRACK_TO"); c.target = mover; c.track_axis, c.up_axis = "TRACK_NEGATIVE_Z", "UP_Y"
+lamps.append(L)                                              # not built for: it only turns
+L = lamp("still", "POINT"); L.location = (2, 3, 4); lamps.append(L)
+m = fx.water_material("drops")
+env = fx._float_image("env", np.ones((4, 8, 3), np.float32))
+phase = fx._float_image("phase", np.ones((1, 16, 3), np.float32))
+fx._drop_shader(m, env, phase, lamps)
+bpy.ops.mesh.primitive_plane_add(); bpy.context.active_object.data.materials.append(m)   # in the depsgraph
+drv = {}
+for fc in m.node_tree.animation_data.drivers if m.node_tree.animation_data else ():
+    t = fc.driver.variables[0].targets[0]
+    node = fc.data_path.split('"')[1]
+    drv.setdefault(t.id.name, {})[t.transform_type] = (node, fc.data_path)
+worst = {}
+for f in (1, 12, 30):
+    sc.frame_set(f)
+    ev = m.evaluated_get(bpy.context.evaluated_depsgraph_get()).node_tree
+    for L in lamps:
+        d = drv.get(L.name)
+        if not d or "LOC_X" not in d or "ROT_X" not in d:
+            worst[L.name] = float("inf"); continue
+        def val(ch):
+            node, path = d[ch]
+            i = int(path.split("inputs[")[1].split("]")[0])
+            return ev.nodes[node].inputs[i].default_value
+        pos = mathutils.Vector([val(c) for c in ("LOC_X", "LOC_Y", "LOC_Z")])
+        ax = mathutils.Vector((0, 0, -1)); ax.rotate(mathutils.Euler([val(c) for c in ("ROT_X", "ROT_Y", "ROT_Z")]))
+        real_pos, real_ax = L.matrix_world.translation, -L.matrix_world.col[2].xyz.normalized()
+        err = max((pos - real_pos).length * 100, math.degrees(ax.angle(real_ax)))   # cm, deg
+        worst[L.name] = max(worst.get(L.name, 0.0), err)
+for k, v in worst.items():
+    print("FOLLOW %%s %%.4f" %% (k, v))
+'''
+
+
+@needs_blender
+def test_the_drop_shader_follows_every_lamp_s_evaluated_world_transform(tmp_path):
+    # audit 2026-12-18: a lamp moved by a constraint (no keys, no parent) was baked at its build position; any way
+    # a lamp's world transform changes (constraint, parent, driver, Child Of, Track To) must reach the drop shader
+    f = tmp_path / "f.py"
+    f.write_text(FOLLOW % (ROOT,))
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
+    got = {l.split(" ", 1)[1].rsplit(" ", 1)[0]: float(l.rsplit(" ", 1)[1])
+           for l in r.stdout.splitlines() if l.startswith("FOLLOW ")}
+    assert len(got) == 6, r.stdout[-2000:]
+    bad = {k: v for k, v in got.items() if not v < 0.01}      # < 0.1 mm and < 0.01 deg at every frame
+    assert not bad, got

@@ -738,16 +738,6 @@ def _float_image(name, rgb):
     return img
 
 
-def _moves(ob):
-    """A lamp whose world transform can change over the clip: animated, driven, or under a parent."""
-    o = ob
-    while o is not None:
-        if o.animation_data is not None:
-            return True
-        o = o.parent
-    return ob.parent is not None
-
-
 def _driven_xyz(b, ob, channels):
     """A Combine XYZ whose inputs are drivers on `ob`'s WORLD-space transform channels (LOC_* in m, ROT_* as XYZ
     Euler): a shader constant that follows a moving lamp per frame (and per motion-blur step)."""
@@ -771,8 +761,9 @@ def _drop_shader(m, env, phase, lamps):
     with see-through. Radiance = the probe convolved with the drop's kernel (`env`: an equirect image, looked up
     along the camera ray) + for each lamp K(angle between the camera ray and the drop->lamp direction) x the lamp's
     irradiance at the drop (point / spot: power / 4 pi d^2 inside the cone; area: power cos / pi d^2; sun: strength:
-    Cycles' own units, measured). Lamps are not shadowed by scene objects here. A lamp that moves (animated or
-    parented) is followed by drivers on its world transform; a still lamp is a constant."""
+    Cycles' own units, measured). Lamps are not shadowed by scene objects here. Every lamp's position and axis are
+    drivers on its EVALUATED world transform, so whatever moves it (keys, a parent, a constraint, a driver, a rig)
+    the shader reads where it is at each frame; no list of the ways a lamp can move to keep up to date."""
     nt = m.node_tree
     if any(n.bl_idname == "ShaderNodeOutputAOV" for n in nt.nodes):
         return
@@ -796,18 +787,15 @@ def _drop_shader(m, env, phase, lamps):
     col = tex(env, b.math("SUBTRACT", 0.5, b.math("DIVIDE", b.math("ARCTAN2", x[1], x[0]), 2 * math.pi)),
               b.math("SUBTRACT", 1.0, b.math("DIVIDE", b.math("ARCCOSINE", x[2]), math.pi)))
     for ob in lamps:
-        L, mw = ob.data, ob.matrix_world
-        axis = tuple(-mw.col[2].xyz.normalized())                  # where the lamp shines
-        at = tuple(mw.translation)
-        if _moves(ob):                                             # follow it: drivers on its world transform
-            at = _driven_xyz(b, ob, ("LOC_X", "LOC_Y", "LOC_Z"))
-            rot = b.new("ShaderNodeVectorRotate", rotation_type="EULER_XYZ")
-            rot.inputs["Vector"].default_value = (0.0, 0.0, -1.0)
-            b.put(rot.inputs["Rotation"], _driven_xyz(b, ob, ("ROT_X", "ROT_Y", "ROT_Z")))
-            axis = rot.outputs["Vector"]
+        L = ob.data
+        at = _driven_xyz(b, ob, ("LOC_X", "LOC_Y", "LOC_Z"))       # where it is, each frame
+        rot = b.new("ShaderNodeVectorRotate", rotation_type="EULER_XYZ")
+        rot.inputs["Vector"].default_value = (0.0, 0.0, -1.0)
+        b.put(rot.inputs["Rotation"], _driven_xyz(b, ob, ("ROT_X", "ROT_Y", "ROT_Z")))
+        axis = rot.outputs["Vector"]                               # where it shines, each frame
         power = L.energy * 2.0 ** getattr(L, "exposure", 0.0)
         if L.type == "SUN":
-            ldir, E = b.vec("SCALE", axis, scale=-1.0) if not isinstance(axis, tuple) else tuple(-np.array(axis)), power
+            ldir, E = b.vec("SCALE", axis, scale=-1.0), power
         else:
             d = b.vec("SUBTRACT", at, P)
             ldir = b.vec("NORMALIZE", d)
