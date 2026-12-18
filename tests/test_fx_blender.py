@@ -292,3 +292,58 @@ def test_rain_pass_drops_carry_their_environment(tmp_path):
     r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
                        capture_output=True, text=True, timeout=900)
     assert r.returncode == 0 and "FX-DROP-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
+
+
+MOVING = r'''
+import sys, math, bpy
+import numpy as np
+sys.path.insert(0, %r)
+from blender.kit import fx
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+sc = bpy.context.scene
+sc.render.fps, sc.frame_start, sc.frame_end = 30, 1, 30
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
+cam.location = (0, 0, 1.6); cam.rotation_euler = (math.radians(90), 0, 0)
+bpy.context.view_layer.update()
+# region: every drop inside the box
+box = ((-2.0, 20.0, 0.0), (2.0, 40.0, 6.0))
+r = fx.rain(sc.collection, cam, 10.0, far=60.0, d_min=2.0, region=box, seed=4)
+a = r.data.attributes["position"].data                       # the drops as sampled (clip start)
+pts = np.zeros(len(a) * 3); a.foreach_get("vector", pts); pts = pts.reshape(-1, 3)
+assert len(pts) > 100 and (pts[:, 0] >= -2.0 - 1e-6).all() and (pts[:, 0] <= 2.0 + 1e-6).all(), pts[:3]
+assert (pts[:, 1] >= 20.0 - 1e-6).all() and (pts[:, 1] <= 40.0 + 1e-6).all()
+try:
+    fx.rain(sc.collection, cam, 10.0, far=10.0, region=box); raise SystemExit("a region out of view must be refused")
+except ValueError:
+    pass
+# a lamp on a moving rig: the drop shader's lamp position follows it (drivers), a still lamp stays a constant
+rig = bpy.data.objects.new("rig", None); sc.collection.objects.link(rig)
+rig.location = (0, 10, 5); rig.keyframe_insert("location", frame=1)
+rig.location = (0, 30, 5); rig.keyframe_insert("location", frame=30)
+L = bpy.data.objects.new("spot", bpy.data.lights.new("spot", "SPOT")); sc.collection.objects.link(L)
+L.parent = rig; L.rotation_euler = (math.radians(90), 0, 0)
+still = bpy.data.objects.new("still", bpy.data.lights.new("still", "POINT")); sc.collection.objects.link(still)
+assert fx._moves(L) and not fx._moves(still)
+m = bpy.data.materials.new("m"); m.use_nodes = True
+b = fx._Nodes(m.node_tree)
+sock = fx._driven_xyz(b, L, ("LOC_X", "LOC_Y", "LOC_Z"))
+node = sock.node
+bpy.ops.mesh.primitive_plane_add(); bpy.context.active_object.data.materials.append(m)   # in the depsgraph
+for f, want in ((1, 10.0), (30, 30.0)):
+    sc.frame_set(f)
+    ev = m.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    y = ev.node_tree.nodes[node.name].inputs[1].default_value
+    assert abs(y - want) < 1e-3, (f, y)
+print("FX-MOVING-OK")
+'''
+
+
+@needs_blender
+def test_rain_region_and_moving_lamps(tmp_path):
+    """rain(region=) keeps only the drops in the box; a parented/animated lamp is tracked by world-space drivers in
+    the rain pass's drop shader (it was baked at build time: a landing light lit the rain where it started)."""
+    f = tmp_path / "m.py"
+    f.write_text(MOVING % (ROOT,))
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0 and "FX-MOVING-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]

@@ -437,12 +437,14 @@ def _in_view(P, M, th, tv, near, far, margin=0.1):
 
 # ----------------------------------------------------------------------------------------------- 1. rain
 def rain(collection, cam, rate=5.0, *, far=25.0, near=0.3, d_min=1.0, d_max=6.0, wind=(0.0, 0.0), seed=0,
-         density_scale=1.0, max_drops=3_000_000, material=None):
+         density_scale=1.0, max_drops=3_000_000, material=None, region=None):
     """Rain at `rate` mm/h as real drops: Marshall-Palmer diameters, each falling at its own terminal speed (+ wind),
     at the real number density, in the camera's view out to `far` m (beyond, rain is extinction: add it to the haze,
     `rain_extinction`). Drops below d_min mm are left out (they are sub-pixel and dim at 1080p). Streaks are the
     shutter (streak = v x shutter / fps, drawn as geometry: `_ballistic_group`). The camera is the one posed
-    now: a camera that travels needs `far` to cover its path or a second call. Refuses more than max_drops loudly."""
+    now: a camera that travels needs `far` to cover its path or a second call. region=((x0,y0,z0), (x1,y1,z1)): only
+    the drops in that box (a second call with a large `far` and a higher d_min puts rain into a distant lamp's
+    beam). Refuses more than max_drops loudly."""
     sc = bpy.context.scene
     rng = np.random.default_rng(seed)
     ta, tb = _span(sc)
@@ -455,6 +457,10 @@ def rain(collection, cam, rate=5.0, *, far=25.0, near=0.3, d_min=1.0, d_max=6.0,
     w = np.array([wind[0], wind[1], 0.0])
     up = np.vstack([cw, cw - (w + [0, 0, -vmax]) * T])          # where a drop seen during the clip starts from
     lo, hi = up.min(0), up.max(0)
+    if region is not None:                  # only drops inside this box (e.g. a lamp's beam far beyond `far`)
+        lo, hi = np.maximum(lo, region[0]), np.minimum(hi, region[1])
+        if (hi <= lo).any():
+            raise ValueError("rain: region %s does not meet the camera's view to %g m" % (region, far))
     vol = float(np.prod(hi - lo))
     n = int(round(mp_density(rate, d_min, d_max) * vol * density_scale))
     if n > 20 * max_drops:
@@ -583,13 +589,41 @@ def _float_image(name, rgb):
     return img
 
 
+def _moves(ob):
+    """A lamp whose world transform can change over the clip: animated, driven, or under a parent."""
+    o = ob
+    while o is not None:
+        if o.animation_data is not None:
+            return True
+        o = o.parent
+    return ob.parent is not None
+
+
+def _driven_xyz(b, ob, channels):
+    """A Combine XYZ whose inputs are drivers on `ob`'s WORLD-space transform channels (LOC_* in m, ROT_* as XYZ
+    Euler): a shader constant that follows a moving lamp per frame (and per motion-blur step)."""
+    c = b.new("ShaderNodeCombineXYZ")
+    for sock, ch in zip(c.inputs, channels):
+        fc = sock.driver_add("default_value")
+        dr = fc.driver
+        dr.type = "AVERAGE"
+        var = dr.variables.new()
+        var.type = "TRANSFORMS"
+        t = var.targets[0]
+        t.id, t.transform_type, t.transform_space = ob, ch, "WORLD_SPACE"
+        if ch.startswith("ROT"):
+            t.rotation_mode = "XYZ"
+    return c.outputs[0]
+
+
 def _drop_shader(m, env, phase, lamps):
     """The rain-pass version of a `_streak_opacity` material: opaque emission of the drop's own radiance (Garg &
     Nayar, `drop_phase`), its opacity written to the AOV fx_opac and its coverage (1) to fx_cov instead of mixed
     with see-through. Radiance = the probe convolved with the drop's kernel (`env`: an equirect image, looked up
     along the camera ray) + for each lamp K(angle between the camera ray and the drop->lamp direction) x the lamp's
     irradiance at the drop (point / spot: power / 4 pi d^2 inside the cone; area: power cos / pi d^2; sun: strength:
-    Cycles' own units, measured). Lamps are not shadowed by scene objects here."""
+    Cycles' own units, measured). Lamps are not shadowed by scene objects here. A lamp that moves (animated or
+    parented) is followed by drivers on its world transform; a still lamp is a constant."""
     nt = m.node_tree
     if any(n.bl_idname == "ShaderNodeOutputAOV" for n in nt.nodes):
         return
@@ -615,11 +649,18 @@ def _drop_shader(m, env, phase, lamps):
     for ob in lamps:
         L, mw = ob.data, ob.matrix_world
         axis = tuple(-mw.col[2].xyz.normalized())                  # where the lamp shines
+        at = tuple(mw.translation)
+        if _moves(ob):                                             # follow it: drivers on its world transform
+            at = _driven_xyz(b, ob, ("LOC_X", "LOC_Y", "LOC_Z"))
+            rot = b.new("ShaderNodeVectorRotate", rotation_type="EULER_XYZ")
+            rot.inputs["Vector"].default_value = (0.0, 0.0, -1.0)
+            b.put(rot.inputs["Rotation"], _driven_xyz(b, ob, ("ROT_X", "ROT_Y", "ROT_Z")))
+            axis = rot.outputs["Vector"]
         power = L.energy * 2.0 ** getattr(L, "exposure", 0.0)
         if L.type == "SUN":
-            ldir, E = tuple(-np.array(axis)), power
+            ldir, E = b.vec("SCALE", axis, scale=-1.0) if not isinstance(axis, tuple) else tuple(-np.array(axis)), power
         else:
-            d = b.vec("SUBTRACT", tuple(mw.translation), P)
+            d = b.vec("SUBTRACT", at, P)
             ldir = b.vec("NORMALIZE", d)
             inv_d2 = b.math("DIVIDE", 1.0, b.vec("DOT_PRODUCT", d, d))
             t = b.math("MULTIPLY", b.vec("DOT_PRODUCT", ldir, axis), -1.0)          # cos from the lamp's axis
