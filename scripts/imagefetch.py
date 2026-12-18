@@ -311,9 +311,26 @@ def _film_license_ok(meta):
     return _license_ok(meta.get("license")) or (meta.get("provider"), meta.get("license")) in _PROVIDER_LICENSES
 
 
+# The API also refuses with HTTP 200 and an `error` object — "Search is currently too busy" (cirrussearch-too-busy-error,
+# measured 2026-12-18 on "MRI head coil" in one of every two searches): read as an answer it has no pages, so a busy
+# search looked like no picture existing. A busy code is waited out like a 429; any API error raises, never returns.
+_BUSY_CODES = ("cirrussearch-too-busy-error", "maxlag", "ratelimited")
+
+
 def _http_json(params, timeout=30, api=None):
     url = (api or _API) + "?" + urllib.parse.urlencode(params)
-    return json.loads(_get(url, timeout, "the Commons API request"))
+    for attempt in range(_RETRIES + 1):
+        d = json.loads(_get(url, timeout, "the Commons API request"))
+        err = d.get("error") if isinstance(d, dict) else None
+        if not err:
+            return d
+        if err.get("code") not in _BUSY_CODES or attempt == _RETRIES:
+            break
+        _sleep(_BACKOFF_S * (2 ** attempt))
+    raise FetchError("the API request failed after %d attempt%s: %s (%s). This is a failed request, NOT a finding that "
+                     "no license-clean image exists; wait a minute and run it again."
+                     % (attempt + 1, "" if attempt == 0 else "s", err.get("info"), err.get("code")),
+                     "server" if err.get("code") in _BUSY_CODES else "error")
 
 
 def resolve_concept(term, timeout=12):

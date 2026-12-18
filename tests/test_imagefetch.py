@@ -255,3 +255,39 @@ def test_the_documentary_step_tells_the_author_a_failed_request_is_not_an_empty_
     assert "FetchError" in step and "exit 2" in step, "the toolbox does not name the failed-request outcome"
     assert "run it again" in step and "never give up the picture on it" in step, (
         "the toolbox does not say a failed request is retried rather than given up")
+
+
+# Commons also refuses with HTTP 200 and a JSON error ("Search is currently too busy", measured 2026-12-18 on
+# "MRI head coil"): search() read it as an answer with no pages, so a busy search looked like no picture existing.
+_BUSY = {"error": {"code": "cirrussearch-too-busy-error", "info": "Search is currently too busy. Please try again later."}}
+
+
+def _busy_commons(n_busy):
+    calls = []
+
+    def urlopen(req, timeout=None):
+        url = req.full_url if hasattr(req, "full_url") else str(req)
+        kind = "api" if "api.php" in url else "file"
+        calls.append(kind)
+        if kind == "api" and calls.count("api") <= n_busy:
+            return io.BytesIO(json.dumps(_BUSY).encode())
+        return io.BytesIO(json.dumps(_SEARCH_ANSWER).encode() if kind == "api" else _IMAGE_BYTES)
+    return urlopen, calls
+
+
+def test_a_too_busy_answer_is_retried_and_the_image_still_arrives(tmp_path, monkeypatch):
+    urlopen, calls = _busy_commons(1)
+    monkeypatch.setattr(F.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(F, "_sleep", lambda s: None, raising=False)
+    assert F.fetch("Shenzhen River", str(tmp_path / "river.jpg")) is not None
+    assert calls == ["api", "api", "file"], calls
+
+
+def test_a_persistent_too_busy_answer_fails_loud_and_never_reads_as_nothing_found(tmp_path, monkeypatch):
+    urlopen, calls = _busy_commons(50)
+    monkeypatch.setattr(F.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(F, "_sleep", lambda s: None, raising=False)
+    with pytest.raises(F.FetchError) as got:
+        F.fetch("Shenzhen River", str(tmp_path / "river.jpg"))
+    assert "too busy" in str(got.value) and "NOT a finding" in str(got.value)
+    assert calls.count("api") == F._RETRIES + 1
