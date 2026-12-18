@@ -49,3 +49,20 @@ def test_match_reproduces_a_reference_on_another_picture():
 def test_measure_refuses_a_picture_without_dark_tiles():
     with pytest.raises(ValueError):
         grain.measure(np.full((256, 256, 3), 0.8, np.float32))
+
+
+def test_a_picture_in_the_wrong_form_is_named_not_misread():
+    # audit 2026-12-18: uint8 0..255 said "0 tiles in band" (wrong cause), a 2-D grey gave IndexError, an empty
+    # array a numpy pad error
+    rgb = np.full((64, 64, 3), 0.1, np.float32)
+    cases = {"uint8": ((rgb * 255).astype(np.uint8), "uint8"), "2-D": (rgb[..., 0], r"\(64, 64\)"),
+             "empty": (np.zeros((0, 0, 3)), "0x0"), "0..255 floats": (rgb * 255, "25.5"),
+             # not built for: a 16-bit PNG read as uint16, an RGBA frame, a 5x5 crop smaller than a tile
+             "uint16": ((rgb * 65535).astype(np.uint16), "uint16"), "RGBA": (np.dstack([rgb, rgb[..., :1]]), "4"),
+             "tiny": (rgb[:5, :5], r"5x5")}
+    for tag, (a, says) in cases.items():
+        with pytest.raises(ValueError, match=says) as e:
+            grain.measure(a)
+        assert "(H, W, 3)" in str(e.value) or "0..1" in str(e.value) or "tile" in str(e.value), (tag, e.value)
+    with pytest.raises(ValueError, match="uint8"):
+        grain.add((rgb * 255).astype(np.uint8), 0.01, 0.01)

@@ -14,6 +14,26 @@ import numpy as np
 KR, KB = 0.2126, 0.0722                            # Rec.709 luma
 
 
+def _picture(rgb, who, min_side=1):
+    """`rgb` as sRGB floats 0..1 of shape (H, W, 3), or a ValueError naming what it got instead (an 8/16-bit array,
+    0..255 floats, a grey 2-D image, RGBA, a picture smaller than `min_side`)."""
+    a = np.asarray(rgb)
+    if a.ndim != 3 or a.shape[-1] != 3:
+        raise ValueError("%s: got an array of shape %s; want an sRGB picture (H, W, 3) (a grey image: stack it to "
+                         "3 channels; RGBA: drop alpha, rgb[..., :3])" % (who, a.shape))
+    if a.shape[0] < min_side or a.shape[1] < min_side:
+        raise ValueError("%s: got a %dx%d picture; want at least one %d px tile each way"
+                         % (who, a.shape[1], a.shape[0], min_side))
+    if not np.issubdtype(a.dtype, np.floating):
+        raise ValueError("%s: got %s values; want sRGB floats 0..1 (divide by %d)"
+                         % (who, a.dtype, np.iinfo(a.dtype).max if np.issubdtype(a.dtype, np.integer) else 1))
+    top = float(a.max())
+    if top > 1.0 + 1e-3:
+        raise ValueError("%s: got values up to %g; want display sRGB floats 0..1 (0..255 floats? scene-linear?)"
+                         % (who, top))
+    return a.astype(np.float32, copy=False)
+
+
 def _ycc(rgb):
     rgb = np.asarray(rgb, np.float32)
     y = KR * rgb[..., 0] + (1 - KR - KB) * rgb[..., 1] + KB * rgb[..., 2]
@@ -31,8 +51,9 @@ def _hp(a):
 
 def measure(rgb, band=(0.01, 0.25), tile=16, flattest=0.25):
     """{"luma", "chroma": noise std (0..1 sRGB units) in the flattest `flattest` share of the tiles whose mean luma
-    is in `band`, "tiles": how many}. Refuses a picture with fewer than 8 such tiles."""
-    y, cb, cr = _ycc(rgb)
+    is in `band`, "tiles": how many}. Refuses a picture with fewer than 8 such tiles, and one not in the form it reads
+    (sRGB floats 0..1, (H, W, 3): `_picture` names what it got)."""
+    y, cb, cr = _ycc(_picture(rgb, "grain.measure", tile))
     h, w = (y.shape[0] // tile) * tile, (y.shape[1] // tile) * tile
     t = lambda a: a[:h, :w].reshape(h // tile, tile, w // tile, tile)
     mean = t(y).mean(axis=(1, 3))
@@ -64,7 +85,7 @@ def _seen(blur):
 
 def add(rgb, luma, chroma, seed=0, blur=0.6):
     """rgb + a luma field of std `luma` and two chroma fields of std `chroma` (B-Y, R-Y), clipped to 0..1."""
-    rgb = np.asarray(rgb, np.float32)
+    rgb = _picture(rgb, "grain.add")
     rng = np.random.default_rng(seed)
     sh = rgb.shape[:2]
     dy = _field(sh, rng, blur) * luma
