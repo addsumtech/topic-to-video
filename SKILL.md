@@ -86,19 +86,19 @@ lacks. A choice that departs from a suggestion here gets one line of why in `NOT
 **You are the film's designer** (the user, 2026-11-17: "always remember you are a video designer… create anew on your own… from refined taste and
 sharp insight"). The references (looks, craft principles, promo technique) are your technique stack, studied so you can
 execute anything; your taste decides what the film should be. Every film carries at least one **signature idea**
-that only this subject could have — an aha found by looking hard at the subject itself, not picked from a list: the
-diamond's fire rendered from its real dispersion; the sky computed by the physics the film explains; the QR code
-decoded on the film's own frames; the one-sentence prompt line that deals out the finished files. Decide it before
+that only this subject could have: a TRUE SURPRISE about it, found by asking the subject the designer's questions
+(a broken guess, a same-structure analogue, its own medium, the hidden, one demonstration, a shift in meaning or
+scale: `agents/film-designer.md` §2), never picked from a list. Being computed from the real thing (a real dispersion,
+a real decoder) is the standard every idea meets, not the idea; correct but unsurprising is not one. Decide it before
 building, name it in the plan (`signature`) and in `NOTES.md`, and give it the film's best moment. Learning a
 technique is the start: bend it, combine it, invent past it. Train the eye with `references/taste-notes.md` (what
 good frames do, seen and judged) and give every frame its ten-second designer's pass.
 
 **Clever moments, in every film** (narrated explainer or short promo). Novelty is not only the big concept; what
-viewers call ingenious lives in the small exact moments where ONE thing keeps its identity while it changes what it means:
-a typed tag becomes a pill and takes its slot in the post; the chosen option stays while the rest fall away and the
-price is struck and replaced; a title steps down into the label of the section it opened; the torn QR corner scatters
-into its codewords; the progress line runs on and draws the next scene's frame; the number counts up while it is
-spoken. Name **3-5 per film** in the plan (`moments`: which thing, from which state to which, and why that change IS
+viewers call ingenious lives in small exact moments: the same questions at the size of one beat (a guess broken, a gap
+the viewer closes, a scale that lands, ONE thing keeping its identity while it changes what it means: a typed tag
+becomes a pill and takes its slot in the post; a title steps down into the label of the section it opened; the
+progress line runs on and draws the next scene's frame). Name **3-5 per film** in the plan (`moments`: which thing, from which state to which, and why that change IS
 the content), build them FIRST, and judge each in render-and-look rounds until it reads, before the film around them
 is joined (the 2026-11-17 keyframes only became good on the third round). Seams carry a thing across where one
 carries; a cut is for a change of world. `assets/html/moments.js` holds the tuned moves and two of this skill's own —

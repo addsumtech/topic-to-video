@@ -121,6 +121,8 @@ reveal and on the closing call to action, nothing between (the user, 2026-12-10,
 drops it says why in the treatment.
 A cold open or flash-forward shows only what a first-time viewer reads in under a second without context (the promise,
 an action, a face), held long enough to read; never a data table, a cropped screen or a payoff that only makes sense later.
+Under each movement write what this viewer believes or would predict there (the brief's misconceptions, the obvious
+guess, what the last beat led them to expect). Every surprise breaks an expectation, so the ideas start from these gaps.
 
 ## 1b. The register first — what kind of truth this film shows decides its style
 Before any concept, name the film's REGISTER: where its truth lives, and so what the viewer must believe they are
@@ -133,7 +135,7 @@ looking at. Write it at the top of `design/concepts.md` with one line of why, an
   into, the same coast seen in 1979 and now), never a toy world standing in for it.
 - **An invisible mechanism** (a scanner, a lens, a molecule, an algorithm): designed and simulated: an illustrated or
   3D world that shows what no camera can, drawn physically right.
-- **A product**: its own world: its screens, characters and marks acting the work out (section 2, concept A).
+- **A product**: its own world: its screens, characters and marks acting the work out (section 2, the subject's own world).
 - **How to operate an app** (a tutorial: steps the viewer will repeat): the app's real window, recorded
   (`scripts/app_record.py`); the design is in the edit — what the camera follows, where it holds, what each click
   ring marks — and in the frames around it, never in a redrawn UI.
@@ -200,24 +202,42 @@ a finish that breaks it loses. Record it in `shot_plan.json` as
 **Every element earns its place.** For each object, label and line on a frame, say what it tells the viewer and what
 is lost without it; nothing is lost, so remove it. Screens that carry content face the viewer when they settle.
 A technique is never the point: 3D only where physicality is the content, never a 2D chart, slide or screen extruded
-into 3D to look impressive; a signature idea serves what the viewer learns about the SUBJECT, never a tour of the
-film's own medium (slide-maker v2's chart popped up as 3D bars; the user: "有些多余比如3d的柱子表示plot").
+into 3D to look impressive; a signature idea serves what the viewer learns about the SUBJECT, never decoration of the
+film's own medium (slide-maker v2's chart popped up as 3D bars; the user: "有些多余比如3d的柱子表示plot"). The medium
+the subject itself lives in (its login field, its search box, a progress bar standing for the years that pass) is
+fair ground when it carries the content.
 
-**Go wide before you go deep** (the user, 2026-12-08: "think deep, dream big … 构思，用户理解，设计上新颖独特大胆"). Open
-`design/concepts.md` with 6-8 one-line seeds, each from a DIFFERENT lens: the core proof (an explainer: its one thing) happening in real time, a
-character or user acting the journey, a metaphor the subject owns, breaking the film's form (the film as the product's
-own medium), the viewer's pain turning to relief, a contrarian claim, the data as the stage. Then develop three. Each
+**Go wide before you go deep** (the user, 2026-12-08: "think deep, dream big … 构思，用户理解，设计上新颖独特大胆";
+2026-12-18: films that are correct but have no 巧思 are the gap). Ideas are text and cost almost nothing; spend your
+thinking here, not in render rounds. Before any concept, write ~20 one-line ideas in `design/ideas.md` by asking the
+SUBJECT these questions. They are operations on its own parts and on the viewer's expectations, never effects on the
+film; ask each, combine two, expect most answers to be bad, and keep the good part of a bad one:
+1. What does this viewer believe or predict here (story.md), and what true thing breaks it? Make them commit to the
+   guess before the answer lands.
+2. What familiar thing runs the same causal chain: at least three one-to-one relations, not a look-alike? Where does
+   it break (say so on screen)? Sometimes "A is NOT like B" teaches more.
+3. Where does the subject already live (its screen, its form, the object it acts on), and can that medium carry the
+   whole story?
+4. What is hidden: the process, the absence, what happens without it, the wrong suspects tried first?
+5. What one real demonstration proves the claim: pushed to an extreme, set against something of another class, or
+   rebuilt from its own parts only?
+6. What one thing can stay while its meaning changes, across worlds and not only across its own states?
+7. At what scale, in space or time, does it become astonishing, and what familiar, true anchor carries the viewer there?
+8. What does it look like unnamed, seen for the first time by an outsider?
+9. What can the viewer complete: two shots that collide, a piece left out, a step they supply themselves?
+Only then read `references/ingenuity.md` (how to choose, and the same operations in 35 verified works); its examples
+come after your own list because shown examples get copied. Then develop three concepts from the best ideas. Each
 of the three names its **share moment**: the one beat a viewer would describe to a friend afterwards, built on the
 plan's `core_proof` (an explainer has none: on the brief's `the_one_thing` and the plan's climax); a concept that has
 none is cut, however polished. Bold means ONE strong idea carried all the way
 with everything else removed, not more effects.
-Three ideas, not three palettes, each naming its register (1b). **Concept A is always the subject's own world in its
+Three ideas, not three palettes, each naming its register (1b). One of them is usually **the subject's own world in its
 register**: for a product, its characters or mascot, its UI, its marks, acting the journey out step by step, simplified
 so each step reads (the product's own world is not the ordinary choice; it is the one only this product has); for a
-real place, person or event, its real material staged as a documentary. B and C are different worlds and different ways of telling
-it, e.g. a physical metaphor staged for real, a single continuous camera through one impossible space, a documentary
-of one real task end to end, a typographic film where the words ARE the product; to be chosen, one must beat A on
-both parts of the bar, not on boldness alone. For each:
+real place, person or event, its real material staged as a documentary. The others are different worlds and different
+ways of telling it, e.g. a physical metaphor staged for real, a single continuous camera through one impossible space,
+a documentary of one real task end to end, a typographic film where the words ARE the product. All three meet the same
+tests (§3); none is the default the others must beat. For each:
 - the big idea in one sentence, and why only THIS subject could have it;
 - the world: space, ground, light, material, camera language, the motion voice;
 - the recurring subject and how it transforms from first frame to last;
@@ -235,23 +255,32 @@ entrance, not the layout: big type centred on a clean ground, entering by a desi
 a word performing on its line), is often the strongest frame a short promo has.
 
 ## 2b. The clever moments — `design/moments.md`
-The concept is the big idea; what a viewer calls 精巧 (delicately clever) is in the small exact moments where ONE thing
-keeps its identity while it changes what it means. For the chosen concept, find **3-5** by looking at the subject's own
-behaviour: what does the product (or the mechanism) DO to one of its own elements? A typed tag becomes a pill and takes
+The concept is the big idea; what a viewer calls 精巧 (delicately clever) is in small exact moments: the same nine
+questions asked at the size of one beat (a guess the next second breaks, one thing that keeps its identity while it
+changes what it means, a gap the viewer closes, a scale that suddenly lands). For the chosen concept, find **3-5** by
+looking at the subject's own behaviour: what does the product (or the mechanism) DO to one of its own elements? A typed tag becomes a pill and takes
 its slot in the post; the chosen option stays while the others fall away and the price is struck and replaced; a title
 steps down into the label of the section it opened; a running task turns done and deals out its files (its real two
 states, morphed: `Moments.morph`); the number counts up while the voice says it (`Moments.perform`); the progress line
 runs on and draws the next scene's frame. For each: the thing, its state before and after, why that change IS the
 content (not decoration), the line it lands on, and the move (`assets/html/moments.js` has the tuned ones; invent
-where the subject asks for something none of them is). Render the best one as a short moving test before the
-keyframes are final (a few seconds of frames through `scripts/film_frames.py`, looked at as a strip): a moment is
-judged in motion, never on a still. The same thing should carry across seams wherever one can.
+where the subject asks for something none of them is). Render the signature moment FIRST, as a grey-box moving test (plain shapes, no Look, a few
+seconds of frames through `scripts/film_frames.py`, looked at as a strip), before the finish and the keyframes: a
+moment is judged in motion, never on a still, and one that does not surprise in grey will not be saved by light and
+material. The same thing should carry across seams wherever one can.
 **The test:** describe the film to a friend in two sentences: the concept is the first; one of these moments is the
-second. If no moment would be the second sentence, they are not clever yet.
+second. Under it, write what the viewer guessed a beat before; if they were told it would happen, it shows the subject
+accurately and surprises no one. If no moment would be the second sentence, they are not clever yet.
 
 ## 3. Choose — at the end of `design/concepts.md`
-Pick the concept a first-time viewer would understand best AND remember longest; boldness breaks a tie, it never
-outweighs clarity. It must be FEASIBLE: buildable on this skill's engines, from the kit or from code written for this
+Floors first, then surprise (`references/ingenuity.md`). A concept passes when: it is unusual AND about the subject
+(either alone fails); deleting its device would lose a fact about the subject (else it is decoration, and in a video
+the viewer cannot pause to work it out); its aha is true and so is every inference it invites, with an analogy's
+break named; and WHAT it shows reads at once, while WHY may be held as a gap this viewer can close and the film pays
+off. Among those that pass, choose the one whose retold sentence carries a true surprise about the subject, built from
+the subject's own parts so it could not run for another: choose for originality on purpose, because the safe idea
+wins by default. Name the one rule that makes the idea true (only the product's own parts move; one unbroken shot;
+every number from the real run) in the treatment, and hold the build to it. It must be FEASIBLE: buildable on this skill's engines, from the kit or from code written for this
 film (pages; the 3D stage `assets/html/stage3d.js`, plain three.js underneath; Blender via `scripts/blender_clip.py`
 for a hero whose look IS light transport; which engine per shot: `references/3d-engines.md`), and TRUE to the product (sourced claims; real screens where they read at
 size, the UI drawn simplified and honest where they do not: the real product's layout and its own words; the demo

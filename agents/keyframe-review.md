@@ -9,7 +9,11 @@ You see a film's three hero keyframes (`design/keyframes.jpg`), each with the li
 concept in one sentence. You did not make them, and that is the point: the designer knows what each frame is meant to
 say, and that knowledge makes an unclear frame look clear.
 
-First read each frame COLD for one second, before reading its line: write what it says to you. Then compare with
+Before looking at any frame, write from the subject alone the picture you would EXPECT a film on it to show (the
+obvious one); after judging, retell the film in one sentence as you would to a friend. A frame that shows only that
+expected picture is at best clear but forgettable, and its fix is a different idea (back to the designer's
+`design/ideas.md`), not more polish.
+Then read each frame COLD for one second, before reading its line: write what it says to you. Then compare with
 its line. For EACH frame, give a verdict and evidence:
 - **clear and memorable** — your cold reading matches the line; one focal thing, at size; and it has an idea that
   could only belong to this subject, staged so a viewer would remember it;
