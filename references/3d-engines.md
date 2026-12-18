@@ -466,6 +466,28 @@ and a judge on stills catches before a clip is rendered. Adapted from a publishe
    rounds: keep the best round and tell the user plainly what still reads as CG (an `accepted-loss` with its why), or
    change the shot (closer, night, haze, a stylized look) — never loop on.
 
+**A generated room behind a modelled object** (Phase 5, 2026-12-18: the MRI scanner on a dark stage → the same model in
+a generated exam room read close to a photo at viewing size; `film_work/visual_system/phase5/plate_run/`). When: a still
+or a slow push-in on a hero object standing in a GENERIC room or landscape (the plate states no fact — toolbox
+"Generated imagery"). How:
+- Generate the plate FOR the shot: level camera, stated height and lens, two-point perspective, empty floor where the
+  object stands, no bright reflection in front of that spot (a plate's baked reflections and lamps cannot react to the
+  object), 2048x1152 so it is wider than the frame.
+- Match before lighting: fit the camera to the plate's vanishing points and horizon (the lens the prompt asked for is
+  not the lens drawn: 28 mm asked, 19.5 mm fitted), then draw the fitted room edges back onto the plate and check they
+  land on its baseboards and corner; get the lens-shift sign right (wrong, the CG horizon sat 283 px off).
+- Keep the plate's pixels: take it through the inverse of the film's view transform (OCIO) to linear, composite there,
+  apply the view once (round trip 0.02/255).
+- The plate shows AND lights: project it onto a proxy room the lens never sees, place area/spot lights where the plate's
+  lamps are, light the unseen side against a white object in the plate (1.4x the plate mean there; 2.0x flattened it).
+- Shadow catcher: the floor AND the proxy room are flagged catchers (unflagged, Cycles counted the room as inserted and
+  the whole floor brightened 1.12x); the proxy floor reflects, never emits (emitting lit the plinths from below). Read
+  the contact shadow's ratio to the plate floor by number (0.45-0.8x there).
+- Moves: a flat plate holds a push of ~2-3 % of the subject distance (~3 px per 0.1 m at 1080p on a 4.8 m subject); a
+  sideways move or orbit is ~4x worse — none. More movement: project the plate onto the proxy room and render it (2.5D).
+- What still reads CG is then the model: pristine shells with no wear, labels, vents or seams. Detail it to the
+  reference before blaming the plate.
+
 ## Pitfalls found on the bench (each cost a wrong picture first)
 
 - **glTF drops Sheen Weight.** Blender's exporter writes Sheen Tint (white) as sheenColorFactor: a 0.25 sheen became a
