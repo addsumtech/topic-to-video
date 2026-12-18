@@ -77,3 +77,33 @@ def test_a_chinese_line_with_a_spaced_latin_word_is_still_a_chinese_line(tmp_pat
         ({"id": "l02", "text": "fine"}, [(0.2, 0.8)], [{"w": "fine", "t": 0.2}])])
     l1 = va.assemble(str(d))["lines"][0]
     assert [w["w"] for w in l1["words"]] == ["核磁共振", "不用", "X", "射线"]
+
+
+def _w(*pairs):
+    return [{"w": w, "t": t} for w, t in pairs]
+
+
+def test_a_respelling_inside_a_chinese_line_is_folded_back_to_the_written_word():
+    # lexicon node_modules -> "node modules": the voice's words spell the READING, so the joined-words check aborted,
+    # the lexicon entry was dropped, and the voice read "node 下划线 modules" (2026-12)
+    line = {"id": "l03", "text": "先删掉 node_modules，再重装。"}
+    spoken = _w(("先", 0.1), ("删掉", 0.3), ("node", 0.7), ("modules", 0.9), ("再", 1.4), ("重装", 1.6))
+    out = va.written_words(line, spoken, {"node_modules": "node modules"})
+    assert out == [("先", 0.1), ("删掉", 0.3), ("node_modules", 0.7), ("再", 1.4), ("重装", 1.6)]
+
+
+def test_a_reading_that_changes_characters_folds_back_even_merged_with_a_neighbour():
+    line = {"id": "l04", "text": "他在重庆工作，读 CLAUDE.md。"}
+    spoken = _w(("他", 0.1), ("在崇", 0.2), ("庆", 0.4), ("工作", 0.6), ("读", 1.0), ("Claude", 1.1), ("dot", 1.3),
+                ("MD", 1.4))
+    out = va.written_words(line, spoken, {"重庆": "崇庆", "CLAUDE.md": "Claude dot MD"})
+    assert out == [("他", 0.1), ("在重庆", 0.2), ("工作", 0.6), ("读", 1.0), ("CLAUDE.md", 1.1)]
+
+
+def test_words_already_written_back_by_the_voice_layer_pass_as_they_are():
+    # tts.speak maps a reading the voice returns as ONE token back itself; then the words spell the written line
+    line = {"id": "l05", "text": "他在重庆。"}
+    spoken = _w(("他", 0.1), ("在", 0.2), ("重庆", 0.3))
+    assert va.written_words(line, spoken, {"重庆": "崇庆"}) == [("他", 0.1), ("在", 0.2), ("重庆", 0.3)]
+    with pytest.raises(va.AssembleError, match="l05"):
+        va.written_words(line, _w(("他", 0.1), ("在", 0.2), ("成都", 0.3)), {"重庆": "崇庆"})

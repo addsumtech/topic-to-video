@@ -93,8 +93,10 @@ vocabulary SKILL.md's "Design is judgement" refers to. The classic version's oth
   or the post copy goes back to the checker, changed items only, before it is voiced or shipped.
 
 ## Voice (step 4)
-`python3 scripts/say.py --lines script.txt --out-dir <film_dir>/voice --voice edge:zh-CN-YunyangNeural [--speed 1.08]
-[--lexicon lexicon.json]` (one line: `say.py "…" --out l01.mp3`). It runs the skill's voice layer (`tts.speak`):
+`python3 scripts/say.py --lines <film_dir>/script.json --out-dir <film_dir>/voice [--speed 1.08]` voices each line as
+`voice/<line id>.mp3`, the clip `voice_assemble.py` reads, in the voice the audition played (`tts.film_voice`: the
+script's `voice`, else its language's default; `--voice` only for a voice the user picked) with the film's
+`lexicon.json` (one line: `say.py "…" --out l01.mp3`). It runs the skill's voice layer (`tts.speak`):
 - per-word timings in `<clip>.words.json`, in the WRITTEN words (the caption's spelling);
 - a pronunciation lexicon `{written: spoken}` applied for the voice only (多音字, brand names, a misread term);
 - initialisms spelled for a Chinese voice (AI as A-I);
@@ -1008,7 +1010,7 @@ A starting point measured on 20 official launch films (`references/craft-standar
 
 ## Rendering and delivery (steps 6 and 8)
 - Frames: `python3 scripts/film_frames.py <film_dir> [--from A --to B] [--workers 4] [--probe 6]` -> `work/frames/`
-  (every frame written; refuses canvas text drawn before its font loaded; the probe compares K moments in two fresh
+  (`--from`/`--to` are FRAME numbers, seconds x fps — a fractional value is refused as seconds; every frame written; refuses canvas text drawn before its font loaded; the probe compares K moments in two fresh
   pages); `--at T1,T2,...` renders only those seconds (one page, no probe), to look at.
 - The render ledger: film_frames, animatic, blender_clip and `workshop.py clip` each append their run to
   `<film_dir>/_renders.jsonl` (`scripts/render_ledger.py`: tool, frames rendered, size, purpose, time). film_frames

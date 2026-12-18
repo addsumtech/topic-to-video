@@ -94,6 +94,25 @@ def test_usage_errors(tmp_path):
     assert r.returncode == 2 and "no frame count" in r.stderr
 
 
+
+@pytest.mark.parametrize("flag,value", [("--from", "14.6"), ("--to", "21.5"), ("--from", "3.0"), ("--to", "12s")])
+def test_a_range_given_in_seconds_is_refused_naming_the_unit(tmp_path, flag, value):
+    """--from/--to are frame numbers, --at is seconds; three runs passed seconds to --from. A value that is not a
+    whole number cannot be a frame, so it is refused with the unit and the frame it meant, never rendered as a range."""
+    (tmp_path / "film.html").write_text("<html></html>")
+    (tmp_path / "timeline.json").write_text('{"duration": 30}')
+    r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), flag, value], capture_output=True, text=True)
+    assert r.returncode == 2, r.stderr
+    assert "frame number" in r.stderr and "--at" in r.stderr and "Traceback" not in r.stderr
+    if value.replace(".", "").isdigit():
+        assert "frame %d" % round(float(value) * 30) in r.stderr
+
+
+def test_the_usage_names_the_units():
+    r = subprocess.run([sys.executable, SCRIPT], capture_output=True, text=True)
+    assert r.returncode == 2 and "frame" in r.stderr and "seconds" in r.stderr
+
+
 FONT_PAGE = """<!doctype html><html><head><style>@font-face { font-family: "TestF"; src: url(f.ttf); }</style></head>
 <body style="margin:0"><canvas id="c" width="1920" height="1080"></canvas><script>
 const c = document.getElementById('c'), g = c.getContext('2d');

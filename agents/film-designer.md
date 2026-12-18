@@ -199,7 +199,8 @@ each shot's engine (Blender, Stage3D or 2D, by section 3's rules). A Look or a g
 functional thing on screen (a code that must scan, a value a colour encodes) is re-verified on the final ground, and
 a finish that breaks it loses. Record it in `shot_plan.json` as
 `"look_kit": {"id": "<id>", "presets": [...]}` and install it before the keyframes:
-`python3 scripts/look.py install <id> <film_dir> [--preset a,b]`.
+`python3 scripts/look.py install <id> <film_dir> [--preset a,b]`; with none, `"look_kit": {"id": null, "why": "<the line>"}`
+(or `null`).
 **Every element earns its place.** For each object, label and line on a frame, say what it tells the viewer and what
 is lost without it; nothing is lost, so remove it. Screens that carry content face the viewer when they settle.
 A technique is never the point: 3D only where physicality is the content, never a 2D chart, slide or screen extruded
@@ -304,6 +305,16 @@ in Blender to its standard, the stage's kit for devices; and listed in `shot_pla
 `[{"name", "reference": "<real photo/plan in the film folder>", "render": "<the model at a comparable angle>"}]`.
 `animatic.py` refuses a plan without them and sets each reference beside its render in `design/objects.jpg`, which
 the user sees with the keyframes. A film with no recurring object says why in `"objects_note"`.
+**When Commons has no reference** (no results, or `cirrussearch-too-busy`: imagefetch retries it and exits 2,
+which is a failed request, never a finding), go down this order, never to memory: (1) imagefetch again —
+`--candidates 8` to see what is there, a plainer query or fewer `--require` terms, re-run after a busy refusal;
+(2) the other free sources the scripts support — `--source nasa`, `asset_fetch.py` (`nasa-image`, `smithsonian`
+and `nasa-3d` models, which are their own reference); (3) a reference READ, not shipped: the manufacturer's public
+product page or datasheet, or a patent's drawing sheet (Google Patents), captured into the film folder with
+`scripts/capture_page.py <url> --name <obj>_ref --out <film_dir>/refs` and its text with `sources.py fetch` —
+studied for shape, parts and proportions, never placed in the film. Nothing found: the object stays out of
+`objects`, `"objects_note"` names it UNVERIFIED with what was searched and what it was modelled from, and the
+first line of your report says so, for the user to hear at the keyframes.
 **A metaphor object** stands in for an abstract mechanism (movable type for an LLM's tokens, a postal sorting room for
 routing). Its `reference` is the real object it borrows, and it is built correct as THAT object; what changes is the
 `physics`: it lists what the MECHANISM really does (its steps, counts and order, from the sources), with `basis` the
@@ -331,7 +342,8 @@ approved, and that cost a full re-render.
 Say why, and what you take from the other two.
 
 ## 4. Hero keyframes — `design/keyframes/*.png` + `design/keyframes.jpg`
-Render the chosen concept's three hero moments as FINISHED frames (1920x1080, real assets, real type, real light), with
+Render the chosen concept's three hero moments as FINISHED frames (at the film's own frame size — 1920x1080 landscape, 1080x1920 vertical, whatever shape the brief
+chose — composed for that shape; real assets, real type, real light), with
 the same engine the film will use, and its Look installed when it has one — not sketches, not mood boards — each with its spoken caption drawn at the caption
 home at the film's caption size (SKILL.md step 6: ~56 px on the frame's short side; type drawn smaller is judged here
 and enlarged at the build). Then judge each:

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """say — voice ONE line (or a file of lines) with the skill's voice layer, for a film with no storyboard.
 
-    python3 scripts/say.py "一句台词" --out voice/l01.mp3 [--voice edge:zh-CN-YunyangNeural] [--speed 1.08]
-                           [--lexicon lexicon.json]
+    python3 scripts/say.py --lines <film_dir>/script.json --out-dir <film_dir>/voice [--voice …] [--speed 1.08]
+    python3 scripts/say.py "一句台词" --out voice/l01.mp3 [--voice edge:zh-CN-XiaoxiaoNeural] [--speed …] [--lexicon …]
     python3 scripts/say.py --lines script.txt --out-dir voice/ [--voice …] [--speed …] [--lexicon …]
 
 The voice layer (scripts/tts.py `speak`): the engines (edge neural, free; `minimax:` and `openai:` with the user's key;
@@ -11,7 +11,14 @@ caption keeps the written word), Chinese-voice initialisms spelled out ("AI" as 
 timings in <clip>.words.json under the WRITTEN words — the timeline captions and cuts are built from (for minimax /
 openai / say, which report none, they are ALIGNED from edge saying the same words: scripts/word_align.py). A transient
 edge failure is retried; any other failure stops with its reason (never a silent fallback to a different voice).
---lines voices one clip per non-empty line: l01.mp3, l02.mp3, …
+
+THE VOICE is `tts.film_voice`, the one resolver `script_audition` plays: `--voice`, else the script's own `voice`, else
+the default for the script's language (zh: edge Xiaoxiao). say.py had its own default (Yunyang), so a film followed
+from the toolbox was voiced in a different voice from the one the user approved (2026-12).
+--lines script.json voices each line of the director's script as voice/<line id>.mp3 — the clip voice_assemble reads —
+with the script's voice, language and lexicon (`lexicon.json` beside it), read as the audition reads them. A plain
+text file voices one clip per non-empty line: l01.mp3, l02.mp3, … (two runs named clips l01 for ids L01; that only
+held on a case-insensitive disk).
 """
 import argparse
 import json
@@ -36,13 +43,34 @@ def voice_one(text, dest, voice, meta):
     return dest
 
 
+def film_voice(voice, texts, language=None):
+    """("provider:name", language) for these lines: tts.film_voice, the audition's resolver, never a default of our own."""
+    import tts
+    prov, name, lang, _note = tts.film_voice({"voice": voice or "auto", "language": language or "auto"},
+                                             [{"narration": t} for t in texts])
+    return "%s:%s" % (prov, name), lang
+
+
+def script_lines(path):
+    """[(line id, text)] and the script's meta (voice, language, lexicon) from a director script.json, read by the
+    audition's own reader so the film is voiced as it was auditioned."""
+    import script_audition
+    if os.path.basename(path) != "script.json":
+        raise SystemExit("say: --lines takes the film's script.json or a text file, not %s" % path)
+    meta, slides = script_audition.load(os.path.dirname(os.path.abspath(path)))
+    if not all(s.get("id") for s in slides):
+        raise SystemExit("say: %s: storyboard.json beside it was read instead of script.json" % path)
+    return [(s["id"], s["narration"]) for s in slides], meta
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description="voice one line or a file of lines with the skill's TTS layer")
     ap.add_argument("text", nargs="?")
     ap.add_argument("--out")
     ap.add_argument("--lines", help="a text file: one clip per non-empty line")
     ap.add_argument("--out-dir")
-    ap.add_argument("--voice", default="edge:zh-CN-YunyangNeural", help="edge:<id> | minimax:<id> | openai:<id> | say:<name>")
+    ap.add_argument("--voice", help="edge:<id> | minimax:<id> | openai:<id> | say:<name> (default: the script's voice, "
+                                    "else tts.film_voice's for its language, the voice the audition plays)")
     ap.add_argument("--speed", type=float, default=1.0, help="1.0 natural; edge handles about 0.7-1.3")
     ap.add_argument("--lexicon", help="JSON file {written: spoken}")
     a = ap.parse_args(argv)
@@ -52,13 +80,22 @@ def main(argv):
     if a.lines:
         if not a.out_dir:
             ap.error("--lines needs --out-dir")
-        lines = [l.strip() for l in open(a.lines, encoding="utf-8") if l.strip()]
-        for i, line in enumerate(lines, 1):
-            print("[say] %s" % voice_one(line, os.path.join(a.out_dir, "l%02d.mp3" % i), a.voice, meta))
+        smeta = {}
+        if a.lines.endswith(".json"):
+            items, smeta = script_lines(a.lines)
+            if "tts_lexicon" in smeta and "tts_lexicon" not in meta:
+                meta["tts_lexicon"] = smeta["tts_lexicon"]
+        else:
+            lines = [l.strip() for l in open(a.lines, encoding="utf-8") if l.strip()]
+            items = [("l%02d" % i, line) for i, line in enumerate(lines, 1)]
+        voice, meta["language"] = film_voice(a.voice or smeta.get("voice"), [t for _i, t in items], smeta.get("language"))
+        for lid, line in items:
+            print("[say] %s" % voice_one(line, os.path.join(a.out_dir, "%s.mp3" % lid), voice, meta))
         return 0
     if not a.text or not a.out:
         ap.error("give a line and --out, or --lines with --out-dir")
-    print("[say] %s" % voice_one(a.text, a.out, a.voice, meta))
+    voice, meta["language"] = film_voice(a.voice, [a.text])
+    print("[say] %s" % voice_one(a.text, a.out, voice, meta))
     return 0
 
 

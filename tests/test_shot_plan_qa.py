@@ -247,9 +247,19 @@ def test_look_kit_is_optional_and_names_a_real_look_and_its_presets():
     assert sq.evaluate(_with(look_kit={"id": "cinematic_product", "presets": ["low_key"]}))[0] == []
     assert sq.evaluate(_with(look_kit={"id": "sci_viz"}))[0] == []
     for kit, says in (({"id": "no_such_look"}, "not a Look"), ({"id": "cinematic_product", "presets": ["neon"]}, "'neon'"),
-                      ("sci_viz", "must be"), ({"id": "sci_viz", "presets": "low_key"}, "must be")):
+                      ("sci_viz", "must be"), ({"id": "sci_viz", "presets": "low_key"}, "must be"), ({}, "must be"),
+                      ({"id": None, "presets": ["low_key"]}, "must be")):
         err = sq.evaluate(_with(look_kit=kit))[0]
         assert len(err) == 1 and says in err[0], (kit, err)
+
+
+
+@pytest.mark.parametrize("kit", [None, {"id": None, "why": "a flat head-on UI world: a Look adds little"},
+                                 {"id": "none", "why": "type and screens only"}])
+def test_look_kit_may_say_none_explicitly(kit):
+    """film-designer: "pick the finish: a code Look, or none ... with one line of why". A designer who wrote
+    `"look_kit": null` was refused as malformed."""
+    assert sq.evaluate(_with(look_kit=kit))[0] == []
 
 
 # --- the page draws the plan's shots: window.filmShots against shot_plan.json, within one frame (the MRI page's

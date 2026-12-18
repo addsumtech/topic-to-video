@@ -27,7 +27,7 @@ def test_say_routes_through_the_voice_layer(tmp_path, monkeypatch):
     assert [c[0] for c in calls] == ["第一句", "第二句"]                       # blank lines skipped
     assert calls[1][1].endswith("l02.mp3")
     assert calls[0][3:] == ("edge", "zh-CN-XiaoxiaoNeural")
-    assert calls[0][2] == {"tts_speed": 1.08, "tts_lexicon": {"重": "zhòng"}}
+    assert calls[0][2] == {"tts_speed": 1.08, "tts_lexicon": {"重": "zhòng"}, "language": "zh"}   # as the audition
 
 
 def test_imagegen_prompt_is_codex_first_with_the_faithfulness_tail(tmp_path, monkeypatch):

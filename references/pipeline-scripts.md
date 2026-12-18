@@ -1268,7 +1268,7 @@ agent on the beats it points at.
   `audio/voice.wav` + `timeline.json`; Chinese lines taken as said, English folded back through `lexicon.json`; words
   that do not spell their line stop with its id.
 - `scripts/film_frames.py <film_dir> [--page film.html] [--fps 30] [--from A] [--to B] [--workers 4] [--out work/frames]
-  [--probe 6]` — THE renderer for a director-path page: every frame `window.seek(t)` captured to `<out>/f_%05d.jpg`
+  [--probe 6]` (A, B are FRAME numbers; `--at` takes seconds) — THE renderer for a director-path page: every frame `window.seek(t)` captured to `<out>/f_%05d.jpg`
   (each frame written, never skipped; contiguous blocks per page). A page is ready only when `filmReady` is "ok", its
   fonts loaded, and no canvas text was drawn before its font loaded (that text falls back per page and flickers).
   The probe draws K moments in two fresh pages, the second in reverse order, and fails on any difference (fonts,

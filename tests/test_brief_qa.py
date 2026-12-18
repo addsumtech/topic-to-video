@@ -1,3 +1,5 @@
+import pytest
+
 import brief_qa as bq
 
 
@@ -82,6 +84,24 @@ def test_non_english_thesis_no_verb_warning():
     assert not any("no recognizable verb" in w for w in bq.evaluate(b)["warnings"])
     # an English topic-label still warns
     assert any("no recognizable verb" in w for w in bq.evaluate(_brief(thesis="about caching and latency"))["warnings"])
+
+
+@pytest.mark.parametrize("thesis", ["缓存把p99延迟降低了30%", "Claude Code 的 /loop 让 agent 自己跑完任务",
+                                    "De cache verlaagt de latentie met 30%", "La caché reduce la latencia un 30%"])
+def test_a_thesis_the_verb_test_cannot_read_is_not_judged_and_the_result_says_so(thesis):
+    """The verb test reads English words split on spaces. Chinese has no spaces and Dutch or Spanish verbs are not in
+    it, so it must not judge them (a Dutch claim warned as a topic label), and it says it did not."""
+    r = bq.evaluate(_brief(thesis=thesis))
+    assert not any("no recognizable verb" in w for w in r["warnings"])
+    assert any("not judged" in n for n in r["notes"]), r
+
+
+@pytest.mark.parametrize("thesis,warns", [("a talk about databases", True), ("Deep learning for medical imaging", True),
+                                          ("Caching cuts p99 latency by 30% via reuse", False),
+                                          ("X stops being Y the moment you configure it", False)])
+def test_an_english_thesis_is_judged_as_before(thesis, warns):
+    r = bq.evaluate(_brief(thesis=thesis))
+    assert any("no recognizable verb" in w for w in r["warnings"]) is warns and not r.get("notes")
 
 
 def test_one_thing_filename_and_abbrev_dots_not_sentence_ends():

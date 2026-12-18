@@ -8,7 +8,8 @@ The plan is the director's commitment to HOW each moment is made (references/pro
 {
   "kind": "product" | "explainer",
   "look_kit": {"id": "cinematic_product", "presets": ["low_key"]},   # optional: the film's finish Look (assets/looks/,
-                                                                     # look.py list), set up by look.py install
+                                                                     # look.py list), set up by look.py install; no Look:
+                                                                     # null, or {"id": null, "why": "<one line>"}
   "motion_voice": {"preset": "trusted|refined|bold|playful|calm|friendly|<own>", "main_frames": 21,
                    "easing": "cubic-bezier(0,0,0.2,1)", "overshoot": 1.0},
   "signature": {"idea": "the one visual idea only this subject could have", "shot": "s05"},
@@ -115,8 +116,13 @@ def _cine_errors(s, fps, film_dir):
 
 
 def _look_kit_errors(kit):
-    """The film's Look, when it names one: a Look that exists, with presets that Look has (look.py install's input)."""
-    if not (isinstance(kit, dict) and str(kit.get("id", "")).strip() and isinstance(kit.get("presets", []), list)):
+    """The film's Look, when it names one: a Look that exists, with presets that Look has (look.py install's input).
+    None is a choice the designer may state ("a code Look, or none", film-designer.md): null or {"id": null|"none", "why"}."""
+    if kit is None or (isinstance(kit, dict) and "id" in kit and not kit.get("presets")
+                       and (kit["id"] is None or str(kit["id"]).strip().lower() == "none")):
+        return []
+    if not (isinstance(kit, dict) and isinstance(kit.get("id"), str) and kit["id"].strip()
+            and isinstance(kit.get("presets", []), list)):
         return ['look_kit %r must be {"id": "<a Look>", "presets": [...]} (scripts/look.py list)' % (kit,)]
     try:
         presets = json.load(open(os.path.join(LOOKS, kit["id"], "look.json"), encoding="utf-8")).get("presets", {})

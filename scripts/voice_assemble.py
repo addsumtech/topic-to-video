@@ -13,8 +13,9 @@ line. An explainer that asks the viewer to read a diagram per line wants more ro
 WHY. Every narrated film wrote its own copy of this (claude_intro_zh, apollo_1202, earth_interior), and the English
 copy split the script on spaces, so a Chinese film had to rewrite it (2026-12-10). Words: say.py reports them in the
 WRITTEN words — except where `lexicon.json` respelled a word for the voice ("Claude dot MD"), whose spoken tokens are
-folded back into the written word so captions show what the script says. A Chinese line (no spaces) takes say.py's
-words as they are, after checking they spell the line. A clip whose words do not add up stops with the line's id:
+folded back into the written word so captions show what the script says, in a Chinese line as in an English one. A
+Chinese line (no spaces) takes say.py's words as they are, after checking they spell the line (a lexicon word as
+written or as its reading). A clip whose words do not add up stops with the line's id:
 the clock is never guessed.
 
 Exit 0 written · 2 usage error, a missing clip, or words that do not match their line.
@@ -75,14 +76,60 @@ def _norm(w):
     return re.sub(r"[^\w]", "", w.lower())
 
 
+def _atoms(text, lex):
+    """[(written, forms it may be spoken as)] for one line: each lexicon word ONE atom (spoken as written, or as its
+    reading), every other character its own; punctuation and spaces, which no voice speaks, dropped."""
+    keys = sorted((k for k in lex if _norm(k) and _norm(lex[k])), key=len, reverse=True)
+    out, i = [], 0
+    while i < len(text):
+        k = next((k for k in keys if text.startswith(k, i)), None)
+        if k:
+            out.append((k, (_norm(k), _norm(lex[k]))))
+            i += len(k)
+            continue
+        if _norm(text[i]):
+            out.append((text[i], (_norm(text[i]),)))
+        i += 1
+    return out
+
+
+def _unspaced_words(lid, text, spoken, lex):
+    """An unspaced line's [(word, start)]: the voice's tokens as they are, except where they spell a lexicon READING
+    ("node modules" for node_modules, 崇庆 for 重庆): those tokens, with any neighbour a token shares with them, become
+    the written word at the first one's time. The voice layer folds back a reading returned as one token; one split
+    over several, or merged into a neighbour, came here as the reading and stopped the film (2026-12)."""
+    toks = [_norm(w["w"]) for w in spoken]
+    said, spans, p = "".join(toks), [], 0
+    for written, forms in _atoms(text, lex):
+        f = next((f for f in forms if said.startswith(f, p)), None)
+        if f is None:
+            break
+        spans.append((p, p + len(f), written, f != forms[0]))
+        p += len(f)
+    else:
+        if p == len(said):
+            bounds, out, start, first, end = {b for _a, b, _w, _r in spans} | {0}, [], 0, 0, 0
+            for k, t in enumerate(toks):
+                end += len(t)
+                if end not in bounds:          # this token ends inside a lexicon word: the next one shares it
+                    continue
+                inside = [sp for sp in spans if start <= sp[0] and sp[1] <= end]
+                if any(sp[3] for sp in inside):
+                    out.append(("".join(sp[2] for sp in inside), spoken[first]["t"]))
+                else:
+                    out += [(w["w"], w["t"]) for w in spoken[first:k + 1]]
+                start, first = end, k + 1
+            return out
+    raise AssembleError("%s: the voice's words spell %r, not the line" % (lid, "".join(w["w"] for w in spoken)))
+
+
 def written_words(line, spoken, lex):
     """[(written word, its spoken start)] for one line; raises AssembleError when they do not line up."""
     text, lid = line["text"], line["id"]
-    # a Chinese (or other unspaced) line, even with a spaced Latin word in it ("不用 X 射线"): say.py's words as written
+    # a Chinese (or other unspaced) line, even with a spaced Latin word in it ("不用 X 射线"): say.py's words as given,
+    # with any lexicon reading among them folded back into its written word
     if " " not in text.strip() or re.search(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]", text):
-        if _norm("".join(w["w"] for w in spoken)) != _norm(text):
-            raise AssembleError("%s: the voice's words spell %r, not the line" % (lid, "".join(w["w"] for w in spoken)))
-        return [(w["w"], w["t"]) for w in spoken]
+        return _unspaced_words(lid, text, spoken, lex)
     out, k = [], 0
     for w in text.split():
         core = w.strip(".,:;?!\"'")
@@ -118,7 +165,7 @@ def assemble(film_dir, gap=0.35, seam=0.7, end=2.0, cap=0.28):
         for line in q["lines"]:
             clip = os.path.join(film_dir, "voice", "%s.mp3" % line["id"])
             if not os.path.isfile(clip):
-                raise AssembleError("%s: no clip at %s (voice it with say.py first)" % (line["id"], clip))
+                raise AssembleError("%s: no clip at %s (voice it with say.py --lines <film_dir>/script.json)" % (line["id"], clip))
             x, remap = edit(load(clip), cap)
             spoken = json.load(open(clip[:-4] + ".words.json", encoding="utf-8"))
             words = [{"w": w, "t": round(t + remap(t0), 3)} for w, t0 in written_words(line, spoken, lex)]

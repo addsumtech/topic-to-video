@@ -3,7 +3,8 @@
 
 Reads <out_dir>/brief.json (the structured comprehension brief written at step 3) and ERRORs on a
 missing/empty required key, a non-singular `the_one_thing`, or a `source_health:contradictory` with no
-resolved conflicts; WARNs on an evidence item with no `source_ref` or a verbless (topic-label) thesis.
+resolved conflicts; WARNs on an evidence item with no `source_ref` or a verbless (topic-label) thesis; a thesis not in English is not
+judged for a verb, and the result says so (`notes`).
 The SEMANTIC depth check (is the mechanism actually understood, not paraphrased) stays with
 critic-content C0 — this is only the structural floor that a brief can't be skipped or hollowed out.
 
@@ -31,9 +32,27 @@ _CLAUSE = {"because", "therefore", "so", "when", "whenever", "if", "unless", "wh
            "than", "once", "after", "before", "since", "until", "without", "instead"}
 
 
+# English's own small words: a thesis with none of them (and no verb above) is not read as English. Chinese has no
+# spaces to split on and a Dutch or Spanish claim has none of these verbs: judged, both read as topic labels (2026-12).
+_ENGLISH = {"the", "a", "an", "of", "to", "in", "on", "for", "and", "or", "with", "by", "via", "about", "how", "why",
+            "what", "it", "its", "not", "no", "your", "you", "we", "they", "this", "that", "from", "into", "at", "as"}
+
+
+def _toks(thesis):
+    return {t.lower().strip(".,;:!?()\"'`") for t in thesis.split()}
+
+
 def _reads_as_a_claim(thesis):
-    toks = {t.lower().strip(".,;:!?()\"'`") for t in thesis.split()}
+    toks = _toks(thesis)
     return bool(toks & _VERBS) or bool(toks & _AUX) or bool(toks & _CLAUSE)
+
+
+def _reads_as_english(thesis):
+    """The verb test can only judge English: Latin letters, no CJK, and at least one English word it knows."""
+    letters = [c for c in thesis if c.isalpha()]
+    if not letters or sum(c.isascii() for c in letters) / len(letters) <= 0.6 or re.search(r"[　-ヿ㐀-鿿가-힣]", thesis):
+        return False
+    return bool(_toks(thesis) & (_ENGLISH | _VERBS | _AUX | _CLAUSE))
 
 
 def _empty(v):
@@ -47,7 +66,7 @@ def _empty(v):
 
 
 def evaluate(data, out_dir=None):
-    errors, warnings = [], []
+    errors, warnings, notes = [], [], []
     for k in _REQUIRED:
         if k not in data or _empty(data.get(k)):
             errors.append(f"brief.json missing/empty required key: `{k}`")
@@ -191,15 +210,15 @@ def evaluate(data, out_dir=None):
 
     th = data.get("thesis")
     if isinstance(th, str) and th.strip():
-        # the verb set is ENGLISH — only apply the heuristic to a confidently-English thesis, else every
-        # Chinese/Japanese/other-language brief gets a spurious "no verb" warning.
-        _letters = [c for c in th if c.isalpha()]
-        _ascii_ratio = (sum(1 for c in _letters if c.isascii()) / len(_letters)) if _letters else 1.0
-        _englishish = _ascii_ratio > 0.6 and not re.search(r"[　-ヿ㐀-鿿가-힣]", th)
-        if _englishish and not _reads_as_a_claim(th):
+        # the verb set is ENGLISH — only apply the heuristic to a thesis that reads as English, else every
+        # Chinese/Japanese/Dutch/other-language brief gets a spurious "no verb" warning; say it was not judged.
+        if not _reads_as_english(th):
+            notes.append("thesis not judged as a claim: the verb test reads English only — check by eye that it "
+                         "states a claim (X does Y), not a topic")
+        elif not _reads_as_a_claim(th):
             warnings.append("thesis has no recognizable verb — it reads as a topic label, not a claim "
                             "('X cuts Y by Z via M', not 'about X')")
-    return {"ok": not errors, "errors": errors, "warnings": warnings}
+    return {"ok": not errors, "errors": errors, "warnings": warnings, "notes": notes}
 
 
 def check(out_dir, target_seconds=None):
@@ -240,6 +259,8 @@ def main():
             print(f"  ERROR: {e}")
         for w in r["warnings"]:
             print(f"  warn:  {w}")
+        for n in r.get("notes", []):
+            print(f"  note:  {n}")
         print(f"[brief_qa] {'OK' if r['ok'] else 'FAIL'}  {len(r['errors'])} error(s), {len(r['warnings'])} warning(s)")
     sys.exit(0 if r["ok"] else 1)
 
