@@ -80,6 +80,7 @@ the shutter sees the motion; a transform set only in Python renders unblurred.
 
 Ground (a DEM terrain, rocks, scattered instances) is imported by the scene script itself:
 `from blender.kit import terrain, rocks, scatter` (references/3d-engines.md, "Rocks, scatter, terrain").
+A generated room behind the object: `from blender.kit import roomplate` ("A generated room plate" below).
 
 **Compose in camera space.** On the first plate, guessing in world space put the Earth off the frame and the satellite
 edge-on. Placing things by where they should fall in the picture fixed both.
@@ -272,3 +273,25 @@ subject, light-linked to the subject alone so it lifts the silhouette and never 
 camera, energy from each light's distance, so exposure holds at any subject size. Tuned on a rendered grey sphere: the
 first fixed-watt version blew it out to flat white with no rim; the shipped values give a key pool, a rim along the
 top edge and no clipping (p99 luminance 0.81). Use it for `meta.hero_moments` plates; judge one `--still` first.
+
+## A generated room plate (`kit.roomplate`, 2026-12-18)
+The mechanics of references/3d-engines.md, "A generated room behind a modelled object", in a standalone Cycles script
+(not through `runner.py`: it renders a multilayer EXR with the shadow-catcher pass and composites itself). The
+fit's world: floor z = 0, camera level at (0, 0, height) looking +Y. You judge; it computes:
+- `va = roomplate.vanishing_point([((x0, y0), (x1, y1)), ...])`: 2+ plate edges that run along one wall (baseboard,
+  wall top, ceiling grid), long ones; again for the perpendicular wall → `vb`.
+- `fit = roomplate.fit_camera((w, h), va, vb, (corner_x, corner_floor_y, corner_top_y), height)`: lens, vertical
+  shift, wall directions, the corner and wall top in metres (`height` is the plate prompt's camera height: one picture
+  has no scale). Refuses a tilted camera (vanishing points > 2 % of the height apart) or walls that are not
+  perpendicular. Plain Python, like `draw_check(plate_png, fit, out_png)`: the fitted floor and top edges in red on
+  the plate — look at it; they must land on the baseboards and the corner before anything is lit.
+- In Blender: `roomplate.to_linear(plate_png, plate_exr)` (returns the round-trip error /255: 0.02 on the pilot's
+  room; a saturated ramp measured 1.9, colours the view cannot make), `place_camera(cam, fit)`,
+  `build(fit, plate_exr, lamps, ceiling, unseen=1.4, floor_roughness=0.22)` with `lamps = [{at: (x, y) plate px,
+  z: m, kind: "area"|"spot", size, energy, color}]` where the plate's lamps are and `unseen` the fill on the side the
+  plate does not show (calibrate it against a white object in the plate); render to an `.exr`; then
+  `composite(render_exr, plate_exr, out_png)` (linear, the view once, the plate's grain on the CG pixels).
+Rebuilt from the pilot's inputs (2026-12-18, 64 spp CPU): the fit and check image identical to the pilot's, the
+frame within 0.16/255 mean of its `after.png` (0.58 on the scanner and shadow, sampling noise at edges);
+`tests/test_roomplate.py` pins the fit on synthetic plates (incl. the shift sign and portrait), the flags and a tiny
+composite. No push/card zoom yet (the pilot's `scene.py --mode push`).

@@ -469,7 +469,8 @@ and a judge on stills catches before a clip is rendered. Adapted from a publishe
 **A generated room behind a modelled object** (Phase 5, 2026-12-18: the MRI scanner on a dark stage → the same model in
 a generated exam room read close to a photo at viewing size; `film_work/visual_system/phase5/plate_run/`). When: a still
 or a slow push-in on a hero object standing in a GENERIC room or landscape (the plate states no fact — toolbox
-"Generated imagery"). How:
+"Generated imagery"). `blender/kit/roomplate.py` does the mechanics below (API: references/blender-plates.md, "A
+generated room plate"); the judgment stays yours: which edges run to which vanishing point, where the lamps are. How:
 - Generate the plate FOR the shot: level camera, stated height and lens, two-point perspective, empty floor where the
   object stands, no bright reflection in front of that spot (a plate's baked reflections and lamps cannot react to the
   object), 2048x1152 so it is wider than the frame.
