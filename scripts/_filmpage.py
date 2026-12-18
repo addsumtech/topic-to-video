@@ -130,6 +130,11 @@ EARLY_TEXT_HOOK = r"""
     for (const m of ['fillText', 'strokeText']) { const f = C.prototype[m];
       C.prototype[m] = function (txt) { try { if (document.fonts && !document.fonts.check(this.font, String(txt)) && early.length < 50)
         early.push(this.font + ' :: ' + String(txt).slice(0, 60)); } catch (e) {} return f.apply(this, arguments); }; } } })();
+(() => { const errs = window.__pageErrors = [];      // what the page threw or failed to load, for a missing window.seek
+  addEventListener('error', (e) => { if (errs.length < 5) errs.push(e.error ? String(e.error.stack || e.error)
+    : e.message ? e.message + ' (' + e.filename + ':' + e.lineno + ')' : 'failed to load ' + (e.target.src || e.target.href)); }, true);
+  addEventListener('unhandledrejection', (e) => { if (errs.length < 5) errs.push('unhandled rejection: ' +
+    String(e.reason && e.reason.stack || e.reason)); }); })();
 """
 
 
@@ -196,8 +201,10 @@ class FilmPage:
                             "each render page): %s. Draw it after `await document.fonts.load(...)`, e.g. in filmReady"
                             % "; ".join(sorted(set(early))[:5]))
         if self.ev("typeof window.seek") != "function":
+            errs = self.ev("window.__pageErrors || []")
             raise PageError("the page has no window.seek(t) (did its scripts load and run? a script that fails to load "
-                            "or throws leaves no seek)")
+                            "or throws leaves no seek)" + ("; the page's first error: %s" % errs[0][:1200] if errs else
+                                                           "; the page reported no error"))
 
     def cmd(self, method, params=None, sid=None):
         self.n += 1

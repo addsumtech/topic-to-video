@@ -205,3 +205,15 @@ def test_a_page_dependent_frame_names_a_picture_drawn_under_half_its_pixels(tmp_
     assert r.returncode == 1, r.stdout + r.stderr
     assert "big.png (2000 px wide) is drawn at 0.30" in r.stdout, r.stdout
     assert "fit.png" not in r.stdout, "a picture drawn at 0.75 is not named"
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_a_page_that_threw_before_defining_seek_names_its_error(tmp_path):
+    # Phase 5 b07: SciKit.signalTube's bend-radius guard threw at load; the only message was "no window.seek(t)" and the
+    # real error was found by hooking window.onerror by hand
+    (tmp_path / "film.html").write_text(
+        '<!doctype html><html><body><script>function tube(r) { if (r < 2) throw new Error("bend radius 1 < 2"); }\n'
+        'tube(1);\nwindow.seek = (t) => {};</script></body></html>')
+    (tmp_path / "timeline.json").write_text('{"duration": 0.04}')
+    r = _run(tmp_path, "--probe", "0")
+    assert r.returncode != 0 and "no window.seek" in r.stderr and "bend radius 1 < 2" in r.stderr, r.stdout + r.stderr
