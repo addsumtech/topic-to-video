@@ -80,6 +80,7 @@ the shutter sees the motion; a transform set only in Python renders unblurred.
 
 Ground (a DEM terrain, rocks, scattered instances) is imported by the scene script itself:
 `from blender.kit import terrain, rocks, scatter` (references/3d-engines.md, "Rocks, scatter, terrain").
+A runway, its markings and lights: `from blender.kit import airfield` (3d-engines.md, "Airfields").
 A generated room behind the object: `from blender.kit import roomplate` ("A generated room plate" below).
 
 **Compose in camera space.** On the first plate, guessing in world space put the Earth off the frame and the satellite

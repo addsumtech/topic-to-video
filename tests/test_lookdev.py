@@ -82,6 +82,13 @@ for mp in ("diff", "rough", "nor_gl", "disp"):
     im = bpy.data.images.new(mp, 8, 8)
     im.filepath_raw = os.path.join(d, "x_%%s_1k.png" %% mp); im.file_format = "PNG"; im.save()
 assert set(L.find_maps(d)) == {"diff", "rough", "nor", "disp"}
+d2 = d + "_acg"                         # an ambientCG set as asset_fetch.py saves it: <id>_<res>-JPG_<Map>.jpg
+os.makedirs(d2, exist_ok=True)
+for mp in ("Color", "Roughness", "NormalGL", "NormalDX", "Displacement"):
+    im = bpy.data.images.new(mp, 8, 8)
+    im.filepath_raw = os.path.join(d2, "Grass004_1K-JPG_%%s.png" %% mp); im.file_format = "PNG"; im.save()
+m2 = L.find_maps(d2)
+assert set(m2) == {"diff", "rough", "nor", "disp"} and m2["nor"].endswith("NormalGL.png"), m2
 def imgs(m):
     return [n for n in m.node_tree.nodes if n.type == "TEX_IMAGE"]
 u = L.pbr_set(d, tile_m=2.0, disp_m=0.05, tiling="uv")

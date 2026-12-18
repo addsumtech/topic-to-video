@@ -809,8 +809,9 @@ def _set_any(p, names, v):
 
 
 # ---------------------------------------------------------------------------------------------------- texture sets
-_MAPS = {"diff": ("_diff_", "_col_", "_color_", "_albedo_", "_basecolor_"), "rough": ("_rough_",),
-         "nor": ("_nor_gl_",), "disp": ("_disp_", "_height_"), "ao": ("_ao_",)}
+_MAPS = {"diff": ("_diff_", "_col_", "_color_", "_albedo_", "_basecolor_", "_color."), "rough": ("_rough_", "_roughness."),
+         "nor": ("_nor_gl_", "_normalgl."), "disp": ("_disp_", "_height_", "_displacement."),
+         "ao": ("_ao_", "_ambientocclusion.")}       # Poly Haven <id>_<map>_<res>; ambientCG <id>_<res>-JPG_<Map>
 
 
 def find_maps(folder):

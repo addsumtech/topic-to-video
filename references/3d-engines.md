@@ -398,6 +398,26 @@ and a compositor Set Alpha "Apply Mask" that made the rain A^2 x L, now "Replace
 visible against the dark sky and lamp-lit haze, faint over the lit asphalt (frame mean +1.8 code values, 20 % of
 pixels > +3). The probe is fixed at build time: a camera or lamp that moves far needs a new pass.
 
+## Airfields (blender/kit/airfield.py)
+
+A runway's paint and lights to the standard (ICAO Annex 14 as EASA CS-ADR-DSN transposes it; clause beside each number
+in `PAINT` / `LIGHTS`, ASSUMED where neither document gives one). Why: the astra trial's runway was laid out by eye
+and judged CG 97 % (2026-12-13). Runway along +Y, threshold y = 0, centreline x = 0.
+
+    lay = airfield.runway_layout(45, 3000, "II")       # {"paint": [(kind, cx, cy, w, l)], "lights": [{kind, x, y, z, beams}]}
+    lights = lay["lights"] + airfield.taxiway_lights(-180, 0, 2800)     # set li["ground"] = pavement z on a crowned runway
+    airfield.build_paint(col, lay["paint"], airfield.paint_over(asphalt_m, wear=0.3))   # then fx.puddle_surface on both
+    airfield.rubber(asphalt_m, 3000)                   # touchdown-zone rubber streaks
+    airfield.build_lights(col, lights)                 # one mesh; each lens emits its beams (cd -> W/m^2)
+    airfield.lamps(col, lights, cam_xy, 160)           # real spots near the lens: they light rain, ground, aircraft
+    airfield.flood_masts(col, [(x, y), ...])           # apron masts (LED 4000 K / sodium 2000 K)
+
+Beams are what make the rows read: a lens's emission falls off with the angle between the viewer and each of its two
+main beams (toe-in, elevation; `beam_weight`, an elliptical Gaussian with a 5 % spill floor), so a row seen down the
+runway is bright and one seen across it is dim, and its coloured halves differ by direction (yellow caution zone, the
+red/white centreline code, green threshold / red end). Intensities are the standard's main-beam minima, so the rows
+keep their real ratios; overall level is the exposure. Not drawn: designation numerals, approach lighting, PAPI.
+
 ## Photoreal shots: the cinematography spec and the realism loop
 **When:** a 3D shot whose look must read as FILMED — a real place, terrain, weather, a vehicle, a real object in its
 world. Not a diagram, a stylized look (ink, clay, paper), type or UI: those are designed, not photographed. Mark the shot
