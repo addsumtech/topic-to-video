@@ -227,7 +227,7 @@ film; ask each, combine two, expect most answers to be bad, and keep the good pa
 7. At what scale, in space or time, does it become astonishing, and what familiar, true anchor carries the viewer there?
 8. What does it look like unnamed, seen for the first time by an outsider?
 9. What can the viewer complete: two shots that collide, a piece left out, a step they supply themselves?
-Only then read `references/ingenuity.md` (how to choose, and the same operations in 35 verified works); its examples
+Only then read `references/ingenuity.md` (how to choose, and the same operations in 35 works, each with its source); its examples
 come after your own list because shown examples get copied. Then develop three concepts from the best ideas. Each
 of the three names its **share moment**: the one beat a viewer would describe to a friend afterwards, built on the
 plan's `core_proof` (an explainer has none: on the brief's `the_one_thing` and the plan's climax); a concept that has
