@@ -326,7 +326,8 @@ approved, and that cost a full re-render.
 Say why, and what you take from the other two.
 
 ## 4. Hero keyframes — `design/keyframes/*.png` + `design/keyframes.jpg`
-Render the chosen concept's three hero moments as FINISHED frames (1920x1080, real assets, real type, real light), with
+Render the chosen concept's three hero moments as FINISHED frames (at the film's own frame size — 1920x1080 landscape, 1080x1920 vertical, whatever shape the brief
+chose — composed for that shape; real assets, real type, real light), with
 the same engine the film will use, and its Look installed when it has one — not sketches, not mood boards — each with its spoken caption drawn at the caption
 home at the film's caption size (SKILL.md step 6: ~56 px on the frame's short side; type drawn smaller is judged here
 and enlarged at the build). Then judge each:
