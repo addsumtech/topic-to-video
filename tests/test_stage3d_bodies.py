@@ -95,3 +95,32 @@ def test_bodies_meet_only_where_they_should(tmp_path, case):
     assert got == want, found
     assert code == (1 if want else 0)
 
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_a_moved_instance_is_drawn_not_culled(tmp_path):
+    """three takes an InstancedMesh's bounds once, where its instances first stood: moved into view afterwards, they
+    were culled with the mesh (the QR film's K2 limit line, 2026-12-18). The stage refits them before each frame."""
+    import _filmpage as _fp
+    shutil.copy(os.path.join(ROOT, "assets", "html", "stage3d.js"), tmp_path)
+    (tmp_path / "film.html").write_text("""<!doctype html><html><body style="margin:0"><canvas id="c" width="320" height="180"></canvas>
+<script src="stage3d.js"></script><script>
+const st = Stage3D.create({canvas: document.getElementById('c'), toneMapping: 'neutral'}); const T = st.THREE;
+const m = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({color: '#ff0000'}), 3); st.scene.add(m);
+const park = () => { for (let i = 0; i < 3; i++) m.setMatrixAt(i, new T.Matrix4().makeTranslation(-80 - i, 0, 0)); m.instanceMatrix.needsUpdate = true; };
+window.filmReady = st.ready().then(() => 'ok');
+window.seek = (t) => { park(); if (t > 0) { m.setMatrixAt(1, new T.Matrix4().makeTranslation(0, 0, 0)); m.instanceMatrix.needsUpdate = true; }
+  st.render({pos: [0, 0, 5], look: [0, 0, 0], fov: 40});
+  const c = document.createElement('canvas'); c.width = 320; c.height = 180; const g = c.getContext('2d');
+  g.drawImage(document.getElementById('c'), 0, 0); const p = g.getImageData(160, 90, 1, 1).data; return [p[0], p[1], p[2]]; };
+</script></body></html>""")
+    port, srv = _fp.serve(str(tmp_path))
+    try:
+        pg = _fp.FilmPage(port, "film.html", 320, 180)
+        try:
+            parked, moved = pg.ev("window.seek(0)"), pg.ev("window.seek(1)")
+        finally:
+            pg.close()
+    finally:
+        srv.shutdown()
+    assert parked[0] < 128, parked          # nothing in view: the background
+    assert moved[0] > 200 and moved[1] < 80, moved   # the moved instance, drawn
