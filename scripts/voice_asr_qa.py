@@ -241,7 +241,13 @@ def judge_line(line, heard, zh, lexicon):
     if spoken != line["text"]:
         variants.append(spoken)
     htoks, htimes = [], []
-    for w, t in near:
+    joined = []
+    for w, t in near:                   # a decimal heard in two words ("99." "8"): one number, as it was said
+        if joined and re.search(r"\d\.$", joined[-1][0]) and re.match(r"\d", w):
+            joined[-1] = (joined[-1][0] + w, joined[-1][1])
+        else:
+            joined.append((w, t))
+    for w, t in joined:
         for tok, _ in tokens(w, zh):
             if not (tok == "#" and htoks and htoks[-1] == "#"):
                 htoks.append(tok)

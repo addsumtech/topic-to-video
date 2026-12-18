@@ -152,6 +152,7 @@ def test_chinese_numbers_are_compared_by_sound_and_a_misheard_word_still_listens
               "纠 错 分 4 个 等 级 大 约 能 修 回 全部 码 字 的 7 % - 30 %, 最 常 用 的 那 级 大 约 15 %."),
              ("大一些的码，还会把数据拆块、交错铺开，一道撕口只咬掉每块一点。",
               "大 一些 的 码 还 会 把 数 据 拆 快, 交 错 铺 开, 移 到 丝 口 纸, 咬 掉 每 块 一点。"),
+             ("一个开源小模型，给“霜”打出了百分之九十九点八。", "一个 开 源 小 模 型, 给 双 打 出 了 99. 8 %"),
              ("它在2025年发布，比旧的快2.42倍，两个版本。", "它 在 二零二五年 发 布, 比 旧 的 快 二点四二 倍, 2个 版 本。")]
     for text, heard in cases:
         r = v.judge_line({"id": "l", "text": text, "start": 10.0, "end": 14.0}, _heard(heard, step=0.1), True, {})
