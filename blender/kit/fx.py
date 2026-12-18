@@ -338,9 +338,14 @@ def _ballistic_group():
 def _points(collection, name, x0, material, cam=None, **attrs):
     """One object of drag-ballistic streaks: attrs v0, vt (n,3), tau, t0, life, r (n,). The streak length is the
     scene's shutter (render.motion_blur_shutter / fps, 0.5 frames if motion blur is off) and at least the drop.
-    With `cam`, a streak is drawn at least one pixel wide at the scene's resolution (see `_ballistic_group`)."""
+    With `cam`, a streak is drawn at least one pixel wide at the scene's resolution (see `_ballistic_group`).
+    An empty set is refused: Blender's add_curves([]) kills the whole process (SIGSEGV) with no Python error, so every
+    caller says first why it has none, and this is the last guard."""
     sc = bpy.context.scene
     n = len(x0)
+    if n == 0:
+        raise ValueError("fx: %s has no points (Blender crashes on an empty curve set); its builder found none to "
+                         "draw" % name)
     shutter = (sc.render.motion_blur_shutter if sc.render.use_motion_blur else 0.5) / _fps(sc)
     speed = np.linalg.norm(np.asarray(attrs["v0"], float), axis=1)
     lag = np.maximum(shutter, 2 * np.asarray(attrs["r"], float) / np.maximum(speed, 1e-6))
@@ -474,6 +479,11 @@ def rain(collection, cam, rate=5.0, *, far=25.0, near=0.3, d_min=1.0, d_max=6.0,
     for t in np.linspace(0, T, steps):
         keep |= _in_view(P + V * t, M, th, tv, near, far)
     P, D, V = P[keep], D[keep], V[keep]
+    if not len(P):
+        raise ValueError("rain: no drop of %g-%g mm %s comes into the camera's view to %g m over the clip; %s"
+                         % (d_min, d_max, "in region %s" % (region,) if region is not None else "",
+                            far, "move the region into the view" if region is not None
+                            else "raise rate, far or density_scale, or lower d_min"))
     if len(P) > max_drops:
         raise ValueError("rain: %d drops in view > max_drops %d; lower `far`/`density_scale` or raise `d_min`"
                          % (len(P), max_drops))
@@ -491,6 +501,8 @@ def splashes(collection, cam, rate=5.0, *, ground=0.0, far=12.0, d_min=1.5, ejec
     20-60 deg up) on drag-ballistic arcs that end on the ground. The ejecta numbers are a look choice in the range of
     splash photographs, not a measured law. Crowns are not modelled: at 1/60 s a crown lives about one frame."""
     sc = bpy.context.scene
+    if ejecta < 1:
+        raise ValueError("splashes: ejecta must be >= 1 droplet an impact, got %r" % (ejecta,))
     rng = np.random.default_rng(seed)
     ta, tb = _span(sc)
     M, th, tv = _camera_frame(cam, sc)
@@ -984,6 +996,8 @@ def burst(collection, origin, n, *, t0=0.0, speed=(2.0, 6.0), direction=(0, 0, 1
     """n particles thrown at t0 (scene seconds) from origin: speed range m/s, a cone of `spread` deg about
     `direction`, diameters log-uniform in `d` mm, density rho (water 1000; dust 2650 with d in 0.01-0.1 mm). Each
     flies with linear drag (relaxation time from its own fall speed) and gravity until it lands back on z = origin."""
+    if n < 1:
+        raise ValueError("%s: n must be >= 1 particle, got %r" % (name, n))
     rng = np.random.default_rng(seed)
     dia = np.exp(rng.uniform(math.log(d[0]), math.log(d[1]), n))
     k = np.asarray(direction, float)

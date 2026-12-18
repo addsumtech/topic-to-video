@@ -390,3 +390,49 @@ def test_streak_report_warns_when_lit_rain_is_noise(tmp_path):
                        capture_output=True, text=True, timeout=600)
     assert r.returncode == 0 and "FX-STREAKS-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
     assert "WARNING: the rain will read as noise" in r.stdout
+
+
+EMPTY = r'''
+import sys, math, bpy
+sys.path.insert(0, %r)
+from blender.kit import fx
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+sc = bpy.context.scene
+sc.render.fps, sc.frame_start, sc.frame_end = 30, 1, 30
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
+cam.data.lens = 85.0; cam.location = (0, 0, 1.5); cam.rotation_euler = (math.radians(90), 0, 0)
+bpy.context.view_layer.update()
+def refused(tag, fn):
+    try:
+        fn()
+    except ValueError as e:
+        print("REFUSED %%s: %%s" %% (tag, e), flush=True)
+        return
+    print("ACCEPTED %%s" %% tag, flush=True)
+# the audit's box: inside the frustum's bounding box, outside the view (Blender died in add_curves([]))
+refused("region", lambda: fx.rain(sc.collection, cam, 10.0, far=60.0, d_min=2.0,
+                                  region=((5.0, 2.0, 0.0), (9.0, 6.0, 4.0)), seed=4))
+# not built for: a box on the other side, 20-24 m out where the view is 8.5 m wide (its drops fall straight down)
+refused("region left", lambda: fx.rain(sc.collection, cam, 10.0, far=30.0, d_min=2.0,
+                                       region=((-12.0, 20.0, 0.0), (-8.0, 24.0, 4.0)), seed=4))
+refused("burst n=0", lambda: fx.burst(sc.collection, (0, 5, 0), 0))
+refused("splashes ejecta=0", lambda: fx.splashes(sc.collection, cam, 5.0, ejecta=0, far=6.0))
+refused("_points empty", lambda: fx._points(sc.collection, "x", [], fx.water_material(), v0=[], vt=[], tau=[], t0=[],
+                                             life=[], r=[]))
+print("FX-EMPTY-DONE")
+'''
+
+
+@needs_blender
+def test_an_empty_point_set_is_refused_by_name_not_a_segfault(tmp_path):
+    # audit 2026-12-18: rain(region=) whose box met the frustum's bounding box but no drop entered the view handed
+    # add_curves([]) to Blender, which died (SIGSEGV, rc 245) with no Python message
+    f = tmp_path / "e.py"
+    f.write_text(EMPTY % (ROOT,))
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0 and "FX-EMPTY-DONE" in r.stdout, (r.returncode, r.stdout[-3000:] + r.stderr[-2000:])
+    assert "ACCEPTED" not in r.stdout, r.stdout[-3000:]
+    lines = [l for l in r.stdout.splitlines() if l.startswith("REFUSED")]
+    assert len(lines) == 5, r.stdout[-3000:]
+    assert "region" in lines[0] and "view" in lines[0], lines[0]
