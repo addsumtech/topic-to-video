@@ -40,7 +40,7 @@ your plan. You do not write final narration; you design content beats.
       "narration_intent": "what the line must convey (not final words); for a multi-point beat, name each point with a DISTINCT phrase it can be introduced by",
       "continuity": "inherits: <what the previous beat set up> · hooks: <the question/tension this beat leaves for the next>",
       "relation": "continuation | new-topic | payoff | close — this beat's SEMANTIC relationship to the PREVIOUS beat (the first beat: new-topic)",
-      "introduces": "the SINGLE new concept/term this beat teaches first, or null — never a list. A short NAME, the same label later beats put in builds_on (pedagogy_qa matches them exactly), not a sentence; any stage may introduce one (a why beat introduces the consequence it shows)",
+      "introduces": "the SINGLE new concept/term this beat teaches first, or null — never a list. A short NAME in the film's language, in the words the narration will say it (a Chinese film: 傅里叶变换, not Fourier transform), the same label later beats put in builds_on (pedagogy_qa matches them exactly, and checks the script says it), not a sentence; any stage may introduce one (a why beat introduces the consequence it shows)",
       "builds_on": ["already-introduced concepts (or assumed_known) this beat depends on"],
       "stage": "hook | ground | build | why | land — the beat's role in BUILDING understanding (see the learning arc)",
       "energy": "low | medium | high | peak — the beat's emotional register (feeds the designer's rhythm)",
