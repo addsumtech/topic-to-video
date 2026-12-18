@@ -573,11 +573,11 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
   it is checked or cut, never voiced as the maker's reason (`agents/fact-checker.md`).
 - **Real brand assets only.** A product film uses the product's real logo, colours and screens; never redraw a
   logo, never invent UI. Render a logo and look at it before deriving colours from it.
-- **Imagery is faithful:** a generated image never stands in for a real object, place, person or data. A real one
-  is shown with its real picture, from the user's material or an open source with its licence on record
+- **Imagery is faithful:** a generated image states no fact — never a real object, place, person, product, data, UI or
+  text, never the light (toolbox "Generated imagery"). A real one is shown with its real picture, from the user's material or an open source with its licence on record
   (`imagefetch.py`); the film's credits are written from those records.
 - **A somber subject gets a sober look** (the style vetoes in `visual-styles.md`).
-- **Ask before spending money** (cloud TTS, paid image generation).
+- **Ask before spending money** (cloud TTS, paid image generation: `imagegen --budget` = the USD the user agreed).
 - **Report honestly:** if a check is red and cannot be fixed, say so with its output.
 
 ## Voicing a deck as-is, and the references

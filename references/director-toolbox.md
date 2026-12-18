@@ -40,7 +40,7 @@ vocabulary SKILL.md's "Design is judgement" refers to. The classic version's oth
   writes the credits beside the film.
   Pixels: Commons is asked for 3840 px (its largest standard width; at the old 1600 a 4861 px original arrived 1920
   wide, no room for a push), so a full-bleed 1080p picture can push to ~2x. A generated plate is whatever Codex
-  returns (~1672 x 941, whatever size was asked): imagegen records the real pixels and says when a plate is narrower
+  returns (~1672 x 941, whatever size was asked; the paid API: 2048x1152): imagegen records the real pixels and says when a plate is narrower
   than the frame — frame it smaller or move it less. Licence: the record keeps the licence URL and Commons'
   `Restrictions` (personality rights, trademarks: printed as a NOTE, not cleared by the licence); a NASA item whose
   description credits someone else (ESO, a photographer) is refused, since only NASA's own media are public domain.
@@ -376,9 +376,16 @@ Write a film's own shot or object in its workshop and let it wrap any library sh
   CRF 17 + aq-mode=3 (remotion.config.ts), like film_deliver: the default smoothed away the film's dither (CAMBI
   7.1 -> 1.7 on a dark opening).
 
-**Generated imagery** (atmosphere only, never a fact): `python3 scripts/imagegen.py --prompt "…" --out bg.png` draws
-through the Codex subscription with the no-text/no-invented-facts tail added; `--key` (the paid API) only after the
-user agreed to pay.
+**Generated imagery** states no fact. Generate: a design target (film-designer §4, never shipped); a 3D background layer
+that names no real place; non-factual surface art (a painting on a wall, a fabric pattern, paper grain); 2D atmosphere
+or illustration in the film's one declared style. Never: a real object, place, person or product; a data or mechanism
+diagram; UI or a logo; any text in the image; lighting (a generated image has no HDR range: a real HDRI lights, a plate
+is only seen); material physics (measured materials stay). `python3 scripts/imagegen.py --prompt "…" --out x.png
+[--ref frame.png]` adds the no-text tail; `--ref` (repeatable) keeps a picture's subject. Providers, in order: the Codex
+subscription (~1672 x 941; a plan limit prints when it resets); the paid OpenAI API only after the user agreed to a
+budget — `--key "$(cat ~/.openai_key)" --budget <USD agreed>`, 2048x1152 (`--size 1152x2048` vertical), ~$0.17 a
+`--quality high` image (estimated from its usage, kept in its record and `<film_dir>/.assets/imagegen_spend.jsonl`);
+past the budget it refuses: ask the user again. Google: later, not built.
 
 **A real photograph that moves in 3D** (the documentary 2.5D look: history, place, people, a mission's own photos).
 `python3 scripts/photo_depth.py img/x.jpg` writes `img/x.depth.png` (16-bit, white = near; Depth Anything V2 Small,

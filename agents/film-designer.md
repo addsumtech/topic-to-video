@@ -288,6 +288,17 @@ rounds as it takes; your first render is a draft. Judge each round on ONE tiled 
 (`design/keyframes.jpg`): composition, scale, light, sameness. Open a single frame at full size only for what a sheet
 cell cannot show (whether every word reads, a collision, fine detail): every image you open stays in your context
 for the rest of the run.
+**A design target** when a hero moment's finish is uncertain, BEFORE building its keyframe: `python3
+scripts/imagegen.py --prompt "…" --out design/targets/<shot>_<n>.png` (Codex; the paid API only with the budget the
+director passes from the user), once with and once without `--ref` of the current frame (a reference keeps the subject
+but anchors its framing: good for a decent shot, worse for a weak one). The prompt states the real constraints — sizes
+and gaps, what the real object looks like, the film's colour code, no text — so the picture can be built. Fact-check
+it against a real reference BEFORE choosing it (Phase 5: a target read only because its head coil was twice the head's
+size; a real one sits 2-3 cm from the scalp, so no build could reach it) and record what each target gave or was
+refused in `design/targets/take_refuse.md`. Then build the keyframe to follow the target's look as closely as the facts
+allow: light, depth, materials, composition. Physics can cap what reads (T2 decay shrinks the echoes by the time they
+arrive): pick the moment in the shot where it reads. A target never ships; checkpoint 2 shows it beside its keyframe,
+labelled 生成目标，不进片 (in the user's language).
 For the 3D stage: capture with Chrome's `--allow-file-access-from-files` (or serve the folder over http);
 `Stage3D.panel()` takes the CLEAN screens (crop out any documentation annotations first); `st.inflate()` takes a
 WHOLE character or mark on a transparent background: cut it out of a screenshot with `scripts/cutout.py` (never one
