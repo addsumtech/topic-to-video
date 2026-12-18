@@ -8,7 +8,7 @@ room the lens never sees, plus lamps where the plate's lamps are).
                      verticals=[((x0, y0), (x1, y1)), ...], walls_square=True)   # agent: see fit_camera
     draw_check(plate_png, fit, check_png)          # host: the fitted room edges drawn back on the plate; look at it
     # inside Blender:
-    to_linear(plate_png, plate_exr)                # through the inverse view; returns the round-trip error /255
+    to_linear(plate_png, plate_exr)                # through the inverse view; the round-trip error /255 per band
     place_camera(cam, fit)
     made = build(fit, plate_exr, lamps, ceiling=2.9)
     bpy.ops.render.render(write_still=True)        # to a multilayer EXR (build sets the output)
@@ -161,9 +161,17 @@ def _write(path, px, fmt):
     o.close()
 
 
+ROUNDTRIP_WARN = 3.0    # /255: a plate band whose 99th-percentile round-trip error passes this gets a WARNING. ~1 %
+                        # of the range, about where a flat colour's step shows in 8 bits; the pilot's room was 0.02
+SAT_BANDS = ((0.0, 0.2, "grey"), (0.2, 0.6, "tinted"), (0.6, 1.01, "saturated"))   # (max - min) / max of a pixel
+
+
 def to_linear(png, exr):
-    """The plate (display sRGB) to the scene-linear EXR that the kit's view maps back onto it. Returns the mean
-    round-trip error in 1/255 (pilot: 0.02)."""
+    """The plate (display sRGB) to the scene-linear EXR that the kit's view maps back onto it. The view cannot make
+    every display colour (AgX never reaches a display-saturated primary, and the inverse is clamped at 0), so the
+    round trip is reported where it fails: returns {mean (/255, the pilot: 0.02), channel_max [r, g, b] /255, bands:
+    {grey | tinted | saturated: {share, mean, p99, max} /255}} by each pixel's saturation (SAT_BANDS), and prints a
+    WARNING naming every band whose p99 passes ROUNDTRIP_WARN (a saturated green ramp came back 120/255 off)."""
     import numpy as np
     import OpenImageIO as oiio
     disp = _read(png)[..., :3]
@@ -173,7 +181,24 @@ def to_linear(png, exr):
     _write(exr, lin, oiio.FLOAT)
     back = _read(exr).reshape(-1, 3).copy()
     _view().applyRGB(back)
-    return float(np.abs(np.clip(back.reshape(disp.shape), 0, 1) - disp).mean() * 255)
+    e = np.abs(np.clip(back, 0, 1) - disp.reshape(-1, 3)) * 255
+    d = disp.reshape(-1, 3)
+    mx = d.max(1)
+    sat = np.where(mx > 0, (mx - d.min(1)) / np.maximum(mx, 1e-9), 0.0)
+    pe = e.max(1)
+    bands = {}
+    for lo, hi, name in SAT_BANDS:
+        m = (sat >= lo) & (sat < hi)
+        if m.any():
+            bands[name] = {"share": float(m.mean()), "mean": float(pe[m].mean()),
+                           "p99": float(np.percentile(pe[m], 99)), "max": float(pe[m].max())}
+    rep = {"mean": float(e.mean()), "channel_max": [float(x) for x in e.max(0)], "bands": bands}
+    bad = {k: v for k, v in bands.items() if v["p99"] > ROUNDTRIP_WARN}
+    for k, v in bad.items():
+        print("[roomplate] WARNING: %s pixels (%.0f %% of %s) come back %.1f/255 off at the 99th percentile (max "
+              "%.0f): the view cannot make those colours, so the composite shifts them; desaturate the plate there "
+              "or accept it" % (k, 100 * v["share"], png, v["p99"], v["max"]))
+    return rep
 
 
 def place_camera(cam, fit):

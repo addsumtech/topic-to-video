@@ -147,7 +147,7 @@ img = bpy.data.images.new("plate", W, H)
 img.pixels[:] = np.concatenate([rgb[::-1], np.ones((H, W, 1))], -1).astype(np.float32).ravel()
 img.filepath_raw, img.file_format = os.path.join(T, "plate.png"), "PNG"
 img.save()
-err = rp.to_linear(os.path.join(T, "plate.png"), os.path.join(T, "plate.exr"))
+err = rp.to_linear(os.path.join(T, "plate.png"), os.path.join(T, "plate.exr"))["mean"]
 assert err < 0.1, "inverse view round trip %%.3f /255" %% err
 fit = rp.fit_camera((W, H), (-20.0, 14.0), (W / 2 + (W / 2 + 20) ** -1 * 34 ** 2, 14.0), (40, 30, 5), 1.5,
                    verticals=[((0.1 * W, 0), (0.1 * W, H))], walls_square=True)
@@ -264,3 +264,47 @@ def test_square_walls_are_an_assumption_the_caller_states():
             rp.fit_camera((1920, 1080), va, vb, corner, 1.5, verticals=vert, walls_square=bad)
     fit = rp.fit_camera((1920, 1080), va, vb, corner, 1.5, verticals=vert, walls_square=True)
     assert fit["walls_square"] == "assumed by the caller"
+
+
+BL_SAT = r"""
+import sys, os, bpy, json
+import numpy as np
+sys.path.insert(0, %r)
+from blender.kit import roomplate as rp
+T = %r
+def plate(name, rgb):
+    H, W = rgb.shape[:2]
+    img = bpy.data.images.new(name, W, H)
+    img.pixels[:] = np.concatenate([rgb[::-1], np.ones((H, W, 1))], -1).astype(np.float32).ravel()
+    img.filepath_raw, img.file_format = os.path.join(T, name + ".png"), "PNG"
+    img.save()
+    return os.path.join(T, name + ".png")
+x = np.linspace(0, 1, 64)
+grey = np.repeat(np.repeat(x[None, :, None], 3, 2), 8, 0)
+neon = np.zeros((8, 64, 3)); neon[..., 1] = x; neon[..., 0] = 0.1 * x          # a green sign, ramped
+mixed = np.concatenate([grey, neon], 0)                                        # not built for: a mostly-grey plate
+for name, rgb in (("grey", grey), ("neon", neon), ("mixed", mixed)):
+    r = rp.to_linear(plate(name, rgb), os.path.join(T, name + ".exr"))
+    print("SAT " + json.dumps(dict(r, name=name)), flush=True)
+"""
+
+
+@needs_blender
+def test_to_linear_reports_the_colours_the_view_cannot_make(tmp_path):
+    # audit 2026-12-18: a saturated green came back up to 120/255 off while one mean (11.7) was returned, no warning
+    f = tmp_path / "s.py"
+    f.write_text(BL_SAT % (ROOT, str(tmp_path)))
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
+    got = {d["name"]: d for d in (json.loads(l[4:]) for l in r.stdout.splitlines() if l.startswith("SAT "))}
+    assert set(got) == {"grey", "neon", "mixed"}, r.stdout[-2000:]
+    assert got["grey"]["bands"]["grey"]["max"] < rp.ROUNDTRIP_WARN and "saturated" not in got["grey"]["bands"]
+    assert got["neon"]["bands"]["saturated"]["p99"] > rp.ROUNDTRIP_WARN, got["neon"]
+    assert got["neon"]["channel_max"][1] > rp.ROUNDTRIP_WARN, got["neon"]
+    # the mixed plate's mean is diluted by its grey half; the band still shows it, and the warning names it
+    assert got["mixed"]["bands"]["saturated"]["p99"] > rp.ROUNDTRIP_WARN, got["mixed"]
+    warns = [l for l in r.stdout.splitlines() if "WARNING" in l]
+    assert any("saturated" in l and "neon.png" in l for l in warns), warns
+    assert any("saturated" in l and "mixed.png" in l for l in warns), warns
+    assert not any("grey.png" in l for l in warns), warns
