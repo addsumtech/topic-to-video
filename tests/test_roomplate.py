@@ -41,6 +41,11 @@ def synth(W, H, F, hz, height, th_deg, corner, top, noise=0.0):
     return segs, (cf[0], cf[1], ct[1]), pts
 
 
+def level(W, H):
+    """Two room verticals as a level camera draws them: parallel to the plate's sides."""
+    return [((0.1 * W, 0.2 * H), (0.1 * W, 0.8 * H)), ((0.9 * W, 0.2 * H), (0.9 * W, 0.8 * H))]
+
+
 CASES = [  # W, H, F px, horizon px, camera height, wall angle, corner, wall top
     (2048, 1152, 1110.0, 434.5, 1.5, 49.2, (1.98, 10.6), 2.4),     # the pilot's plate: horizon ABOVE the centre
     (1920, 1080, 1500.0, 720.0, 1.2, 30.0, (-1.5, 7.0), 2.8),      # horizon below the centre, corner on the left
@@ -51,7 +56,8 @@ CASES = [  # W, H, F px, horizon px, camera height, wall angle, corner, wall top
 @pytest.mark.parametrize("W,H,F,hz,height,th,corner,top", CASES)
 def test_fit_recovers_a_known_camera_and_room(W, H, F, hz, height, th, corner, top):
     segs, cpx, _ = synth(W, H, F, hz, height, th, corner, top, noise=0.5)
-    fit = rp.fit_camera((W, H), rp.vanishing_point(segs[0]), rp.vanishing_point(segs[1]), cpx, height)
+    fit = rp.fit_camera((W, H), rp.vanishing_point(segs[0]), rp.vanishing_point(segs[1]), cpx, height,
+                         verticals=level(W, H), walls_square=True)
     assert abs(fit["f"] / F - 1) < 0.01, (fit["f"], F)
     assert abs(fit["lens"] - 36.0 * F / W) < 0.01 * 36.0 * F / W
     assert abs(fit["horizon"] - hz) < 1.5, (fit["horizon"], hz)
@@ -65,18 +71,20 @@ def test_fit_recovers_a_known_camera_and_room(W, H, F, hz, height, th, corner, t
 def test_fit_refuses_a_tilted_or_impossible_camera():
     segs, cpx, _ = synth(*CASES[0], noise=0.0)
     va, vb = rp.vanishing_point(segs[0]), rp.vanishing_point(segs[1])
+    LV = dict(verticals=level(2048, 1152), walls_square=True)
     with pytest.raises(ValueError):            # the two vanishing points disagree on the horizon: not a level camera
-        rp.fit_camera((2048, 1152), va, (vb[0], vb[1] + 80), cpx, 1.5)
+        rp.fit_camera((2048, 1152), va, (vb[0], vb[1] + 80), cpx, 1.5, **LV)
     with pytest.raises(ValueError):            # both on one side of the centre: not two perpendicular walls
-        rp.fit_camera((2048, 1152), va, (va[0] + 300, va[1]), cpx, 1.5)
+        rp.fit_camera((2048, 1152), va, (va[0] + 300, va[1]), cpx, 1.5, **LV)
     with pytest.raises(ValueError):            # the corner's floor above the horizon
-        rp.fit_camera((2048, 1152), va, vb, (cpx[0], 300, 200), 1.5)
+        rp.fit_camera((2048, 1152), va, vb, (cpx[0], 300, 200), 1.5, **LV)
 
 
 def test_check_image_draws_the_fitted_edges_on_the_plate(tmp_path):
     from PIL import Image
     segs, cpx, _ = synth(*CASES[0])
-    fit = rp.fit_camera((2048, 1152), rp.vanishing_point(segs[0]), rp.vanishing_point(segs[1]), cpx, 1.5)
+    fit = rp.fit_camera((2048, 1152), rp.vanishing_point(segs[0]), rp.vanishing_point(segs[1]), cpx, 1.5,
+                        verticals=level(2048, 1152), walls_square=True)
     plate = tmp_path / "p.png"
     Image.new("RGB", (2048, 1152), (40, 40, 40)).save(plate)
     rp.draw_check(str(plate), fit, str(tmp_path / "c.png"))
@@ -114,7 +122,8 @@ def test_blender_camera_puts_the_room_back_on_its_pixels(tmp_path):
     cases = []
     for W, H, F, hz, height, th, corner, top in CASES:
         segs, cpx, pts = synth(W, H, F, hz, height, th, corner, top)
-        fit = rp.fit_camera((W, H), rp.vanishing_point(segs[0]), rp.vanishing_point(segs[1]), cpx, height)
+        fit = rp.fit_camera((W, H), rp.vanishing_point(segs[0]), rp.vanishing_point(segs[1]), cpx, height,
+                         verticals=level(W, H), walls_square=True)
         cases.append(dict(size=[W, H], fit=fit, pts=pts))
     f = tmp_path / "t.py"
     f.write_text(BL % dict(root=ROOT, cases=json.dumps(cases)))
@@ -140,7 +149,8 @@ img.filepath_raw, img.file_format = os.path.join(T, "plate.png"), "PNG"
 img.save()
 err = rp.to_linear(os.path.join(T, "plate.png"), os.path.join(T, "plate.exr"))
 assert err < 0.1, "inverse view round trip %%.3f /255" %% err
-fit = rp.fit_camera((W, H), (-20.0, 14.0), (W / 2 + (W / 2 + 20) ** -1 * 34 ** 2, 14.0), (40, 30, 5), 1.5)
+fit = rp.fit_camera((W, H), (-20.0, 14.0), (W / 2 + (W / 2 + 20) ** -1 * 34 ** 2, 14.0), (40, 30, 5), 1.5,
+                   verticals=[((0.1 * W, 0), (0.1 * W, H))], walls_square=True)
 sc = bpy.context.scene
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
@@ -194,3 +204,63 @@ def test_inverse_view_scene_flags_and_a_tiny_composite(tmp_path):
     assert out.shape == plate.shape
     assert np.abs(out - plate)[:6].mean() < 1.0, "the plate's pixels away from the object must come back unchanged"
     assert (out - plate).mean() < 0, "the dark cube and its shadow darken the plate"
+
+
+def pinhole(W, H, F, height, yaw_deg, pitch_deg, wall_deg=90.0, top=2.6, depth=5.0, noise=0.0, seed=0):
+    """A plate from a camera with its principal point at the centre, turned `yaw_deg` and PITCHED `pitch_deg` (down
+    < 0), two walls meeting at `wall_deg` at a corner `depth` m ahead. Returns the fit's inputs read off it as an
+    agent would (vanishing points, corner, vertical edges: the corner and a door frame 2.5 m along each wall)."""
+    rnd = random.Random(seed)
+    yaw, pitch = math.radians(yaw_deg), math.radians(pitch_deg)
+    fwd = (math.sin(yaw) * math.cos(pitch), math.cos(yaw) * math.cos(pitch), math.sin(pitch))
+    right = (math.cos(yaw), -math.sin(yaw), 0.0)
+    up = (right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2],
+          right[0] * fwd[1] - right[1] * fwd[0])
+    def px(p):
+        d = (p[0], p[1], p[2] - height)
+        x, y, z = (sum(a * b for a, b in zip(d, v)) for v in (right, up, fwd))
+        return (W / 2 + F * x / z + rnd.uniform(-noise, noise), H / 2 - F * y / z + rnd.uniform(-noise, noise))
+    a = math.radians(225.0)                                  # wall A runs back-left from the corner toward the lens
+    da = (math.cos(a), math.sin(a))
+    b = a - math.radians(wall_deg)
+    db = (math.cos(b), math.sin(b))
+    c = (0.0, depth)
+    def along(d, s, z):
+        return (c[0] + d[0] * s, c[1] + d[1] * s, z)
+    vps = [rp.vanishing_point([(px(along(d, 0.3, z)), px(along(d, 2.5, z))) for z in (0.0, top)]) for d in (da, db)]
+    cf, ct = px((*c, 0.0)), px((*c, top))
+    verticals = [(px(along(d, s, 0.0)), px(along(d, s, top))) for d in (da, db) for s in (0.0, 2.5)]
+    return vps[0], vps[1], ((cf[0] + ct[0]) / 2, cf[1], ct[1]), verticals
+
+
+def test_fit_refuses_a_pitched_camera_from_its_verticals():
+    # audit 2026-12-18: pitched -4 / -8 / +5 deg was accepted and the wall top re-projected 46 / 88 / 65 px off
+    W, H = 1920, 1080
+    for pitch in (-4.0, -8.0, 5.0, -2.0):
+        va, vb, corner, vert = pinhole(W, H, 1400, 1.5, 10, pitch)
+        with pytest.raises(ValueError, match="pitched"):
+            rp.fit_camera((W, H), va, vb, corner, 1.5, verticals=vert, walls_square=True)
+    for noise in (0.0, 1.0):                                  # a level camera passes, with its pitch measured ~0
+        va, vb, corner, vert = pinhole(W, H, 1400, 1.5, 10, 0.0, noise=noise)
+        fit = rp.fit_camera((W, H), va, vb, corner, 1.5, verticals=vert, walls_square=True)
+        assert abs(fit["pitch_deg"]) < 0.5, fit["pitch_deg"]
+    # not built for: a 9:16 plate pitched 3 deg up at yaw 35, and the same level
+    va, vb, corner, vert = pinhole(1080, 1920, 1000, 1.6, 35, 3.0)
+    with pytest.raises(ValueError, match="pitched 3.0"):
+        rp.fit_camera((1080, 1920), va, vb, corner, 1.6, verticals=vert, walls_square=True)
+    va, vb, corner, vert = pinhole(1080, 1920, 1000, 1.6, 35, 0.0, noise=1.0)
+    rp.fit_camera((1080, 1920), va, vb, corner, 1.6, verticals=vert, walls_square=True)
+    # verticals all at the centre cannot measure pitch: refused, not passed
+    va, vb, corner, vert = pinhole(W, H, 1400, 1.5, 10, 0.0)
+    with pytest.raises(ValueError, match="vertical"):
+        rp.fit_camera((W, H), va, vb, corner, 1.5, verticals=[((960.0, 100.0), (960.0, 900.0))], walls_square=True)
+
+
+def test_square_walls_are_an_assumption_the_caller_states():
+    # walls at 80 / 100 deg give f +22 % / -16 % and pass draw_check; two vanishing points cannot show it
+    va, vb, corner, vert = pinhole(1920, 1080, 1400, 1.5, 10, 0.0, wall_deg=80.0)
+    for bad in (None, False, "yes"):
+        with pytest.raises(ValueError, match="perpendicular"):
+            rp.fit_camera((1920, 1080), va, vb, corner, 1.5, verticals=vert, walls_square=bad)
+    fit = rp.fit_camera((1920, 1080), va, vb, corner, 1.5, verticals=vert, walls_square=True)
+    assert fit["walls_square"] == "assumed by the caller"

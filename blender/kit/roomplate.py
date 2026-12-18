@@ -4,7 +4,8 @@ the render, its pixels kept through the inverse of the view) and LIGHTS (project
 room the lens never sees, plus lamps where the plate's lamps are).
 
     va = vanishing_point(segments_a); vb = vanishing_point(segments_b)    # agent: 2+ edges per wall direction, pixels
-    fit = fit_camera((w, h), va, vb, (corner_x, corner_floor_y, corner_top_y), height=1.5)
+    fit = fit_camera((w, h), va, vb, (corner_x, corner_floor_y, corner_top_y), height=1.5,
+                     verticals=[((x0, y0), (x1, y1)), ...], walls_square=True)   # agent: see fit_camera
     draw_check(plate_png, fit, check_png)          # host: the fitted room edges drawn back on the plate; look at it
     # inside Blender:
     to_linear(plate_png, plate_exr)                # through the inverse view; returns the round-trip error /255
@@ -20,6 +21,9 @@ its metres. fit_camera, vanishing_point and draw_check are plain Python (PIL for
 import math
 
 VIEW, LOOK = "AgX", "AgX - Medium High Contrast"     # the kit's view (render.configure)
+PITCH_MAX_DEG = 1.0     # a fit is refused past this pitch: on a 1080p plate a pitch moves the wall top ~11 px a degree
+                        # off the fitted room (audit 2026-12-18: -4 deg 46 px, -8 deg 88 px); 2 px of noise on four
+                        # vertical edges measured a level camera within 0.1 deg (16:9, 1:1, 4K synthetic plates)
 
 
 def vanishing_point(segments):
@@ -37,9 +41,42 @@ def vanishing_point(segments):
     return ((a22 * b1 - a12 * b2) / det, (a11 * b2 - a12 * b1) / det)
 
 
-def fit_camera(size, vp_a, vp_b, corner, height):
-    """A level camera from the vanishing points of two perpendicular wall directions and the room corner where those
-    walls meet, `corner` = (x, floor y, wall-top y) in plate pixels. Returns a JSON-able dict."""
+def pitch_deg(size, f, horizon, verticals):
+    """The camera's pitch (deg, down < 0) from plate edges that are vertical in the room (`verticals`: segments
+    ((x0, y0), (x1, y1)) along the corner, a door frame, a window side). A level camera draws them parallel to the
+    plate's sides; a pitched one makes them converge on a vertical vanishing point straight above or below the centre,
+    f / (sin p cos p) from the horizon, so each edge leans by (its x at the horizon - centre) / that distance."""
+    w, _ = size
+    cx = w / 2
+    num = den = 0.0
+    for (x0, y0), (x1, y1) in verticals:
+        if abs(y1 - y0) < 0.05 * size[1]:
+            raise ValueError("fit_camera: vertical edge %r is not vertical or too short (< 5 %% of the height)"
+                             % (((x0, y0), (x1, y1)),))
+        lean = (x1 - x0) / (y1 - y0)                       # dx per dy
+        u = x0 + lean * (horizon - y0) - cx                # its x at the horizon, from the centre
+        num, den = num + lean * u, den + u * u
+    if den < (0.1 * w) ** 2:
+        raise ValueError("fit_camera: no vertical edge 10 %% of the width off the centre (%d given): the pitch "
+                         "cannot be measured; give the corner and a door or window side away from the middle"
+                         % len(verticals))
+    a = num / den                                          # 1 / (horizon - vertical VP)
+    return math.degrees(0.5 * math.asin(max(-1.0, min(1.0, 2 * f * a))))
+
+
+def fit_camera(size, vp_a, vp_b, corner, height, *, verticals, walls_square):
+    """A LEVEL camera (a vertical lens shift puts the horizon off the centre) from the vanishing points of two wall
+    directions and the room corner where those walls meet, `corner` = (x, floor y, wall-top y) in plate pixels.
+    Refuses, loudly: a rolled camera (the two vanishing points at different heights), a PITCHED one (`verticals`: 1+
+    plate edges that are vertical in the room, at least one 10 % of the width off the centre; they converge past
+    PITCH_MAX_DEG, `pitch_deg`), both vanishing points on one side, a corner floor above the horizon.
+    Perpendicular walls are ASSUMED, not checked: two vanishing points fit walls at any angle (at 80 / 100 deg the
+    lens comes out +22 / -16 % and the corner depth +/-20 %, and draw_check still lands on every edge), so the caller
+    must state it, walls_square=True, only for a rectangular room (the plate prompt asked for one; a bay window or an
+    angled wall is not). Returns a JSON-able dict (with pitch_deg measured and the assumption recorded)."""
+    if walls_square is not True:
+        raise ValueError("fit_camera: the fit assumes the two walls are perpendicular, which their vanishing points "
+                         "cannot show; pass walls_square=True only for a rectangular room, got %r" % (walls_square,))
     w, h = size
     cx = w / 2
     if abs(vp_a[1] - vp_b[1]) > 0.02 * h:
@@ -52,9 +89,15 @@ def fit_camera(size, vp_a, vp_b, corner, height):
     xc, yf, yt = corner
     if yf <= hz:
         raise ValueError("the corner's floor point is not below the horizon (y %.0f vs %.0f)" % (yf, hz))
+    p = pitch_deg(size, f, hz, verticals)
+    if abs(p) > PITCH_MAX_DEG:
+        raise ValueError("fit_camera: the vertical edges converge: the camera is pitched %.1f deg (over %.1f), which "
+                         "a level camera with a lens shift cannot reproduce (the wall top lands ~11 px a degree off at "
+                         "1080p); ask for a level camera in the plate prompt" % (p, PITCH_MAX_DEG))
     depth = f * height / (yf - hz)
     dirs = [[math.sin(t), math.cos(t)] for t in (math.atan((vp[0] - cx) / f) for vp in (vp_a, vp_b))]
-    return dict(size=[w, h], f=f, cx=cx, horizon=hz, height=height, dirs=dirs,
+    return dict(size=[w, h], f=f, cx=cx, horizon=hz, height=height, dirs=dirs, pitch_deg=p,
+                walls_square="assumed by the caller",
                 lens=36.0 * f / w,                   # mm on a 36 mm sensor fitted to the width
                 shift_y=(hz - h / 2) / w,            # in widths; horizon ABOVE the centre: negative (pilot: 283 px)
                 corner=[depth * (xc - cx) / f, depth], walltop=height * (yf - yt) / (yf - hz))
