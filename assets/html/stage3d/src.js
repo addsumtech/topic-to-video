@@ -1116,7 +1116,7 @@ function create(o) {
         if (!vis || r.width < 2 || r.right < rc.left || r.left > rc.right || r.bottom < rc.top || r.top > rc.bottom) continue;
         const kx = W / rc.width, ky = H / rc.height;
         labels.push({text: txt.slice(0, 40), x0: (r.left - rc.left) * kx, y0: (r.top - rc.top) * ky, x1: (r.right - rc.left) * kx, y1: (r.bottom - rc.top) * ky}); }
-      res.push(...BOD.labelsOn(bod, displayFace, camera, W, H, labels));
+      res.push(...BOD.labelsOn(bod, displayFace, camera, W, H, labels, scene));
       // a picture with transparent (rounded) corners on a face, and an opaque mesh beside it in the same object that fills
       // those corners: the square backing shows past the rounded face as grey corners (hand-built cards; st.card avoids it)
       // the corner's clear run along the diagonal, in the picture's own pixels (0 = a square corner): the test point is

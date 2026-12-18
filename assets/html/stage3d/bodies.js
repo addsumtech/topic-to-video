@@ -246,20 +246,73 @@ function depthBuffer(list, B, project, GW, GH, W, H) {
   return {Z, who, sx, sy};
 }
 
-const hasFace = (b, face) => { try { face(b); return true; } catch (e) { return false; } };
+// the instances of the scene's opaque InstancedMeshes that come near a label, each its own body: Map(body -> [one
+// mesh-like {geometry, matrixWorld}]). An instance is where its matrix puts it, not the mesh's geometry at the mesh's
+// origin, and one sort of a type case is one solid thing (the LLM film's lifted sort, 2026-12-18: bodies() skips
+// instanced meshes, so its label was drawn over it unseen). Instances that touch are one body (that sort's face is an
+// instance of another mesh, laid on its body's top), named by the largest. Cheap: one projected bounding circle per
+// instance, and only the instances whose circle meets a label are rasterised. A mesh under userData.contactOk or
+// userData.ground is not one.
+function instancesNear(scene, camera, project, W, H, rects) {
+  const near = [], P = camera.projectionMatrix.elements, fpx = P[5] * H / 2, Mi = new THREE.Matrix4(), c = new V3();
+  scene.traverseVisible((M) => {
+    if (!M.isInstancedMesh || !M.geometry || !M.geometry.attributes.position || !opaque(M) || !(M.count > 0)) return;
+    for (let e = M; e; e = e.parent) if (e.userData && (e.userData.contactOk || e.userData.ground)) return;
+    const g = M.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox();
+    const c0 = g.boundingSphere.center, r0 = g.boundingSphere.radius, arr = M.instanceMatrix.array, name = nameOf(M);
+    for (let i = 0; i < M.count; i++) {
+      Mi.fromArray(arr, 16 * i).premultiply(M.matrixWorld);
+      const s = r0 * Mi.getMaxScaleOnAxis(); if (!(s > 0)) continue;
+      const p = project(c.copy(c0).applyMatrix4(Mi)); if (p[2] + s <= 0) continue;          // behind the camera
+      const rad = camera.isOrthographicCamera ? s * fpx : p[2] > s ? s * fpx / p[2] : Infinity;
+      if (!rects.some((r) => p[0] + rad >= r.x0 && p[0] - rad <= r.x1 && p[1] + rad >= r.y0 && p[1] - rad <= r.y1)) continue;
+      near.push({name: name + ' #' + i, mesh: {geometry: g, matrixWorld: Mi.clone()}, box: g.boundingBox.clone().applyMatrix4(Mi), r: s});
+    }
+  });
+  // touching instances joined (union-find over their world boxes, a hair apart at most: 1 % of the smaller)
+  const up = near.map((_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
+    const tol = Math.max(1e-4, 0.01 * Math.min(near[i].r, near[j].r));
+    if (near[i].box.clone().expandByScalar(tol).intersectsBox(near[j].box)) up[root(j)] = root(i); }
+  const groups = new Map(); near.forEach((x, i) => { const k = root(i); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); });
+  const out = new Map();
+  for (const xs of groups.values()) out.set({name: xs.reduce((a, b) => (b.r > a.r ? b : a)).name, userData: {}, parent: null}, xs.map((x) => x.mesh));
+  return out;
+}
 
-// 'label-on': a word the page lays over the stage (a label, a station name; not the captions) sits on a body that shows
-// no picture — a mascot, a prop — for its share of the label's box (share). rects: [{text, x0, y0, x1, y1}] in frame px.
+// 'label-on': a word the page lays over the stage (a label, a station name; not the captions) sits on a body: a
+// mascot, a prop, one instance of an instanced set — for its share of the label's box (share). A body that SHOWS a
+// picture (a panel, card or screen: face(b) works) may carry a label on its ground (its paper, a blank margin) but not
+// over what it shows: a label must not cover the subject it names, and the picture's ink is that subject. Ink is read as
+// covers() reads it (pixels far from the picture's own median). rects: [{text, x0, y0, x1, y1}] in frame px.
 // The Claude film's "act" was drawn over Clawd's legs as he crossed it (2026-12-04): page_overlap_qa sees only the DOM.
-export function labelsOn(B, face, camera, W, H, rects) {
-  const all = [...B.keys()], res = []; if (!rects.length || !all.length) return res;
-  const project = viewOf(camera, W, H), GW = 384, GH = Math.round(GW * H / W), zb = depthBuffer(all, B, project, GW, GH, W, H);
+export function labelsOn(B, face, camera, W, H, rects, scene) {
+  const res = []; if (!rects.length) return res;
+  const project = viewOf(camera, W, H), inst = scene ? instancesNear(scene, camera, project, W, H, rects) : new Map();
+  const BB = new Map([...B, ...inst]), all = [...BB.keys()]; if (!all.length) return res;
+  const GW = 384, GH = Math.round(GW * H / W), zb = depthBuffer(all, BB, project, GW, GH, W, H);
   // a ground (userData.ground: the floor a Look lays under everything) is where words may sit, not a prop they cover
-  const prop = all.map((b) => !hasFace(b, face) && !b.userData.ground);
+  const pic = all.map((b) => { if (b.userData.ground) return null; try { return face(b); } catch (e) { return false; } });
+  // the picture's ink as label-grid cells where that picture is the nearest thing: Set of cell indices, per picture
+  const inkCells = new Map(), v = new V3();
+  const inkOf = (q) => { if (inkCells.has(q)) return inkCells.get(q); const f = pic[q], cells = new Set(); inkCells.set(q, cells);
+    const im = f.mesh.material.map && f.mesh.material.map.image; if (!im || !(im.width > 0)) return cells;
+    const w = 128, h = Math.max(8, Math.round(w * f.size[1] / f.size[0])), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d', {willReadFrequently: true}); try { g.drawImage(im, 0, 0, w, h); } catch (e) { return cells; }
+    const px = g.getImageData(0, 0, w, h).data, L = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) L[i] = (0.2126 * px[4 * i] + 0.7152 * px[4 * i + 1] + 0.0722 * px[4 * i + 2]) / 255;
+    const med = Float32Array.from(L).sort()[L.length >> 1];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (Math.abs(L[y * w + x] - med) < 0.25 || px[4 * (y * w + x) + 3] < 128) continue;
+      const r = project(v.copy(f.local((x + 0.5) / w * f.size[0], (y + 0.5) / h * f.size[1])).applyMatrix4(f.mesh.matrixWorld));
+      const gx = Math.floor(r[0] * zb.sx), gy = Math.floor(r[1] * zb.sy); if (!(r[2] > 0) || gx < 0 || gy < 0 || gx >= GW || gy >= GH) continue;
+      if (zb.who[gy * GW + gx] === q) cells.add(gy * GW + gx); }
+    return cells; };
   for (const r of rects) {
     const gx0 = Math.max(0, Math.floor(r.x0 * zb.sx)), gx1 = Math.min(GW - 1, Math.floor(r.x1 * zb.sx)), gy0 = Math.max(0, Math.floor(r.y0 * zb.sy)), gy1 = Math.min(GH - 1, Math.floor(r.y1 * zb.sy));
     let n = 0; const on = new Map();
-    for (let y = gy0; y <= gy1; y++) for (let x = gx0; x <= gx1; x++) { n++; const q = zb.who[y * GW + x]; if (q >= 0 && prop[q]) on.set(q, (on.get(q) || 0) + 1); }
+    for (let y = gy0; y <= gy1; y++) for (let x = gx0; x <= gx1; x++) { n++; const i = y * GW + x, q = zb.who[i];
+      if (q < 0 || pic[q] === null || (pic[q] && !inkOf(q).has(i))) continue; on.set(q, (on.get(q) || 0) + 1); }
     if (!n) continue;
     // a thin body through the letters (a ring's tube across a label) is plain to see while it covers a small share of
     // the box: anything past a sliver counts (the Claude film's end card, 2026-12-04: the tube ran through "Give it context.")

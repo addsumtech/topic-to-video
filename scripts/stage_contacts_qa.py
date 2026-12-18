@@ -9,8 +9,10 @@ sunk into a head, a card swung through a Bot, two Bots merged), or two panels ST
 (they flicker through each other), any two bodies in view CROSSING (the floor and bodies the page builds itself included:
 a card landing on a turned terminal at its own angle, a badge on a character that does not turn with it, a screen sunk
 into the floor) or one wholly INSIDE another, a body standing in front of a screen's words for half a second or more
-(COVERS: a mascot over the last line of a terminal) or a page label sitting on such a body (LABEL-ON, 0.2 s or more: a
-station name drawn over the mascot crossing it; captions and data-overlap-ok are not judged), a pointer pressing on bare ground
+(COVERS: a mascot over the last line of a terminal) or a page label sitting on a body (LABEL-ON, 0.2 s or more: a
+station name drawn over the mascot crossing it; each instance of an opaque InstancedMesh is a body where its matrix puts
+it — the LLM film's label over its lifted sort, 2026-12-18; a panel, card or screen may carry a label on its bare
+ground but not over its ink, what it shows; captions and data-overlap-ok are not judged), a pointer pressing on bare ground
 (CLICK-MISS: every UIKit.pointer press must land ON something in the picture under its hot spot; POINTER-UNCHECKED: a
 pointer drawn without UIKit.pointer, whose presses nothing can check; CLICK-UNSEEN: a click in the film's sound cues,
 audio/*.cues.json from sfx.py, with no press on screen within two frames of it), a rounded picture on a SQUARE backing (CORNERS: grey corners past a rounded card), and

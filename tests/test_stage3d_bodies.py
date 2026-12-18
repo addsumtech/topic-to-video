@@ -36,6 +36,14 @@ const badge = st.panel(cv(200, 90, '#d97757', '#fff'), {width: 0.3, depth: 0.02,
 const bot = new T.Group(); bot.name = 'bot'; const body = new T.Mesh(new T.BoxGeometry(0.6, 0.5, 0.4), new T.MeshStandardMaterial({color: '#d77757'}));
 body.position.y = 0.25; bot.add(body); bot.position.set(-50, 0, 0); st.scene.add(bot);
 const prop = new T.Mesh(new T.BoxGeometry(0.5, 0.5, 0.5), new T.MeshStandardMaterial({color: '#888'})); prop.name = 'prop'; prop.position.set(-50, 0, 0); st.scene.add(prop);
+// an instanced set (a type case's sorts), parked out of view; a picture with ink on its left and bare ground on its right
+const sorts = new T.InstancedMesh(new T.BoxGeometry(0.4, 0.4, 0.4), new T.MeshStandardMaterial({color: '#5a5e66'}), 400); sorts.name = 'sorts';
+for (let i = 0; i < 400; i++) sorts.setMatrixAt(i, new T.Matrix4().makeTranslation(-60 + (i %% 20) * 0.5, 0.2, -10 - Math.floor(i / 20) * 0.5)); st.scene.add(sorts);
+const ink = document.createElement('canvas'); ink.width = 400; ink.height = 200; { const g = ink.getContext('2d'); g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, 400, 200);
+  g.fillStyle = '#222'; for (let y = 20; y < 180; y += 30) g.fillRect(20, y, 150, 18); }
+const sign = st.panel(ink, {width: 1.6, depth: 0.03, bezel: 0, radius: 0.02, name: 'sign', y: -50});
+const at = (x, y, z) => st.toScreen([x, y, z], {pos: [0, 1.2, 5], look: [0, 0.8, 0], fov: 40});
+const put = (p) => { lab.style.left = (p[0] - 20) + 'px'; lab.style.top = (p[1] - 15) + 'px'; };
 window.filmReady = st.ready().then(() => { %(setup)s; return 'ok'; });
 window.seek = (t) => { %(pose)s; st.render({pos: [0, 1.2, 5], look: [0, 0.8, 0], fov: 40}); };
 </script></body></html>"""
@@ -56,6 +64,15 @@ CASES = {
     # a page label over the stage, drawn where the prop stands (the Claude film's "act" over Clawd's legs)
     "label_on_the_prop": ("", "prop.position.set(-1.8, 0.25, 1.5); lab.style.left = '118px'; lab.style.top = '352px'", {("label-on", "act", "prop")}),
     "label_beside_the_prop": ("", "prop.position.set(-1.8, 0.25, 1.5); lab.style.left = '400px'; lab.style.top = '470px'", set()),
+    # one instance of an instanced set lifted out of the case, its label drawn over it (the LLM film's "霜" sort,
+    # 2026-12-18): the instance is where its matrix puts it, and it is a body
+    "label_on_a_moved_instance": ("", "sorts.setMatrixAt(7, new T.Matrix4().makeTranslation(-1.0, 0.6, 1.5)); sorts.instanceMatrix.needsUpdate = true;"
+                                      "put(at(-1.0, 0.6, 1.5))", {("label-on", "act", "sorts #7")}),
+    "label_beside_a_moved_instance": ("", "sorts.setMatrixAt(7, new T.Matrix4().makeTranslation(-1.0, 0.6, 1.5)); sorts.instanceMatrix.needsUpdate = true;"
+                                          "put(at(0.8, 0.3, 1.5))", set()),
+    # a picture may carry a label on its bare ground, not over what it shows
+    "label_on_a_pictures_ink": ("", "sign.position.set(-0.6, 1.0, 1.0); put(at(-1.05, 1.0, 1.03))", {("label-on", "act", "sign")}),
+    "label_on_a_pictures_ground": ("", "sign.position.set(-0.6, 1.0, 1.0); put(at(-0.05, 1.0, 1.03))", set()),
 }
 
 
@@ -77,3 +94,4 @@ def test_bodies_meet_only_where_they_should(tmp_path, case):
     want = {(k, *sorted((a, b))) for k, a, b in want}
     assert got == want, found
     assert code == (1 if want else 0)
+
