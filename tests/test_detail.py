@@ -164,3 +164,142 @@ def test_a_seam_s_width_is_metres_on_a_scaled_rig(tmp_path):
     im = np.asarray(Image.open(tmp_path / "r.png").convert("L"), np.float32)
     face = im[45:75].mean(0)[60:100]
     assert face.min() < 0.9 * np.median(face), face.round(0).tolist()
+
+
+BL_SCALE = r'''
+import sys, bpy
+sys.path.insert(0, %(root)r)
+from blender.kit import detail
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+sc = bpy.context.scene
+def world_bevel(ob):
+    """World width of the bevel strip on the cube's front face: top of the part minus the front face's highest vertex."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = ob.evaluated_get(dg).to_mesh()
+    pts = [ob.matrix_world @ v.co for v in me.vertices]
+    top, front = max(p.z for p in pts), min(p.y for p in pts)
+    w = top - max(p.z for p in pts if abs(p.y - front) < 1e-7)
+    ob.evaluated_get(dg).to_mesh_clear()
+    return w
+def part(obj_scale, rig_scale=None, rig_rot=(0, 0, 0)):
+    """A 0.1 m cube in the world, whatever its object and rig scale."""
+    bpy.ops.mesh.primitive_cube_add(size=1.0)
+    ob = bpy.context.active_object
+    net = obj_scale * (rig_scale or 1.0)
+    ob.scale = (0.1 / net,) * 3
+    bpy.ops.object.transform_apply(scale=True)
+    ob.scale = (obj_scale,) * 3
+    if rig_scale:
+        rig = bpy.data.objects.new("rig", None)
+        sc.collection.objects.link(rig)
+        rig.scale, rig.rotation_euler = (rig_scale,) * 3, rig_rot
+        ob.parent = rig
+    bpy.context.view_layer.update()
+    return ob
+want = 0.0005
+for tag, ob in (("scale 1", part(1.0)), ("cm model", part(0.01)), ("inches rig", part(1.0, 0.0254)),
+                ("turned rig x3 / part x0.2", part(0.2, 3.0, (0, 0, 0.7)))):
+    detail.edges([ob], want)
+    bpy.context.view_layer.update()
+    print("EDGES %%s %%.6f" %% (tag, world_bevel(ob)))
+# an existing bevel already wide enough in METRES keeps it (the have-check reads world widths too)
+ob = part(1.0, 0.0254)
+b = ob.modifiers.new("own", "BEVEL")
+b.width = 0.0008 / 0.0254                    # 0.8 mm in inches
+added = detail.edges([ob], want)
+print("HAVE %%s" %% ",".join(m.type for m in added))
+# a stretched part: one local width is a different metre width per axis
+ob = part(1.0)
+ob.scale = (1.0, 2.0, 1.0)
+bpy.context.view_layer.update()
+try:
+    detail.edges([ob], want)
+    print("STRETCH accepted")
+except ValueError as e:
+    print("STRETCH refused: %%s" %% e)
+'''
+
+
+@needs_blender
+def test_a_bevel_s_width_is_metres_whatever_the_object_and_rig_scale(tmp_path):
+    # audit 2026-12-18: 0.5 mm asked came out 0.005 mm on a cm model and 0.0127 mm on the X-57 inches rig
+    f = tmp_path / "t.py"
+    f.write_text(BL_SCALE % dict(root=ROOT))
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
+    got = {l.split()[1] + " " + " ".join(l.split()[2:-1]): float(l.split()[-1])
+           for l in r.stdout.splitlines() if l.startswith("EDGES ")}
+    assert len(got) == 4, r.stdout[-2000:]
+    for tag, w in got.items():
+        assert w == pytest.approx(0.0005, rel=0.02), (tag, w)
+    assert "HAVE WEIGHTED_NORMAL" in r.stdout, r.stdout[-2000:]
+    assert "STRETCH refused" in r.stdout and "uniform" in r.stdout, r.stdout[-2000:]
+
+
+BL_CO = r'''
+import sys, os, bpy
+sys.path.insert(0, %(root)r)
+from blender.kit import lookdev as L
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+sc = bpy.context.scene
+sc.render.engine = "CYCLES"
+sc.cycles.device = "CPU"
+sc.cycles.samples = 1
+sc.cycles.use_denoising = False
+sc.view_settings.view_transform = "Standard"
+sc.render.resolution_x = sc.render.resolution_y = 9
+sc.render.image_settings.file_format = "OPEN_EXR"
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+sc.collection.objects.link(cam)
+sc.camera = cam
+cam.data.type, cam.data.ortho_scale = "ORTHO", 0.1
+cam.location = (0, 0, 1)
+for tag, obj_scale, rig_scale in %(cases)r:
+    for o in [o for o in bpy.data.objects if o is not cam]:
+        bpy.data.objects.remove(o)
+    bpy.ops.mesh.primitive_plane_add(size=1.0)
+    ob = bpy.context.active_object
+    net = obj_scale * rig_scale
+    ob.scale = (0.1 / net,) * 3                         # a 0.1 m plate in the world, whatever its scales
+    bpy.ops.object.transform_apply(scale=True)
+    ob.scale = (obj_scale,) * 3
+    if rig_scale != 1.0:
+        rig = bpy.data.objects.new("rig", None)
+        sc.collection.objects.link(rig)
+        rig.scale, rig.rotation_euler = (rig_scale,) * 3, (0, 0, 1.5708)
+        ob.parent = rig
+    m = bpy.data.materials.new("co")
+    m.use_nodes = True
+    g = L._G.on(m)
+    em = g.node("ShaderNodeEmission")
+    g.nt.links.new(g.node("ShaderNodeSeparateXYZ", {"Vector": g.co}).outputs[0], em.inputs["Strength"])
+    g.nt.links.new(em.outputs[0], g.out.inputs["Surface"])
+    ob.data.materials.append(m)
+    sc.render.filepath = os.path.join(%(tmp)r, "co.exr")
+    bpy.ops.render.render(write_still=True)
+    im = bpy.data.images.load(sc.render.filepath)
+    px = list(im.pixels)
+    vals = px[0::4]                                      # red = the object x, wherever the rig turned it
+    print("CO %%s %%.5f" %% (tag, max(vals) - min(vals)))
+    bpy.data.images.remove(im)
+'''
+
+
+@needs_blender
+def test_layers_added_to_a_material_measure_metres_on_a_scaled_object(tmp_path):
+    # the same audit: wear / scan layers on an existing material (lookdev._G.on) read object units as metres, so a
+    # fingerprint scan tiled at its real size came out 100x small on a cm model. Here: the object coordinate the
+    # layers read, across a 0.1 m plate, spans the same metres at every object and rig scale.
+    cases = [("scale 1", 1.0, 1.0), ("cm model", 0.01, 1.0), ("turned inches rig", 1.0, 0.0254)]
+    f = tmp_path / "t.py"
+    f.write_text(BL_CO % dict(root=ROOT, tmp=str(tmp_path), cases=cases))
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
+    got = {" ".join(l.split()[1:-1]): float(l.split()[-1]) for l in r.stdout.splitlines() if l.startswith("CO ")}
+    assert len(got) == 3, r.stdout[-2000:]
+    for tag, span in got.items():                     # 9 px over 0.1 m: centres span 8/9 of it
+        assert span == pytest.approx(0.1 * 8 / 9, rel=0.03), (tag, span)

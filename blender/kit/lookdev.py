@@ -88,9 +88,9 @@ class _G:
 
     @classmethod
     def on(cls, m, seed=0):
-        """A graph over an EXISTING node material (object space, metres = object units), to add layers to it: its
-        Principled BSDF is the one wired to the active output; new layers' domains continue after the material's own
-        (k = its Mapping-node count), so no two layers share a lattice."""
+        """A graph over an EXISTING node material (object space in METRES on whatever object renders it: see
+        _metric_co), to add layers to it: its Principled BSDF is the one wired to the active output; new layers'
+        domains continue after the material's own (k = its Mapping-node count), so no two layers share a lattice."""
         if not (m and m.use_nodes):
             raise ValueError("lookdev: %r is not a node material" % (m and m.name,))
         g = cls.__new__(cls)
@@ -100,10 +100,26 @@ class _G:
         if not lk or lk[0].from_node.type != "BSDF_PRINCIPLED":
             raise ValueError("lookdev: %s has no Principled BSDF on its active output" % m.name)
         g.p = lk[0].from_node
-        g.co = g.node("ShaderNodeTexCoord").outputs["Object"]
+        g.co = g._metric_co()
         g.seed, g.displace = int(seed), False
         g.k = sum(n.type == "MAPPING" for n in g.nt.nodes)
         return g
+
+    def _metric_co(self):
+        """Object coordinates in metres, so a layer sized in metres (a scan's tile, a noise's blob) is that size on a
+        cm model (scale 0.01) or an inches rig (0.0254) too. A material is shared by objects of any scale, so the
+        conversion runs in the shader, per object: each object axis scaled by the length of that axis in the world
+        (Vector Transform object -> world of a unit vector), which turns with the object but not its size, so the
+        layer stays stuck to the surface as the object moves. Exact for scale x rotation (no shear)."""
+        lengths = []
+        for e in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)):
+            t = self.node("ShaderNodeVectorTransform", vector_type="VECTOR", convert_from="OBJECT", convert_to="WORLD")
+            t.inputs["Vector"].default_value = e
+            lengths.append(self.v("LENGTH", t.outputs["Vector"]))
+        k = self.node("ShaderNodeCombineXYZ")
+        for i, sock in enumerate(lengths):
+            self.nt.links.new(sock, k.inputs[i])
+        return self.v("MULTIPLY", self.node("ShaderNodeTexCoord").outputs["Object"], k.outputs[0])
 
     def scan(self, path, tile_m):
         """A scanned map (Non-Color) as stochastic box tiling, `tile_m` metres per tile: two box-projected samples, the

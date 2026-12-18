@@ -83,17 +83,35 @@ def _meshes(objs):
     return [o for o in objs if o.type == "MESH"]
 
 
+def unit_m(ob, who):
+    """Metres per local unit of `ob` (its world scale, parents and all): the ONE conversion for a width in metres handed
+    to anything that works in an object's own units (a Bevel modifier's width, a seam's gap in its rig's space). A cm
+    model (scale 0.01) or an inches rig (0.0254) gets the same metres as a scale-1 part. A non-uniform scale has no
+    single answer (a local width is a different metre width per axis), so it is refused, naming `who` and the object."""
+    k = ob.matrix_world.to_3x3().col
+    s = [v.length for v in k]
+    if max(s) - min(s) > 1e-6 * max(s):
+        raise ValueError("%s: %s's world scale must be uniform for a width in metres, got %s; apply the scale "
+                         "(Object > Apply > Scale) or pass a uniformly scaled object"
+                         % (who, ob.name, tuple(round(x, 6) for x in s)))
+    if s[0] <= 0:
+        raise ValueError("%s: %s has zero scale" % (who, ob.name))
+    return s[0]
+
+
 def edges(objs, width, segments=3, angle=30.0):
     """Every hard edge (> `angle` deg) gets a bevel `width` m wide (plan()["bevel_m"]) with hardened normals, so it
     catches a highlight at the shot's size and the faces beside it stay flat; an object that already has a bevel at
     least that wide keeps it and gets a face-area Weighted Normal instead (big faces shade flat, the rounds blend).
-    Returns the modifiers added."""
+    `width` is world metres whatever the object's or its rig's scale (unit_m: the modifier works in local units; a
+    non-uniformly scaled object is refused). Returns the modifiers added."""
     import bpy
     if width <= 0:
         raise ValueError("detail.edges: width must be > 0")
     added = []
     for ob in _meshes(objs):
-        have = [m for m in ob.modifiers if m.type == "BEVEL" and m.width >= width * 0.999]
+        local = width / unit_m(ob, "detail.edges")
+        have = [m for m in ob.modifiers if m.type == "BEVEL" and m.width >= local * 0.999]
         if have:
             wn = ob.modifiers.new("detail_wnormal", "WEIGHTED_NORMAL")
             wn.keep_sharp, wn.weight = True, 50
@@ -102,7 +120,7 @@ def edges(objs, width, segments=3, angle=30.0):
         for p in ob.data.polygons:          # harden normals needs smooth shading to split from
             p.use_smooth = True
         b = ob.modifiers.new("detail_bevel", "BEVEL")
-        b.width, b.segments, b.limit_method = width, segments, "ANGLE"
+        b.width, b.segments, b.limit_method = local, segments, "ANGLE"
         b.angle_limit = math.radians(angle)
         b.harden_normals = True
         b.miter_outer = "MITER_ARC"
@@ -240,9 +258,7 @@ def seams(m, planes, space_ob=None, shadow=0.7):
         tc = g.node("ShaderNodeTexCoord")
         tc.object = space_ob
         co = tc.outputs["Object"]
-        k = space_ob.matrix_world.to_scale()
-        assert max(k) - min(k) < 1e-6 * max(k), "detail.seams: the rig's scale must be uniform, got %r" % (tuple(k),)
-        unit = k[0]                                    # an inches rig (X-57): 0.0254, so a 4 mm gap is 0.157 units
+        unit = unit_m(space_ob, "detail.seams")       # an inches rig (X-57): 0.0254, so a 4 mm gap is 0.157 units
     sep = g.node("ShaderNodeSeparateXYZ", {"Vector": co}).outputs
     groove = None
     for s in pl:
