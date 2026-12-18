@@ -13,6 +13,10 @@ corpus. Anything else is UNSOURCED, unless `<film_dir>/copy_ok.json` lists it wi
 
 WHY. brief_qa checks the SPOKEN claims; nothing checked the words drawn on screen. A Grok Bot film showed "To: 5 account
 contacts", "1 of 5" and invented terminal commands on its product UI; every gate was green (2026-11-18).
+CANVAS TEXT AS TEXTURE. Glyphs drawn into a canvas that is a texture, not copy (a type case's atlas of every token
+of a vocabulary, the LLM film's 151,665 sorts, 2026-12-18), are declared on that canvas before drawing:
+`canvas.dataset.copy = "texture"` (an OffscreenCanvas: `canvas.copyTexture = true`); they are counted, not judged.
+Words a viewer is meant to read (a label, a readout, a caption) are never declared texture.
 Strings of fewer than two letters (a "$" prompt, a digit) are not judged; a letter in its own inline element (a query
 typed a <span> per letter, the Airbnb film 2026-11-25) is judged as the line it belongs to.
 The page's own strings (not a captured app screen's) are written to `<film_dir>/_copy_seen.json` (by page) on a whole-film
@@ -33,10 +37,12 @@ import _filmpage as _fp  # noqa: E402
 _USAGE = "usage: film_copy_qa.py <film_dir> [--page film.html] [--every 0.5] [--frames A-B] [--json]"
 
 CANVAS_HOOK = r"""
-(() => { const seen = window.__canvasText = new Set();
+(() => { const seen = window.__canvasText = new Set(), tex = window.__canvasTexture = new Set();
+  const texture = (c) => !!c && (c.copyTexture === true || (c.dataset && c.dataset.copy === 'texture'));
   for (const C of [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D]) { if (!C) continue;
     for (const m of ['fillText', 'strokeText']) { const f = C.prototype[m];
-      C.prototype[m] = function (txt) { try { seen.add(String(txt)); } catch (e) {} return f.apply(this, arguments); }; } } })();
+      C.prototype[m] = function (txt) { try { (texture(this.canvas) ? tex : seen).add(String(txt)); } catch (e) {}
+        return f.apply(this, arguments); }; } } })();
 """
 
 _DOM_TEXT = r"""
@@ -93,16 +99,29 @@ def corpus(d):
     return " \n ".join(norm(x) for x in parts)
 
 
+_WORD = re.compile(r"[^\W_][\w'-]*")
+
+
+def sentence_index(sentences):
+    """{word: [the sentences' token lists that hold it]}: excerpt() looks only at sentences holding its first word (a
+    scan of every sentence per string took 34 minutes on a page drawing 151,665 strings, LLM bench 2026-12-18)."""
+    idx = {}
+    for sent in sentences:
+        toks = _WORD.findall(sent)
+        for w in set(toks):
+            idx.setdefault(w, []).append(toks)
+    return idx
+
+
 def excerpt(n, sentences):
     """True when n's words occur IN ORDER inside one corpus sentence, with at most 12 words left out: a quote shortened
-    with an ellipsis ("Owns ... review-ready outreach"), not a paraphrase."""
-    words = re.findall(r"[^\W_][\w'-]*", n)
+    with an ellipsis ("Owns ... review-ready outreach"), not a paraphrase. `sentences`: a list, or sentence_index()."""
+    words = _WORD.findall(n)
     if len(words) < 2:
         return False
-    for sent in sentences:
-        if words[0] not in sent:
-            continue
-        toks = re.findall(r"[^\W_][\w'-]*", sent)
+    cands = sentences.get(words[0], []) if isinstance(sentences, dict) else \
+        [_WORD.findall(x) for x in sentences if words[0] in x]
+    for toks in cands:
         for start in (i for i, w in enumerate(toks) if w == words[0]):
             j, skipped = start + 1, 0
             for w in words[1:]:
@@ -123,16 +142,19 @@ def judge(strings, corp, ok):
     why = {k: (v if isinstance(v, str) else v.get("reason", "") if isinstance(v, dict) else "") for k, v in ok.items()}
     okn = {norm(k): v for k, v in why.items()}
     bad_ok = [k for k, v in why.items() if not (isinstance(v, str) and v.strip())]
-    sentences = [x for x in re.split(r"[.!?\n]+", corp) if x.strip()]
-    norms = {norm(k) for k in strings}
+    import bisect
+    sentences = sentence_index([x for x in re.split(r"[.!?\n]+", corp) if x.strip()])
+    norms = sorted({norm(k) for k in strings})
+    grams = {corp[i:i + 3] for i in range(len(corp) - 2)}     # a string with a trigram the corpus lacks is not in it
     out = []
     for s, (where, t) in sorted(strings.items(), key=lambda kv: (kv[1][1] if kv[1][1] is not None else -1, kv[0])):
         n = norm(s)
         if len(re.findall(r"[^\W\d_]", n)) < 2:
             continue
-        if any(o != n and o.startswith(n) for o in norms):   # a typing animation's partial text: judged as the whole
+        i = bisect.bisect_right(norms, n)        # the strings sorted after n: one that starts with n is longer
+        if i < len(norms) and norms[i].startswith(n):   # a typing animation's partial text: judged as the whole
             continue
-        if n in corp or excerpt(n, sentences):
+        if (all(n[i:i + 3] in grams for i in range(len(n) - 2)) and n in corp) or excerpt(n, sentences):
             continue
         if n in okn and isinstance(okn[n], str) and okn[n].strip():
             continue
@@ -179,6 +201,7 @@ def main(argv):
             for s in p.ev("[...(window.__canvasText || [])]") or []:
                 if s.strip():
                     strings.setdefault(s.strip(), ("canvas", None))
+            texture = p.ev("(window.__canvasTexture || new Set()).size") or 0
         finally:
             p.close()
     except _fp.PageError as e:
@@ -203,8 +226,9 @@ def main(argv):
             print("UNSOURCED  %-6s %s  %r" % (w, "t=%.1fs" % t if t is not None else "      ", s))
         for k in bad_ok:
             print("NO REASON  copy_ok.json lists %r without a reason" % k)
-        print("[film_copy_qa] %s  %d shown string(s), %d unsourced%s" % (
+        print("[film_copy_qa] %s  %d shown string(s), %d unsourced%s%s" % (
             "OK" if not bad and not bad_ok else "RED", len(strings), len(bad),
+            "; %d string(s) drawn into canvases declared texture, not judged" % texture if texture else "",
             "" if not bad else " (source them, or declare them in copy_ok.json with a reason — `demo` for a screen's demo world; never replace them with grey bars)"))
     return 1 if bad or bad_ok else 0
 
