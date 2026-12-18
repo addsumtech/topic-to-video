@@ -32,6 +32,8 @@ Always:    `final.srt` beside the video: the captions film.html shows (its `[dat
            overrides): the films this skill delivered, which the next designer must not repeat; and
            scripts/user_profile.py `record` adds the film's choices (purpose, language, length, voice, music, aspect, look)
            to the user's profile, so the next intake offers them first.
+--encode --from A --to B [--out F]: only frames A..B-1, with the film's sound at that time (audio/mix.wav, else
+           audio/voice.wav), encoded as the film is, into work/range_A-B.mp4: a sequence to watch before assembly.
 A stand-alone shot (no timeline.json and no mix; _plan.json optional) is delivered the same way, silent and without
 subtitles: the video is the plan's, else final.mp4, and --frames may name a Blender clip's frames (blender_clip.py rgba/NNNN.png,
 rendered --env so they are opaque) as well as film_frames.py's f_NNNNN.jpg.
@@ -48,7 +50,7 @@ import _common as _c  # noqa: E402
 import user_profile  # noqa: E402
 
 _USAGE = ("usage: film_deliver.py <film_dir> [--encode] [--frames work/frames] [--audio audio/mix.wav] [--grain 3]"
-          " [--stale-ok REASON] [--no-copy]")
+          " [--stale-ok REASON] [--no-copy] | <film_dir> --encode --from A --to B [--out work/range_A-B.mp4]")
 
 
 def _ts(t):
@@ -196,7 +198,8 @@ def frame_pattern(frames):
 
 def encode(d, frames, audio, video, grain, start=0, count=None):
     """`start` / `count`: a stretch of the frames only (film_qc --frames encodes a builder's shots the way the film is)."""
-    pat, first = frame_pattern(frames) or FRAME_PATTERNS[0]
+    pat, first = next(((p, f) for p, f in FRAME_PATTERNS if os.path.isfile(os.path.join(frames, p % (f + start)))),
+                      frame_pattern(frames) or FRAME_PATTERNS[0])     # a stretch: the pattern its first frame has
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", "30", "-start_number", str(first + start), "-i", os.path.join(frames, pat)]
     if audio:   # a stretch's sound is the film's sound at that time
         cmd += (["-ss", "%.4f" % (start / 30.0)] if start else []) + ["-i", audio]
@@ -361,14 +364,46 @@ def remember(d, video):
     return out
 
 
+def encode_range(d, vals):
+    """--encode --from A --to B: frames A..B-1 with the film's sound at that time (audio/mix.wav, else the voice
+    audio/voice.wav, else --audio) into --out (default work/range_A-B.mp4), encoded as the film is. Nothing else is
+    delivered: a sequence or a shot to watch and send for review before the film is assembled."""
+    if vals["from"] is None or vals["to"] is None:
+        print("film_deliver: a range needs both --from A and --to B (frames A..B-1)", file=sys.stderr)
+        return 2
+    a, b = int(vals["from"]), int(vals["to"])
+    frames = os.path.join(d, vals["frames"] or os.path.join("work", "frames"))
+    pat = next(((p, f) for p, f in FRAME_PATTERNS if os.path.isfile(os.path.join(frames, p % (f + a)))), None)
+    if b <= a or not pat:
+        print("film_deliver: --from %d --to %d: %s" % (a, b, "an empty range" if b <= a else
+                                                       "frame %d is not rendered in %s" % (a, frames)), file=sys.stderr)
+        return 2
+    missing = [n for n in range(a, b) if not os.path.isfile(os.path.join(frames, pat[0] % (pat[1] + n)))]
+    if missing:
+        print("film_deliver: %d frame(s) of %d-%d not rendered in %s (first %d): film_frames.py --from %d --to %d"
+              % (len(missing), a, b, frames, missing[0], a, b), file=sys.stderr)
+        return 2
+    audio = (os.path.join(d, vals["audio"]) if vals["audio"] else
+             next((p for p in (os.path.join(d, "audio", n) for n in ("mix.wav", "voice.wav")) if os.path.isfile(p)), None))
+    out = os.path.join(d, vals["out"] or os.path.join("work", "range_%d-%d.mp4" % (a, b)))
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    encode(d, frames, audio, out, int(vals["grain"] or 3), start=a, count=b - a)
+    print("[film_deliver] frames %d-%d (%.2f s)%s -> %s" % (a, b - 1, (b - a) / 30.0,
+          " with %s" % os.path.relpath(audio, d) if audio else ", silent (no audio/mix.wav or audio/voice.wav)", out))
+    return 0
+
+
 def main(argv):
-    _c.refuse_unknown(argv, valued=("frames", "audio", "grain", "stale-ok"), switches=("encode", "no-copy"), usage=_USAGE)
-    vals = {k: _c.argflag(argv, k, None) for k in ("frames", "audio", "grain", "stale-ok")}
+    _c.refuse_unknown(argv, valued=("frames", "audio", "grain", "stale-ok", "from", "to", "out"),
+                      switches=("encode", "no-copy"), usage=_USAGE)
+    vals = {k: _c.argflag(argv, k, None) for k in ("frames", "audio", "grain", "stale-ok", "from", "to", "out")}
     args = [a for a in argv if not a.startswith("--") and a not in vals.values()]
     if len(args) != 1 or not os.path.isdir(args[0]):
         print(_USAGE, file=sys.stderr)
         return 2
     d = os.path.abspath(args[0])
+    if vals["from"] is not None or vals["to"] is not None:
+        return encode_range(d, vals)
     pp, tp = os.path.join(d, "_plan.json"), os.path.join(d, "timeline.json")
     audio = os.path.join(d, vals["audio"] or os.path.join("audio", "mix.wav"))
     if os.path.isfile(audio) and not os.path.isfile(tp):

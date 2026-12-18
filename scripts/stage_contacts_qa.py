@@ -28,6 +28,9 @@ none of it was a character's body, so no check saw it. Fix at the source: st.mou
 surface's pose and follows it). The Grok Bot film (2026-11-18): a relay card sank into a Bot, the approval card swung through the Bot and its
 email, three action cards parked in one place; the user saw each, no check did (page_overlap_qa sees only the DOM).
 EXEMPT: an object with userData.contactOk = true (a deliberate hug, a card held against a body).
+GROUND: an object with userData.ground = true (a Look's floor or closed cyclorama, a wall labels are pinned to) is the
+room the subjects stand in: nothing is reported as INSIDE it, and a page label sitting on it is not LABEL-ON (words may
+sit on the ground). Its surface is still a body: anything CROSSING it (a screen sunk into the floor) is reported.
 Exit 0 clean, 1 contacts found, 2 usage error or the page failed to load (a page with no stage3d stage is checked for its page text only).
 """
 import json

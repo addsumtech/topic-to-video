@@ -193,6 +193,9 @@ def refuse_unknown(argv, valued=(), switches=(), usage=""):
     starts with `-` is refused, and so is a bare word that follows a valued flag ONLY if that flag was not
     consumed — callers pass their positional count separately by just not listing it here.
     """
+    if usage and any(a in ("--help", "-h") for a in argv):     # asked for: the usage, and a clean exit
+        print(usage)
+        raise SystemExit(0)
     valued, switches = set(valued), set(switches)
     unknown, i = [], 0
     while i < len(argv):

@@ -2,6 +2,10 @@
 """One CONTACT SHEET of every beat, so a reviewer can read the whole film in a single look.
 
   python3 scripts/contact_sheet.py <out_dir> [--cols N] [--cell W]
+  python3 scripts/contact_sheet.py --images <dir | a.png b.png ...> --out design/keyframes.jpg [--cols 3] [--cell 640]
+
+--images tiles any pictures into one labelled sheet (each cell its file name), in the order given (a folder: by
+name): the film designer's hero keyframes, design/keyframes/*.png -> design/keyframes.jpg.
 
 WHY. The shot-critic used to open 37 keyframes one at a time. Most of a review's cost is those images,
 and most of them are fine — the reviewer is triaging. A contact sheet is how that has always been done on
@@ -140,7 +144,53 @@ def build(out_dir, cols=5, cell_w=320, out_path=None):
     return out_path, len(frames), sheet.size
 
 
+def tile(paths, out_path, cols=3, cell_w=640):
+    """The pictures side by side, `cols` to a row, each cell `cell_w` wide at the first picture's aspect and labelled
+    with its file name. Returns (out_path, count, size)."""
+    from PIL import Image, ImageDraw
+    if not paths:
+        raise SystemExit("[contact_sheet] --images: no pictures given")
+    probe = Image.open(paths[0])
+    cell_h = max(1, round(cell_w * probe.size[1] / probe.size[0]))
+    cols = max(1, min(cols, len(paths)))
+    rows, pad, label_h = (len(paths) + cols - 1) // cols, 6, 22
+    sheet = Image.new("RGB", (cols * (cell_w + pad) + pad, rows * (cell_h + label_h + pad) + pad), (24, 24, 28))
+    d = ImageDraw.Draw(sheet)
+    for i, p in enumerate(paths):
+        im = Image.open(p).convert("RGB")
+        im.thumbnail((cell_w, cell_h), Image.LANCZOS)                 # whole, never cropped or stretched
+        x = pad + (i % cols) * (cell_w + pad)
+        y = pad + (i // cols) * (cell_h + label_h + pad)
+        sheet.paste(im, (x + (cell_w - im.size[0]) // 2, y + (cell_h - im.size[1]) // 2))
+        d.text((x + 3, y + cell_h + 4), os.path.basename(p), fill=(200, 200, 208))
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    sheet.save(out_path, quality=90) if out_path.lower().endswith((".jpg", ".jpeg")) else sheet.save(out_path)
+    return out_path, len(paths), sheet.size
+
+
 def main(argv):
+    if "--images" in argv:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import _common as _c
+        usage = "usage: contact_sheet.py --images <dir | a.png ...> --out <sheet.jpg> [--cols 3] [--cell 640]"
+        _c.refuse_unknown(argv, valued=("out", "cols", "cell"), switches=("images",), usage=usage)
+        vals = {k: _c.argflag(argv, k, None) for k in ("out", "cols", "cell")}
+        if not vals["out"]:
+            print("[contact_sheet] --images needs --out <sheet.jpg>", file=sys.stderr)
+            return 2
+        taken = {i + 1 for i, a in enumerate(argv) if a in ("--out", "--cols", "--cell")}
+        given = [a for i, a in enumerate(argv) if i not in taken and a[:2] != "--"]
+        missing = [g for g in given if not os.path.exists(g)]
+        if missing or not given:
+            print("[contact_sheet] no such file or folder: %s" % (", ".join(missing) or "(none given)"), file=sys.stderr)
+            return 2
+        exts = (".png", ".jpg", ".jpeg", ".webp")
+        paths = []
+        for g in given:
+            paths += [os.path.join(g, f) for f in sorted(os.listdir(g)) if f.lower().endswith(exts)] if os.path.isdir(g) else [g]
+        path, n, size = tile(paths, vals["out"], int(vals["cols"] or 3), int(vals["cell"] or 640))
+        print("[contact_sheet] %d picture(s) -> %s (%dx%d)" % (n, path, size[0], size[1]))
+        return 0
     if not argv:
         print(__doc__.strip())
         return 2
