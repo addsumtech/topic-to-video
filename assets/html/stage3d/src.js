@@ -71,6 +71,33 @@ function keepR169Blending(scene) {
   });
 }
 
+// THREE CULLS A MOVED INSTANCED MESH. An InstancedMesh's bounding sphere is taken once, from where its instances
+// stood at its first frame, and three never takes it again: instances moved away from there are culled with the mesh
+// while they are in view, and their shadows go with them (the QR film's K2 limit line was invisible until the page set
+// frustumCulled = false, 2026-12-18; nothing warned). Before each frame the stage refits the bounds of every visible
+// culled InstancedMesh whose matrices or count changed since: one pass over the matrices, no allocation per instance.
+const fitted = new WeakMap();
+function fitInstanceBounds(scene) {
+  scene.traverseVisible((m) => {
+    if (!m.isInstancedMesh || !m.frustumCulled || !m.geometry || !m.geometry.attributes.position) return;
+    const key = m.instanceMatrix.version + ':' + m.count + ':' + m.geometry.id;
+    if (m.boundingSphere && fitted.get(m) === key) return;
+    const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+    const c = g.boundingSphere.center, r = g.boundingSphere.radius, a = m.instanceMatrix.array, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0, o = 0; i < m.count; i++, o += 16) {
+      const s = r * Math.sqrt(Math.max(a[o] * a[o] + a[o + 1] * a[o + 1] + a[o + 2] * a[o + 2], a[o + 4] * a[o + 4] + a[o + 5] * a[o + 5] + a[o + 6] * a[o + 6],
+        a[o + 8] * a[o + 8] + a[o + 9] * a[o + 9] + a[o + 10] * a[o + 10]));
+      for (let d = 0; d < 3; d++) { const p = a[o + d] * c.x + a[o + 4 + d] * c.y + a[o + 8 + d] * c.z + a[o + 12 + d];
+        if (p - s < lo[d]) lo[d] = p - s; if (p + s > hi[d]) hi[d] = p + s; }
+    }
+    const S = m.boundingSphere || (m.boundingSphere = new THREE.Sphere());
+    if (m.count > 0) S.set(new THREE.Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2), Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2);
+    else S.makeEmpty();
+    m.boundingBox = null;      // three's box (raycasts, Box3.expandByObject) is taken again from where they stand now
+    fitted.set(m, key);
+  });
+}
+
 // THE ENVIRONMENT'S DIFFUSE LIGHT FROM SPHERICAL HARMONICS. three lights a diffuse surface by the environment's
 // roughest PMREM level, a Gaussian lobe narrower than the cosine one: on the kit bench the grey card got 20 % less
 // light from the same probe than its exact (SH9) irradiance gives. With an environment, a LightProbe in the scene now
@@ -1116,7 +1143,7 @@ function create(o) {
         if (!vis || r.width < 2 || r.right < rc.left || r.left > rc.right || r.bottom < rc.top || r.top > rc.bottom) continue;
         const kx = W / rc.width, ky = H / rc.height;
         labels.push({text: txt.slice(0, 40), x0: (r.left - rc.left) * kx, y0: (r.top - rc.top) * ky, x1: (r.right - rc.left) * kx, y1: (r.bottom - rc.top) * ky}); }
-      res.push(...BOD.labelsOn(bod, displayFace, camera, W, H, labels));
+      res.push(...BOD.labelsOn(bod, displayFace, camera, W, H, labels, scene));
       // a picture with transparent (rounded) corners on a face, and an opaque mesh beside it in the same object that fills
       // those corners: the square backing shows past the rounded face as grey corners (hand-built cards; st.card avoids it)
       // the corner's clear run along the diagonal, in the picture's own pixels (0 = a square corner): the test point is
@@ -1181,7 +1208,7 @@ function create(o) {
     },
     shoot(t, pose) {
       if (!mo || !mo.on) return st.render(pose(t));
-      keepR169Blending(scene); checkLights(scene, areas);
+      keepR169Blending(scene); fitInstanceBounds(scene); checkLights(scene, areas);
       mo.shoot(t, pose, aim, draw, (src, target) => {
         if (!fin) fin = makeFinish(renderer, scene, camera, W, H, PR, DITHER, DSEED);
         fin.run(src, true, target); });
@@ -1255,7 +1282,7 @@ function create(o) {
       aim(c);
       if (DITHER) ditherSeed();
       if (c.lens && !acc) throw new Error('Stage3D.render: lens (depth of field by the lens) needs Stage3D.create({passes: 32 or more})');
-      keepR169Blending(scene); checkLights(scene, areas);
+      keepR169Blending(scene); fitInstanceBounds(scene); checkLights(scene, areas);
       if (!spark) return draw(c);
       camera.updateMatrixWorld();
       return spark.update({scene, camera}).then(() => draw(c));

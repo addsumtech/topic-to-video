@@ -28,14 +28,14 @@ def test_two_buttons_drawn_over_each_other_collide(tmp_path):
 
 @needs_chrome
 def test_an_intended_stack_is_exempt(tmp_path):
-    _film(tmp_path, "<div data-overlap-ok><button style='position:absolute;left:100px;top:100px;width:220px'>A card</button>"
-                    "<button style='position:absolute;left:150px;top:110px;width:220px'>Another card</button></div>")
+    _film(tmp_path, "<div data-overlap-ok style='font:48px sans-serif'><button style='position:absolute;left:100px;top:100px;width:220px;font:inherit'>A card</button>"
+                    "<button style='position:absolute;left:150px;top:110px;width:220px;font:inherit'>Another card</button></div>")
     assert po.main([str(tmp_path)]) == 0
 
 
 @needs_chrome
 def test_wrapped_highlights_on_neighbouring_lines_do_not_collide(tmp_path):
-    _film(tmp_path, "<p style='width:520px;font:40px/1.3 sans-serif'>Make a film about <mark>two whole minutes of</mark> "
+    _film(tmp_path, "<p style='width:520px;font:50px/1.3 sans-serif'>Make a film about <mark>two whole minutes of</mark> "
                     "work that feels <mark>original and premium every</mark> time.</p>")
     assert po.main([str(tmp_path)]) == 0
 
@@ -70,8 +70,8 @@ def test_a_deliberate_bleed_a_rule_and_a_line_cut_inside_the_frame_are_not_edge_
         "<h1 data-bleed-ok style='position:absolute;left:1200px;top:100px;margin:0;font:200px sans-serif;white-space:pre'>BIG TYPE</h1>"
         "<p style='position:absolute;left:1700px;top:500px;margin:0;font:40px monospace;white-space:pre'>────────────────────</p>"
         "<div style='position:absolute;left:200px;top:700px;width:300px;height:80px;overflow:hidden'>"
-        "<p style='margin:0;font:40px monospace;white-space:pre'>a line its own box cuts, well inside the frame</p></div>"
-        "<p style='position:absolute;left:1700px;top:900px;margin:0;font:12px sans-serif;white-space:pre'>small texture type runs on and on</p>"))
+        "<p style='margin:0;font:56px monospace;white-space:pre'>a line its own box cuts, well inside the frame</p></div>"
+        "<p data-small='texture' style='position:absolute;left:1700px;top:900px;margin:0;font:12px sans-serif;white-space:pre'>small texture type runs on and on</p>"))
     assert po.main([str(tmp_path)]) == 0
 
 
@@ -81,3 +81,40 @@ def test_a_line_passing_the_edge_in_a_slide_is_not_held_there(tmp_path):
     _film(tmp_path, _SHOT % "<p id='s' style='position:absolute;top:400px;margin:0;font:40px monospace;white-space:pre'>sliding through</p>",
           seek="window.seek=function(t){document.getElementById('s').style.left=(1700+t*4000)+'px';};")
     assert po.main([str(tmp_path)]) == 0
+
+
+# ── words too small to read (the label floor: a 32 px font as rendered at a 1080 short side) ─────────────────────
+@needs_chrome
+def test_labels_whose_font_is_under_the_floor_are_small(tmp_path, capsys):
+    # the LLM bench (2026-12-18): source labels in a 28 px font, placed at a projected 3D point; a label shrunk by a
+    # transform; a label drawn into a 2D canvas; a 36 px Chinese label (the QR bench's side labels) passes
+    _film(tmp_path, "<div style='position:absolute;left:200px;top:300px;font:500 36px sans-serif'>花掉 14 个</div>"
+                    "<div id='p' style='position:absolute;font:28px sans-serif;opacity:.8'>Qwen2.5-0.5B</div>"
+                    "<div style='position:absolute;left:200px;top:700px;font:60px sans-serif;transform:scale(.5)'>Spent</div>"
+                    "<canvas id='c' width='960' height='540' style='position:absolute;left:0;top:0;width:1920px;height:1080px'></canvas>",
+          seek="window.seek=function(t){var p=document.getElementById('p');p.style.left=(900+40*t)+'px';p.style.top='200px';"
+               "var g=document.getElementById('c').getContext('2d');g.clearRect(0,0,960,540);g.font='14px sans-serif';"
+               "g.fillText('drawn label',100,500);};")
+    assert po.main([str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    assert out.count("SMALL") == 3, out
+    for s in ("Qwen2.5-0.5B", "Spent", "drawn label"):
+        assert s in out, out
+    assert "花掉 14 个" not in out, out
+
+
+@needs_chrome
+def test_labels_at_the_floor_dimmed_texture_and_captions_are_not_small(tmp_path, capsys):
+    _film(tmp_path, "<div style='position:absolute;left:200px;top:300px;font:500 40px sans-serif'>花掉个</div>"
+                    "<div style='position:absolute;left:200px;top:400px;font:50px sans-serif'>Spent 14</div>"
+                    "<div style='position:absolute;left:200px;top:500px;font:50px sans-serif;transform:scale(2)'><span style='font-size:26px'>Grown</span></div>"
+                    "<div style='position:absolute;left:200px;top:700px;font:16px sans-serif;opacity:.35'>dimmed texture words</div>"
+                    "<div data-small='a type case' style='position:absolute;left:900px;top:700px;font:16px sans-serif'>declared texture</div>"
+                    "<div data-caption style='position:absolute;left:200px;top:980px;font:20px sans-serif'>captions are caption_size_qa's</div>"
+                    "<canvas data-copy='texture' width='400' height='100'></canvas>",
+          seek="window.seek=function(t){var c=document.querySelector('canvas'),g=c.getContext('2d');g.font='10px sans-serif';g.fillText('atlas',0,50);};")
+    assert po.main([str(tmp_path)]) == 0, capsys.readouterr().out
+
+
+def test_the_floor_follows_the_short_side():
+    assert po.label_floor(1920, 1080) == 32 and po.label_floor(1080, 1920) == 32 and po.label_floor(3840, 2160) == 64

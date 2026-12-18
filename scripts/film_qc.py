@@ -23,7 +23,8 @@ against the plan's cuts), picture_glide_qa (a picture stepping instead of glidin
 empty_frame_qa (a blank hold of a second or more), shake_qa (the whole frame vibrating instead of travelling),
 cadence_qa (moving content stepped on a lower cadence than the film's fps: a 24 fps clip in a 30 fps film) and
 caption_size_qa (burned captions too small to read on a phone); with a film.html, page_overlap_qa (words or
-controls colliding on the page over time, or a readable line cut by the frame's edge), film_copy_qa (every word shown
+controls colliding on the page over time, a readable line cut by the frame's edge, or a label whose glyphs are under
+the 32 px floor), film_copy_qa (every word shown
 comes from the sources or is declared), fact_qa (every spoken line and stated label passed agents/fact-checker.md as
 it reads now), picture_legibility_qa (a picture on screen that shows almost nothing), blur_qa (a real picture
 held out of focus), placeholder_qa (a screen showing empty bars or blocks where its content should be) and imagefetch --check (every picture the page names says where it came from, under a licence a film may carry);
