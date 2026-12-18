@@ -198,7 +198,8 @@ each shot's engine (Blender, Stage3D or 2D, by section 3's rules). A Look or a g
 functional thing on screen (a code that must scan, a value a colour encodes) is re-verified on the final ground, and
 a finish that breaks it loses. Record it in `shot_plan.json` as
 `"look_kit": {"id": "<id>", "presets": [...]}` and install it before the keyframes:
-`python3 scripts/look.py install <id> <film_dir> [--preset a,b]`.
+`python3 scripts/look.py install <id> <film_dir> [--preset a,b]`; with none, `"look_kit": {"id": null, "why": "<the line>"}`
+(or `null`).
 **Every element earns its place.** For each object, label and line on a frame, say what it tells the viewer and what
 is lost without it; nothing is lost, so remove it. Screens that carry content face the viewer when they settle.
 A technique is never the point: 3D only where physicality is the content, never a 2D chart, slide or screen extruded
