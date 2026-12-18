@@ -173,7 +173,7 @@ Do it exactly as `references/research-and-plan.md` specifies:
   on: a web page whole with `scripts/sources.py fetch` (its own words, never notes or a summary tool's answer), a
   file with `sources.py add` (tier the source; date time-sensitive facts with `--as-of`); write
   `<film_dir>/brief.json` (thesis, mechanism, evidence with `source_ref`, why_it_matters, the_one_thing,
-  misconceptions, unknowns, coverage, source_health, self_check). Gate: `python3 scripts/brief_qa.py <film_dir>`.
+  misconceptions, surprises, unknowns, coverage, source_health, self_check). Gate: `python3 scripts/brief_qa.py <film_dir>`.
   A deck, PDF or image folder given as material is read through `scripts/ingest.py` (toolbox).
 - **The content plan** — its §2: dispatch `agents/content-planner.md` with the brief, the material, and
   the purpose from step 1. Save `<film_dir>/content_plan.json` (audience, viewer_question, arc, beats with

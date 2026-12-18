@@ -209,8 +209,8 @@ fair ground when it carries the content.
 
 **Go wide before you go deep** (the user, 2026-12-08: "think deep, dream big … 构思，用户理解，设计上新颖独特大胆";
 2026-12-18: films that are correct but have no 巧思 are the gap). Ideas are text and cost almost nothing; spend your
-thinking here, not in render rounds. Before any concept, write ~20 one-line ideas in `design/ideas.md` by asking the
-SUBJECT these questions. They are operations on its own parts and on the viewer's expectations, never effects on the
+thinking here, not in render rounds. Before any concept, write ~20 one-line ideas in `design/ideas.md`, starting from the brief's
+`surprises` and story.md's expectations, by asking the SUBJECT these questions. They are operations on its own parts and on the viewer's expectations, never effects on the
 film; ask each, combine two, expect most answers to be bad, and keep the good part of a bad one:
 1. What does this viewer believe or predict here (story.md), and what true thing breaks it? Make them commit to the
    guess before the answer lands.

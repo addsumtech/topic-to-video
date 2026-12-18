@@ -184,6 +184,10 @@ smart step-by-step decision that turns a faithful outline into a video someone f
   resolution.** (No conflict with directness: at the hook the beat's OWN point IS the question — lead with
   the surprising claim directly, but withhold its answer.) ("Every deck looks clean — so why do most fail
   the 3-second test?" pulls; "This video is about slide design" does not.)
+- **Build the spine on the strongest surprise** (`brief.json` `surprises`). The hook makes the viewer COMMIT to
+  the guess it breaks (ask it, or show the obvious answer as if true; a guess they made is what the reveal corrects,
+  and a straw man nobody holds teaches nothing), and the climax lands the fact. Write each beat's expectation
+  in its `director_note` (what the viewer believes here) so the designer builds the turn, not a picture of the line.
 - **Keep the loop OPEN beat to beat.** Each beat's `continuity` *hooks* should pose the NEXT question —
   end on a small cliff ("…but that broke something else", "…which raised a harder problem"). Carry ONE
   live thread to the climax, where the payoff finally lands (narrative arc). Don't resolve everything early

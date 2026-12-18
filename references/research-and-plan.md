@@ -30,6 +30,13 @@ don't carry. This step is what makes the script good.
   - `why_it_matters` — the stakes the hook will use · `the_one_thing` — a **single** sentence the viewer must
     leave with (the whole arc serves IT) · `misconceptions` — what a smart viewer would get wrong / what the
     material is NOT claiming.
+  - `surprises` — 3-6 TRUE facts that break what this viewer expects, each `{expects, fact, source_ref, retell}`:
+    the guess it breaks, the fact (sourced, or a measurement the film runs and records: a count, a time, a ratio on
+    a real case), and the sentence a viewer would repeat to a friend. Hunt for them while you research, as hard as
+    for the evidence: measure the subject on a real case; find the familiar thing with the same causal chain;
+    look for what is hidden (the process, the absence, what happens without it); find the scale where it turns
+    astonishing, with an anchor the viewer knows. The film's idea usually starts here, not at the design: two
+    designers given the same script and numbers reach the same idea (the 2026-12-18 A/B).
   - `per_unit` — per slide: what it is *really* showing + the point to land · `unknowns` — what you couldn't
     determine (flag for extra fact-check) · `source_health` — `coherent|thin|contradictory` + a `conflicts` array
     of `{what, resolution}`.
