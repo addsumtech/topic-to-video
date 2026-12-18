@@ -168,3 +168,45 @@ def test_rain_visibility_flags_what_viewers_did_not_see():
     P, V, D = _rain_box((-1.5, 2, -0.8), (2.0, 5, 0.8))
     n4, _ = _visible(P, V, D, 50, 8.0, 4.0, [((0.5, 5.5, -0.6), edge, (0, -1, 0.06), math.cos(math.radians(12.5)), 0.85)])
     assert n4 >= fx.READS_MIN, n4
+
+
+def test_rain_visibility_lights_a_drop_as_the_rain_pass_shader_does():
+    """audit 2026-12-18: the report modelled point and spot lamps only, so area- or sun-lit rain read 0 visible
+    streaks and got a false 'noise' warning. Each lamp kind now lights a drop as _drop_shader does (Cycles units)."""
+    P = np.array([[0.0, 4.0, 1.5]]); V = np.array([[0.0, 0.0, -6.0]]); D = np.array([2e-3])
+    M = np.eye(4); M[:3, :3] = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
+    def rad(lamps):
+        return fx.rain_visibility(P, V, D, M, 0.2, 1920, 1 / 60, lamps, 0.0143)["radiance"][0]
+    at, axis = (0.0, 6.0, 1.5), (0.0, -1.0, 0.0)           # 2 m beyond the drop, shining back along -Y
+    point = rad([dict(kind="POINT", pos=at, power=400.0, axis=axis, cos_cone=-1.0, lum=1.0)])
+    assert point > 0
+    # an area lamp emits P cos / pi d^2 straight ahead: 100 W of area = 400 W of point on its axis
+    assert rad([dict(kind="AREA", pos=at, power=100.0, axis=axis, cos_cone=-1.0, lum=1.0)]) == pytest.approx(point)
+    # ...and nothing behind it
+    assert rad([dict(kind="AREA", pos=at, power=100.0, axis=(0, 1, 0), cos_cone=-1.0, lum=1.0)]) == 0.0
+    # a sun's strength is the irradiance itself, from -axis: 400 / (4 pi 2^2) W/m^2 matches the point lamp here
+    assert rad([dict(kind="SUN", pos=(0, 0, 0), power=400 / (16 * math.pi), axis=axis, cos_cone=-1.0, lum=1.0)]) \
+        == pytest.approx(point)
+    # a spot's edge is the shader's smoothstep over its blend, not a hard cut
+    c0 = math.cos(math.radians(5))
+    inside = dict(kind="SPOT", pos=at, power=400.0, axis=axis, cos_cone=c0, blend=0.0, lum=1.0)
+    assert rad([inside]) == pytest.approx(point)
+    edge = dict(inside, axis=(math.sin(math.radians(4)), -math.cos(math.radians(4)), 0.0), blend=0.6)
+    assert 0 < rad([edge]) < point
+    # the legacy 5-tuple still means a point (axis None) or a hard spot
+    assert rad([(at, 400.0, None, -1.0, 1.0)]) == pytest.approx(point)
+    with pytest.raises(ValueError, match="only POINT, SPOT, AREA, SUN"):
+        rad([dict(kind="MESH", pos=at, power=1.0, axis=axis, cos_cone=-1.0, lum=1.0)])
+
+
+def test_rain_visibility_adds_the_probe_along_the_view():
+    """The rain pass adds the probe's drop radiance along each camera ray; a bright sky behind the camera lights rain
+    that no lamp touches."""
+    P = np.array([[0.0, 4.0, 0.0]]); V = np.array([[0.0, 0.0, -6.0]]); D = np.array([2e-3])
+    M = np.eye(4); M[:3, :3] = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
+    h, w = 8, 16
+    env = np.zeros((h, w, 3)); env[h // 2 - 1:h // 2 + 1, :] = 2.0          # the horizon band: the view is level
+    r0 = fx.rain_visibility(P, V, D, M, 0.2, 1920, 1 / 60, [], 0.0143)
+    r1 = fx.rain_visibility(P, V, D, M, 0.2, 1920, 1 / 60, [], 0.0143, env=env)
+    assert r0["radiance"][0] == 0 and r1["radiance"][0] == pytest.approx(2.0)
+    assert r1["contrast"][0] > r0["contrast"][0]

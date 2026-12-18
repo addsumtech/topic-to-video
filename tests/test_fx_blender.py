@@ -515,3 +515,59 @@ def test_the_drop_shader_follows_every_lamp_s_evaluated_world_transform(tmp_path
     assert len(got) == 6, r.stdout[-2000:]
     bad = {k: v for k, v in got.items() if not v < 0.01}      # < 0.1 mm and < 0.01 deg at every frame
     assert not bad, got
+
+
+KINDS = r'''
+import sys, math, bpy
+sys.path.insert(0, %r)
+from blender.kit import fx
+sc = bpy.context.scene
+def setup(rx, ry):
+    for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+    sc.render.fps, sc.frame_start, sc.frame_end = 30, 1, 30
+    sc.render.resolution_x, sc.render.resolution_y = rx, ry
+    sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = 0.5
+    sc.view_settings.exposure = 0.9
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
+    cam.data.lens = 85.0; cam.location = (0, 0, 1.5); cam.rotation_euler = (math.radians(90), 0, 0)
+    bpy.context.view_layer.update()
+    return cam
+def lamp(kind, w, exposure=0.0):
+    o = bpy.data.objects.new("k", bpy.data.lights.new("k", kind)); o.data.energy = w; o.data.exposure = exposure
+    sc.collection.objects.link(o); o.location = (1.0, 6.0, 1.0)
+    o.rotation_euler = (math.radians(90), 0, math.radians(180))      # shining back at the camera
+    return o
+def report(tag, rx, ry, kind, w, exposure=0.0):
+    cam = setup(rx, ry)
+    lamp(kind, w, exposure)
+    rr = fx.rain(sc.collection, cam, 8.0, far=12.0, d_min=1.0, seed=4)
+    r = fx.streak_report(sc, [rr], None, background=0.0143)
+    print("KIND %%s|%%d|%%s" %% (tag, r["visible_per_frame"], r["reads"]), flush=True)
+report("point 200", 1920, 1080, "POINT", 200.0)
+report("point 12.5 exposure +4", 1920, 1080, "POINT", 12.5, 4.0)
+report("area 200", 1920, 1080, "AREA", 200.0)
+report("sun 3", 1920, 1080, "SUN", 3.0)
+report("point 200 4K", 3840, 2160, "POINT", 200.0)
+report("point 200 9:16", 1080, 1920, "POINT", 200.0)
+print("FX-KINDS-DONE")
+'''
+
+
+@needs_blender
+def test_streak_report_counts_every_lamp_the_rain_pass_renders(tmp_path):
+    # audit 2026-12-18: an area or sun lamp gave 0 visible streaks and a false "noise" WARNING; a lamp at +4
+    # exposure was under-counted 6x (the shader emits energy x 2^exposure)
+    f = tmp_path / "k.py"
+    f.write_text(KINDS % (ROOT,))
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0 and "FX-KINDS-DONE" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
+    got = {l[5:].split("|")[0]: (int(l.split("|")[1]), l.split("|")[2] == "True")
+           for l in r.stdout.splitlines() if l.startswith("KIND ")}
+    base = got["point 200"][0]
+    assert got["point 200"][1] and got["point 12.5 exposure +4"][0] == base, got   # the same light
+    assert got["area 200"][1] and got["area 200"][0] > 0.5 * base, got   # 4x a point's ahead of it, 0 behind
+    assert got["sun 3"][1], got                                                   # 3 W/m^2 everywhere: far more
+    # READS_MIN is per frame, not per pixel area: the same rain reads alike at 4K and as a 9:16 frame
+    for k in ("point 200 4K", "point 200 9:16"):
+        assert got[k][1] and abs(got[k][0] - base) < 0.15 * base, (k, got)

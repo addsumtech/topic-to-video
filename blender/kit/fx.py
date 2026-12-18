@@ -559,6 +559,24 @@ VISIBLE_STREAK = 0.02   # display units (0..1 sRGB) a lit streak must stand abov
                         # pixels stand 0.020 (95th pct) / 0.039 (99th) above a 9 px across-streak median; the runway
                         # v3 stills, whose rain no judge saw, measure 0.004 / 0.008 there (its grain alone).
 READS_MIN = 100         # visible streaks per frame for "rain": the reference shows > 200 in an 800x450 crop.
+                        # A raw count per FRAME, not per pixel area: a viewer judges a whole frame at screen size,
+                        # whatever its pixels (the reference crop was judged as one picture too), and the same 3-D rain
+                        # holds the same drops at 1080p and 4K (visible counts 1213 / 1265 on one scene, the 4 % from
+                        # sub-pixel drops covering more of a smaller pixel) and as a 9:16 frame (1178): a phone's 9:16
+                        # fills its screen as a 16:9 frame fills a TV. Scaling it by pixel area would ask 4x the
+                        # streaks of a 4K frame that looks the same. A 50 % preview under-counts (1029): judge at size.
+LAMP_TYPES = ("POINT", "SPOT", "AREA", "SUN")   # what the rain pass lights a drop with (_drop_shader, rain_visibility)
+
+
+def _lamp_power(L):
+    """A lamp's power as Cycles emits it: energy (W, or W/m^2 for a sun) x 2^exposure."""
+    return L.energy * 2.0 ** getattr(L, "exposure", 0.0)
+
+
+def _lamp_check(ob):
+    if ob.data.type not in LAMP_TYPES:
+        raise ValueError("fx: lamp %r of type %s: the rain pass models only %s" % (ob.name, ob.data.type,
+                                                                                    ", ".join(LAMP_TYPES)))
 
 
 def _srgb(x):
@@ -566,16 +584,30 @@ def _srgb(x):
     return np.where(x <= 0.0031308, 12.92 * x, 1.055 * x ** (1 / 2.4) - 0.055)
 
 
+def _env_lookup(env, view):
+    """The drop-radiance map `env` ((h, w, 3), equirect_dirs layout, row 0 at the bottom as Blender stores it) along
+    unit view directions, nearest texel, as the rain pass's image node reads it (u = 0.5 - atan2(y, x) / 2 pi,
+    v = 1 - acos(z) / pi). Returns (n, 3)."""
+    h, w = env.shape[:2]
+    u = 0.5 - np.arctan2(view[:, 1], view[:, 0]) / (2 * math.pi)
+    v = 1.0 - np.arccos(np.clip(view[:, 2], -1, 1)) / math.pi
+    return env[np.clip((v * h).astype(int), 0, h - 1), np.clip((u * w).astype(int), 0, w - 1)]
+
+
 def rain_visibility(P, V, D, M, th, width_px, shutter_s, lamps, background, *, lens_m=None, fstop=None,
-                    focus_m=None, exposure=0.0, phase=None, tv=None):
+                    focus_m=None, exposure=0.0, phase=None, tv=None, env=None):
     """Per drop, how far its streak stands above the background in DISPLAY units per pixel (what a viewer can see):
     the drop's radiance from the lamps (drop optics `drop_phase` K(angle) x irradiance x the lamp colour's luminance)
     x its per-pixel coverage = true width / (drawn width + defocus blur) x the share of the exposure it spends on a
     pixel, D / (D + streak length), the blur from the lens (aperture lens/fstop, |1/z - 1/focus|) at its depth z;
     then through the exposure and an sRGB curve (an approximation of the view transform) against `background`
-    (scene-linear luminance behind the drops, e.g. the rain pass's probe median). lamps: [(pos, power W, axis or
-    None, cos of the half cone, colour luminance)]. Returns dict of arrays: length_px, blur_px, coverage, radiance,
-    contrast (display units; 0 outside the frame, tv = th x 9/16 unless given), in_front."""
+    (scene-linear luminance behind the drops, e.g. the rain pass's probe median). lamps: dicts {kind (LAMP_TYPES),
+    pos, power (W x 2^exposure; a sun's W/m^2), axis (where it shines), cos_cone, blend (spot), lum (its colour's
+    luminance)}, lit as the rain pass's shader lights a drop (point / spot P / 4 pi d^2, the spot's edge smoothed by
+    its blend; area P cos / pi d^2; sun its strength from -axis); a 5-tuple (pos, power, axis or None, cos_cone, lum)
+    is a point (axis None) or a hard-edged spot. env: the rain pass's drop-radiance map (`_env_lookup`), its
+    luminance along the view added to every drop, as the pass adds it. Returns dict of arrays: length_px, blur_px,
+    coverage, radiance, contrast (display units; 0 outside the frame, tv = th x 9/16 unless given), in_front."""
     P, V, D = np.asarray(P, float), np.asarray(V, float), np.asarray(D, float)
     L, ok = streak_px(P, V, M, th, width_px, shutter_s)
     z = np.maximum(-(P @ M[:3, :3].T + M[:3, 3])[:, 2], 1e-3)
@@ -590,13 +622,34 @@ def rain_visibility(P, V, D, M, th, width_px, shutter_s, lamps, background, *, l
     view = P - cam_pos
     view /= np.maximum(np.linalg.norm(view, axis=1, keepdims=True), 1e-9)
     rad = np.zeros(len(P))
-    for pos, power, axis, cos_cone, lum in lamps:
-        d = np.asarray(pos, float) - P
-        r = np.maximum(np.linalg.norm(d, axis=1), 1e-3)
-        ldir = d / r[:, None]
-        e = power / (4 * math.pi * r * r)
-        if axis is not None:
-            e = e * ((-ldir @ np.asarray(axis, float)) > cos_cone)
+    if env is not None and len(P):
+        e3 = _env_lookup(np.asarray(env, float), view)
+        rad += 0.2126 * e3[:, 0] + 0.7152 * e3[:, 1] + 0.0722 * e3[:, 2]
+    for lp in lamps:
+        if not isinstance(lp, dict):
+            pos, power, axis, cos_cone, lum = lp
+            lp = dict(kind="POINT" if axis is None else "SPOT", pos=pos, power=power, axis=axis, cos_cone=cos_cone,
+                      blend=0.0, lum=lum)
+        kind, power, lum = lp["kind"], lp["power"], lp["lum"]
+        if kind not in LAMP_TYPES:
+            raise ValueError("rain_visibility: lamp kind %r: only %s are modelled" % (kind, ", ".join(LAMP_TYPES)))
+        if kind == "SUN":
+            ldir = np.broadcast_to(-np.asarray(lp["axis"], float), P.shape)
+            e = np.full(len(P), float(power))
+        else:
+            d = np.asarray(lp["pos"], float) - P
+            r = np.maximum(np.linalg.norm(d, axis=1), 1e-3)
+            ldir = d / r[:, None]
+            t = -ldir @ np.asarray(lp["axis"], float) if lp.get("axis") is not None else None
+            if kind == "AREA":
+                e = power / (math.pi * r * r) * np.maximum(t, 0.0)
+            else:
+                e = power / (4 * math.pi * r * r)
+            if kind == "SPOT":
+                c0 = lp["cos_cone"]
+                c1 = c0 + max((1 - c0) * lp.get("blend", 0.0), 1e-6)
+                x = np.clip((t - c0) / (c1 - c0), 0.0, 1.0)
+                e = e * x * x * (3 - 2 * x)                       # the shader's SMOOTHSTEP map range
         ang = np.arccos(np.clip((ldir * view).sum(1), -1, 1))
         rad += np.interp(ang, th_k, K) * e * lum
     g = 2.0 ** exposure
@@ -607,7 +660,7 @@ def rain_visibility(P, V, D, M, th, width_px, shutter_s, lamps, background, *, l
             "in_front": ok}
 
 
-def streak_report(scene, objects, lamps=None, *, background, samples=3, min_px=4.0):
+def streak_report(scene, objects, lamps=None, *, background, samples=3, min_px=4.0, env=None):
     """Will the viewer SEE the rain? For the camera and lamps posed at `samples` frames over the clip: every drop's
     per-pixel display contrast against `background` (scene-linear luminance behind the rain: rain_pass passes its
     probe's median) by `rain_visibility` (drop optics, coverage spread by the shutter and by the lens's defocus at the
@@ -617,11 +670,15 @@ def streak_report(scene, objects, lamps=None, *, background, samples=3, min_px=4
     the viewer still saw noise (out of focus at f/2.8 and 1.5 % of the exposure per pixel: ~1 code value).
     A WARNING is reliable; a pass is not proof (runway v4 passed with the visible streaks clustered at one or two ground
     lights and the judge saw almost no rain), so the stills still decide.
+    It counts what the rain pass renders: every lamp (default: all that render) of LAMP_TYPES lit as its shader lights
+    a drop, through 2^exposure, and `env` (the pass's drop-radiance map, which rain_pass passes); without env the
+    sky and bounce light are left out and the report says so (an under-count).
     Returns the report (also in scene["fx_streaks"])."""
     sc = scene
     cam = sc.camera
-    lamps = [o for o in sc.objects if o.type == "LIGHT" and not o.hide_render and o.data.type in ("POINT", "SPOT")] \
-        if lamps is None else lamps
+    lamps = [o for o in sc.objects if o.type == "LIGHT" and not o.hide_render] if lamps is None else lamps
+    for lo in lamps:
+        _lamp_check(lo)
     shutter = (sc.render.motion_blur_shutter if sc.render.use_motion_blur else 0.5) / _fps(sc)
     W = sc.render.resolution_x * sc.render.resolution_percentage / 100
     heads, vel, t0s, rad = [], [], [], []
@@ -648,12 +705,13 @@ def streak_report(scene, objects, lamps=None, *, background, samples=3, min_px=4
         inview = _in_view(P, M, th, tv, 0.05, 1e9, margin=0.0)
         lp = []
         for lo in lamps:
-            mw = lo.matrix_world
-            c = lo.data.color
-            spot = lo.data.type == "SPOT"
-            lp.append((tuple(mw.translation), lo.data.energy, tuple(-mw.col[2].xyz.normalized()) if spot else None,
-                       math.cos(lo.data.spot_size / 2) if spot else -1.0, 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]))
-        r = rain_visibility(P[inview], V[inview], D[inview], M, th, W, shutter, lp, background, tv=tv,
+            mw, L = lo.matrix_world, lo.data
+            spot = L.type == "SPOT"
+            lp.append(dict(kind=L.type, pos=tuple(mw.translation), power=_lamp_power(L),
+                           axis=tuple(-mw.col[2].xyz.normalized()), cos_cone=math.cos(L.spot_size / 2) if spot else -1.0,
+                           blend=L.spot_blend if spot else 0.0,
+                           lum=0.2126 * L.color[0] + 0.7152 * L.color[1] + 0.0722 * L.color[2]))
+        r = rain_visibility(P[inview], V[inview], D[inview], M, th, W, shutter, lp, background, tv=tv, env=env,
                             lens_m=cd.lens / 1000 if dof else None, fstop=cd.dof.aperture_fstop if dof else None,
                             focus_m=cd.dof.focus_distance if dof else None, exposure=sc.view_settings.exposure,
                             phase=phase)
@@ -666,9 +724,12 @@ def streak_report(scene, objects, lamps=None, *, background, samples=3, min_px=4
     rep = {"visible_per_frame": int(np.median(vis)), "contrast_p999": float(np.median(p99)),
            "lit_length_px": float(np.median(lens)), "background": float(background)}
     rep["reads"] = rep["visible_per_frame"] >= READS_MIN and rep["lit_length_px"] >= min_px
+    rep["env"] = env is not None
     print("[fx] rain visibility: %d streaks a frame stand >= %.2f above the background (need %d); brightest 0.1 %% "
-          "%.4f; lit streaks %.1f px long; background %.4f" % (rep["visible_per_frame"], VISIBLE_STREAK, READS_MIN,
-                                                              rep["contrast_p999"], rep["lit_length_px"], background))
+          "%.4f; lit streaks %.1f px long; background %.4f%s" % (rep["visible_per_frame"], VISIBLE_STREAK, READS_MIN,
+                                                                rep["contrast_p999"], rep["lit_length_px"], background,
+                                                                "" if env is not None else
+                                                                "; lamps only (no probe given: sky and bounce left out)"))
     if not rep["reads"]:
         print("[fx] WARNING: the rain will read as noise, not rain (%d visible streaks a frame, %.1f px): lit drops "
               "must be near a strong light AND in focus -- focus nearer or stop down, bring a light near the lens"
@@ -793,7 +854,8 @@ def _drop_shader(m, env, phase, lamps):
         rot.inputs["Vector"].default_value = (0.0, 0.0, -1.0)
         b.put(rot.inputs["Rotation"], _driven_xyz(b, ob, ("ROT_X", "ROT_Y", "ROT_Z")))
         axis = rot.outputs["Vector"]                               # where it shines, each frame
-        power = L.energy * 2.0 ** getattr(L, "exposure", 0.0)
+        _lamp_check(ob)
+        power = _lamp_power(L)
         if L.type == "SUN":
             ldir, E = b.vec("SCALE", axis, scale=-1.0), power
         else:
@@ -857,11 +919,11 @@ def rain_pass(scene, objects, *, samples=8, name="fx_rain", probe_at=None, probe
     cam = sc.camera
     env = _light_probe(sc, tuple(probe_at or cam.matrix_world.translation), objects, probe_res, probe_samples)
     lum = 0.2126 * env[..., 0] + 0.7152 * env[..., 1] + 0.0722 * env[..., 2]
-    streak_report(sc, [o for o in objects if "v0" in o.data.attributes], background=float(np.median(lum)))
     th, K = drop_phase()
     h, w = env.shape[:2]
-    env_img = _float_image(name + "_drop_env",
-                           drop_radiance(env, equirect_dirs(w, h).reshape(-1, 3), (th, K)).reshape(h, w, 3))
+    drop_env = drop_radiance(env, equirect_dirs(w, h).reshape(-1, 3), (th, K)).reshape(h, w, 3)
+    streak_report(sc, [o for o in objects if "v0" in o.data.attributes], background=float(np.median(lum)), env=drop_env)
+    env_img = _float_image(name + "_drop_env", drop_env)
     phase_img = _float_image(name + "_drop_phase", np.repeat(K[None, :, None], 3, -1))
     lamps = [o for o in sc.objects if o.type == "LIGHT" and not o.hide_render]
     rc = bpy.data.collections.new(name)
