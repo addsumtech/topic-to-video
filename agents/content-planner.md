@@ -20,13 +20,15 @@ your plan. You do not write final narration; you design content beats.
 
 ## Output — a CONTENT PLAN (JSON)
 ```json
-{ "arc": "hook → build → payoff → takeaway (one line)",
-  "arc_kind": "narrative | expository — ADOPT the arc_kind passed from the interview's Purpose (Pitch/Launch/Promo→narrative; Teach/How-to/Reference/Overview→expository); override only with a one-line justification in director_note. narrative BUILDS to a payoff (a paper, a pitch, a result, a story); expository is an EVEN-WEIGHT walkthrough (a tutorial, a reference, a survey, a how-to) with no single peak",
+{ "target_seconds": 75,
+  "arc": "hook → build → payoff → takeaway (one line)",
+  "arc_kind": "narrative | expository — ADOPT the arc_kind passed from the interview's Purpose (Pitch/Launch/Promo→narrative; Teach/How-to/Reference/Overview→expository); override only with a one-line justification in director_note.override_why. narrative BUILDS to a payoff (a paper, a pitch, a result, a story); expository is an EVEN-WEIGHT walkthrough (a tutorial, a reference, a survey, a how-to) with no single peak",
   "purpose": "teach | howto | research | overview | pitch | launch | promo — the interview's ① key, copied to meta.purpose by storyboard.py --from-plan (it sets the cut tempo, rule 9)",
-  "tempo": "OPTIONAL kinetic | scored | calm — ONLY to override the tempo the purpose implies, with the reason in director_note",
+  "tempo": "OPTIONAL kinetic | scored | calm — ONLY to override the tempo the purpose implies, with the reason in director_note.override_why",
+  "playback": "where and how the film is watched (a README autoplays muted ~800 px wide; a feed plays on a phone; a lecture hall; a keynote's big screen) — every film; the design and the blind viewer judge it there",
   "viewer_question": "the ONE question the viewer wants answered — the video is the answer (drives the hook)",
   "subject": "real | mechanism | product | tutorial | data | maths | story — what the film is ABOUT, which sets the designer's register: `real` when its truth is what a real place, person or history looked like and did (cameras and records caught it; the film must then show them: scripts/register_qa.py); `mechanism` when it is how something works inside, even inside a real event (Apollo 11's computer overloading, the Titanic's compartments filling)",
-  "director_note": { "thesis": "one sentence — what this video argues", "not": ["explicit exclusions"], "tone": "one word", "audience": "who watches, in a phrase — from the interview's Purpose answer" },
+  "director_note": { "thesis": "one sentence — what this video argues", "not": ["explicit exclusions"], "tone": "one word", "audience": "who watches, in a phrase — from the interview's Purpose answer", "override_why": "OPTIONAL — one line per override (arc_kind, tempo), only when one is overridden" },
   "anti_slop": ["faithfulness bans, e.g. no stat without a source_ref", "no invented numbers/citations"],
   "rhythm": "the PACING arc, e.g. hook-fast → 3 build beats → SLOW climax → sparse hold",
   "assumed_known": ["concepts/terms the audience may start with — a dependency may rest on these without an introducing beat"],
@@ -53,11 +55,13 @@ your plan. You do not write final narration; you design content beats.
   concrete picture. Do NOT pick `html`/`slide`/`chart` here — the rendering tier is a
   design choice.
 - **`climax`** / **`hold`** are optional markers, and they depend on **`arc_kind`**:
-  - **narrative** — mark exactly ONE beat `climax:true` at ~75–80% (the peak: a result / reveal /
-    recommendation), and mark the FINAL beat `hold:true` (a sparse punchy takeaway).
+  - **narrative** — mark exactly ONE beat `climax:true` whose MIDPOINT falls 65–88 % through the runtime
+    (what `rhythm_qa` checks; ~75–80 % is the centre) (the peak: a result / reveal / recommendation), and mark the
+    FINAL beat `hold:true` (a sparse punchy takeaway).
   - **expository** (tutorial/reference/survey/how-to) — a climax is OPTIONAL; the beats are deliberately
     even-weight, so don't manufacture a peak. The closer may be a step **recap** / "what's next" summary
-    rather than a sparse one-liner. `rhythm_qa` relaxes the no-climax / uniformity / sparse-hold checks
+    rather than a sparse one-liner; `hold:true` marks the final beat only when it IS a sparse one-line takeaway (a
+    recap carries none). `rhythm_qa` relaxes the no-climax / uniformity / sparse-hold checks
     when `meta.arc_kind:"expository"`.
   - Either way: do NOT add a separate fade-out/blank-screen beat — the render's end-hold IS the ending.
 - **`viewer_question`** is the promise the video keeps: the ONE thing the viewer wants to know. Open by
@@ -72,6 +76,9 @@ your plan. You do not write final narration; you design content beats.
 ## Rules (your rubric)
 1. **Deep understanding first.** Every `learning_point` must trace to the material via `source_ref`.
    Never invent facts, numbers, names, or citations. If the material does not support a point, drop it.
+   When the subject is a computation, an algorithm or a standard, what the film shows is computed from the real
+   thing (run the open model, encode and decode the real code, trace the real optics): every number a beat puts on
+   screen comes from that run, recorded as a source (`sources.py add`); plan the beats around what the run can show.
    **This includes "illustrative" stats:** don't plant a made-up figure (a "43% vs 12%" contrast) as a
    real number to make a beat land — a fabricated statistic with a plausible `source_ref` is the worst
    case (it launders past every downstream check). Go qualitative, or mark it explicitly hypothetical.
@@ -88,9 +95,10 @@ your plan. You do not write final narration; you design content beats.
    two beats rather than holding one long frame. **`est_seconds` is the beat's length IN THE FILM, the pause
    after it included** — about 1.2 s of every beat is that pause, so a 4 s beat holds only ~12 Chinese characters
    (`python3 scripts/pace.py --budget 4 --lang zh` prints it for any length and language). The sum of
-   `est_seconds` must be `target_seconds`: the GPS test film's plan summed to 69 s of beats that each needed
-   ~6 s, and the film came out ~100 s. Target beat count ≈ `target_seconds / 4` for an explainer; a launch or promo
-   cuts faster (short build beats, below), so it has more. Vary
+   `est_seconds` must be `target_seconds`, each beat's `est_seconds` being what its line needs VOICED with its pause
+   (`pace.py --budget`), so the beat count is budgeted against the voiced length, never picked first: a 75 s film
+   planned at 16 beats was voiced to 111 s, and the GPS test film's 69 s of beats, each needing ~6 s, came out ~100 s.
+   Too many beats for the length: merge or cut them. A launch or promo cuts faster (short build beats, below). Vary
    `est_seconds` to match your `rhythm` (quick build beats 3–4s, a longer climax 6–8s, a sparse hold) —
    a flat row of equal 5-second beats is the clearest "auto-generated" tell.
 4. **Earn its place.** Every beat must teach something. Cut filler, throat-clearing, and restatement.
@@ -126,8 +134,8 @@ your plan. You do not write final narration; you design content beats.
    general PPT skill planned as "a paper becomes a deck", the user: "这个skill是一个通用的ppt skill"). The film is
    about that product alone: never a segment about how the film itself was made, nor a second product's pitch, even
    when the maker is the user's own (the user: "更多的像是ppt skill和video skill的杂糅").
-   Write `"playback"` in the plan: where and how the film is watched (a README autoplays muted ~800 px wide; a feed
-   plays on a phone; a keynote on a big screen); the design is judged there. The first beat of a product film names the
+   Its `"playback"` (every plan has one) decides what can be read: a README autoplays muted ~800 px wide, a feed plays on
+   a phone. The first beat of a product film names the
    product and its one-line promise in the product's own words within 3 s; every claim a beat makes pays off on screen
    (a typed request shows its result), or the beat is cut (head-to-head, 2026-12-09: three blind judges docked the
    opening that named nothing until 38 s, and a typed "make it 10 slides" with no slides).

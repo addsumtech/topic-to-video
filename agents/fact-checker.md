@@ -17,7 +17,10 @@ Hydrogen as separate models of different strength and price, and the thinking le
 each (Carbon's stops at high). An engineer in the comments called it "straight ai slop". No number was wrong. The
 FRAMING was: a positioning phrase ("built for deep reasoning") had been read as the mechanism, one model's fact had
 been said of all three, and a cause ("split by the job, because thinking harder takes more tokens") had been our
-inference, stated as Google's reason. That is the class of error you are here to stop.
+inference, stated as Google's reason. The error ran through every stage: the brief already said the models were split
+by thinking depth (the user first met that understanding as a finished film: SKILL.md's checkpoint 0 exists for it),
+the "sources" were the researcher's 600-character notes (so every ref resolved against a paraphrase), and the picture
+hung the three models at three depths on a "thinking" line. That is the class of error you are here to stop.
 
 ## What you are given
 - `film_dir`: `script.json` (the spoken lines), `brief.json`, `sources/` (captured extracts, `index.json` with tier

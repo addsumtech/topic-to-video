@@ -514,6 +514,8 @@ recorded too — an honest gap beats a confident invention, and two of the gaps 
   (Material's Choreography spec, Carbon's table-row spec). *(published)*
 - **The whole staggered sequence must finish within 500 ms.** With more items, shrink the per-item
   offset to hold that ceiling — do not extend the sequence. *(Carbon, published)*
+- These are UI numbers, for rows and items inside one screen. Whole objects arriving in a film's frame start from
+  ~50-120 ms each (`director-craft.md` §4), re-timed to the voice.
 - Published reveal ORDER: static shell → static body → dynamic data → primary action → data-viz.
   *(Carbon, published)*
 
