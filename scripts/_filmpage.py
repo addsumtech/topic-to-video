@@ -231,6 +231,20 @@ class FilmPage:
         self.ev("(async () => { const r = window.seek(%r); if (r && r.then) await r;"
                 " await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); })()" % float(t), True)
 
+    def film_shots(self):
+        """The shots the page draws, as it says: `window.filmShots = [{id, start, end}, ...]` (seconds), built from the
+        table its seek reads. None when the page sets none; PageError when it is not that shape. WHY: the MRI page's
+        hand-written table ran b07 to 57.8 s while shot_plan.json said 57.5, and nothing compared them (2026-12-18)."""
+        v = self.ev("window.filmShots === undefined ? null : window.filmShots")
+        if v is None:
+            return None
+        num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)   # noqa: E731
+        if not (isinstance(v, list) and v and all(isinstance(s, dict) and isinstance(s.get("id"), str) and num(s.get("start"))
+                                                  and num(s.get("end")) for s in v)):
+            raise PageError("window.filmShots must be [{id, start, end}, ...] in seconds, the shots the page draws; got %s"
+                            % json.dumps(v)[:300])
+        return [{"id": s["id"], "start": float(s["start"]), "end": float(s["end"])} for s in v]
+
     def shot(self, path, fmt="jpeg", quality=95):
         p = {"format": fmt}
         if fmt == "jpeg":

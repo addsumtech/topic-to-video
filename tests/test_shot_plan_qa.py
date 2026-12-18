@@ -250,3 +250,58 @@ def test_look_kit_is_optional_and_names_a_real_look_and_its_presets():
                       ("sci_viz", "must be"), ({"id": "sci_viz", "presets": "low_key"}, "must be")):
         err = sq.evaluate(_with(look_kit=kit))[0]
         assert len(err) == 1 and says in err[0], (kit, err)
+
+
+# --- the page draws the plan's shots: window.filmShots against shot_plan.json, within one frame (the MRI page's
+# hand-written SHOTS ran b07 to 57.8 s while the plan said 57.5, and nothing compared them, 2026-12-18) ---
+PLAN3 = {"fps": 30, "shots": [{"id": "b06", "start": 50.0, "end": 54.0}, {"id": "b07", "start": 54.0, "end": 57.5},
+                              {"id": "b08", "start": 57.5, "end": 60.0}]}
+
+
+def test_a_page_table_within_one_frame_of_the_plan_passes():
+    page = [{"id": "b06", "start": 50.0, "end": 54.02}, {"id": "b07", "start": 54.02, "end": 57.5},
+            {"id": "b08", "start": 57.5, "end": 60.0}]
+    assert sq.page_errors(PLAN3, page) == []
+
+
+def test_each_shot_off_the_plan_by_more_than_a_frame_is_named_with_both_times():
+    page = [{"id": "b06", "start": 50.0, "end": 54.0}, {"id": "b07", "start": 54.0, "end": 57.8},
+            {"id": "b08", "start": 57.8, "end": 60.0}]
+    err = sq.page_errors(PLAN3, page)
+    assert len(err) == 2 and err[0].startswith("b07:") and "57.50" in err[0] and "57.80" in err[0], err
+    assert err[1].startswith("b08:"), err
+
+
+def test_a_shot_only_in_the_plan_or_only_on_the_page_is_named():
+    page = [{"id": "b06", "start": 50.0, "end": 54.0}, {"id": "b07", "start": 54.0, "end": 57.5},
+            {"id": "b09", "start": 57.5, "end": 60.0}]
+    err = sq.page_errors(PLAN3, page)
+    assert len(err) == 2 and any(e.startswith("b08:") and "not on the page" in e for e in err) \
+        and any(e.startswith("b09:") and "not in the plan" in e for e in err), err
+
+
+def test_a_page_with_no_shot_table_is_red_with_the_fix():
+    err = sq.page_errors(PLAN3, None)
+    assert len(err) == 1 and "window.filmShots" in err[0]
+
+
+try:
+    import _common as _cm
+    CHROME = _cm.find_chrome()
+except Exception:  # no Chrome on this machine
+    CHROME = None
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_the_cli_reads_the_table_the_page_exposes(tmp_path):
+    plan = dict(GOOD, shots=[dict(s) for s in GOOD["shots"]])
+    (tmp_path / "shot_plan.json").write_text(json.dumps(plan))
+    rows = [[s["id"], s["start"], s["end"]] for s in plan["shots"]]
+    rows[1][2] = rows[2][1] = 9.3                                   # s02 drawn 0.3 s longer than planned
+    (tmp_path / "film.html").write_text(
+        "<!doctype html><script>const SHOTS = %s;\nwindow.filmShots = SHOTS.map(([id, start, end]) => ({id, start, end}));"
+        "\nwindow.seek = () => {};</script>" % json.dumps(rows))
+    assert sq.main([str(tmp_path)]) == 0                            # the plan alone is sound
+    assert sq.main([str(tmp_path), "--page"]) == 1
+    (tmp_path / "film.html").write_text("<!doctype html><script>window.seek = () => {};</script>")
+    assert sq.main([str(tmp_path), "--page"]) == 1                  # no table: red, never a silent pass

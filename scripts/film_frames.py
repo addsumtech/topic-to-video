@@ -66,9 +66,10 @@ def _worker(port, page, frames, fps, out, quality, q):
             for f in frames:
                 p.seek(f / fps)
                 p.shot(os.path.join(out, "f_%05d.jpg" % f), "jpeg", quality)
+            shots = p.film_shots()
         finally:
             p.close()
-        q.put(("ok", len(frames)))
+        q.put(("ok", shots))
     except Exception as e:  # reported by the parent; a worker must not die silently
         q.put(("err", "%s: %s" % (type(e).__name__, e)))
 
@@ -120,12 +121,16 @@ def probe(port, page, times, out):
     return bad
 
 
-def sheet(film_dir, out, frames, fps, cell=640, cols=3):
-    """The rendered moments tiled in time order, each labelled with its time and the shot it falls in; returns the path."""
+def sheet(film_dir, out, frames, fps, page_shots=None, cell=640, cols=3):
+    """The rendered moments tiled in time order, each labelled with its time and the shot it falls in: the page's own
+    window.filmShots when it sets one (what is drawn), else shot_plan.json. Returns (path, where the shots came from)."""
     from PIL import Image, ImageDraw
-    spans = []
+    spans, src = [], None
     p = os.path.join(film_dir, "shot_plan.json")
-    if os.path.isfile(p):
+    if page_shots:
+        spans, src = [(s["start"], s["end"], s["id"]) for s in page_shots], "the page's window.filmShots"
+    elif os.path.isfile(p):
+        src = "shot_plan.json"
         spans = [(float(s["start"]), float(s["end"]), s["id"]) for s in json.load(open(p, encoding="utf-8")).get("shots", [])
                  if "start" in s and "end" in s]
     ims = [Image.open(os.path.join(out, "f_%05d.jpg" % f)).convert("RGB") for f in frames]
@@ -143,7 +148,7 @@ def sheet(film_dir, out, frames, fps, cell=640, cols=3):
         dr.text((x + 8, y + 6), "%.2f s  f%d  %s" % (t, f, shot), fill=(235, 235, 235))
     path = os.path.join(out, "sheet.jpg")
     sh.save(path, quality=88)
-    return path
+    return path, src
 
 
 def main(argv):
@@ -206,8 +211,9 @@ def main(argv):
         print("[film_frames] rendered frames %d-%d (%d) in %.0f s with %d page(s) -> %s"
               % (a, b - 1, len(frames), time.time() - t0, len(ps), os.path.relpath(out, d)))
         if vals["at"]:
-            print("[film_frames] sheet -> %s (look at it once; open a full frame only for a cell that needs it)"
-                  % os.path.relpath(sheet(d, out, frames, fps), d))
+            path, src = sheet(d, out, frames, fps, next((m for s, m in results if m), None))
+            print("[film_frames] sheet -> %s (look at it once; open a full frame only for a cell that needs it)%s"
+                  % (os.path.relpath(path, d), "; shots from " + src if src else ""))
         full = bool(total) and len(frames) >= _rl.FULL_SHARE * total
         _rl.log(d, _rl.PAGE_TOOL, len(frames), _fp.page_size(os.path.join(d, page)),
                 "%s %d-%d -> %s" % ("full film" if full else ("%d moments" % len(frames) if vals["at"] else "frames"),

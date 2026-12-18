@@ -984,7 +984,9 @@ A starting point measured on 20 official launch films (`references/craft-standar
   prints the running total against the film's frames when it finishes, and `film_status.py` shows it by stage (design,
   animatic, build after the last animatic run), flagging the build past ~1.5x the film's frames and any full-film
   render before the animatic was approved. It reports; it never refuses a render. A film page MUST draw canvas text only after `await document.fonts.load(...)` (in `filmReady`), and mark its
-  caption element `data-caption` (the cover hides it). A vertical page declares its size in its `<head>`:
+  caption element `data-caption` (the cover hides it). It sets `window.filmShots = [{id, start, end}, ...]` (seconds)
+  from the table its seek reads: film_qc's shot plan check holds it to shot_plan.json within a frame (red when it is
+  missing), and `film_frames.py --at` labels its sheet from it. A vertical page declares its size in its `<head>`:
   `<meta name="film-size" content="1080x1920">`; without it the page is opened at 1920x1080 and a 9:16 film is
   captured as its top half.
 - **A second aspect** (ANY other frame size of a film: 9:16 or 3:4 or 4:5 from landscape, square, landscape from a

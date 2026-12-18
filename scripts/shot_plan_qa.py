@@ -2,6 +2,7 @@
 
     python3 scripts/shot_plan_qa.py <film_dir> [--json]
     python3 scripts/shot_plan_qa.py <film_dir> --realism   # each photoreal shot's realism loop ended (film_qc --page)
+    python3 scripts/shot_plan_qa.py <film_dir> --page      # and film.html's window.filmShots draws these shots (film_qc)
 
 The plan is the director's commitment to HOW each moment is made (references/promo-shotcraft.md §2, "the method"):
 {
@@ -42,6 +43,8 @@ ERRORS (the plan breaks the method):
   - a `"look": "photoreal"` shot whose `cine` spec misses a field or leaves it empty, names fewer than 2 reference
     files that exist under the film dir (each with a purpose), or judges stills outside 2-3 frames inside the shot.
   - a `look_kit` that is not a Look in assets/looks/, or names a preset that Look does not have.
+  --page: film.html sets no window.filmShots, or a shot in it starts or ends more than one frame off the plan, or
+    is only in one of them (the page draws its own times: the MRI page ran b07 0.3 s past the plan, 2026-12-18).
   --realism: a photoreal shot without design/realism/<shot>.json holding 1+ judged round and a result of "pass", or
     "accepted-loss" with its why (the realism loop ran before the clip was rendered).
 WARNINGS: two adjacent shots with the same job and technique (sameness; not when their framings differ); a straight
@@ -62,7 +65,7 @@ CINE_PARTS = {"camera": ("sensor", "focal_mm", "aperture", "focus_m", "shutter_d
               "detail": ("near", "mid", "far")}
 _PHOTOREAL = 'references/3d-engines.md, "Photoreal shots"'
 LOOKS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "looks")
-_USAGE = "usage: shot_plan_qa.py <film_dir> [--json] [--realism]"
+_USAGE = "usage: shot_plan_qa.py <film_dir> [--json] [--realism | --page]"
 
 
 def _empty(v):
@@ -142,6 +145,45 @@ def realism(plan, film_dir):
                        "accepted-loss with its why): judge 2-3 stills with agents/realism-judge.md, fix its named flaws, "
                        "record each round, at most 3 (%s)" % (sid, sid, _PHOTOREAL))
     return err
+
+
+def page_errors(plan, page_shots):
+    """The page draws the plan's shots: its window.filmShots (`page_shots`, None when it sets none) matches the plan
+    shot for shot, each start and end within one frame."""
+    if page_shots is None:
+        return ["film.html sets no window.filmShots, so nothing shows it draws the plan's shots: add "
+                "`window.filmShots = [{id, start, end}, ...]` built from the table its seek reads "
+                "(references/director-toolbox.md, the page rules)"]
+    frame = 1.0 / float(plan.get("fps", 30))
+    page, err = {}, []
+    for p in page_shots:
+        if p["id"] in page:
+            err.append("%s: twice in the page's window.filmShots" % p["id"])
+        page[p["id"]] = p
+    for s in plan.get("shots") or []:
+        p = page.pop(s.get("id"), None)
+        a, b = float(s.get("start", -1)), float(s.get("end", -1))
+        if p is None:
+            err.append("%s: in the plan (%.2f-%.2f s), not on the page (window.filmShots)" % (s.get("id"), a, b))
+        elif abs(p["start"] - a) > frame + 1e-6 or abs(p["end"] - b) > frame + 1e-6:
+            err.append("%s: plan %.2f-%.2f s, page %.2f-%.2f s (more than a frame apart): the page draws its own times; "
+                       "make them one" % (s.get("id"), a, b, p["start"], p["end"]))
+    err += ["%s: on the page (%.2f-%.2f s), not in the plan" % (i, p["start"], p["end"]) for i, p in page.items()]
+    return err
+
+
+def _page_shots(film_dir):
+    """The page's window.filmShots, read in headless Chrome (scripts/_filmpage.py)."""
+    import _filmpage as _fp
+    port, srv = _fp.serve(film_dir)
+    try:
+        p = _fp.FilmPage(port)
+        try:
+            return p.film_shots()
+        finally:
+            p.close()
+    finally:
+        srv.shutdown()
 
 
 def evaluate(plan, film_dir=None):
@@ -238,7 +280,7 @@ def evaluate(plan, film_dir=None):
 
 
 def main(argv):
-    _c.refuse_unknown(argv, valued=(), switches=("json", "realism"), usage=_USAGE)
+    _c.refuse_unknown(argv, valued=(), switches=("json", "realism", "page"), usage=_USAGE)
     args = [a for a in argv if not a.startswith("--")]
     if len(args) != 1:
         print(_USAGE, file=sys.stderr)
@@ -250,6 +292,13 @@ def main(argv):
         print("shot_plan_qa: cannot read %s (%s)" % (path, e), file=sys.stderr)
         return 2
     err, warn = (realism(plan, args[0]), []) if "--realism" in argv else evaluate(plan, args[0])
+    if "--page" in argv and "--realism" not in argv:
+        import _filmpage as _fp
+        try:
+            err += page_errors(plan, _page_shots(args[0]))
+        except _fp.PageError as e:
+            print("shot_plan_qa: cannot read the page's shots (%s)" % e, file=sys.stderr)
+            return 2
     if "--json" in argv:
         print(json.dumps({"errors": err, "warnings": warn}, ensure_ascii=False))
     else:

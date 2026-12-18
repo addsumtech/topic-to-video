@@ -189,6 +189,12 @@ def test_every_run_is_counted_in_the_ledger_and_at_renders_only_its_moments(tmp_
     r = _run(d, "--at", "0.1,0.5,0.9", "--out", "work/look2")
     sheet = Image.open(d / "work" / "look2" / "sheet.jpg")             # the moments, one labelled sheet
     assert r.returncode == 0 and "sheet -> work/look2/sheet.jpg" in r.stdout and sheet.width == 3 * 640
+    assert "shots from shot_plan.json" in r.stdout, r.stdout
+    page = (d / "film.html").read_text().replace(
+        "window.seek", "window.filmShots = [{id: 'p01', start: 0, end: 1}];\nwindow.seek", 1)
+    (d / "film.html").write_text(page)                                 # the page's own table is what it draws
+    r = _run(d, "--at", "0.1", "--out", "work/look3")
+    assert r.returncode == 0 and "shots from the page's window.filmShots" in r.stdout, r.stdout + r.stderr
 
 
 @pytest.mark.skipif(not CHROME, reason="Chrome not installed")

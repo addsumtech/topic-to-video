@@ -81,3 +81,11 @@ def test_film_qc_page_reports_the_missing_loop_red(tmp_path):
     d = _realism_film(tmp_path)
     r = subprocess.run([sys.executable, SCRIPT, str(d), "--page", "--only", "realism"], capture_output=True, text=True)
     assert r.returncode == 1 and "RED  realism" in r.stdout and "design/realism/s01.json" in r.stdout, r.stdout
+
+
+def test_the_shot_plan_check_holds_the_page_to_the_plan_when_there_is_a_page(tmp_path):
+    (tmp_path / "shot_plan.json").write_text('{"shots": []}')
+    cmd = lambda: dict(film_qc.checks(str(tmp_path), str(tmp_path / "final.mp4"), str(tmp_path / "_plan.json")))["shot plan"]  # noqa: E731
+    assert cmd()[1:] == [PLAN_QA, str(tmp_path)]
+    (tmp_path / "film.html").write_text("<!doctype html>")
+    assert cmd()[1:] == [PLAN_QA, str(tmp_path), "--page"]
