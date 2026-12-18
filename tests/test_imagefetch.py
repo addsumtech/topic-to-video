@@ -291,3 +291,33 @@ def test_a_persistent_too_busy_answer_fails_loud_and_never_reads_as_nothing_foun
         F.fetch("Shenzhen River", str(tmp_path / "river.jpg"))
     assert "too busy" in str(got.value) and "NOT a finding" in str(got.value)
     assert calls.count("api") == F._RETRIES + 1
+
+
+def _answers(monkeypatch, bodies):
+    it = iter(bodies)
+    monkeypatch.setattr(F.urllib.request, "urlopen", lambda req, timeout=None: io.BytesIO(next(it)))
+    monkeypatch.setattr(F, "_sleep", lambda s: None, raising=False)
+
+
+def test_a_permanent_api_error_is_not_told_to_wait_and_retry(monkeypatch):
+    # audit 2026-12-18: a `badvalue` (the request itself is wrong) said "wait a minute and run it again"
+    _answers(monkeypatch, [json.dumps({"error": {"code": "badvalue", "info": "Unrecognized value for gsrnamespace"}}).encode()])
+    with pytest.raises(F.FetchError) as got:
+        F._http_json({"action": "query"})
+    msg = str(got.value)
+    assert got.value.kind == "error" and not got.value.retryable, got.value.kind
+    assert "wait a minute" not in msg and "same answer" in msg and "badvalue" in msg, msg
+    # a busy answer that outlasts the retries is retryable, and says so
+    _answers(monkeypatch, [json.dumps(_BUSY).encode()] * (F._RETRIES + 1))
+    with pytest.raises(F.FetchError) as got:
+        F._http_json({"action": "query"})
+    assert got.value.retryable and "wait a minute" in str(got.value)
+    # not built for: an `error` that is a bare string, and an HTML page at HTTP 200: both FetchError, each named
+    _answers(monkeypatch, [json.dumps({"error": "boom"}).encode()])
+    with pytest.raises(F.FetchError, match="boom") as got:
+        F._http_json({"action": "query"})
+    assert not got.value.retryable
+    _answers(monkeypatch, [b"<html>Wikimedia Error</html>"] * (F._RETRIES + 1))
+    with pytest.raises(F.FetchError, match="not JSON") as got:
+        F._http_json({"action": "query"})
+    assert got.value.retryable and "wait a minute" in str(got.value)

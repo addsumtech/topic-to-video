@@ -49,12 +49,23 @@ _sleep = time.sleep           # a module attribute so a test can record the wait
 class FetchError(RuntimeError):
     """A Commons request that failed — rate-limited, a server error, the network — rather than answered.
 
-    `kind` is 'rate-limit', 'server', 'network' or 'error'. It is never a finding about the images that
-    exist: the message says so, and says to run it again."""
+    `kind` is 'rate-limit', 'server', 'network' (`retryable`: waiting can change the answer) or 'error' (the
+    request itself was refused: running it again gives the same answer). It is never a finding about the images
+    that exist: the message says so, and says which of the two to do (`_advice`)."""
 
     def __init__(self, message, kind="error"):
         super().__init__(message)
         self.kind = kind
+
+    @property
+    def retryable(self):
+        return self.kind != "error"
+
+
+def _advice(kind):
+    """What a failed request's message tells the author to do: wait for a transient one, fix a refused one."""
+    return ("wait a minute and run it again." if kind != "error" else
+            "running it again will give the same answer: fix the request (its query or parameters).")
 
 
 def _transient(err):
@@ -105,8 +116,8 @@ def _failure(what, err, tries=1):
               "network": "the network request did not complete",
               "error": "the request was refused or its answer could not be read"}[kind]
     return FetchError("%s failed after %d attempt%s: %s — %s. This is a failed request, NOT a finding that "
-                      "no license-clean image exists; wait a minute and run it again."
-                      % (what, tries, "" if tries == 1 else "s", _describe(err), reason), kind)
+                      "no license-clean image exists; %s"
+                      % (what, tries, "" if tries == 1 else "s", _describe(err), reason, _advice(kind)), kind)
 
 
 def _get(url, timeout, what):
@@ -320,17 +331,25 @@ _BUSY_CODES = ("cirrussearch-too-busy-error", "maxlag", "ratelimited")
 def _http_json(params, timeout=30, api=None):
     url = (api or _API) + "?" + urllib.parse.urlencode(params)
     for attempt in range(_RETRIES + 1):
-        d = json.loads(_get(url, timeout, "the Commons API request"))
-        err = d.get("error") if isinstance(d, dict) else None
-        if not err:
-            return d
-        if err.get("code") not in _BUSY_CODES or attempt == _RETRIES:
+        raw = _get(url, timeout, "the Commons API request")
+        try:
+            d = json.loads(raw)
+        except ValueError:                                  # an error page at HTTP 200: the server, not the request
+            err = {"code": "not-json", "info": "the answer was not JSON (%r...)" % raw[:60]}
+        else:
+            err = d.get("error") if isinstance(d, dict) else None
+            if not err:
+                return d
+            if not isinstance(err, dict):
+                err = {"code": "error", "info": str(err)}
+        retry = err.get("code") in _BUSY_CODES + ("not-json",)
+        if not retry or attempt == _RETRIES:
             break
         _sleep(_BACKOFF_S * (2 ** attempt))
+    kind = "server" if retry else "error"
     raise FetchError("the API request failed after %d attempt%s: %s (%s). This is a failed request, NOT a finding that "
-                     "no license-clean image exists; wait a minute and run it again."
-                     % (attempt + 1, "" if attempt == 0 else "s", err.get("info"), err.get("code")),
-                     "server" if err.get("code") in _BUSY_CODES else "error")
+                     "no license-clean image exists; %s"
+                     % (attempt + 1, "" if attempt == 0 else "s", err.get("info"), err.get("code"), _advice(kind)), kind)
 
 
 def resolve_concept(term, timeout=12):
