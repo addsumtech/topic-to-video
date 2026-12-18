@@ -31,4 +31,5 @@ Name each image by its exact file name and a five-word description of what it sh
 images is visible (a 2026-12-13 judge shifted its verdicts one image along). For each image: **filmed or CG**, with a confidence 0-100, and the evidence by region. Then, for each image you call
 CG, **only the 3-5 most fatal flaws**, most damning first, each as a concrete fix ("the near 10 m has no rocks: add
 real rock geometry 5-50 cm, clustered" — not "add more detail"). A render passes only if you would take it for a
-photograph at full size.
+photograph at full size. When you are told what the shot shows ("an aircraft landing in rain"), also say per
+image whether that subject can be read at viewing size: a frame can look filmed only because the subject is lost.

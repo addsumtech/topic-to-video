@@ -72,6 +72,14 @@ Measured at 1080 px (2026-12-16):
 **Beside its reference.** Before a hero object is built into a shot, render it beside its reference photo **at the
 same angle**. The builder and the critic judge that pair, not the model alone.
 
+**What a built model can claim** (Phase 4, 2026-12-18): the MRI scanner, built in Blender from one photo, went
+through the detail pass (`kit.detail`: parts inventory, bevels, measured materials, wear, seams) and its model_check
+findings went to zero; a blind judge still called it CG 94 % in a room (real MRI photos: 1-3 %). At viewing size it
+is the silhouette and the proportions that give away a model built from one photo, not the finish. So a shot
+that must read as a PHOTOGRAPH of a real object needs a real model (above) or the real photo (`imagefetch.py`, moved by
+`photo_depth.py`). A model built from one photo goes in the film's designed look (a Look, a cutaway, a diagram), where
+it does not claim to be a photograph.
+
 **The HDRI library** (`blender/kit/hdri/library.json`; `blender/kit/hdri.py` says what is measured and how): 13 CC0
 Poly Haven HDRIs beyond that one studio (listed too, as `studio_small_09`, so a rig can name it) — soft, high-key, low-key soft and hard-key studios, clinical, modern and
 industrial interiors, clear sun, overcast, golden hour, blue hour, night city, a hard sun on dark for space — so a film
@@ -491,10 +499,14 @@ and a judge on stills catches before a clip is rendered. Adapted from a publishe
    with the reference photos, shuffled, unlabeled and in one format (a PNG beside JPEGs is a tell; so are three
    near-identical framings beside three different photos: send one still per framing), to `agents/realism-judge.md` (a fresh context, images only; a
    lighter model is fine). It answers "filmed or game?" and names only the 3-5 most fatal flaws.
-4. **Fix exactly those.** At most 3 substantive rounds; stop as soon as it passes. Each round is written to
+4. **Fix exactly those**, never by hiding the subject: a round that lowers the judge's number by making the hero
+   smaller, darker or more obscured than the `cine` spec frames it does not count (Phase 4 runway: 97 -> 79 % CG,
+   with the aircraft shrunk to a dark speck the viewer cannot read). Each still must still show what the shot is for.
+   At most 3 substantive rounds; stop as soon as it passes. Each round is written to
    `design/realism/<shot>.json`: `{"rounds": [{"stills", "verdict", "confidence", "flaws", "fixes"}], "result":
    "pass" | "accepted-loss", "why"}`.
-5. **Only after the stills pass, render the clip once**, and save the `.blend` beside it. Still failing after 3
+5. **Only after the stills pass, render the clip once**, and keep its scene script and params beside it (the runner
+   rebuilds the scene from them; it writes no `.blend`). Still failing after 3
    rounds: keep the best round and tell the user plainly what still reads as CG (an `accepted-loss` with its why), or
    change the shot (closer, night, haze, a stylized look) — never loop on.
 
