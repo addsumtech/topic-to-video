@@ -223,3 +223,21 @@ def test_a_page_that_threw_before_defining_seek_names_its_error(tmp_path):
     (tmp_path / "timeline.json").write_text('{"duration": 0.04}')
     r = _run(tmp_path, "--probe", "0")
     assert r.returncode != 0 and "no window.seek" in r.stderr and "bend radius 1 < 2" in r.stderr, r.stdout + r.stderr
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_an_inline_module_whose_import_fails_names_the_import(tmp_path):
+    # audit 2026-12-18: an inline <script type=module> whose import 404s said "failed to load undefined"
+    (tmp_path / "film.html").write_text(
+        "<!doctype html><html><body><script type='module'>import './nope_mod.js'; window.seek=()=>0;</script>"
+        "</body></html>")
+    (tmp_path / "timeline.json").write_text('{"duration": 0.04}')
+    r = _run(tmp_path, "--probe", "0")
+    assert r.returncode != 0 and "no window.seek" in r.stderr, r.stdout + r.stderr
+    assert "undefined" not in r.stderr and "nope_mod.js" in r.stderr and "404" in r.stderr, r.stderr
+    # not built for: a module FILE whose own import is missing (two levels: the file loads, its import 404s)
+    (tmp_path / "main.js").write_text("import './lib/missing_dep.js';\nwindow.seek = () => 0;\n")
+    (tmp_path / "film.html").write_text("<!doctype html><html><body><script type='module' src='main.js'></script>"
+                                        "</body></html>")
+    r = _run(tmp_path, "--probe", "0")
+    assert r.returncode != 0 and "missing_dep.js" in r.stderr and "404" in r.stderr, r.stderr

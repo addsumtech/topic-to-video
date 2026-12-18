@@ -131,8 +131,16 @@ EARLY_TEXT_HOOK = r"""
       C.prototype[m] = function (txt) { try { if (document.fonts && !document.fonts.check(this.font, String(txt)) && early.length < 50)
         early.push(this.font + ' :: ' + String(txt).slice(0, 60)); } catch (e) {} return f.apply(this, arguments); }; } } })();
 (() => { const errs = window.__pageErrors = [];      // what the page threw or failed to load, for a missing window.seek
+  // a failed load names its element; a module's failed IMPORT is not in the event, so the fetches that came back
+  // >= 400 are named from resource timing (an inline module said "failed to load undefined")
+  const what = (t) => { const own = t && (t.src || t.href);
+    const bad = performance.getEntriesByType('resource').filter((r) => r.responseStatus >= 400)
+      .map((r) => r.name + ' (' + r.responseStatus + ')');
+    return (own || (t && t.tagName ? 'an inline <' + t.tagName.toLowerCase() + (t.type ? ' type=' + t.type : '') + '>'
+      : String(t))) + (bad.length ? '; failed fetches: ' + bad.slice(0, 5).join(', ')
+      : own ? '' : ' (a failed import: the browser names none; check its import paths)'); };
   addEventListener('error', (e) => { if (errs.length < 5) errs.push(e.error ? String(e.error.stack || e.error)
-    : e.message ? e.message + ' (' + e.filename + ':' + e.lineno + ')' : 'failed to load ' + (e.target.src || e.target.href)); }, true);
+    : e.message ? e.message + ' (' + e.filename + ':' + e.lineno + ')' : 'failed to load ' + what(e.target)); }, true);
   addEventListener('unhandledrejection', (e) => { if (errs.length < 5) errs.push('unhandled rejection: ' +
     String(e.reason && e.reason.stack || e.reason)); }); })();
 """
