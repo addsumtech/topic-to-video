@@ -93,8 +93,10 @@ vocabulary SKILL.md's "Design is judgement" refers to. The classic version's oth
   or the post copy goes back to the checker, changed items only, before it is voiced or shipped.
 
 ## Voice (step 4)
-`python3 scripts/say.py --lines script.txt --out-dir <film_dir>/voice --voice edge:zh-CN-YunyangNeural [--speed 1.08]
-[--lexicon lexicon.json]` (one line: `say.py "…" --out l01.mp3`). It runs the skill's voice layer (`tts.speak`):
+`python3 scripts/say.py --lines <film_dir>/script.json --out-dir <film_dir>/voice [--speed 1.08]` voices each line as
+`voice/<line id>.mp3`, the clip `voice_assemble.py` reads, in the voice the audition played (`tts.film_voice`: the
+script's `voice`, else its language's default; `--voice` only for a voice the user picked) with the film's
+`lexicon.json` (one line: `say.py "…" --out l01.mp3`). It runs the skill's voice layer (`tts.speak`):
 - per-word timings in `<clip>.words.json`, in the WRITTEN words (the caption's spelling);
 - a pronunciation lexicon `{written: spoken}` applied for the voice only (多音字, brand names, a misread term);
 - initialisms spelled for a Chinese voice (AI as A-I);
