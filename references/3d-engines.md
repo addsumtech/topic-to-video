@@ -58,6 +58,10 @@ dimension on screen, default 1080):
 - **texture**: at least 1 texel per screen pixel.
 - **topology**: no flipped faces of 1 px or more. Non-manifold edges, open edges and loose vertices are printed only:
   a scan has hundreds and still reads real.
+- **parts inventory**: every part visible in the reference at the shot's size exists in the model — list them beside
+  the reference before building (the Phase 5 scanner lacked its mattress, pillow, panel keys and toe kick); then run
+  the finish pass, `blender/kit/detail.py` (`plan` from these findings: bevels at the shot's size, measured materials,
+  conservative wear, the reference's panel gaps; API in its docstring), and measure again.
 
 Measured at 1080 px (2026-12-16):
 - the knee coil gets the clay finding only;
