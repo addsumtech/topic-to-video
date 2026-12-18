@@ -406,9 +406,9 @@ and a compositor Set Alpha "Apply Mask" that made the rain A^2 x L, now "Replace
 visible against the dark sky and lamp-lit haze, faint over the lit asphalt (frame mean +1.8 code values, 20 % of
 pixels > +3). The probe is fixed at build time (a camera that moves far needs a new pass); a lamp that moves (animated or
 parented: a landing light) is followed by drivers on its world transform.
-It first prints `streak_report`: the on-screen length of the rain the viewer will see LIT (irradiance x streak area
-weighted) and a WARNING under 4 px — lit rain that short reads as noise (runway v2: lit only in a landing light 300 m out,
-~1-2 px); put a light near the lens or the drops nearer.
+It prints `streak_report`: how many lit streaks a frame stand >= 0.02 (display) above the background per pixel
+(drop optics x coverage spread by shutter AND defocus; 0.02 measured on the car-headlight rain photo) and a WARNING
+under 100. Length is not enough: v2's lit streaks were 31 px, out of focus at f/2.8, ~1 code value: seen as noise.
 
 ## Airfields (blender/kit/airfield.py)
 

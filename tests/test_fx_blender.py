@@ -368,14 +368,15 @@ def lamp(name, loc, w):
 # far: the only light is 300 m out, the rain lit there
 far_l = lamp("far", (0, 300, 10), 5000.0)
 far_r = fx.rain(sc.collection, cam, 8.0, far=320.0, d_min=2.5, seed=3, region=((-4, 290, 6), (4, 310, 14)))
-r = fx.streak_report(sc, [far_r], [far_l])
-assert not r["reads"] and r["median_px"] < 4, r
+sc.view_settings.exposure = 0.9
+r = fx.streak_report(sc, [far_r], [far_l], background=0.0143)
+assert not r["reads"], r
 # near: a lamp 6 m from the lens lighting the drops around it
 near_l = lamp("near", (1.0, 6.0, 1.0), 200.0)
 near_r = fx.rain(sc.collection, cam, 8.0, far=12.0, d_min=1.0, seed=4)
-r2 = fx.streak_report(sc, [near_r, far_r], [near_l, far_l])
-assert r2["reads"] and r2["median_px"] > 10, r2
-print("FX-STREAKS-OK", round(r["median_px"], 2), round(r2["median_px"], 1))
+r2 = fx.streak_report(sc, [near_r, far_r], [near_l, far_l], background=0.0143)
+assert r2["reads"] and r2["visible_per_frame"] >= fx.READS_MIN, r2
+print("FX-STREAKS-OK", r["visible_per_frame"], r2["visible_per_frame"])
 '''
 
 
@@ -388,4 +389,4 @@ def test_streak_report_warns_when_lit_rain_is_noise(tmp_path):
     r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
                        capture_output=True, text=True, timeout=600)
     assert r.returncode == 0 and "FX-STREAKS-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
-    assert "WARNING: the lit rain's streaks" in r.stdout
+    assert "WARNING: the rain will read as noise" in r.stdout

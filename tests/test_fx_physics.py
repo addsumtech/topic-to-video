@@ -115,10 +115,9 @@ def test_drop_radiance_weights_the_environment():
     assert behind == pytest.approx(K[0] * 1000.0 * dOmega, rel=0.05)
 
 
-def test_streak_px_and_lit_streaks():
-    """A 1 m/s-shutter streak's on-screen length: a drop falling 8 m/s for 1/60 s (13.3 cm) 10 m ahead of a 50 mm
-    full-frame camera (th = 18/50) on a 1920 px frame is 0.1333/10 / 0.36 x 960 = 35.6 px; 300 m out, 1.2 px. The
-    light-weighted median follows the drops that carry the light, and under 4 px it reads as noise."""
+def test_streak_px():
+    """A drop falling 8 m/s for 1/60 s (13.3 cm) 10 m ahead of a 50 mm full-frame camera (th = 18/50) on a 1920 px
+    frame draws 0.1333/10 / 0.36 x 960 = 35.6 px; 300 m out, 1.2 px; behind the lens, nothing."""
     M = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]], float)   # camera at 0 looking +Y
     th = 18 / 50
     P = np.array([[0.0, 10.0, 0.0], [0.0, 300.0, 0.0], [0.0, -5.0, 0.0]])
@@ -126,12 +125,46 @@ def test_streak_px_and_lit_streaks():
     L, ok = fx.streak_px(P, V, M, th, 1920, 1 / 60)
     assert L[0] == pytest.approx(0.13333 / 10 / th * 960, rel=1e-3)
     assert L[1] == pytest.approx(0.13333 / 300 / th * 960, rel=1e-3) and L[1] < 2
-    assert not ok[2] and L[2] == 0                                    # behind the lens
-    near = fx.lit_streaks(L[:2], [1.0, 1e-4])
-    far = fx.lit_streaks(L[:2], [1e-4, 1.0])
-    assert near["reads"] and near["median_px"] == pytest.approx(L[0])
-    assert not far["reads"] and far["median_px"] == pytest.approx(L[1])
-    assert fx.lit_streaks(L[:2], [0.0, 0.0])["lit"] == 0
-    # a near drop with a big on-screen area but barely lit (irradiance 1e-4 of the far one's) does not count
-    dim = fx.lit_streaks(L[:2], [5.0, 1.0], irr=[1e-4, 1.0])
-    assert not dim["reads"] and dim["median_px"] == pytest.approx(L[1])
+    assert not ok[2] and L[2] == 0
+
+
+def _rain_box(lo, hi, rate=8.0, d_min=1.0, seed=0):
+    rng = np.random.default_rng(seed)
+    lo, hi = np.array(lo, float), np.array(hi, float)
+    n = int(fx.mp_density(rate, d_min, 6.0) * np.prod(hi - lo))
+    P = lo + rng.random((n, 3)) * (hi - lo)
+    D = fx.mp_sample(rate, n, rng, d_min, 6.0)
+    V = np.zeros((n, 3)); V[:, 2] = -fx.terminal_velocity(D)
+    return P, V, D * 1e-3
+
+
+def _visible(P, V, D, lens, fstop, focus, lamps, pitch=0.0):
+    """the runway shot's conditions: background 0.0143 (scene-linear median of its rain-pass probe, measured on the
+    v2 and v3 builds), exposure +0.9, 1920 x 1080, 1/60 s; camera at the origin looking +Y, tilted up `pitch` deg."""
+    a = math.radians(pitch)
+    look = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
+    tilt = np.array([[1, 0, 0], [0, math.cos(a), math.sin(a)], [0, -math.sin(a), math.cos(a)]])
+    M = np.eye(4); M[:3, :3] = tilt @ look
+    r = fx.rain_visibility(P, V, D, M, 18 / lens, 1920, 1 / 60, lamps, 0.0143, lens_m=lens / 1000, fstop=fstop,
+                           focus_m=focus, exposure=0.9)
+    return int((r["contrast"] >= fx.VISIBLE_STREAK).sum()), r
+
+
+def test_rain_visibility_flags_what_viewers_did_not_see():
+    """v2 (85 mm f/2.8 focused on the aircraft 250 m out; the lit drops 15-22 m away round a 10 000 cd edge light,
+    184 W spot aimed at the lens) and v3 (85 mm f/4 focused 150 m; drops 2-8 m away over green inset threshold lights
+    8 m out) both drew lit streaks 20-40 px long -- a length test passed them -- and no viewer saw rain. Drops 2-5 m
+    from a 10 000 cd light and in focus (50 mm f/8 focused at 4 m) are rain."""
+    edge = 4 * math.pi * 10000 / 683
+    P, V, D = _rain_box((-5, 14, -0.6), (-2, 22, 0.6))
+    n2, r2 = _visible(P, V, D, 85, 2.8, 250.0, [((-3.5, 22.0, -0.6), edge, (0, -1, 0.06), math.cos(math.radians(12.5)), 0.85)],
+                      pitch=1.0)
+    assert np.median(r2["length_px"][r2["radiance"] > 0.1 * r2["radiance"].max()]) > 4   # long enough by length...
+    assert n2 < fx.READS_MIN, n2                                                       # ...and still not seen
+    P, V, D = _rain_box((-4, 2, -1.0), (4, 8, 0.5))
+    green = [((x, 8.0, -1.0), edge, (0, -1, 0.06), math.cos(math.radians(12.5)), 0.77) for x in (-3.0, 0.0, 3.0)]
+    n3, _ = _visible(P, V, D, 85, 4.0, 150.0, green, pitch=0.5)     # tilted to the aircraft, as v3 was
+    assert n3 < fx.READS_MIN, n3
+    P, V, D = _rain_box((-1.5, 2, -0.8), (2.0, 5, 0.8))
+    n4, _ = _visible(P, V, D, 50, 8.0, 4.0, [((0.5, 5.5, -0.6), edge, (0, -1, 0.06), math.cos(math.radians(12.5)), 0.85)])
+    assert n4 >= fx.READS_MIN, n4
