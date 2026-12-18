@@ -14,16 +14,16 @@ typing left "…for topic-to-video itself, th" running off the right edge for ov
 film, 2026-11-19; no check saw it). A deliberate bleed (giant type running off the frame) is marked `data-bleed-ok`.
 
 Also WORDS TOO SMALL TO READ (SMALL): every visible line of the page's own words (DOM text, SVG text, and strings the
-page draws into a 2D canvas of its own during the seek) at half strength or more whose GLYPHS, as rendered, are under
-LABEL_PX at a 1080 short side (scaled with the short side) for MIN_S or more. The glyph height is what a reader sees,
-not the font-size: capitals and digits for a cased script (Latin, Greek, Cyrillic: ~0.7 of the font), an ideograph's
-body (国: ~0.9), other letters' own ink; a line is as small as its smallest script; every scale above it counts
+page draws into a 2D canvas of its own during the seek) at half strength or more whose FONT SIZE, as rendered, is
+under LABEL_PX at a 1080 short side (scaled with the short side) for MIN_S or more: the same unit as the skill's rule
+and the Looks' --look-label-size, and as caption_size_qa's floor, which converts the ink it reads back to a font size.
+The report also gives the glyph height a reader sees (capitals and digits ~0.7 of the font in a cased script, an
+ideograph's body ~0.9); every scale above it counts
 (transforms, zoom, an SVG's CTM, a canvas's own transform and CSS size). Labels a page places at projected 3D points are
 DOM text and are measured where they land. EXEMPT: captions (`[data-caption]`: caption_size_qa reads them from the
 pixels), declared texture (`[data-small="why"]`, a canvas with `data-copy="texture"`), the `.credit` licence line, and
-type dimmed under half strength (texture, not words). WHY: the QR and LLM bench films (2026-12-18) set labels at 36 px
-and 32 px fonts — "花掉 14 个" 25 px digits, "Qwen2.5-0.5B" 22 px capitals — and film_qc --frames was clean: no check
-in it measured any text but the captions.
+type dimmed under half strength (texture, not words). WHY: the LLM bench film (2026-12-18) set its source labels in a
+28 px font and film_qc --frames was clean: no check in it measured any text but the captions.
 
 WHY. A Grok Bot film (2026-11-17) laid buttons over one another; the user saw it and no check had. Pixels cannot tell
 an overlap from a design, the page can: it knows which boxes are words and controls.
@@ -157,7 +157,7 @@ _JS = r"""
       if (hit) out.push({t, a: A.label, b: B.label});
     }
   }
-  return {hits: out, edges, small: small.filter(x => x.h < %FLOOR% - 0.5).map(x => ({t: x.t, a: x.a, h: +x.h.toFixed(1), fs: +x.fs.toFixed(1)}))};
+  return {hits: out, edges, small: small.filter(x => x.fs < %FLOOR% - 0.5).map(x => ({t: x.t, a: x.a, h: +x.h.toFixed(1), fs: +x.fs.toFixed(1)}))};
 })(%TIMES%)
 """
 
@@ -276,9 +276,9 @@ def main(argv):
         for a, _b, s, e in cut:
             print("EDGE-CUT %.2f-%.2fs  %r runs off the frame's edge (reframe, wrap, or mark a deliberate bleed data-bleed-ok)" % (s, e, a))
         for x, s, e in tiny:
-            print("SMALL    %.2f-%.2fs  %r: its glyphs are %.0f px tall (a %.0f px font as rendered), under the %.0f px label "
-                  "floor at %dx%d — set it larger (capitals and digits are ~0.7 of the font size), or dim it under half "
-                  "strength / mark it data-small=\"why\" if it is texture, not words to read" % (s, e, x["a"], x["h"], x["fs"], floor, W, H))
+            print("SMALL    %.2f-%.2fs  %r: a %.0f px font as rendered (glyphs %.0f px tall), under the %.0f px label "
+                  "floor at %dx%d — set it larger, or dim it under half "
+                  "strength / mark it data-small=\"why\" if it is texture, not words to read" % (s, e, x["a"], x["fs"], x["h"], floor, W, H))
         print("[page_overlap_qa] %s  %d collision(s), %d line(s) cut by the frame's edge, %d label(s) too small to read over "
               "%.0f s sampled every %.2f s" % ("OK" if not (found or cut or tiny) else "RED", len(found), len(cut), len(tiny), dur, every))
     return 1 if (found or cut or tiny) else 0

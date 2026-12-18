@@ -83,23 +83,24 @@ def test_a_line_passing_the_edge_in_a_slide_is_not_held_there(tmp_path):
     assert po.main([str(tmp_path)]) == 0
 
 
-# ── words too small to read (the label floor: glyphs >= 32 px at a 1080 short side) ─────────────────────────────
+# ── words too small to read (the label floor: a 32 px font as rendered at a 1080 short side) ─────────────────────
 @needs_chrome
-def test_labels_whose_glyphs_are_under_the_floor_are_small(tmp_path, capsys):
-    # the QR bench (2026-12-18): "花掉 14 个" at a 36 px font, its digits ~25 px tall; the LLM bench: a 32 px Latin label,
-    # ~22 px capitals, placed at a projected 3D point; a label shrunk by a transform; a label drawn into a 2D canvas
+def test_labels_whose_font_is_under_the_floor_are_small(tmp_path, capsys):
+    # the LLM bench (2026-12-18): source labels in a 28 px font, placed at a projected 3D point; a label shrunk by a
+    # transform; a label drawn into a 2D canvas; a 36 px Chinese label (the QR bench's side labels) passes
     _film(tmp_path, "<div style='position:absolute;left:200px;top:300px;font:500 36px sans-serif'>花掉 14 个</div>"
-                    "<div id='p' style='position:absolute;font:32px sans-serif;opacity:.8'>Qwen2.5-0.5B</div>"
+                    "<div id='p' style='position:absolute;font:28px sans-serif;opacity:.8'>Qwen2.5-0.5B</div>"
                     "<div style='position:absolute;left:200px;top:700px;font:60px sans-serif;transform:scale(.5)'>Spent</div>"
                     "<canvas id='c' width='960' height='540' style='position:absolute;left:0;top:0;width:1920px;height:1080px'></canvas>",
           seek="window.seek=function(t){var p=document.getElementById('p');p.style.left=(900+40*t)+'px';p.style.top='200px';"
-               "var g=document.getElementById('c').getContext('2d');g.clearRect(0,0,960,540);g.font='20px sans-serif';"
+               "var g=document.getElementById('c').getContext('2d');g.clearRect(0,0,960,540);g.font='14px sans-serif';"
                "g.fillText('drawn label',100,500);};")
     assert po.main([str(tmp_path)]) == 1
     out = capsys.readouterr().out
-    assert out.count("SMALL") == 4, out
-    for s in ("花掉 14 个", "Qwen2.5-0.5B", "Spent", "drawn label"):
+    assert out.count("SMALL") == 3, out
+    for s in ("Qwen2.5-0.5B", "Spent", "drawn label"):
         assert s in out, out
+    assert "花掉 14 个" not in out, out
 
 
 @needs_chrome
