@@ -278,7 +278,7 @@ and forgettable.
    never ship a picture that contradicts its narration. If a film on
    this subject already exists, give the designer its path: the new one is judged side by side with it.
 2. **Checkpoint 2.** Show the user the three concepts (one line each), `design/keyframes.jpg` (rendered with the chosen
-   Look installed), `design/objects.jpg` and that Look's reference frames (`look.py list`; its `ref/preview_sheet.jpg`),
+   Look installed; any design target in `design/targets/` beside its keyframe, labelled not shipped), `design/objects.jpg` and that Look's reference frames (`look.py list`; its `ref/preview_sheet.jpg`),
    and ask (`AskUserQuestion`): go with this concept, take another of the three, or push it further. An approved Look is
    remembered: `user_profile.py set default look <id> --said "<their words>" --purpose <purpose>`. **Non-interactive:** one
    round of `agents/keyframe-review.md` (a fresh-eyed reviewer, effort "high") on the keyframes, given each frame's
