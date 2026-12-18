@@ -15,6 +15,7 @@ _COST = {"low": 0.01, "medium": 0.04, "high": 0.17}
 RATE = {"image_out": 30e-6, "image_in": 8e-6, "text_in": 5e-6}
 API_SIZE = "2048x1152"        # the API's default: wider than the 1080p frame (Codex: ~1672 x 941); 1152x2048 vertical
 LEDGER = "imagegen_spend.jsonl"                                 # in <film_dir>/.assets: every paid call, its USD
+FILM_MARKS = ("brief.json", "storyboard.json")                  # a folder holding one of these is a film's root
 
 def _cache_key(prompt, model, size, quality):
     return hashlib.sha1(f"{model}|{size}|{quality}|{prompt}".encode("utf-8")).hexdigest()[:16]
@@ -223,7 +224,8 @@ def _board_paid(prompt, cp, key, size, quality, out_dir, meta):
     consent: the key file is read on its own), through the same ledger as `one`."""
     if meta.get("image_budget") is None:
         raise RuntimeError("the paid API needs meta.image_budget (the USD the user approved) — ask the user first")
-    _paid(prompt, cp, key, size, quality, [], os.path.join(out_dir, os.path.basename(cp)), float(meta["image_budget"]))
+    _paid(prompt, cp, key, size, quality, [], os.path.join(out_dir, os.path.basename(cp)), float(meta["image_budget"]),
+          os.path.join(_film_dir(cp) or out_dir, ".assets", LEDGER))      # the board's folder is a film
 
 
 def _record(cp, fields):
@@ -338,25 +340,33 @@ def synthesize_images(out_dir, key=None, date=""):
     return data
 
 def _film_dir(out_path):
-    """The film folder an output belongs to: the nearest folder above it holding brief.json, else the output's own."""
-    d = here = os.path.dirname(os.path.abspath(out_path))
+    """The film folder an output belongs to: the nearest folder above it holding brief.json or storyboard.json, else
+    None (never the output's own folder: that gave every stray folder a fresh $0 ledger)."""
+    d = os.path.dirname(os.path.abspath(out_path))
     while True:
-        if os.path.isfile(os.path.join(d, "brief.json")):
+        if any(os.path.isfile(os.path.join(d, m)) for m in FILM_MARKS):
             return d
         up = os.path.dirname(d)
         if up == d:
-            return here
+            return None
         d = up
 
 
-def _paid(styled, cp, key, size, quality, refs, out_path, budget):
+def _paid(styled, cp, key, size, quality, refs, out_path, budget, ledger=None):
     """ONE paid API image under the budget the user approved: refused before the call when the film's ledger plus this
-    call's ceiling would pass `budget`; the usage and estimated USD go into the image's record and the ledger."""
+    call's ceiling would pass `budget`; the usage and estimated USD go into the image's record and the ledger. The
+    approval is per FILM, so the ledger is `ledger` when given, else <film root>/.assets/LEDGER (the nearest folder
+    above the output with brief.json or storyboard.json); with neither, the call is refused before it is made."""
     import fcntl
     from PIL import Image
-    assets = os.path.join(_film_dir(out_path), ".assets")
-    os.makedirs(assets, exist_ok=True)
-    ledger = os.path.join(assets, LEDGER)
+    if ledger is None:
+        film = _film_dir(out_path)
+        if film is None:
+            raise RuntimeError("REFUSED: no film root above %s (no %s) and no --ledger: the approved budget is per film; "
+                               "save inside the film folder or pass --ledger <film>/.assets/%s"
+                               % (out_path, " / ".join(FILM_MARKS), LEDGER))
+        ledger = os.path.join(film, ".assets", LEDGER)
+    os.makedirs(os.path.dirname(os.path.abspath(ledger)), exist_ok=True)
     with open(ledger + ".lock", "w") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)                     # parallel calls cannot both pass the check
         rows = [json.loads(ln) for ln in open(ledger) if ln.strip()] if os.path.exists(ledger) else []
@@ -378,12 +388,13 @@ def _paid(styled, cp, key, size, quality, refs, out_path, budget):
     print("[imagegen] paid API: $%.3f (est.); $%.3f of the approved $%.2f spent" % (usd, spent + usd, budget))
 
 
-def one(prompt, out_path, key=None, size=None, quality="medium", refs=(), budget=None):
+def one(prompt, out_path, key=None, size=None, quality="medium", refs=(), budget=None, ledger=None):
     """ONE image from ONE prompt, with no storyboard (the director path): the faithfulness tail added (no text, no
     invented facts), Codex first (no API key, the subscription), the metered API only when `key` is given — which the
     caller passes only after the user agreed to pay, with that amount as `budget`. `refs`: image(s) whose subject to
     keep. Cached by prompt (and references) next to the output. A later paid provider (Google) is another branch here
-    with its own rates, behind the same budget and ledger."""
+    with its own rates, behind the same budget and ledger. A paid call books against the film's ledger (`_paid`): an
+    output outside the film folder needs `ledger`, the film's, or it is refused."""
     styled = _apply_style(prompt, {})
     size = size or (API_SIZE if key else "1536x1024")     # Codex ignores the size asked (see _pixels)
     tag = styled + "".join("|ref:" + hashlib.sha1(open(r, "rb").read()).hexdigest() for r in refs)
@@ -393,7 +404,7 @@ def one(prompt, out_path, key=None, size=None, quality="medium", refs=(), budget
         if key:
             if budget is None:
                 raise RuntimeError("the paid API needs --budget USD: the amount the user approved")
-            _paid(styled, cp, key, size, quality, list(refs), out_path, budget)
+            _paid(styled, cp, key, size, quality, list(refs), out_path, budget, ledger)
         else:
             _generate_codex(styled, cp, size=size, quality=quality, refs=refs)
     if os.path.abspath(cp) != os.path.abspath(out_path):
@@ -406,6 +417,8 @@ def main():
     ap.add_argument("out_dir", nargs="?")
     ap.add_argument("--key", default=None, help="OpenAI key: the PAID API — only with the user's permission")
     ap.add_argument("--budget", type=float, help="USD the user approved for this film's paid images (needs --key)")
+    ap.add_argument("--ledger", help="the film's spend ledger (<film>/.assets/%s) for an --out outside the film "
+                                     "folder; inside it, found from brief.json" % LEDGER)
     ap.add_argument("--prompt", help="one image from this prompt (director path); needs --out")
     ap.add_argument("--out")
     ap.add_argument("--ref", action="append", default=[], help="an image whose subject to keep (repeatable)")
@@ -420,7 +433,7 @@ def main():
             ap.error("--key (the paid API) needs --budget USD: the amount the user approved")
         try:
             print("[imagegen] %s" % one(a.prompt, a.out, a.key, size=a.size, quality=a.quality, refs=a.ref,
-                                        budget=a.budget))
+                                        budget=a.budget, ledger=a.ledger))
         except RuntimeError as e:
             sys.exit("[imagegen] %s" % e)
         return

@@ -359,6 +359,7 @@ def test_a_call_that_would_pass_the_budget_is_refused_before_it_is_made(tmp_path
 
 def test_a_reference_goes_to_the_edits_endpoint(tmp_path, monkeypatch):
     ref = str(tmp_path / "frame.png"); _valid_png(ref)
+    (tmp_path / "brief.json").write_text("{}")                    # a paid call books against a film
     seen = []
     _api(monkeypatch, _USAGE, seen)
     imagegen.one("keep this subject", str(tmp_path / "t.png"), key="sk-x", budget=1.0, refs=[ref])
@@ -419,3 +420,34 @@ def test_the_storyboard_s_paid_images_keep_the_ledger_and_stop_at_the_budget(tmp
     rec = json.load(open(rows[0]["record"]))
     assert rec["usd"] == rows[0]["usd"] and rec["tag"] == "broll"       # the storyboard's record keeps the cost
     assert "ask the user" in capsys.readouterr().out
+
+
+def test_the_budget_is_per_film_not_per_folder(tmp_path, monkeypatch):
+    # audit 2026-12-18: outputs with no brief.json above them each got a fresh $0 ledger; three $0.17 calls booked
+    # $0.51 against one $0.40 approval. A paid call resolves the film's root or an explicit ledger, or refuses.
+    monkeypatch.setattr(imagegen, "_read_key_file", lambda: (_ for _ in ()).throw(AssertionError("no real key")))
+    film = tmp_path / "film"; (film / "keyframes").mkdir(parents=True); (film / "brief.json").write_text("{}")
+    seen = []
+    _api(monkeypatch, _USAGE, seen)
+    imagegen.one("a", str(film / "keyframes" / "a.png"), key="FAKE", budget=0.40)
+    # the same film's design targets saved beside the film folder: no film root above them, no ledger named
+    with pytest.raises(RuntimeError, match="no film"):
+        imagegen.one("d", str(tmp_path / "design_targets" / "d.png"), key="FAKE", budget=0.40)
+    assert len(seen) == 1 and not os.path.exists(tmp_path / "design_targets" / "d.png")
+    # named, they book against the film's one ledger, and the approval holds across folders
+    led = str(film / ".assets" / imagegen.LEDGER)
+    with pytest.raises(RuntimeError, match="ask the user"):
+        imagegen.one("e", str(tmp_path / "design_targets" / "e.png"), key="FAKE", budget=0.30, ledger=led)
+    assert len(seen) == 1
+    imagegen.one("e", str(tmp_path / "design_targets" / "e.png"), key="FAKE", budget=0.60, ledger=led)
+    rows = [json.loads(l) for l in open(led)]
+    assert len(rows) == 2 and sum(r["usd"] for r in rows) <= 0.60
+    # not built for: a scratch folder ten levels down with no film anywhere above, and the CLI's --ledger
+    deep = tmp_path.joinpath(*"abcdefghij")
+    with pytest.raises(RuntimeError, match="no film"):
+        imagegen.one("s", str(deep / "s.png"), key="FAKE", budget=5.0)
+    monkeypatch.setattr(sys, "argv", ["imagegen", "--prompt", "t", "--out", str(deep / "t.png"), "--key", "FAKE",
+                                      "--budget", "0.45", "--ledger", led])
+    with pytest.raises(SystemExit, match="ask the user"):
+        imagegen.main()
+    assert len(seen) == 2
