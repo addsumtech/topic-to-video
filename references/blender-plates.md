@@ -80,7 +80,7 @@ the shutter sees the motion; a transform set only in Python renders unblurred.
 
 Ground (a DEM terrain, rocks, scattered instances) is imported by the scene script itself:
 `from blender.kit import terrain, rocks, scatter` (references/3d-engines.md, "Rocks, scatter, terrain").
-A runway, its markings and lights: `from blender.kit import airfield` (3d-engines.md, "Airfields").
+A runway, its markings and lights: `from blender.kit import airfield` ("A runway" below).
 A generated room behind the object: `from blender.kit import roomplate` ("A generated room plate" below).
 
 **Compose in camera space.** On the first plate, guessing in world space put the Earth off the frame and the satellite
@@ -276,7 +276,29 @@ first fixed-watt version blew it out to flat white with no rim; the shipped valu
 top edge and no clipping (p99 luminance 0.81). Use it for `meta.hero_moments` plates; judge one `--still` first.
 
 ## A generated room plate (`kit.roomplate`, 2026-12-18)
-The mechanics of references/3d-engines.md, "A generated room behind a modelled object", in a standalone Cycles script
+When and why: references/3d-engines.md, "A generated room behind a modelled object". How (moved from there; the
+Phase 5 pilot, the MRI scanner in a generated exam room, `film_work/visual_system/phase5/plate_run/`):
+- Generate the plate FOR the shot: level camera, stated height and lens, two-point perspective, empty floor where the
+  object stands, no bright reflection in front of that spot (a plate's baked reflections and lamps cannot react to the
+  object), larger than the frame on both axes in the film's orientation (2048x1152 for 16:9, 1152x2048 for 9:16).
+- Match before lighting: fit the camera to the plate's vanishing points and horizon (the lens the prompt asked for is
+  not the lens drawn: 28 mm asked, 19.5 mm fitted), then draw the fitted room edges back onto the plate and check they
+  land on its baseboards and corner; get the lens-shift sign right (wrong, the CG horizon sat 283 px off).
+- Keep the plate's pixels: take it through the inverse of the film's view transform (OCIO) to linear, composite there,
+  apply the view once (round trip 0.02/255).
+- The plate is seen, and projected onto a proxy room the lens never sees (its walls emit the plate from the fitted
+  camera): that room is what the object reflects and a soft fill, never the key. The key is area/spot lights placed
+  where the plate's lamps are; light the unseen side against a white object in the plate (1.4x the plate mean there;
+  2.0x flattened it).
+- Shadow catcher: the floor AND the proxy room are flagged catchers (unflagged, Cycles counted the room as inserted and
+  the whole floor brightened 1.12x); the proxy floor reflects, never emits (emitting lit the plinths from below). Read
+  the contact shadow's ratio to the plate floor by number (0.45-0.8x there).
+- Moves: a flat plate holds a push of ~2-3 % of the subject distance (~3 px per 0.1 m at 1080p on a 4.8 m subject); a
+  sideways move or orbit is ~4x worse — none. More movement: project the plate onto the proxy room and render it (2.5D).
+- What still reads CG is then the model: pristine shells with no wear, labels, vents or seams. Detail it to the
+  reference before blaming the plate.
+
+The mechanics in a standalone Cycles script
 (not through `runner.py`: it renders a multilayer EXR with the shadow-catcher pass and composites itself). The
 fit's world: floor z = 0, camera level at (0, 0, height) looking +Y. You judge; it computes:
 - `va = roomplate.vanishing_point([((x0, y0), (x1, y1)), ...])`: 2+ plate edges that run along one wall (baseboard,
@@ -296,3 +318,22 @@ Rebuilt from the pilot's inputs (2026-12-18, 64 spp CPU): the fit and check imag
 frame within 0.16/255 mean of its `after.png` (0.58 on the scanner and shadow, sampling noise at edges);
 `tests/test_roomplate.py` pins the fit on synthetic plates (incl. the shift sign and portrait), the flags and a tiny
 composite. No push/card zoom yet (the pilot's `scene.py --mode push`).
+
+## A runway (`kit.airfield`, moved from references/3d-engines.md)
+A runway's paint and lights to the standard (ICAO Annex 14 as EASA CS-ADR-DSN transposes it; clause beside each number
+in `PAINT` / `LIGHTS`, ASSUMED where neither document gives one). Why: the astra trial's runway was laid out by eye
+and judged CG 97 % (2026-12-13). Runway along +Y, threshold y = 0, centreline x = 0.
+
+    lay = airfield.runway_layout(45, 3000, "II")       # {"paint": [(kind, cx, cy, w, l)], "lights": [{kind, x, y, z, beams}]}
+    lights = lay["lights"] + airfield.taxiway_lights(-180, 0, 2800)     # set li["ground"] = pavement z on a crowned runway
+    airfield.build_paint(col, lay["paint"], airfield.paint_over(asphalt_m, wear=0.3))   # then fx.puddle_surface on both
+    airfield.rubber(asphalt_m, 3000)                   # touchdown-zone rubber streaks
+    airfield.build_lights(col, lights)                 # one mesh; each lens emits its beams (cd -> W/m^2)
+    airfield.lamps(col, lights, cam_xy, 160)           # real spots near the lens: they light rain, ground, aircraft
+    airfield.flood_masts(col, [(x, y), ...])           # apron masts (LED 4000 K / sodium 2000 K)
+
+Beams are what make the rows read: a lens's emission falls off with the angle between the viewer and each of its two
+main beams (toe-in, elevation; `beam_weight`, an elliptical Gaussian with a 5 % spill floor), so a row seen down the
+runway is bright and one seen across it is dim, and its coloured halves differ by direction (yellow caution zone, the
+red/white centreline code, green threshold / red end). Intensities are the standard's main-beam minima, so the rows
+keep their real ratios; overall level is the exposure. Not drawn: designation numerals, approach lighting, PAPI.
