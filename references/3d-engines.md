@@ -434,7 +434,9 @@ Measured on the Phase 4 runway (X-57 low pass, 2026-12-18, `film_work/visual_sys
 v1 97 % -> 87 -> 79 -> 87 %): what moved the verdict was the 85 mm spotter framing (pan 5 deg/s, not 27: a 50 mm
 pan smeared every lamp into identical dashes) and fewer, varied lamps; what did not: window grids (read as stamps), a
 heterogeneous rain-shaft volume (OIDN blotches at 48 spp), stronger grain. Rain beyond ~30 m is sub-pixel at 1080p:
-three judges said "no rain"; rain only reads lit within a few metres of the lens. The rain pass was 2/3 of the frame
+three judges said "no rain"; rain only reads lit within a few metres of the lens. Grain is measured from a reference,
+never guessed (`kit.grain.measure` / `match`: flattest dark tiles at the delivery size, luma and chroma apart): the
+guessed v2 finish was 0.016 luma / 0.0063 chroma against the night references' 0.0011-0.0027 / 0.0000-0.0011. The rain pass was 2/3 of the frame
 (127 s vs 43 s without, 1080p 16 spp): budget it first (d_min 1.8 mm, rain layer 4 spp: 31 s a frame in a clip).
 
 ## Photoreal shots: the cinematography spec and the realism loop
