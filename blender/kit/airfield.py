@@ -569,6 +569,7 @@ def lamps(collection, lights, cam_xy, radius, *, temp_k=HALOGEN_K, name="airfiel
             L.shadow_soft_size = DOME_R.get(li["kind"], 0.1)
             o = bpy.data.objects.new(name, L)
             o.location = (li["x"], li["y"], li.get("ground", 0.0) + li["z"] + 0.04)
+            o.visible_camera = o.visible_glossy = False   # the lens mesh is what is seen and mirrored
             if d:
                 L.spot_size = math.radians(2.5 * 2 * LIGHTS["beam_h"])
                 L.spot_blend = 0.8

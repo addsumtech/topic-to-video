@@ -419,6 +419,13 @@ runway is bright and one seen across it is dim, and its coloured halves differ b
 red/white centreline code, green threshold / red end). Intensities are the standard's main-beam minima, so the rows
 keep their real ratios; overall level is the exposure. Not drawn: designation numerals, approach lighting, PAPI.
 
+Measured on the Phase 4 runway (X-57 low pass, 2026-12-18, `film_work/visual_system/phase4/runway/`; blind judge CG
+v1 97 % -> 87 -> 79 -> 87 %): what moved the verdict was the 85 mm spotter framing (pan 5 deg/s, not 27: a 50 mm
+pan smeared every lamp into identical dashes) and fewer, varied lamps; what did not: window grids (read as stamps), a
+heterogeneous rain-shaft volume (OIDN blotches at 48 spp), stronger grain. Rain beyond ~30 m is sub-pixel at 1080p:
+three judges said "no rain"; rain only reads lit within a few metres of the lens. The rain pass was 2/3 of the frame
+(127 s vs 43 s without, 1080p 16 spp): budget it first (d_min 1.8 mm, rain layer 4 spp: 31 s a frame in a clip).
+
 ## Photoreal shots: the cinematography spec and the realism loop
 **When:** a 3D shot whose look must read as FILMED — a real place, terrain, weather, a vehicle, a real object in its
 world. Not a diagram, a stylized look (ink, clay, paper), type or UI: those are designed, not photographed. Mark the shot
