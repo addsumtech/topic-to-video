@@ -90,7 +90,8 @@ your plan. You do not write final narration; you design content beats.
    a claim. (The designer realizes the concrete form; you set the informative KIND + this guard.)
 3. **Energetic pacing + one NEW idea per beat.** Many short beats; ONE idea per beat, and **at most one
    NEW concept per beat** — REFERENCE any number of already-introduced concepts (`builds_on`), but
-   INTRODUCE at most one (`introduces`, else null). `est_seconds` ~3–6 for build beats (up to ~8 for the
+   INTRODUCE at most one (`introduces`, else null), named with the words the script will say (pedagogy_qa warns when a
+   taught concept is never said in script.json, and when the voiced length is more than 20 % off the plan's). `est_seconds` ~3–6 for build beats (up to ~8 for the
    climax, ~2–3 for a divider/hold) — consistent with the rhythm line below. Split a dense point into
    two beats rather than holding one long frame. **`est_seconds` is the beat's length IN THE FILM, the pause
    after it included** — about 1.2 s of every beat is that pause, so a 4 s beat holds only ~12 Chinese characters

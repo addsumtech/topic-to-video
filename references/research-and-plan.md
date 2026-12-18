@@ -36,12 +36,16 @@ don't carry. This step is what makes the script good.
   `python3 scripts/brief_qa.py <film_dir>` gates this structurally before planning; `agents/critic-content.md`
   **C0** audits it for DEPTH.
 - **CAPTURE THE SOURCE TEXT as you read — `scripts/sources.py`.** A web page is captured WHOLE, in its own words:
-  `python scripts/sources.py fetch <film_dir> --sid <slug> --url <url> --tier primary|secondary|community --fetched <today> [--as-of <date>]`
-  (a JS-rendered docs page goes through headless Chrome). Never your notes on it, and never a summary tool's answer
+  `python scripts/sources.py fetch <film_dir> --sid <slug> --url <url> --tier primary|reference|secondary|community --fetched <today> [--as-of <date>]`
+  (a JS-rendered docs page goes through headless Chrome; a PDF is stored as its text or refused).
+  Tiers: primary = the thing itself (the maker's page, the paper, a standard's own text); reference = an encyclopedia,
+  textbook or handbook entry for SETTLED knowledge (a constant, a law, a textbook mechanism), which stands for primary
+  unless the claim has a shelf life (a price, a version, a recent year, a current count); secondary = reporting or a
+  tutorial about it. Never your notes on it, and never a summary tool's answer
   (WebFetch summarises): refs that resolve against a researcher's paraphrase let a framing the maker never wrote ship
   (`agents/fact-checker.md`, "Why you exist"). A page that will not fetch is copied
   by hand from the page itself (browser page text). A file, deck or transcript passage is persisted verbatim with:
-  `python scripts/sources.py add <film_dir> --sid <slug> --origin <url|path> --kind web|pdf|doc|code|notes|transcript --title … --tier primary|secondary|community|self --fetched <today> [--as-of <date>] --text-file <extract>`
+  `python scripts/sources.py add <film_dir> --sid <slug> --origin <url|path> --kind web|pdf|doc|code|notes|transcript --title … --tier primary|reference|secondary|community|self --fetched <today> [--as-of <date>] --text-file <extract>`
   Then write each evidence `source_ref` as **`<sid>#<a literal quote from that extract>`** — or a **list** of such
   refs when a claim is cross-sourced.
   **Tier every source as you capture it**, and reach for the PRIMARY one on anything load-bearing: the real

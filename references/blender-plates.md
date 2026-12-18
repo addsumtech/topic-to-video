@@ -303,13 +303,14 @@ The mechanics in a standalone Cycles script
 fit's world: floor z = 0, camera level at (0, 0, height) looking +Y. You judge; it computes:
 - `va = roomplate.vanishing_point([((x0, y0), (x1, y1)), ...])`: 2+ plate edges that run along one wall (baseboard,
   wall top, ceiling grid), long ones; again for the perpendicular wall → `vb`.
-- `fit = roomplate.fit_camera((w, h), va, vb, (corner_x, corner_floor_y, corner_top_y), height)`: lens, vertical
+- `fit = roomplate.fit_camera((w, h), va, vb, (corner_x, corner_floor_y, corner_top_y), height, verticals=[((x0, y0), (x1, y1)), ...], walls_square=True)`: lens, vertical
   shift, wall directions, the corner and wall top in metres (`height` is the plate prompt's camera height: one picture
-  has no scale). Refuses a tilted camera (vanishing points > 2 % of the height apart) or walls that are not
-  perpendicular. Plain Python, like `draw_check(plate_png, fit, out_png)`: the fitted floor and top edges in red on
+  has no scale). Refuses a rolled camera (vanishing points > 2 % of the height apart) and a pitched one
+  (the vertical edges, one at least 10 % of the width off centre, converge past 1°). Square walls are assumed, not
+  checked: pass `walls_square=True` only for a rectangular room. Plain Python, like `draw_check(plate_png, fit, out_png)`: the fitted floor and top edges in red on
   the plate — look at it; they must land on the baseboards and the corner before anything is lit.
-- In Blender: `roomplate.to_linear(plate_png, plate_exr)` (returns the round-trip error /255: 0.02 on the pilot's
-  room; a saturated ramp measured 1.9, colours the view cannot make), `place_camera(cam, fit)`,
+- In Blender: `roomplate.to_linear(plate_png, plate_exr)` (returns the round-trip error /255 per channel and saturation band and WARNs over 3/255 at a
+  band's 99th percentile: 0.02 on the pilot's room; saturated colours the view cannot make come back far off), `place_camera(cam, fit)`,
   `build(fit, plate_exr, lamps, ceiling, unseen=1.4, floor_roughness=0.22)` with `lamps = [{at: (x, y) plate px,
   z: m, kind: "area"|"spot", size, energy, color}]` where the plate's lamps are and `unseen` the fill on the side the
   plate does not show (calibrate it against a white object in the plate); render to an `.exr`; then
@@ -324,6 +325,7 @@ A runway's paint and lights to the standard (ICAO Annex 14 as EASA CS-ADR-DSN tr
 in `PAINT` / `LIGHTS`, ASSUMED where neither document gives one). Why: the astra trial's runway was laid out by eye
 and judged CG 97 % (2026-12-13). Runway along +Y, threshold y = 0, centreline x = 0.
 
+    # runway_layout holds for >= 2400 m and the 45/60 m widths of Table L-1; it refuses anything else by clause, TDZ lights on CAT II/III only
     lay = airfield.runway_layout(45, 3000, "II")       # {"paint": [(kind, cx, cy, w, l)], "lights": [{kind, x, y, z, beams}]}
     lights = lay["lights"] + airfield.taxiway_lights(-180, 0, 2800)     # set li["ground"] = pavement z on a crowned runway
     airfield.build_paint(col, lay["paint"], airfield.paint_over(asphalt_m, wear=0.3))   # then fx.puddle_surface on both

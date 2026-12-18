@@ -161,7 +161,9 @@ def runway_layout(width=45.0, length=3000.0, cat="II", ends=("approach", "recipr
         y = length * i / n_cl
         beams = [(d, cl_tint(y, d, i), cd(cl_tint(y, d, i), L["cl_cd"]), 0.0) for d in (1, -1)]
         lights.append(dict(kind="centreline", x=L["cl_offset"], y=y, z=0.0, elevated=False, beams=beams))
-    for end in (ends if cat in ("II", "III") else ()):          # TDZ lights: CAT II / III only [M.695(a)]
+    # TDZ lights: CAT II / III only [M.695(a), cited from memory, not re-read; consistent with UK CAA RA3515 Table 1 (TDZ
+    # required for CAT II, not CAT I) and the FAA AIM 2-1 (TDZ on some precision approach runways)]
+    for end in (ends if cat in ("II", "III") else ()):
         d = 1 if end == "approach" else -1
         y = L["tdz_spacing"]
         while y <= L["tdz_extent"] + 1e-6:

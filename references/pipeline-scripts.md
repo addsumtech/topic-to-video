@@ -926,7 +926,8 @@ the opacity cap — together these once let five PAID generated images ship cont
   Why: the ANC render sat 1 h 35 min on one beat behind an empty, block-buffered log.
 - `scripts/sources.py fetch <out_dir> --sid <slug> --url <url> [--tier …] [--fetched …] [--as-of …]` — captures a
   web page WHOLE in its own words (urllib; a page whose text is under 1,500 characters, a JS shell, is rendered with
-  headless Chrome `--dump-dom`), marked `"captured": "fetched"` in the index; exit 1 naming why when no readable page
+  headless Chrome `--dump-dom`; a PDF is stored as its text via pdftotext or pypdf, or refused; an out_dir that is the
+  sources folder itself resolves to its film), marked `"captured": "fetched"` in the index; exit 1 naming why when no readable page
   came back. `add` with a web URL warns: hand-entered page text must be the page's words. Why: refs that resolve
   against a researcher's notes check nothing (`agents/fact-checker.md`, "Why you exist").
 - `scripts/fact_qa.py <film_dir> [--texts FILE] [--json]` — the gate on `fact_check.json` (written by
@@ -1295,6 +1296,9 @@ agent on the beats it points at.
 - `scripts/line_sheet.py <film_dir> [--page film.html | --video PATH | --check]` — every spoken sentence beside its
   picture at 90 % of it (captions hidden), `design/lines/sheet_NN.jpg`, and `design/line_ledger.json` for the reviewer's
   per-line verdict (SHOWS / PARTLY / NOT-SHOWN / CONTRADICTS + why); `--check` reds a missing verdict or a CONTRADICTS.
+- `scripts/film_deliver.py <film_dir> --encode --from A --to B` encodes frames A..B-1 with the voice to
+  `work/range_A-B.mp4` (a sequence to watch before assembly); `film_qc --frames A-B` works before assembly from
+  shot_plan.json + timeline.json.
 - `scripts/film_deliver.py <film_dir> [--encode] [--grain 3] [--no-copy]` — the final encode (CRF 17, aq-mode 3, a
   fine temporal grain against banding: the Grok Bot night sky CAMBI 8.0 -> 4.1), `final.srt` = the captions the page's
   `data-caption` shows (else the classic chunker on the timeline's words), `out.cover.png` (the final film's hero shot, `data-caption` hidden), the Desktop copy.
@@ -1334,6 +1338,9 @@ agent on the beats it points at.
 - `scripts/film_copy_qa.py <film_dir> [--every 0.5] [--json]` — every word the page shows (DOM text and canvas
   fillText) must occur in the sources (`input/sources/`, `sources/`, `script.json`, `brief.json`), as text or as an
   in-order excerpt of one sentence; anything else is declared in `<film_dir>/copy_ok.json` WITH a reason, or fails.
+  A canvas whose glyphs are texture, not copy (a type case's atlas), is declared before drawing:
+  `canvas.dataset.copy = "texture"` (OffscreenCanvas: `canvas.copyTexture = true`); it is counted, not judged. Words a
+  viewer reads are never declared texture.
   Found "Weekly account research" (docs: "Weekly account health") and an invented email quote on the Grok Bot film.
   Part of film_qc when a `film.html` exists.
 - `scripts/stage_contacts_qa.py <film_dir> [--every 0.0667] [--json]` — a stage3d page swept for physical contacts

@@ -307,7 +307,8 @@ and enlarged at the build). Then judge each:
 - Run the ten-second designer's pass (`references/taste-notes.md`).
 Redesign any frame that does not clear the bar — composition, camera, scale, light, crop — and render again, as many
 rounds as it takes; your first render is a draft. Judge each round on ONE tiled sheet of the three frames
-(`design/keyframes.jpg`): composition, scale, light, sameness. Open a single frame at full size only for what a sheet
+(`design/keyframes.jpg`, tiled by `python3 <skill>/scripts/contact_sheet.py --images design/keyframes --out
+design/keyframes.jpg`): composition, scale, light, sameness. Open a single frame at full size only for what a sheet
 cell cannot show (whether every word reads, a collision, fine detail): every image you open stays in your context
 for the rest of the run.
 **A design target** when a hero moment's finish is uncertain, BEFORE building its keyframe: `python3

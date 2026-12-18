@@ -330,7 +330,7 @@ view layer (every solid held out, no denoiser) and lays them over the beauty lay
 deterministic, no extra samples, ~1.7x the beauty render's time. A streak's colour is the drop's optics (a drop is a
 ~165 deg wide-angle lens: Garg & Nayar, sources and the full model in `references/3d-kit-notes.md`), from a small light
 probe at the camera fixed at build time (a camera that moves far needs a new pass) plus every lamp by its direction; a
-lamp that moves (animated or parented: a landing light) is followed by drivers on its world transform. It moves objects
+lamp is followed by drivers on its evaluated world transform (keys, a parent, a constraint, a driver: whatever moves it). It moves objects
 linked straight to the scene collection into `fx_solids` / `fx_lit` (a view layer can hold out only collections).
 It prints `streak_report`: how many lit streaks a frame stand >= 0.02 (display) above the background per pixel (drop
 optics x coverage spread by shutter AND defocus) and a WARNING under 100. A WARNING is reliable; a pass is not proof

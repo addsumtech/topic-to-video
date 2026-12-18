@@ -33,8 +33,8 @@ vocabulary SKILL.md's "Design is judgement" refers to. The classic version's oth
   event, look first: `--candidates 12` lists the relevant ones and draws them on `img/<name>.candidates.jpg`; then
   `--pick K`. Nothing relevant and licence-clean found prints the refused candidates and why (rephrase the query the
   way Commons names the subject, or `--require` the terms that ARE the subject); a `FetchError` (the CLI's exit 2) is
-  not that case: Commons did not answer (a rate limit, a server error, the network), so run it again after a minute,
-  never give up the picture on it. A crop or treatment of a fetched picture is declared in `<film_dir>/images_ok.json`
+  not that case: Commons did not answer (a rate limit, a server error, the network), so run it again after a minute when the error says so (a refused request such as
+  `badvalue` says to fix the query instead), never give up the picture on it. A crop or treatment of a fetched picture is declared in `<film_dir>/images_ok.json`
   (`{"img/x.png": {"from": "design/refs/x.jpg"}}`; `{"own": why}` for a picture the film computed, `{"generated":
   why}` for atmosphere); `film_qc` ("images") holds every picture the page names to a record, and `film_deliver`
   writes the credits beside the film.
@@ -415,7 +415,7 @@ reflections and a soft fill, and lights placed at the plate's lamps light it: `r
 [--ref frame.png]` adds the no-text tail; `--ref` (repeatable) keeps a picture's subject. Providers, in order: the Codex
 subscription (~1672 x 941; a plan limit prints when it resets); the paid OpenAI API only after the user agreed to a
 budget — `--key "$(cat ~/.openai_key)" --budget <USD agreed>`, 2048x1152 (`--size 1152x2048` vertical), ~$0.17 a
-`--quality high` image (estimated from its usage, kept in its record and `<film_dir>/.assets/imagegen_spend.jsonl`);
+`--quality high` image (estimated from its usage, kept in its record and `<film_dir>/.assets/imagegen_spend.jsonl`; an `--out` outside the film folder needs `--ledger <film>/.assets/imagegen_spend.jsonl` or the paid call is refused);
 past the budget it refuses: ask the user again. Google: later, not built.
 
 **A real photograph that moves in 3D** (the documentary 2.5D look: history, place, people, a mission's own photos).
