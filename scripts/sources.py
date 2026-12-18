@@ -79,7 +79,10 @@ def text_of(out_dir, sid):
         return None
 
 
-TIERS = ("primary", "secondary", "community", "self")
+# reference = a reference work (encyclopedia, textbook, handbook) stating SETTLED knowledge: a physical constant, a
+# law, a textbook mechanism. For such a claim it is the authority a viewer would check, as good as primary (no one
+# publishes 2.417 as "the thing itself"); for a claim with a shelf life (a price, a version, a current count) it is not.
+TIERS = ("primary", "reference", "secondary", "community", "self")
 
 
 def add(out_dir, sid, text, origin, kind="web", title="", extra=None, fetched=None,
@@ -215,9 +218,20 @@ def _contains(hay, needle):
     return re.search(pat, hay) is not None
 
 
+# A NAME that carries digits is not a figure: GPT-4o, o200k_base, Qwen2.5-0.5B, H100, COVID-19, v3.2 — a token that
+# starts with a Latin letter and holds a digit. The LLM bench (2026-12-18) got a blocking ERROR for "GPT-4o" because
+# its "4" was in no anchor. A figure with a unit after it (0.5B, 200k, 80GB, 3x) starts with its digit and stays one.
+_NAME_WITH_DIGITS = re.compile(r"(?<![A-Za-z0-9_])[A-Za-z][A-Za-z0-9_]*(?:[.\-][A-Za-z0-9_]+)*")
+
+
+def _without_names(text):
+    return _NAME_WITH_DIGITS.sub(lambda m: " " if re.search(r"\d", m.group(0)) else m.group(0), text or "")
+
+
 def number_groups(text):
-    """The numbers a claim states, normalised as _norm keeps them ('3.5', '2-3', '28800')."""
-    return re.findall(r"\d+(?:[.,\-]\d+)*", _norm(text))
+    """The numbers a claim states, normalised as _norm keeps them ('3.5', '2-3', '28800'); digits inside a name
+    (GPT-4o, o200k_base) are part of the name, not a figure."""
+    return re.findall(r"\d+(?:[.,\-]\d+)*", _norm(_without_names(text)))
 
 
 # A source spells small numbers out ("more than one billion reviews") where a claim writes digits ("1 billion"): the
@@ -288,9 +302,13 @@ def meta_of(out_dir, ref):
 # A claim is TIME-SENSITIVE when its truth has a shelf life: a price, a version, a count, a date,
 # or an explicit "currently". Those are the ones that go stale silently — the pricing page in one
 # real run still said "effective July 1" three weeks after July 1, and only a human noticed.
+# A VERSION is a name marked as one (v3.2, version 4, 3.2.1, 版本); a bare decimal is a measurement — a constant
+# (2.417, 24.4°) has no shelf life: `\d+\.\d+` read every physical constant of the diamond film as a version (2026-12-18).
+# A year is a year next to Chinese too (2025年: `\b` does not separate a digit from 年).
 _TIME_SENSITIVE = re.compile(
     r"(?:[¥$€£]\s*\d|\d+\s*(?:元|美元|块)|/\s*(?:月|年|mo|month|yr|year)|每月|每年"
-    r"|\bv?\d+\.\d+(?:\.\d+)?\b|版本|\b20\d\d\b|\d+\s*(?:万|亿|million|billion|k\b)"
+    r"|\bv\d+(?:\.\d+)*\b|\b(?:version|release)\s*\d|(?<![\d.])\d+\.\d+\.\d+(?![\d.])|版本"
+    r"|(?<!\d)20\d\d(?!\d)|\d+\s*(?:万|亿|million|billion|k\b)"
     r"|目前|现在|最新|当前|如今|latest|currently|as of|至今|截至)", re.I)
 
 
@@ -307,8 +325,9 @@ def main():
     a.add_argument("--kind", default="web", choices=["web", "pdf", "doc", "code", "notes", "transcript", "image"])
     a.add_argument("--title", default=""); a.add_argument("--fetched", default="")
     a.add_argument("--tier", default="secondary", choices=list(TIERS),
-                   help="primary = the thing itself · secondary = reporting about it · "
-                        "community = experience reports · self = user-supplied")
+                   help="primary = the thing itself (the maker's page, the paper, the standard's own text) · "
+                        "reference = an encyclopedia/textbook/handbook entry for settled knowledge (a constant, a law) · "
+                        "secondary = reporting about it · community = experience reports · self = user-supplied")
     a.add_argument("--as-of", dest="as_of", default="",
                    help="date a TIME-SENSITIVE fact was true (a page fetched today can itself be stale)")
     a.add_argument("--pages", default="", help="page range, for a pdf/doc extract")
