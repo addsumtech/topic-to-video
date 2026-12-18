@@ -300,6 +300,16 @@ in Blender to its standard, the stage's kit for devices; and listed in `shot_pla
 `[{"name", "reference": "<real photo/plan in the film folder>", "render": "<the model at a comparable angle>"}]`.
 `animatic.py` refuses a plan without them and sets each reference beside its render in `design/objects.jpg`, which
 the user sees with the keyframes. A film with no recurring object says why in `"objects_note"`.
+**When Commons has no reference** (no results, or `cirrussearch-too-busy`: imagefetch retries it and exits 2,
+which is a failed request, never a finding), go down this order, never to memory: (1) imagefetch again —
+`--candidates 8` to see what is there, a plainer query or fewer `--require` terms, re-run after a busy refusal;
+(2) the other free sources the scripts support — `--source nasa`, `asset_fetch.py` (`nasa-image`, `smithsonian`
+and `nasa-3d` models, which are their own reference); (3) a reference READ, not shipped: the manufacturer's public
+product page or datasheet, or a patent's drawing sheet (Google Patents), captured into the film folder with
+`scripts/capture_page.py <url> --name <obj>_ref --out <film_dir>/refs` and its text with `sources.py fetch` —
+studied for shape, parts and proportions, never placed in the film. Nothing found: the object stays out of
+`objects`, `"objects_note"` names it UNVERIFIED with what was searched and what it was modelled from, and the
+first line of your report says so, for the user to hear at the keyframes.
 **A metaphor object** stands in for an abstract mechanism (movable type for an LLM's tokens, a postal sorting room for
 routing). Its `reference` is the real object it borrows, and it is built correct as THAT object; what changes is the
 `physics`: it lists what the MECHANISM really does (its steps, counts and order, from the sources), with `basis` the
