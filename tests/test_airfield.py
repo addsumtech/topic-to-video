@@ -171,3 +171,30 @@ def test_lens_shader_follows_the_beam(tmp_path):
     r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
                        capture_output=True, text=True, timeout=600)
     assert r.returncode == 0 and "AIRFIELD-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
+
+
+def _on_pavement_and_apart(lay):
+    """Every mark on the pavement, no two marks overlapping."""
+    half, n = lay["width"] / 2, lay["length"]
+    boxes = [(k, cx - w / 2, cx + w / 2, cy - l / 2, cy + l / 2) for k, cx, cy, w, l in lay["paint"]]
+    off = [b for b in boxes if b[1] < -half - 1e-6 or b[2] > half + 1e-6 or b[3] < -1e-6 or b[4] > n + 1e-6]
+    over = [(a[0], b[0]) for i, a in enumerate(boxes) for b in boxes[i + 1:]
+            if a[0] != "side" and b[0] != "side"
+            and a[1] < b[2] - 1e-6 and b[1] < a[2] - 1e-6 and a[3] < b[4] - 1e-6 and b[3] < a[4] - 1e-6]
+    return off, over
+
+
+def test_runway_layout_holds_only_where_its_clauses_do():
+    # audit 2026-12-18: 18-29 m wide put aiming / TDZ paint off the pavement; 800-1100 m put TDZ paint past both
+    # ends; cat I got 360 TDZ lights. Table L-1's numbers here are its LDA >= 2400 m column.
+    for w, n in ((18, 800), (23, 1200), (30, 800), (45, 1500), (30, 3000), (60, 2399)):
+        with pytest.raises(ValueError, match=r"L\.540"):
+            af.runway_layout(w, n, "I")
+    for w, n, cat in ((45, 3000, "II"), (60, 4000, "III"), (45, 2400, "I")):
+        lay = af.runway_layout(w, n, cat)
+        off, over = _on_pavement_and_apart(lay)
+        assert not off and not over, (w, n, cat, off[:3], over[:3])
+    # touchdown zone lights are for a CAT II or III runway only [M.695(a)]
+    assert not [li for li in af.runway_layout(45, 3000, "I")["lights"] if li["kind"] == "tdz"]
+    assert not [li for li in af.runway_layout(45, 3000, "NPA")["lights"] if li["kind"] == "tdz"]
+    assert [li for li in af.runway_layout(45, 3000, "III")["lights"] if li["kind"] == "tdz"]

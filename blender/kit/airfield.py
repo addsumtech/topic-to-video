@@ -60,11 +60,24 @@ HALOGEN_K = 2850.0                   # ASSUMED: a tungsten-halogen lamp; an LED 
 LM_PER_W = 683.0                     # Blender's radiometric watt: 1 W/sr = 683 cd at 555 nm (the Cycles convention)
 
 
+LDA_MIN = 2400.0   # PAINT's aiming point (400 m, 18 m apart) is Table L-1's LDA >= 2400 m column [L.540], and its six
+                   # TDZ pairs are L.545(b)'s count for that LDA: a shorter runway takes other numbers, not these
+
+
 def _check(width, length):
+    """The sizes PAINT's clauses hold for, else a refusal naming the clause (a runway of any size is not scaled: the
+    other columns of Table L-1 and L.545(b) are not transcribed here)."""
     if not (18.0 <= width <= 60.0):
         raise ValueError("airfield: runway width %.1f m outside 18-60 m" % width)
-    if length < 800.0:
-        raise ValueError("airfield: runway length %.0f m < 800 m: no room for the standard's markings" % length)
+    if length < LDA_MIN:
+        raise ValueError("airfield: runway length %.0f m: the aiming point and touchdown zone numbers are CS ADR-DSN "
+                         "L.540 Table L-1's and L.545(b)'s for a landing distance >= %.0f m; a shorter runway needs "
+                         "that table's other columns (not transcribed here)" % (length, LDA_MIN))
+    need = 2 * (PAINT["aim_inner"] / 2 + PAINT["aim_width"] + PAINT["side_width"])
+    if width < need:
+        raise ValueError("airfield: runway width %.1f m: L.540 Table L-1's aiming marks (%.0f m apart, %.0f m wide) "
+                         "and the %.1f m side stripes [L.550(b)] need >= %.1f m of pavement"
+                         % (width, PAINT["aim_inner"], PAINT["aim_width"], PAINT["side_width"], need))
 
 
 def threshold_stripes(width):
@@ -84,7 +97,9 @@ def runway_layout(width=45.0, length=3000.0, cat="II", ends=("approach", "recipr
     """Every marking and light of a precision runway, as data. Returns {"paint": [(kind, cx, cy, w, l)], "lights":
     [{"kind", "x", "y", "z", "elevated", "beams": [(dir, tint, cd, toe_deg)]}], "width", "length"}; dir is +1
     for a beam seen by traffic moving +Y (pointing -Y), -1 for the reciprocal. Both ends are marked like the
-    threshold at y = 0, mirrored."""
+    threshold at y = 0, mirrored. Only where the clauses hold (`_check`): length >= LDA_MIN, width that fits the
+    aiming marks inside the side stripes (45 or 60 m of the tabulated widths); touchdown zone lights only on a CAT II
+    or III runway [M.695(a)]."""
     _check(width, length)
     if cat not in PAINT["cl_width"]:
         raise ValueError("airfield: cat %r not in %s" % (cat, sorted(PAINT["cl_width"])))
@@ -146,7 +161,7 @@ def runway_layout(width=45.0, length=3000.0, cat="II", ends=("approach", "recipr
         y = length * i / n_cl
         beams = [(d, cl_tint(y, d, i), cd(cl_tint(y, d, i), L["cl_cd"]), 0.0) for d in (1, -1)]
         lights.append(dict(kind="centreline", x=L["cl_offset"], y=y, z=0.0, elevated=False, beams=beams))
-    for end in ends:
+    for end in (ends if cat in ("II", "III") else ()):          # TDZ lights: CAT II / III only [M.695(a)]
         d = 1 if end == "approach" else -1
         y = L["tdz_spacing"]
         while y <= L["tdz_extent"] + 1e-6:
