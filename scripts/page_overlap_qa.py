@@ -13,12 +13,24 @@ whose glyphs, cut to every clipping ancestor, cross the picture's edge for EDGE_
 typing left "…for topic-to-video itself, th" running off the right edge for over a second (topic-to-video launch
 film, 2026-11-19; no check saw it). A deliberate bleed (giant type running off the frame) is marked `data-bleed-ok`.
 
+Also WORDS TOO SMALL TO READ (SMALL): every visible line of the page's own words (DOM text, SVG text, and strings the
+page draws into a 2D canvas of its own during the seek) at half strength or more whose GLYPHS, as rendered, are under
+LABEL_PX at a 1080 short side (scaled with the short side) for MIN_S or more. The glyph height is what a reader sees,
+not the font-size: capitals and digits for a cased script (Latin, Greek, Cyrillic: ~0.7 of the font), an ideograph's
+body (国: ~0.9), other letters' own ink; a line is as small as its smallest script; every scale above it counts
+(transforms, zoom, an SVG's CTM, a canvas's own transform and CSS size). Labels a page places at projected 3D points are
+DOM text and are measured where they land. EXEMPT: captions (`[data-caption]`: caption_size_qa reads them from the
+pixels), declared texture (`[data-small="why"]`, a canvas with `data-copy="texture"`), the `.credit` licence line, and
+type dimmed under half strength (texture, not words). WHY: the QR and LLM bench films (2026-12-18) set labels at 36 px
+and 32 px fonts — "花掉 14 个" 25 px digits, "Qwen2.5-0.5B" 22 px capitals — and film_qc --frames was clean: no check
+in it measured any text but the captions.
+
 WHY. A Grok Bot film (2026-11-17) laid buttons over one another; the user saw it and no check had. Pixels cannot tell
 an overlap from a design, the page can: it knows which boxes are words and controls.
 EXEMPT: anything inside an element marked `data-overlap-ok` (a deliberate stack, a pile of cards). Images and canvases
 are not judged (type over a picture is a design choice). Boxes are axis-aligned, so a strongly rotated element is
 judged by its bounding box (it can over-report there; mark it if it is intended).
-Exit 0 clean, 1 on a collision, 2 on a usage error, a missing page, or a page without window.seek.
+Exit 0 clean, 1 on a collision, a cut line or a small label, 2 on a usage error, a missing page, or a page without window.seek.
 """
 import json
 import os
@@ -30,6 +42,8 @@ import _common as _c  # noqa: E402
 MIN_S = 0.5
 EDGE_MIN_S = 0.75     # a line passing the edge in a push or a slide is gone sooner; one held there is cut
 SHARE = 0.25
+LABEL_PX = 32         # a label's glyphs (capitals and digits, an ideograph's body) at a 1080 short side: SKILL.md's floor
+                      # (judged to the half pixel: anti-aliased ink is measured no finer)
 _USAGE = "usage: page_overlap_qa.py <film_dir> [--page film.html] [--every 0.25] [--frames A-B] [--json]"
 
 _JS = r"""
@@ -45,9 +59,48 @@ _JS = r"""
   };
   const ownText = (el) => Array.from(el.childNodes).some(n => n.nodeType === 3 && n.textContent.trim().length > 0);
   const isCtl = (el) => /^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.getAttribute('role') === 'button';
-  const out = [], edges = [];
+  const out = [], edges = [], small = [];
+  // WORDS TOO SMALL TO READ: the height a reader sees, not the font-size — a cased script's (Latin, Greek, Cyrillic)
+  // capitals and digits, an ideograph's body (国), any other letters' own ink; the smallest of those in the line,
+  // times every scale above it (transforms, zoom, an SVG's CTM; a canvas's own transform and its CSS size)
+  const meas = document.createElement('canvas').getContext('2d'), memo = new Map();
+  const CASED = /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}]/u, IDEO = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+  const ink = (font, s) => { const k = font + '\u0000' + s; if (!memo.has(k)) { meas.font = font; const m = meas.measureText(s);
+    memo.set(k, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent); } return memo.get(k); };
+  const glyphs = (font, txt) => { let h = Infinity, other = '';     // px at the font's own size, or null (no letters)
+    for (const ch of txt) { if (CASED.test(ch)) h = Math.min(h, ink(font, 'H')); else if (IDEO.test(ch)) h = Math.min(h, ink(font, '国'));
+      else if (/\p{L}/u.test(ch)) other += ch; }
+    if (other) h = Math.min(h, ink(font, other));
+    return h === Infinity ? null : h; };
+  const up = (e) => e.parentElement || (e.parentNode && e.parentNode.host) || null;
+  const det = (tf) => { if (!tf || tf === 'none') return 1; const m = tf.match(/matrix(3d)?\(([^)]+)\)/); if (!m) return 1;
+    const v = m[2].split(',').map(parseFloat); return m[1] ? Math.sqrt(Math.abs(v[0] * v[5] - v[1] * v[4])) : Math.sqrt(Math.abs(v[0] * v[3] - v[1] * v[2])); };
+  const scaleOf = (el) => { if (typeof el.getScreenCTM === 'function') { const M = el.getScreenCTM(); if (M) return Math.sqrt(Math.abs(M.a * M.d - M.b * M.c)); }
+    let s = 1; for (let a = el; a; a = up(a)) { const c = getComputedStyle(a); s *= det(c.transform); const z = parseFloat(c.zoom || '1'); if (z > 0 && isFinite(z)) s *= z; }
+    return s; };
+  const strength = (el) => { let o = 1; for (let e = el; e && e.nodeType === 1; e = up(e)) { const cs = getComputedStyle(e);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return 0; o *= parseFloat(cs.opacity); } return o; };
+  const onScreen = (b) => b.width >= 1 && b.height >= 1 && b.right > 0 && b.bottom > 0 && b.left < innerWidth && b.top < innerHeight;
+  const exempt = (el) => el.closest('[data-caption],[data-small],.credit');
+  const drawn = window.__labelCanvasText || [];
   for (const t of times) {
+    drawn.length = 0;
     const r = window.seek(t); if (r && r.then) await r;
+    for (const el of document.body.querySelectorAll('*')) {
+      if (/^(SCRIPT|STYLE|NOSCRIPT|TITLE)$/.test(el.tagName)) continue;
+      const tn = Array.from(el.childNodes).filter(n => n.nodeType === 3 && /[\p{L}\p{N}]/u.test(n.textContent));
+      if (!tn.length || exempt(el) || strength(el) < 0.5) continue;
+      if (!tn.some(n => { const rg = document.createRange(); rg.selectNodeContents(n); return Array.from(rg.getClientRects()).some(onScreen); })) continue;
+      const cs = getComputedStyle(el), fs = parseFloat(cs.fontSize) || 0; if (!(fs > 0)) continue;
+      const txt = tn.map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+      const g = glyphs(cs.fontStyle + ' ' + cs.fontWeight + ' ' + fs + 'px ' + cs.fontFamily, txt); if (g == null) continue;
+      small.push({t, a: txt.slice(0, 40), h: g * scaleOf(el), fs: fs * scaleOf(el)});
+    }
+    // and words drawn into a canvas on the page (not a texture: data-copy="texture" declares one) during this seek
+    for (const d of drawn) { const c = d.c; if (!c.isConnected || (c.dataset && c.dataset.copy === 'texture') || exempt(c)) continue;
+      const b = c.getBoundingClientRect(); if (!onScreen(b) || !(c.height > 0) || d.alpha * strength(c) < 0.5) continue;
+      const g = glyphs(d.font, d.text); if (g == null) continue;
+      const k = d.k * b.height / c.height; small.push({t, a: d.text.trim().slice(0, 40), h: g * k, fs: parseFloat((d.font.match(/([\d.]+)px/) || [0, 0])[1]) * k}); }
     const items = [];
     for (const el of document.body.querySelectorAll('*')) {
       const math = el.getAttribute('data-math');    // a typeset equation (assets/html/math.js): glyph paths, no text
@@ -104,9 +157,32 @@ _JS = r"""
       if (hit) out.push({t, a: A.label, b: B.label});
     }
   }
-  return {hits: out, edges};
+  return {hits: out, edges, small: small.filter(x => x.h < %FLOOR% - 0.5).map(x => ({t: x.t, a: x.a, h: +x.h.toFixed(1), fs: +x.fs.toFixed(1)}))};
 })(%TIMES%)
 """
+
+# every string the page draws into a canvas of its own (fillText / strokeText), with the font, the drawing transform's
+# scale and alpha, for the small-words probe above; recorded from the first script on, emptied before each seek
+CANVAS_TEXT = r"""
+(() => { const log = window.__labelCanvasText = []; const C = window.CanvasRenderingContext2D; if (!C) return;
+  for (const m of ['fillText', 'strokeText']) { const f = C.prototype[m];
+    C.prototype[m] = function (txt) { try { const T = this.getTransform();
+        if (this.canvas && this.canvas.isConnected && log.length < 5000)
+          log.push({c: this.canvas, text: String(txt), font: this.font, k: Math.sqrt(Math.abs(T.a * T.d - T.b * T.c)), alpha: this.globalAlpha});
+      } catch (e) {} return f.apply(this, arguments); }; } })();
+"""
+
+
+def label_floor(W, H):
+    """The label floor in px of glyph height for a W x H frame: LABEL_PX at a 1080 short side, scaled with it."""
+    return LABEL_PX * min(W, H) / 1080.0
+
+
+def _key(text):
+    """A label's identity over time: its words with the numbers taken out (a counter ticking "spent 2", "spent 4"...
+    is one label, and pages often rebuild their labels every seek)."""
+    import re
+    return re.sub(r"\d+([.,]\d+)*", "#", text)
 
 
 def spans(hits, every, min_s=MIN_S):
@@ -157,19 +233,23 @@ def main(argv):
     # served over http and loaded as film_frames loads it (fonts, window.filmReady): from file:// a page with absolute
     # script paths never defined window.seek, and the check failed on both 2026-11-18 films instead of looking
     import _filmpage as _fp
+    W, H = _fp.page_size(page)
+    floor = label_floor(W, H)
     port, srv = _fp.serve(d)
-    hits, edge_hits = [], []
+    hits, edge_hits, small = [], [], []
     try:
-        pg = _fp.FilmPage(port, os.path.relpath(page, d))
+        pg = _fp.FilmPage(port, os.path.relpath(page, d), init_script=CANVAS_TEXT)
         try:
             for k in range(0, len(times), 40):
-                js = _JS.replace("%TIMES%", json.dumps(times[k:k + 40])).replace("%SHARE%", str(SHARE))
+                js = (_JS.replace("%TIMES%", json.dumps(times[k:k + 40])).replace("%SHARE%", str(SHARE))
+                      .replace("%FLOOR%", "%.2f" % floor))
                 val = pg.ev(js, True) or {}
                 if val.get("error"):
                     print("page_overlap_qa: %s — the page must expose window.seek(t)" % val["error"], file=sys.stderr)
                     return 2
                 hits += val.get("hits", [])
                 edge_hits += [dict(h, b="the frame's edge") for h in val.get("edges", [])]
+                small += val.get("small", [])
         finally:
             pg.close()
     except _fp.PageError as e:
@@ -179,17 +259,29 @@ def main(argv):
         srv.shutdown()
     found = spans(hits, every)
     cut = spans(edge_hits, every, EDGE_MIN_S)
+    seen = {}                                    # per label: its last text and its smallest glyph height
+    for x in small:
+        k = _key(x["a"])
+        if k not in seen or x["h"] <= seen[k]["h"]:
+            seen[k] = x
+    tiny = [(seen[a], s, e) for a, _b, s, e in spans([dict(x, a=_key(x["a"]), b="") for x in small], every)]
     if "--json" in argv:
         print(json.dumps({"collisions": [{"a": a, "b": b, "start": s, "end": e} for a, b, s, e in found],
-                          "cut_by_edge": [{"a": a, "start": s, "end": e} for a, _b, s, e in cut]}, ensure_ascii=False))
+                          "cut_by_edge": [{"a": a, "start": s, "end": e} for a, _b, s, e in cut],
+                          "small": [{"a": x["a"], "glyph_px": x["h"], "font_px": x["fs"], "floor_px": round(floor, 1),
+                                     "start": s, "end": e} for x, s, e in tiny]}, ensure_ascii=False))
     else:
         for a, b, s, e in found:
             print("COLLIDE  %.2f-%.2fs  %r over %r" % (s, e, a, b))
         for a, _b, s, e in cut:
             print("EDGE-CUT %.2f-%.2fs  %r runs off the frame's edge (reframe, wrap, or mark a deliberate bleed data-bleed-ok)" % (s, e, a))
-        print("[page_overlap_qa] %s  %d collision(s), %d line(s) cut by the frame's edge over %.0f s sampled every %.2f s"
-              % ("OK" if not (found or cut) else "RED", len(found), len(cut), dur, every))
-    return 1 if (found or cut) else 0
+        for x, s, e in tiny:
+            print("SMALL    %.2f-%.2fs  %r: its glyphs are %.0f px tall (a %.0f px font as rendered), under the %.0f px label "
+                  "floor at %dx%d — set it larger (capitals and digits are ~0.7 of the font size), or dim it under half "
+                  "strength / mark it data-small=\"why\" if it is texture, not words to read" % (s, e, x["a"], x["h"], x["fs"], floor, W, H))
+        print("[page_overlap_qa] %s  %d collision(s), %d line(s) cut by the frame's edge, %d label(s) too small to read over "
+              "%.0f s sampled every %.2f s" % ("OK" if not (found or cut or tiny) else "RED", len(found), len(cut), len(tiny), dur, every))
+    return 1 if (found or cut or tiny) else 0
 
 
 if __name__ == "__main__":
