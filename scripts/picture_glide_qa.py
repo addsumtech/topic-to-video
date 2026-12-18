@@ -16,7 +16,9 @@ HOW. Per beat, textured tiles on a grid; for every consecutive frame pair, each 
 with a sub-pixel peak (skimage, upsample 20). A camera move is smooth, so each tile's shift series is smooth too:
 the error is the series minus its own smoothed self (Savitzky-Golay, 9 frames, quadratic). A glide leaves ~0.02 px;
 a whole-pixel staircase at sub-pixel speeds leaves 0.2-0.5 px with 1 px pops. Per beat the verdict is the MEDIAN
-tile's RMS error (a moving overlay or a reveal disturbs a few tiles, not the median) over the frames that MOVE.
+tile's RMS error (a moving overlay or a reveal disturbs a few tiles, not the median) over the frames that MOVE under
+a CAMERA: pairs where one field (a pan plus a push) explains the tiles' shifts better than it leaves unexplained
+(camera_moves). Line art redrawn with a value, each tile turning its own way, is content, not a picture under a camera.
 
 EXIT 0 every beat glides · 1 a beat steps · 2 nothing to judge.
 """
@@ -230,6 +232,21 @@ def creeping(shifts, keys, n_pairs, mags):
     return (np.hypot(held[:, 0], held[:, 1]) > 0.03) & (p75 < 0.9)
 
 
+def camera_moves(fld, off):
+    """Per frame pair: is what moves a CAMERA — one field (a pan and a push) that explains the tiles' shifts better than
+    it leaves unexplained, over 9 pairs (a staircase's held pairs sit between its steps)? Line art REDRAWN with a value
+    (a cone closing as n counts up, a ray swinging with an angle) moves each tile its own way and the field explains
+    less than is left (the diamond film's cone, 2026-12-18: off 1.3-1.7x the field on every moving pair, read as
+    0.133 px "STEPS" on a shot with no camera and no picture); a camera's pan or push is explained down to the grain and
+    parallax (a panel sliding across: off 0.4-0.85x). A pair the field cannot be fitted on (under 3 tiles) is judged as
+    before."""
+    k = np.ones(9) / 9
+    known = ~np.isnan(fld)
+    f = np.convolve(np.nan_to_num(fld), k, mode="same")
+    o = np.convolve(np.nan_to_num(off), k, mode="same")
+    return ~known | (o < f)
+
+
 def _analyse(shifts, across, sharp, tl, W, H, savgol_filter):
     """(per-tile step RMS, per-tile shimmer, worst pair) from the tiles' shift series."""
     # THE CAMERA IS COHERENT; AN ELEMENT IS LOCAL. Per pair, the tiles' shifts are fitted with one field — a translation
@@ -241,6 +258,8 @@ def _analyse(shifts, across, sharp, tl, W, H, savgol_filter):
     n_pairs = max((len(shifts[t]) for t in tl), default=0)
     local = {t: np.zeros(n_pairs, bool) for t in tl}
     LOCAL = 0.4
+    # per pair: how far the field moves the tiles (RMS) and how far the tiles are off it (RMS); nan where unknown
+    fld, off = np.full(n_pairs, np.nan), np.full(n_pairs, np.nan)
     for i in range(n_pairs):
         pts = [(t, shifts[t][i], across[t][i]) for t in keys if i < len(shifts[t]) and not np.isnan(shifts[t][i][0])]
         if len(pts) < 3:
@@ -270,6 +289,13 @@ def _analyse(shifts, across, sharp, tl, W, H, savgol_filter):
         for j, (t, _, _) in enumerate(pts):
             if res[j] > LOCAL:
                 local[t][i] = True
+        pred = []                           # the field's move at every tile, measured as its residual is
+        for (x, y), _, e in pts:
+            fx, fy = sol[0] + sol[2] * (x + TILE / 2 - W / 2), sol[1] + sol[2] * (y + TILE / 2 - H / 2)
+            pred.append(np.hypot(fx, fy) if e is None else abs(fx * e[0] + fy * e[1]))
+        pred = np.array(pred)
+        fld[i], off[i] = float(np.sqrt((pred ** 2).mean())), float(np.sqrt((np.array(res) ** 2).mean()))
+    camera = camera_moves(fld, off)
     mags = np.array([[np.hypot(*shifts[t][i]) if i < len(shifts[t]) and not np.isnan(shifts[t][i][0]) else np.nan for t in keys]
                      for i in range(n_pairs)]) if keys and n_pairs else np.zeros((0, 0))
     # the CAMERA creeps when the typical tile moves (median > 0.03 px) and the fast ones stay under a pixel (p75 < 0.9):
@@ -303,7 +329,8 @@ def _analyse(shifts, across, sharp, tl, W, H, savgol_filter):
         # moving 0.05-6 px that are 4+ pairs away from any faster pair.
         fast = mag > 6
         near_fast = np.convolve(fast.astype(float), np.ones(9), mode="same") > 0
-        moving = (mag > 0.05) & ~near_fast & ~np.convolve(loc.astype(float), np.ones(5), mode="same").astype(bool)
+        moving = (mag > 0.05) & ~near_fast & ~np.convolve(loc.astype(float), np.ones(5), mode="same").astype(bool) \
+            & camera[:len(keep)][keep]
         if moving.sum() < 6:
             continue
         smooth = np.stack([savgol_filter(arr[:, i], 9, 2) for i in (0, 1)], 1)
@@ -315,7 +342,7 @@ def _analyse(shifts, across, sharp, tl, W, H, savgol_filter):
         sv = sv[1:][keep] if len(sv) > len(keep) else sv[:len(keep)][keep]
         # only where the WHOLE picture creeps (its 75th-percentile tile under 0.9 px a frame): the centre of a real push
         # is always slow, and a push is a move, not a creep
-        creep = (mag > 0.03) & (mag < 0.9) & frame_creeps[keep] & ~np.convolve(loc.astype(float), np.ones(5), mode="same").astype(bool)
+        creep = (mag > 0.03) & (mag < 0.9) & (frame_creeps & camera)[keep] & ~np.convolve(loc.astype(float), np.ones(5), mode="same").astype(bool)
         # a flicker is seen as one only over a couple of its cycles: at the 3-7 Hz of a creep that is ~12 frames. A
         # decisive move's landing passes the creep band for a few frames — a settle, not a shimmer — and is not judged.
         if creep.sum() >= 12 and sv.mean() > 50:

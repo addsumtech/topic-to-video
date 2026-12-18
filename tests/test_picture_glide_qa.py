@@ -99,3 +99,49 @@ def test_the_grain_on_a_held_picture_is_not_a_creep_but_a_real_creep_is():
         mags = np.array([[np.hypot(*shifts[t][i]) for t in keys] for i in range(pairs)])
         assert np.median(mags) > 0.03 or not want                 # what the old rule read as a creep
         assert pg.creeping(shifts, keys, pairs, mags).mean() == (1.0 if want else 0.0)
+
+
+
+
+def _replay(path):
+    """judge_span's verdict from a recorded span's tile readings (shifts as measured, and unprojected for the shimmer)."""
+    import gzip
+    from scipy.signal import savgol_filter
+    rec = json.load(gzip.open(path, "rt"))
+    tl = [tuple(t) for t in rec["tiles"]]
+    nan = lambda v: np.nan if v is None else v                                    # noqa: E731
+    sharp = {t: [nan(v) for v in rec["sharp"][k]] for k, t in enumerate(tl)}
+    out = []
+    for call in rec["calls"]:
+        sh = {t: [(nan(a), nan(b)) for a, b in call["shifts"][k]] for k, t in enumerate(tl)}
+        ac = {t: [None if e is None else np.array(e) for e in call["across"][k]] for k, t in enumerate(tl)}
+        out.append(pg._analyse(sh, ac, sharp, tl, rec["W"], rec["H"], savgol_filter))
+    per_tile, shimmer = out[0][0], out[1][1]
+    return (float(np.median(per_tile)) if len(per_tile) >= 3 else None,
+            float(np.median(shimmer)) if len(shimmer) >= 3 else None)
+
+
+def test_line_art_redrawn_with_a_value_and_no_camera_is_not_a_staircase():
+    """The diamond film's escape cone (2026-12-18): rays bent through a surface by Snell's law as n counts 1.00 -> 2.42,
+    crossing reflected rays, the readouts ticking; no camera move and no picture. It read 0.133 px STEPS and a 5.5 %
+    shimmer: its tiles each move their own way and no one field (pan + push) explains them. Its tile readings, recorded
+    from the bench render, replayed."""
+    rms, shim = _replay(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "glide_diamond_cone.json.gz"))
+    assert (rms is None or rms <= pg.FAIL_RMS) and (shim is None or shim <= pg.FAIL_SHIMMER), (rms, shim)
+
+
+def test_a_whole_pixel_staircase_of_line_art_still_steps(tmp_path):
+    """Line art (rays and an arc) on a textured ground under a camera panning on whole pixels: one field explains
+    every tile, so the staircase is the camera's."""
+    from PIL import Image, ImageDraw
+    im = Image.new("L", (W + 200, H + 200), 0)
+    d = ImageDraw.Draw(im)
+    for a in np.radians(np.linspace(-70, 70, 29)):
+        d.line([(W / 2 + 100, H), (W / 2 + 100 + 600 * np.sin(a), H - 600 * np.cos(a))], fill=220, width=2)
+    art = np.asarray(im, np.float32)
+    big = np.maximum(art, 30 + ndi.gaussian_filter(np.random.default_rng(3).random(art.shape) * 60, 1.5))
+
+    def frame(i):
+        x = round(0.3 * i)
+        return big[100:100 + H, 100 + x:100 + x + W]
+    assert _verdict(_clip(tmp_path, frame))
