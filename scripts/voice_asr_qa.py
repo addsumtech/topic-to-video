@@ -38,24 +38,69 @@ import _common as _c  # noqa: E402
 
 DRIFT = 0.35        # s; a caption this far off its word is seen (a recogniser's word times are good to ~0.1-0.2 s)
 RUN = 3             # words in a row: a dropped or extra phrase, not a misheard word
-HEARD_V = 7         # what a cached result was heard AND judged with: a change to either invalidates it (7: English names glossary)
+HEARD_V = 8         # what a cached result was heard AND judged with: a change to either invalidates it (8: numbers by sound)
 _USAGE = "usage: voice_asr_qa.py <film_dir> [--model small] [--json]"
 _CJK = re.compile(r"[㐀-鿿豈-﫿]")
 _EN_NUM = set(("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
                "seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand "
                "million billion trillion point").split())
-_ZH_NUM = set("零〇一二两三四五六七八九十百千万亿点")
+_ZH_DIGIT = "零一二三四五六七八九"
+_ZH_SAME = {"liang": "er", "yao": "yi"}     # 两 and 幺 are 二 and 一 said another way: a recogniser writes either (or 2, 1)
+_DASH = "-~～–—"
+_RANGE = re.compile(r"(?<=\d)\s*%?\s*[" + _DASH + r"]\s*(?=\d)")      # 7-30, 7%-30%: a range, said 七到三十 / seven to thirty
+
+
+def _zh_int(n):
+    """An integer as it is said in Chinese: 30 三十, 15 十五, 101 一百零一, 20500 二万零五百."""
+    if n == 0:
+        return "零"
+    out, gap = "", False
+    for unit, val in (("亿", 10 ** 8), ("万", 10 ** 4), ("", 1)):
+        sec = n // val % 10000 if val < 10 ** 8 else n // val
+        if not sec:
+            gap = bool(out)
+            continue
+        part, zero = "", False
+        for u, v in (("千", 1000), ("百", 100), ("十", 10), ("", 1)):
+            dgt = sec // v % 10
+            if dgt:
+                part += ("零" if zero and part else "") + _ZH_DIGIT[dgt] + u
+                zero = False
+            elif part:
+                zero = True
+        out += ("零" if out and (gap or sec < 1000) else "") + (part if sec < 10 ** 4 else _zh_int(sec)) + unit
+        gap = False
+    return out[1:] if out.startswith("一十") else out
+
+
+def _zh_number(m):
+    """Digits in a Chinese line as they are said: an integer read whole, a decimal's fraction digit by digit (2.42
+    二点四二), a year digit by digit (2025年 二零二五年)."""
+    s = m.group(0).replace(",", "")
+    whole, _, frac = s.partition(".")
+    if len(whole) == 4 and not frac and m.string[m.end():m.end() + 1] == "年":
+        return "".join(_ZH_DIGIT[int(c)] for c in whole)
+    return _zh_int(int(whole)) + ("点" + "".join(_ZH_DIGIT[int(c)] for c in frac) if frac else "")
 
 
 def tokens(text, zh):
-    """[(token, index of the source word)] — words in English, characters in Chinese; every number one '#'."""
+    """[(token, index of the source word)] — words in English, characters in Chinese; every English number one '#'.
+    Chinese numbers are compared by SOUND like every other character: digits are first written as they are said
+    (30 三十), so 零 heard as 灵, 一 as 移 or 30 as 三十 is the same sound, while a number heard as another (三 as 四) is
+    a different one. A range's dash between numbers is said 到 / "to"."""
     out = []
+    text = _RANGE.sub("到" if zh else " to ", text)
     text = text.replace("百分之", " ").replace("%", " " if zh else " percent ")   # 百分之六十 = 60% = sixty percent
+    if zh:
+        text = re.sub(r"\d[\d,]*(?:\.\d+)?", _zh_number, text)
     for wi, w in enumerate(text.split()):
+        if zh and w in _DASH:
+            w = "到"                         # a recogniser writes a spoken 到 between numbers as its own "-"
+
         parts = re.findall(r"[㐀-鿿豈-﫿]|[0-9][0-9.,]*|[a-zA-Z]+(?:'[a-z]+)?", w.lower().replace("-", " "))
-        sound = _sounds(parts) if zh else parts
+        sound = [_ZH_SAME.get(x, x) for x in _sounds(parts)] if zh else parts
         for p, snd in zip(parts, sound):
-            num = p[0].isdigit() or p in _EN_NUM or (zh and p in _ZH_NUM)
+            num = not zh and (p[0].isdigit() or p in _EN_NUM)
             tok = "#" if num else (p[:-1] if not zh and len(p) > 3 and p.endswith("s") and not p.endswith("ss") else snd)
             if tok == "#" and out and out[-1][0] == "#":
                 continue                                    # "sixty four million" / 六十四 / 64,000: one number

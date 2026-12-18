@@ -140,3 +140,25 @@ def test_an_english_scripts_names_prime_the_recogniser_and_its_sentences_do_not(
         assert name in g
     assert "model" not in g and "works" not in g and "isn't" not in g
     assert v.glossary([{"text": "plain words only, nothing named."}]) is None
+
+
+def test_chinese_numbers_are_compared_by_sound_and_a_misheard_word_still_listens():
+    """The QR film (2026-12-18): 零/一 heard as homophones (灵, 移) and 七到三十 written 7 % - 30 % were three "misheard"
+    warnings; numbers are said like any other character. The LLM film's 凤爪 heard as 缝着 is a real mishearing."""
+    pytest = __import__("pytest")
+    pytest.importorskip("pypinyin")
+    cases = [("二维码里的每个小方块，代表一个零或一。", "二 维 码 里 的 每 个 小 方 块, 代 表 一个 灵 活 一。"),
+             ("纠错分四个等级，大约能修回全部码字的百分之七到三十；最常用的那级，大约百分之十五。",
+              "纠 错 分 4 个 等 级 大 约 能 修 回 全部 码 字 的 7 % - 30 %, 最 常 用 的 那 级 大 约 15 %."),
+             ("大一些的码，还会把数据拆块、交错铺开，一道撕口只咬掉每块一点。",
+              "大 一些 的 码 还 会 把 数 据 拆 快, 交 错 铺 开, 移 到 丝 口 纸, 咬 掉 每 块 一点。"),
+             ("它在2025年发布，比旧的快2.42倍，两个版本。", "它 在 二零二五年 发 布, 比 旧 的 快 二点四二 倍, 2个 版 本。")]
+    for text, heard in cases:
+        r = v.judge_line({"id": "l", "text": text, "start": 10.0, "end": 14.0}, _heard(heard, step=0.1), True, {})
+        assert not r["listen"] and not r["dropped"], r
+    r = v.judge_line({"id": "l16", "text": "同一句话多跑几次：热腾腾的面条汤，泡椒凤爪，牛肉面。", "start": 10.0, "end": 14.0},
+                     _heard("同 一 句 话 多 跑 几 次, 热 腾 腾 的 面 条 汤, 泡 椒 缝 着, 牛 肉 面。", step=0.1), True, {})
+    assert r["listen"] and r["listen"][0]["heard"] == "zhe", r
+    r = v.judge_line({"id": "l", "text": "大约百分之十五。", "start": 10.0, "end": 12.0}, _heard("大 约 16 %.", step=0.1),
+                     True, {})
+    assert r["listen"], r                                               # a number heard as another is a different sound
