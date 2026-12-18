@@ -2,7 +2,7 @@
 """film_frames — render a director-path film page to frames: every frame is window.seek(t), captured in headless Chrome.
 
     python3 scripts/film_frames.py <film_dir> [--page film.html] [--fps 30] [--from A] [--to B] [--workers 4]
-                                   [--out work/frames] [--probe 6] [--quality 95]
+                                   [--out work/frames] [--probe 6] [--quality 95]    # A, B: FRAME numbers
     python3 scripts/film_frames.py <film_dir> --at 2.9,8.9,19.8 [--out work/look]    # just these moments (seconds)
 
 Writes <out>/f_%05d.jpg for frames A..B-1 (default: the whole film, from _plan.json "frames" or timeline.json
@@ -54,7 +54,8 @@ import _filmpage as _fp  # noqa: E402
 import render_ledger as _rl  # noqa: E402
 
 _USAGE = ("usage: film_frames.py <film_dir> [--page film.html] [--fps 30] [--from A] [--to B] [--workers 4]"
-          " [--out work/frames] [--probe 6] [--quality 95] | --at T1,T2,...")
+          " [--out work/frames] [--probe 6] [--quality 95] | --at T1,T2,...\n"
+          "  --from/--to take FRAME numbers (whole numbers; frame = seconds x fps); --at takes SECONDS")
 PROBE_LEVEL = 24        # a pixel differs when its RGB sum moves more than this (PNG: identical renders differ by 0)
 PROBE_SHARE = 0.0002    # and the frame differs when more than this share of pixels do (a glyph, a speck, a texture)
 
@@ -165,8 +166,23 @@ def main(argv):
         return 2
     fps = float(vals["fps"] or 30)
     total = _fp.film_frames_count(d, fps)
-    a = int(vals["from"] or 0)
-    b = int(vals["to"]) if vals["to"] else total
+    a, b = 0, total
+    for k in ("from", "to"):
+        v = vals[k]
+        if v is None:
+            continue
+        if not v.isdigit():  # a frame is a whole number; "14.6", "3.0", "12s" are seconds (three runs passed them)
+            try:
+                hint = " (%s s is frame %d at %g fps)" % (v, round(float(v.rstrip("s")) * fps), fps)
+            except ValueError:
+                hint = ""
+            print("film_frames: --%s takes a whole frame number, got %r%s; --at takes seconds" % (k, v, hint),
+                  file=sys.stderr)
+            return 2
+        if k == "from":
+            a = int(v)
+        else:
+            b = int(v)
     if b is None:
         print("film_frames: no frame count (no _plan.json \"frames\" or timeline.json \"duration\"): pass --to",
               file=sys.stderr)

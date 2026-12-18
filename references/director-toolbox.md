@@ -1008,7 +1008,7 @@ A starting point measured on 20 official launch films (`references/craft-standar
 
 ## Rendering and delivery (steps 6 and 8)
 - Frames: `python3 scripts/film_frames.py <film_dir> [--from A --to B] [--workers 4] [--probe 6]` -> `work/frames/`
-  (every frame written; refuses canvas text drawn before its font loaded; the probe compares K moments in two fresh
+  (`--from`/`--to` are FRAME numbers, seconds x fps — a fractional value is refused as seconds; every frame written; refuses canvas text drawn before its font loaded; the probe compares K moments in two fresh
   pages); `--at T1,T2,...` renders only those seconds (one page, no probe), to look at.
 - The render ledger: film_frames, animatic, blender_clip and `workshop.py clip` each append their run to
   `<film_dir>/_renders.jsonl` (`scripts/render_ledger.py`: tool, frames rendered, size, purpose, time). film_frames
