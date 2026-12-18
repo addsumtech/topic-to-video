@@ -352,7 +352,7 @@ runner's frame reuse switches itself off for them). Physics helpers are host-tes
 
 | Call | Physics | When |
 |---|---|---|
-| `rain(col, cam, rate)` | Marshall-Palmer sizes at the real number density in the camera's view to `far` (beyond: `rain_extinction` into the haze), each drop at its Gunn-Kinzer/Atlas terminal speed + wind; water only, no emission | any rain shot |
+| `rain(col, cam, rate)` | Marshall-Palmer sizes at the real number density in the camera's view to `far` (beyond: `rain_extinction` into the haze), each drop at its Gunn-Kinzer/Atlas terminal speed + wind; water only, no emission; `region=(lo, hi)` fills only a box (a distant lamp's beam: a second call, large `far`, higher `d_min`) | any rain shot |
 | `splashes(col, cam, rate)` | impacts at the physical drop flux; ejecta on drag-ballistic arcs (ejecta speed/size are a look choice) | wet ground near the lens |
 | `puddle_surface(mat, rain_rate=)` | wet darkening + film roughness, flat puddles, rain rings at the impact rate (0.23 m/s capillary ring) | any wet surface |
 | `lens_drops(cam)` | clear domes on a filter plane; needs DOF to read | rain on the lens |
@@ -396,7 +396,8 @@ share it. The emission shading replaced lit hair (rain came out within ~1 code v
 and a compositor Set Alpha "Apply Mask" that made the rain A^2 x L, now "Replace Alpha"). Measured (bench street,
 1080p, 64 spp beauty + 8 spp rain, M4, 2026-12-13): 58 s a frame vs 34 s beauty alone (1.7x); thin streaks clearly
 visible against the dark sky and lamp-lit haze, faint over the lit asphalt (frame mean +1.8 code values, 20 % of
-pixels > +3). The probe is fixed at build time: a camera or lamp that moves far needs a new pass.
+pixels > +3). The probe is fixed at build time (a camera that moves far needs a new pass); a lamp that moves (animated or
+parented: a landing light) is followed by drivers on its world transform.
 
 ## Airfields (blender/kit/airfield.py)
 
