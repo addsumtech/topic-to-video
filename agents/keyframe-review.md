@@ -18,7 +18,8 @@ its line. For EACH frame, give a verdict and evidence:
 - **clear and memorable** — your cold reading matches the line; one focal thing, at size; and it has an idea that
   could only belong to this subject, staged so a viewer would remember it;
 - **clear but forgettable** — it says its line, but nothing in it would stay with a viewer (a fail: the film must
-  not be mediocre);
+  not be mediocre); also when its turn is TOLD, not shown: a label or stat card states the change while the
+  picture barely changes, or the cause has left the frame before its effect plays;
 - **unclear** — your cold reading misses the line, or something is wrong: unreadable type or screens, collisions,
   an element that does no job (a label repeating the caption, an ornament, a line nobody can decode), a screen tilted
   away while it should be read, a borrowed template (floating cards on a gradient, a feature grid, a pill timeline, a

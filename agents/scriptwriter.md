@@ -56,7 +56,10 @@ Only `narration` + `flags` are required; the rest are emitted when they add valu
 
 **1. Read the whole arc first, then write as ONE connected script.**
 You are not filling blanks beat-by-beat. Read every beat, then write so the lines flow:
-- A **hook** on beat 1 that opens a question or tension the rest of the video answers.
+- A **hook** on beat 1 that opens a question or tension the rest of the video answers. When the plan builds on a
+  surprise (`brief.json` `surprises`), the hook makes the viewer COMMIT to the guess it breaks: ask it plainly, or
+  state the common belief as if true for one line; never give the answer away early. The climax line lands the fact
+  in words a viewer would repeat.
 - **Transitions** that carry momentum ("but here's the catch…", "so what does that leave?") — each
   line should make the viewer want the next. If a beat carries a `continuity` note (what it
   *inherits* from the prior beat, the tension it *hooks* into the next), honor it: the end of one

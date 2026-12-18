@@ -167,7 +167,8 @@ what it did well is not an improvement. "What it did well" means its virtues (re
 protagonist, example or framing: a redo is designed from zero, and a concept built on the old film's hero object is
 a variant, not a redesign (slide-maker v2, 2026-12-08, kept v1's slide 11 and its 28.4 as the whole film's spine).
 **Study before you design** (the user, 2026-12-09: "对于之后的设计环节，我希望对于整体的架构，转场，动效，设计等等可以多思考学习").
-Before the concepts, take 2-3 reference films of this film's KIND that are better than what this skill has made:
+Before the concepts, and after your first `design/ideas.md` (a film watched first gets copied; study it for craft,
+not for its idea), take 2-3 reference films of this film's KIND that are better than what this skill has made:
 the user's own references first; else the strongest films the brief or the user's folders point to (a head-to-head
 winner, a published launch film of the category, the skill's own best of the kind). Watch each as frames (2 fps,
 tiled in order; frame-step its transitions) and write `design/study.md`, about a page: its STRUCTURE (the beats,
@@ -267,7 +268,11 @@ content (not decoration), the line it lands on, and the move (`assets/html/momen
 where the subject asks for something none of them is). Render the signature moment FIRST, as a grey-box moving test (plain shapes, no Look, a few
 seconds of frames through `scripts/film_frames.py`, looked at as a strip), before the finish and the keyframes: a
 moment is judged in motion, never on a still, and one that does not surprise in grey will not be saved by light and
-material. The same thing should carry across seams wherever one can.
+material; no hero keyframe is finished before it passes. A turn is SHOWN, not told: the cause stays on screen while
+its effect plays (the rule card stays lit while the files it ignores go dark), the change is a contrast a viewer sees
+at a glance, not a few grey levels, and a label or stat card that states what the picture should show is a sign the
+picture does not. A moment's best still is often mid-turn, not its aftermath; that is its hero keyframe. The same
+thing should carry across seams wherever one can.
 **The test:** describe the film to a friend in two sentences: the concept is the first; one of these moments is the
 second. Under it, write what the viewer guessed a beat before; if they were told it would happen, it shows the subject
 accurately and surprises no one. If no moment would be the second sentence, they are not clever yet.
