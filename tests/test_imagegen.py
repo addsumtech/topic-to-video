@@ -266,3 +266,118 @@ def test_the_record_holds_the_pixels_received_and_says_when_they_are_short(tmp_p
     rec = json.load(open(os.path.join(out, d["slides"][0]["image"])[:-4] + ".json"))
     assert rec["pixels"] == [1672, 941]
     assert "magnified 1.15x" in capsys.readouterr().out
+
+
+# ── 2026-12-18 pilot: Codex hit its usage limit and imagegen showed a bare CalledProcessError; the paid API had no cap ──
+_LIMIT = (b"OpenAI Codex v0.1\n--------\nERROR: You've hit your usage limit. Upgrade to Plus to continue using Codex "
+          b"(https://chatgpt.com/explore/plus), or try again at Jan 11th, 2027 9:14 AM.\n")
+
+
+def test_a_codex_usage_limit_is_one_line_naming_the_reset(tmp_path, monkeypatch):
+    import subprocess
+    monkeypatch.setattr(imagegen.shutil, "which", lambda n: "/usr/bin/codex")
+    def fake_run(cmd, **kw):
+        raise subprocess.CalledProcessError(1, cmd, output=b"", stderr=_LIMIT)
+    monkeypatch.setattr(imagegen.subprocess, "run", fake_run)
+    with pytest.raises(RuntimeError) as e:
+        imagegen._generate_codex("x", str(tmp_path / ".assets" / "y.png"))
+    msg = str(e.value)
+    assert "usage limit" in msg and "Jan 11th, 2027 9:14 AM" in msg and "\n" not in msg
+    assert "CalledProcessError" not in msg and "returned non-zero" not in msg
+
+
+def test_any_other_codex_failure_names_its_error_line(tmp_path, monkeypatch):
+    import subprocess
+    monkeypatch.setattr(imagegen.shutil, "which", lambda n: "/usr/bin/codex")
+    def fake_run(cmd, **kw):
+        raise subprocess.CalledProcessError(1, cmd, output=b"banner\nERROR: stream disconnected\n", stderr=b"")
+    monkeypatch.setattr(imagegen.subprocess, "run", fake_run)
+    with pytest.raises(RuntimeError, match="stream disconnected"):
+        imagegen._generate_codex("x", str(tmp_path / ".assets" / "y.png"))
+
+
+def test_codex_gets_the_references_attached(tmp_path, monkeypatch):
+    out = str(tmp_path / ".assets" / "x.png")
+    ref = str(tmp_path / "ref.png"); _valid_png(ref)
+    monkeypatch.setattr(imagegen.shutil, "which", lambda n: "/usr/bin/codex")
+    cap = {}
+    monkeypatch.setattr(imagegen.subprocess, "run", lambda cmd, **kw: (cap.update(cmd=cmd), _valid_png(out)))
+    imagegen._generate_codex("a scanner", out, refs=[ref])
+    cmd = cap["cmd"]
+    assert cmd[cmd.index("-i") + 1] == ref and "a scanner" in cmd[-1] and cmd[-2] == "--"
+
+
+def _api(monkeypatch, usage, seen=None):
+    """A fake requests module answering both endpoints with a real PNG of the size asked and `usage`."""
+    import io
+    class _Resp:
+        def __init__(self, size):
+            w, h = map(int, size.split("x")); buf = io.BytesIO(); Image.new("RGB", (w, h)).save(buf, "PNG")
+            self.b64 = base64.b64encode(buf.getvalue()).decode()
+        def raise_for_status(self): pass
+        def json(self): return {"data": [{"b64_json": self.b64}], "usage": usage}
+    fake = types.ModuleType("requests")
+    def post(url, headers=None, json=None, data=None, files=None, timeout=None):
+        body = json if json is not None else data
+        if seen is not None:
+            seen.append({"url": url, "body": body, "files": files})
+        return _Resp(body["size"])
+    fake.post = post
+    monkeypatch.setitem(sys.modules, "requests", fake)
+
+
+_USAGE = {"input_tokens": 270, "input_tokens_details": {"image_tokens": 0, "text_tokens": 270},
+          "output_tokens": 5650}
+
+
+def test_the_paid_api_draws_2k_records_its_cost_and_keeps_a_ledger(tmp_path, monkeypatch):
+    film = tmp_path / "film"; (film / "design" / "targets").mkdir(parents=True)
+    (film / "brief.json").write_text("{}")
+    seen = []
+    _api(monkeypatch, _USAGE, seen)
+    out = str(film / "design" / "targets" / "b03.png")
+    imagegen.one("a scanner bore", out, key="sk-x", budget=0.40)
+    assert seen[0]["url"] == imagegen.API_URL and seen[0]["body"]["size"] == "2048x1152"
+    assert Image.open(out).size == (2048, 1152)
+    rows = [json.loads(l) for l in open(film / ".assets" / imagegen.LEDGER)]
+    assert len(rows) == 1 and rows[0]["usd"] == pytest.approx(5650 * 30e-6 + 270 * 5e-6, abs=1e-4)
+    rec = json.load(open(rows[0]["record"]))
+    assert rec["usage"] == _USAGE and rec["usd"] == rows[0]["usd"] and rec["pixels"] == [2048, 1152]
+
+
+def test_a_call_that_would_pass_the_budget_is_refused_before_it_is_made(tmp_path, monkeypatch):
+    film = tmp_path / "film"; film.mkdir(); (film / "brief.json").write_text("{}")
+    seen = []
+    _api(monkeypatch, _USAGE, seen)
+    imagegen.one("first", str(film / "a.png"), key="sk-x", budget=0.40)
+    with pytest.raises(RuntimeError, match="ask the user"):
+        imagegen.one("second", str(film / "b.png"), key="sk-x", budget=0.30)
+    assert len(seen) == 1 and not os.path.exists(film / "b.png")
+
+
+def test_a_reference_goes_to_the_edits_endpoint(tmp_path, monkeypatch):
+    ref = str(tmp_path / "frame.png"); _valid_png(ref)
+    seen = []
+    _api(monkeypatch, _USAGE, seen)
+    imagegen.one("keep this subject", str(tmp_path / "t.png"), key="sk-x", budget=1.0, refs=[ref])
+    assert seen[0]["url"] == imagegen.EDITS_URL
+    assert [f[0] for f in seen[0]["files"]] == ["image[]"] and seen[0]["body"]["size"] == "2048x1152"
+
+
+def test_the_paid_api_needs_a_budget(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["imagegen", "--prompt", "x", "--out", str(tmp_path / "x.png"), "--key", "sk-x"])
+    with pytest.raises(SystemExit):
+        imagegen.main()
+    assert "--budget" in capsys.readouterr().err
+
+
+def test_codex_keeps_its_size_and_the_cli_prints_a_failure_as_one_line(tmp_path, monkeypatch, capsys):
+    seen = {}
+    def fake_codex(prompt, cp, size="1536x1024", quality="medium", refs=()):
+        seen["size"] = size
+        raise RuntimeError("Codex usage limit reached (resets Jan 11th, 2027 9:14 AM)")
+    monkeypatch.setattr(imagegen, "_generate_codex", fake_codex)
+    monkeypatch.setattr(sys, "argv", ["imagegen", "--prompt", "x", "--out", str(tmp_path / "x.png")])
+    with pytest.raises(SystemExit) as e:
+        imagegen.main()
+    assert seen["size"] == "1536x1024" and "Jan 11th" in str(e.value) and "Traceback" not in str(e.value)

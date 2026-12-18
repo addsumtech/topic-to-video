@@ -33,7 +33,7 @@ def test_say_routes_through_the_voice_layer(tmp_path, monkeypatch):
 def test_imagegen_prompt_is_codex_first_with_the_faithfulness_tail(tmp_path, monkeypatch):
     seen = {}
 
-    def fake_codex(prompt, out_path, size="1536x1024", quality="medium"):
+    def fake_codex(prompt, out_path, size="1536x1024", quality="medium", refs=()):
         seen["prompt"] = prompt
         open(out_path, "wb").write(b"png")
     monkeypatch.setattr(imagegen, "_generate_codex", fake_codex)

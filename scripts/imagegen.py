@@ -1,13 +1,20 @@
 """gpt-image-2 image generation + deterministic cache. Mirrors tts._openai (lazy requests,
 OPENAI_API_KEY, graceful fallback). Generation is non-deterministic, so we cache each PNG by
 a sha1 of (model,size,quality,prompt) -> re-renders are free and offline."""
-import argparse, base64, hashlib, json, os, shutil, subprocess
+import argparse, base64, hashlib, json, os, re, shutil, subprocess, sys
 import storyboard as sb
 
 API_URL = "https://api.openai.com/v1/images/generations"
+EDITS_URL = "https://api.openai.com/v1/images/edits"     # the same model, conditioned on reference image(s)
 DEFAULT_MODEL = "gpt-image-2"
 # rough per-image USD by quality at landscape — for the confirm step, NOT a list price.
 _COST = {"low": 0.01, "medium": 0.04, "high": 0.17}
+# gpt-image-2's per-token USD as third-party summaries gave OpenAI's prices on 2026-12-18 (an ESTIMATE, not read from
+# OpenAI's page; the record keeps the raw usage so the bill can be re-checked). A 2048x1152 high image measured 5650
+# output tokens = $0.17; a reference added ~1500 image input tokens.
+RATE = {"image_out": 30e-6, "image_in": 8e-6, "text_in": 5e-6}
+API_SIZE = "2048x1152"        # the API's default: wider than the 1080p frame (Codex: ~1672 x 941); 1152x2048 vertical
+LEDGER = "imagegen_spend.jsonl"                                 # in <film_dir>/.assets: every paid call, its USD
 
 def _cache_key(prompt, model, size, quality):
     return hashlib.sha1(f"{model}|{size}|{quality}|{prompt}".encode("utf-8")).hexdigest()[:16]
@@ -18,29 +25,66 @@ def _cache_path(out_dir, prompt, model, size, quality):
 def cost_estimate(n, quality="medium", size="1536x1024"):
     return round(n * _COST.get(quality, 0.04), 3)
 
-def generate(prompt, out_path, key, size="1536x1024", quality="medium", model=DEFAULT_MODEL):
-    """Generate ONE image via gpt-image-2 and write a PNG to out_path.
+def generate(prompt, out_path, key, size="1536x1024", quality="medium", model=DEFAULT_MODEL, refs=()):
+    """Generate ONE image via gpt-image-2 and write a PNG to out_path; with `refs` (image files) through the edits
+    endpoint, which keeps their subject. Returns the API's `usage` ({} when it reports none).
     Raises RuntimeError if no key; raises on HTTP error (caller catches for fallback)."""
     if not key:
         raise RuntimeError("no OPENAI_API_KEY")
     import requests
-    r = requests.post(API_URL,
-                      headers={"Authorization": f"Bearer {key}"},
-                      json={"model": model, "prompt": prompt, "size": size,
-                            "quality": quality, "n": 1},
-                      timeout=180)
+    hdr = {"Authorization": f"Bearer {key}"}
+    if refs:
+        files = [("image[]", (os.path.basename(p), open(p, "rb"), "image/png" if p.lower().endswith(".png")
+                              else "image/jpeg")) for p in refs]
+        r = requests.post(EDITS_URL, headers=hdr, files=files, timeout=600,
+                          data={"model": model, "prompt": prompt, "size": size, "quality": quality, "n": "1"})
+    else:
+        r = requests.post(API_URL, headers=hdr, timeout=180,
+                          json={"model": model, "prompt": prompt, "size": size, "quality": quality, "n": 1})
     r.raise_for_status()
-    b64 = r.json()["data"][0]["b64_json"]
+    j = r.json()
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "wb") as f:
-        f.write(base64.b64decode(b64))
+        f.write(base64.b64decode(j["data"][0]["b64_json"]))
+    return j.get("usage") or {}
+
+
+def api_usd(usage):
+    """Estimated USD of one paid call from the usage it returned (RATE is an estimate, see above)."""
+    det = usage.get("input_tokens_details") or {}
+    img_in = det.get("image_tokens", 0)
+    txt_in = det.get("text_tokens", usage.get("input_tokens", 0) - img_in)
+    return usage.get("output_tokens", 0) * RATE["image_out"] + img_in * RATE["image_in"] + txt_in * RATE["text_in"]
+
+
+def _api_ceiling(size, quality, n_refs):
+    """A conservative USD for a call not yet made, checked against the budget: the quality's rough price scaled by
+    area from 1536x1024, plus $0.02 a reference (2048x1152 high: $0.26 here, $0.17 measured)."""
+    w, h = (int(v) for v in size.split("x"))
+    return _COST.get(quality, 0.17) * max(1.0, w * h / (1536 * 1024)) + 0.02 * n_refs
 
 def _codex_available():
     """True if the Codex CLI is on PATH (it generates images natively, no API key)."""
     return shutil.which("codex") is not None
 
-def _generate_codex(prompt, out_path, size="1536x1024", quality="medium"):
-    """Generate ONE image via the installed Codex CLI's native image-gen — NO API key.
+def _codex_failure(text):
+    """One line saying why Codex drew nothing, read from its own output: a plan limit with the time it resets (2026-12-18
+    the director saw only a CalledProcessError traceback for "You've hit your usage limit ... try again at Jan 11th"),
+    else its ERROR line, else its last line."""
+    lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
+    errs = [ln for ln in lines if ln.upper().startswith("ERROR")] or lines[-1:]
+    for ln in errs:
+        if re.search(r"usage limit|rate limit|quota|upgrade to", ln, re.I):
+            m = re.search(r"try again (?:at|in) (.+?)\.?$", ln)
+            return ("Codex image generation is unavailable on this plan now (%s)%s — the paid API only with the user's "
+                    "consent and a budget (--key, --budget)" % (ln.split(".")[0].replace("ERROR: ", ""),
+                                                                 ", resets %s" % m.group(1) if m else ""))
+    return "Codex failed: %s" % (errs[0][:240] if errs else "no output")
+
+
+def _generate_codex(prompt, out_path, size="1536x1024", quality="medium", refs=()):
+    """Generate ONE image via the installed Codex CLI's native image-gen — NO API key. `refs` are attached to the
+    prompt (`codex exec -i`) as the image(s) to keep the subject of.
     Raises RuntimeError if codex is missing or no valid image is produced (caller falls back)."""
     codex = shutil.which("codex")
     if not codex:
@@ -48,10 +92,15 @@ def _generate_codex(prompt, out_path, size="1536x1024", quality="medium"):
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     work = os.path.dirname(out_path)
     instr = (f"Generate a {size} cinematic image: {prompt}. "
-             f"Use your image-generation tool (do NOT draw it with code or PIL). "
+             + ("Keep the subject of the attached reference image(s). " if refs else "")
+             + f"Use your image-generation tool (do NOT draw it with code or PIL). "
              f"Save the resulting PNG to {out_path}. Output nothing else.")
-    subprocess.run([codex, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-C", work, instr],
-                   check=True, capture_output=True, timeout=600)
+    att = [a for p in refs for a in ("-i", os.path.abspath(p))]
+    try:
+        subprocess.run([codex, "exec", "--skip-git-repo-check", "-s", "workspace-write", "-C", work, *att, "--",
+                        instr], check=True, capture_output=True, timeout=600)
+    except subprocess.CalledProcessError as e:
+        raise RuntimeError(_codex_failure(b"\n".join(x or b"" for x in (e.stdout, e.stderr)).decode(errors="replace")))
     if not os.path.exists(out_path):
         raise RuntimeError(f"codex produced no image at {out_path}")
     from PIL import Image
@@ -276,18 +325,65 @@ def synthesize_images(out_dir, key=None, date=""):
     print(f"[imagegen] provider={provider}: generated {made}, cache-hit {cached}, fallback {failed}; {cost}")
     return data
 
-def one(prompt, out_path, key=None, size="1536x1024", quality="medium"):
+def _film_dir(out_path):
+    """The film folder an output belongs to: the nearest folder above it holding brief.json, else the output's own."""
+    d = here = os.path.dirname(os.path.abspath(out_path))
+    while True:
+        if os.path.isfile(os.path.join(d, "brief.json")):
+            return d
+        up = os.path.dirname(d)
+        if up == d:
+            return here
+        d = up
+
+
+def _paid(styled, cp, key, size, quality, refs, out_path, budget):
+    """ONE paid API image under the budget the user approved: refused before the call when the film's ledger plus this
+    call's ceiling would pass `budget`; the usage and estimated USD go into the image's record and the ledger."""
+    import fcntl
+    from PIL import Image
+    assets = os.path.join(_film_dir(out_path), ".assets")
+    os.makedirs(assets, exist_ok=True)
+    ledger = os.path.join(assets, LEDGER)
+    with open(ledger + ".lock", "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)                     # parallel calls cannot both pass the check
+        rows = [json.loads(ln) for ln in open(ledger) if ln.strip()] if os.path.exists(ledger) else []
+        # the ceiling is rough: never below the dearest call this film already paid for
+        spent = sum(r["usd"] for r in rows)
+        est = max([_api_ceiling(size, quality, len(refs))] + [r["usd"] for r in rows])
+        if spent + est > budget:
+            raise RuntimeError("REFUSED: this call (up to ~$%.2f) would pass the approved budget $%.2f ($%.3f spent, %s)"
+                               " — ask the user before spending more" % (est, budget, spent, ledger))
+        usage = generate(styled, cp, key, size=size, quality=quality, refs=refs)
+        usd = round(api_usd(usage) if usage else est, 4)   # no usage reported: book the ceiling
+        rec = {"prompt": styled, "provider": "openai", "model": DEFAULT_MODEL, "size": size, "quality": quality,
+               "pixels": list(Image.open(cp).size), "refs": [os.path.abspath(r) for r in refs], "usage": usage,
+               "usd": usd, "usd_note": "estimate: third-party per-token rates (imagegen.RATE)"}
+        with open(cp[:-4] + ".json", "w") as f:
+            json.dump(rec, f, indent=2)
+        with open(ledger, "a") as f:
+            f.write(json.dumps({"out": os.path.abspath(out_path), "record": cp[:-4] + ".json", "usd": usd}) + "\n")
+    print("[imagegen] paid API: $%.3f (est.); $%.3f of the approved $%.2f spent" % (usd, spent + usd, budget))
+
+
+def one(prompt, out_path, key=None, size=None, quality="medium", refs=(), budget=None):
     """ONE image from ONE prompt, with no storyboard (the director path): the faithfulness tail added (no text, no
     invented facts), Codex first (no API key, the subscription), the metered API only when `key` is given — which the
-    caller passes only after the user agreed to pay. Cached by prompt next to the output."""
+    caller passes only after the user agreed to pay, with that amount as `budget`. `refs`: image(s) whose subject to
+    keep. Cached by prompt (and references) next to the output. A later paid provider (Google) is another branch here
+    with its own rates, behind the same budget and ledger."""
     styled = _apply_style(prompt, {})
-    cp = _cache_path(os.path.dirname(os.path.abspath(out_path)), styled, DEFAULT_MODEL, size, quality)
+    size = size or (API_SIZE if key else "1536x1024")     # Codex ignores the size asked (see _pixels)
+    tag = styled + "".join("|ref:" + hashlib.sha1(open(r, "rb").read()).hexdigest() for r in refs)
+    cp = _cache_path(os.path.dirname(os.path.abspath(out_path)), tag, DEFAULT_MODEL, size, quality)
     os.makedirs(os.path.dirname(cp), exist_ok=True)       # .assets/ — neither engine may be relied on to make it
     if not os.path.exists(cp):
         if key:
-            generate(styled, cp, key, size=size, quality=quality)
+            if budget is None:
+                raise RuntimeError("the paid API needs --budget USD: the amount the user approved")
+            _paid(styled, cp, key, size, quality, list(refs), out_path, budget)
         else:
-            _generate_codex(styled, cp, size=size, quality=quality)
+            _generate_codex(styled, cp, size=size, quality=quality, refs=refs)
     if os.path.abspath(cp) != os.path.abspath(out_path):
         shutil.copyfile(cp, out_path)
     return out_path
@@ -297,14 +393,24 @@ def main():
     ap = argparse.ArgumentParser(description="generated images: a storyboard's slots (out_dir), or one --prompt")
     ap.add_argument("out_dir", nargs="?")
     ap.add_argument("--key", default=None, help="OpenAI key: the PAID API — only with the user's permission")
+    ap.add_argument("--budget", type=float, help="USD the user approved for this film's paid images (needs --key)")
     ap.add_argument("--prompt", help="one image from this prompt (director path); needs --out")
     ap.add_argument("--out")
-    ap.add_argument("--size", default="1536x1024")
+    ap.add_argument("--ref", action="append", default=[], help="an image whose subject to keep (repeatable)")
+    ap.add_argument("--size", default=None, help="default: 2048x1152 on the API (1152x2048 for a vertical film), "
+                                                 "Codex as before")
+    ap.add_argument("--quality", default="medium", choices=["low", "medium", "high"])
     a = ap.parse_args()
     if a.prompt:
         if not a.out:
             ap.error("--prompt needs --out <file.png>")
-        print("[imagegen] %s" % one(a.prompt, a.out, a.key, size=a.size))
+        if a.key and a.budget is None:
+            ap.error("--key (the paid API) needs --budget USD: the amount the user approved")
+        try:
+            print("[imagegen] %s" % one(a.prompt, a.out, a.key, size=a.size, quality=a.quality, refs=a.ref,
+                                        budget=a.budget))
+        except RuntimeError as e:
+            sys.exit("[imagegen] %s" % e)
         return
     if not a.out_dir:
         ap.error("give a storyboard out_dir, or --prompt with --out")
