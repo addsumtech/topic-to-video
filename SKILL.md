@@ -296,7 +296,9 @@ and forgettable.
 Before the full build, block the WHOLE film in `film.html`: every shot placed on the timeline with its subject,
 framing and camera move, the heroes from the keyframes, the rest rough in polish and motion, but every recurring
 object already its real model from `objects` (a box stand-in in the blocking becomes the build's object: the Titanic
-film's ship stayed a box from 0:13 to the build, 2026-11-27). Then
+film's ship stayed a box from 0:13 to the build, 2026-11-27). A page with a Look blocks in draft (`const DRAFT = true`:
+`passes: 1, pixelRatio: 1`, no lens; at full quality a seek took ~3 s and the animatic's tools timed out, MRI
+2026-12-17); the build sets it false. Then
 `python3 scripts/animatic.py <film_dir> --page film.html` cuts it to the real voice in seconds (`design/animatic.mp4`,
 each shot at 20/50/85 %, the caption drawn at its home; `design/boards/<shot>.png` overrides a shot). With `--page` it
 also runs the fast layout checks on the blocking: a caption home that is not clear ground, and words colliding or cut

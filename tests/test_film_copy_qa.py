@@ -84,3 +84,12 @@ def test_text_typed_a_letter_per_element_is_judged_as_its_line(tmp_path):
     r, j = _run(d)
     assert r.returncode == 1, r.stdout + r.stderr
     assert [u["text"] for u in j["unsourced"]] == ["Allow twice, said nobody"], j   # its partial "Allow o" is not judged
+
+
+def test_a_reason_given_as_an_object_counts_as_fact_qa_reads_it():
+    """fact_qa reads copy_ok entries as "reason" or {"reason": ...}; the copy check must accept the same two forms."""
+    strings = {"To: 5 account contacts": ("canvas", None)}
+    bad, bad_ok = fcq.judge(strings, fcq.norm(DOCS), {"To: 5 account contacts": {"reason": "illustration"}})
+    assert bad == [] and bad_ok == []
+    bad, bad_ok = fcq.judge(strings, fcq.norm(DOCS), {"To: 5 account contacts": {"reason": " "}})
+    assert [s for s, _, _ in bad] == ["To: 5 account contacts"] and bad_ok == ["To: 5 account contacts"]

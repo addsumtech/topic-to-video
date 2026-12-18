@@ -119,8 +119,10 @@ def excerpt(n, sentences):
 
 def judge(strings, corp, ok):
     """strings: {text: (where, first_t)}. Returns (unsourced [(text, where, t)], bad_ok [text])."""
-    okn = {norm(k): v for k, v in ok.items()}
-    bad_ok = [k for k, v in ok.items() if not (isinstance(v, str) and v.strip())]
+    # a reason is "text" or {"reason": "text"} (fact_qa reads both)
+    why = {k: (v if isinstance(v, str) else v.get("reason", "") if isinstance(v, dict) else "") for k, v in ok.items()}
+    okn = {norm(k): v for k, v in why.items()}
+    bad_ok = [k for k, v in why.items() if not (isinstance(v, str) and v.strip())]
     sentences = [x for x in re.split(r"[.!?\n]+", corp) if x.strip()]
     norms = {norm(k) for k in strings}
     out = []

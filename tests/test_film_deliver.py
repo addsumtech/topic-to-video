@@ -225,3 +225,25 @@ def test_a_silent_stand_alone_shot_is_delivered_without_a_plan_a_timeline_or_a_m
     (tmp_path / "audio" / "mix.wav").write_bytes(b"RIFF")
     r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--no-copy"], capture_output=True, text=True)
     assert r.returncode == 2 and "needs its timeline.json" in r.stderr
+
+
+def test_a_stretch_with_its_audio_encodes_and_the_audio_starts_at_the_stretch(tmp_path):
+    """encode(start, count) with audio: ffmpeg refused it (-frames:v landed before the audio input, 2026-12-18), and a
+    stretch's sound must be the film's sound at that time, not the film's first seconds."""
+    fr = tmp_path / "frames"
+    fr.mkdir()
+    for i in range(60):          # film_frames.py's own naming, from 0
+        Image.new("RGB", (64, 64), (i * 4, 0, 0)).save(fr / ("f_%05d.jpg" % i))
+    wav = tmp_path / "a.wav"     # 2 s: silence for the first second, a tone in the second
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=1", "-f", "lavfi",
+                    "-i", "sine=f=440:r=48000:d=1", "-filter_complex", "[0][1]concat=n=2:v=0:a=1", str(wav)], check=True)
+    out = tmp_path / "s.mp4"
+    fd.encode(str(tmp_path), str(fr), str(wav), str(out), 0, start=30, count=30)
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,nb_frames,duration",
+                            "-of", "json", str(out)], capture_output=True, text=True, check=True)
+    st = {s["codec_type"]: s for s in json.loads(probe.stdout)["streams"]}
+    assert int(st["video"]["nb_frames"]) == 30 and "audio" in st
+    vol = subprocess.run(["ffmpeg", "-v", "info", "-i", str(out), "-af", "volumedetect", "-f", "null", "-"],
+                         capture_output=True, text=True).stderr
+    mean = float(vol.split("mean_volume:")[1].split("dB")[0])
+    assert mean > -40, "the stretch's audio is the tone (film seconds 1-2), not the opening silence: %s dB" % mean

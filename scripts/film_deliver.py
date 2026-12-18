@@ -198,10 +198,10 @@ def encode(d, frames, audio, video, grain, start=0, count=None):
     """`start` / `count`: a stretch of the frames only (film_qc --frames encodes a builder's shots the way the film is)."""
     pat, first = frame_pattern(frames) or FRAME_PATTERNS[0]
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", "30", "-start_number", str(first + start), "-i", os.path.join(frames, pat)]
-    if count:
+    if audio:   # a stretch's sound is the film's sound at that time
+        cmd += (["-ss", "%.4f" % (start / 30.0)] if start else []) + ["-i", audio]
+    if count:   # an output option: before an input it was read as the audio's, and ffmpeg refused (2026-12-18)
         cmd += ["-frames:v", str(count)]
-    if audio:
-        cmd += ["-i", audio]
     cmd += ["-vf", _c.BT709_VF + (",noise=c0s=%d:c0f=t+u" % grain if grain > 0 else "")]
     cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", "17", "-x264-params", "aq-mode=3", "-pix_fmt", "yuv420p"]
     if audio:
