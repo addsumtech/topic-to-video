@@ -54,8 +54,16 @@ SOURCES_DIR = "sources"
 INDEX = "index.json"
 
 
+def film_root(out_dir):
+    """The film folder a sources call means: given the sources folder itself (`film/sources`), its parent. Taken as
+    given, `add film/sources` wrote film/sources/sources/index.json, a second index no check reads (LLM bench,
+    2026-12-18)."""
+    norm = os.path.normpath(out_dir)
+    return os.path.dirname(norm) or "." if os.path.basename(norm) == SOURCES_DIR else out_dir
+
+
 def _dir(out_dir):
-    return os.path.join(out_dir, SOURCES_DIR)
+    return os.path.join(film_root(out_dir), SOURCES_DIR)
 
 
 def _index_path(out_dir):
@@ -136,11 +144,42 @@ def page_text(html):
     return "\n".join(l for l in lines if l)
 
 
+class PdfText(str):
+    """A fetched PDF's extracted text (what _get returns for a PDF instead of a page's HTML)."""
+
+
 def _get(url, timeout=30):
+    """The page's HTML, or for a PDF its extracted text as a PdfText."""
     import urllib.request
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Macintosh) topic-to-video sources"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read().decode(r.headers.get_content_charset() or "utf-8", "replace")
+        body, ctype = r.read(), (r.headers.get_content_type() or "")
+        if body[:5] == b"%PDF-" or ctype == "application/pdf":
+            return PdfText(pdf_text(body))
+        return body.decode(r.headers.get_content_charset() or "utf-8", "replace")
+
+
+def pdf_text(data):
+    """The text of a PDF (pdftotext, else pypdf). Raises RuntimeError when neither can read it: a PDF's raw bytes
+    were once stored as its "text" (`%PDF-1.5` and binary in a .txt, LLM bench 2026-12-18), which no anchor can match."""
+    import shutil, subprocess
+    text = ""
+    if shutil.which("pdftotext"):
+        r = subprocess.run(["pdftotext", "-enc", "UTF-8", "-", "-"], input=data, capture_output=True, timeout=120)
+        text = r.stdout.decode("utf-8", "replace") if r.returncode == 0 else ""
+    if not text.strip():
+        try:
+            import io
+            import pypdf
+            text = "\n".join(pg.extract_text() or "" for pg in pypdf.PdfReader(io.BytesIO(data)).pages)
+        except ImportError:
+            pass
+        except Exception as e:      # noqa: BLE001 — a damaged PDF is named, never stored as bytes
+            raise RuntimeError("the PDF could not be read (%s)" % e)
+    if not text.strip():
+        raise RuntimeError("a PDF with no extractable text, or no reader for it: install poppler (pdftotext) or "
+                           "`pip install pypdf`, or capture the passages by hand with `sources.py add --kind pdf`")
+    return text
 
 
 def _rendered(url, timeout=90):
@@ -169,10 +208,15 @@ def fetch(out_dir, sid, url, title="", fetched=None, tier="secondary", as_of=Non
     (browser get_page_text, copy-paste) and say so — never from a summary."""
     text, how = "", ""
     try:
-        text, how = page_text(_get(url)), "http"
+        raw = _get(url)
+        text, how = (str(raw), "pdf text") if isinstance(raw, PdfText) else (page_text(raw), "http")
+        if isinstance(raw, PdfText):
+            kind = "pdf"
+    except RuntimeError:
+        raise                   # a PDF that cannot be read as text: said, never stored as bytes
     except Exception as e:      # noqa: BLE001 — any network failure falls through to the browser, then is named
         how = "http failed: %s" % e
-    if len(text) < _MIN_PAGE_CHARS:
+    if len(text) < _MIN_PAGE_CHARS and kind != "pdf":
         dom = page_text(_rendered(url))
         if len(dom) > len(text):
             text, how = dom, "headless chrome"
@@ -340,6 +384,9 @@ def main():
     l = sub.add_parser("list", help="what has been captured"); l.add_argument("out_dir")
     v = sub.add_parser("verify", help="resolve one source_ref"); v.add_argument("out_dir"); v.add_argument("--ref", required=True)
     args = ap.parse_args()
+    if film_root(args.out_dir) != args.out_dir:
+        print(f"[sources] {args.out_dir} is the sources folder itself: using its film folder {film_root(args.out_dir)}",
+              file=sys.stderr)
 
     if args.cmd == "add":
         text = args.text if args.text else open(args.text_file, encoding="utf-8").read()
