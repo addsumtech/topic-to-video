@@ -110,3 +110,24 @@ def test_a_sentence_introduced_and_a_label_built_on_is_still_an_error_but_names_
     assert near and "beat 1, introduces 'Jev exists and is going viral for NOT talking'" in near[0], r["errors"]
     far = [e for e in r["errors"] if "'parallel scoring'" in e]
     assert far and "contains it" not in far[0], "no near match, no hint"
+
+
+def test_the_script_that_ships_is_held_to_the_plan(tmp_path):
+    """pedagogy_qa read only the plan (QR / LLM benches, 2026-12-18): a concept the plan teaches but the script never
+    says (定位图形 renamed 定位标记 in the script only), and a voiced length far off the plan's, went unsaid."""
+    import json
+    import pedagogy_qa as pq
+    plan = {"assumed_known": [], "beats": [
+        {"stage": "ground", "introduces": "码字", "builds_on": [], "est_seconds": 30},
+        {"stage": "why", "introduces": "定位图形", "builds_on": ["码字"], "est_seconds": 30}]}
+    (tmp_path / "content_plan.json").write_text(json.dumps(plan, ensure_ascii=False))
+    (tmp_path / "script.json").write_text(json.dumps({"sequences": [{"lines": [
+        {"id": "l1", "text": "每个码字八个模块。"}, {"id": "l2", "text": "三个定位标记先被找到。"}]}]}, ensure_ascii=False))
+    (tmp_path / "timeline.json").write_text(json.dumps({"duration": 86.0}))
+    w = pq.check(str(tmp_path))["warnings"]
+    assert any("定位图形" in x and "码字" not in x.split("never says")[1] for x in w), w
+    assert any("86 s against the plan's 60 s" in x for x in w), w
+    (tmp_path / "script.json").write_text(json.dumps({"sequences": [{"lines": [
+        {"id": "l1", "text": "每个码字八个模块。"}, {"id": "l2", "text": "三个定位图形先被找到。"}]}]}, ensure_ascii=False))
+    (tmp_path / "timeline.json").write_text(json.dumps({"duration": 64.0}))
+    assert not pq.check(str(tmp_path))["warnings"]
