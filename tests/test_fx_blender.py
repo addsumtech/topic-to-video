@@ -347,3 +347,45 @@ def test_rain_region_and_moving_lamps(tmp_path):
     r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
                        capture_output=True, text=True, timeout=600)
     assert r.returncode == 0 and "FX-MOVING-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
+
+
+STREAKS = r'''
+import sys, math, bpy
+sys.path.insert(0, %r)
+from blender.kit import fx
+for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+sc = bpy.context.scene
+sc.render.fps, sc.frame_start, sc.frame_end = 30, 1, 30
+sc.render.resolution_x, sc.render.resolution_y = 1920, 1080
+sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = 0.5
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
+cam.data.lens = 85.0; cam.location = (0, 0, 1.5); cam.rotation_euler = (math.radians(90), 0, 0)
+bpy.context.view_layer.update()
+def lamp(name, loc, w):
+    o = bpy.data.objects.new(name, bpy.data.lights.new(name, "POINT")); o.data.energy = w
+    sc.collection.objects.link(o); o.location = loc
+    return o
+# far: the only light is 300 m out, the rain lit there
+far_l = lamp("far", (0, 300, 10), 5000.0)
+far_r = fx.rain(sc.collection, cam, 8.0, far=320.0, d_min=2.5, seed=3, region=((-4, 290, 6), (4, 310, 14)))
+r = fx.streak_report(sc, [far_r], [far_l])
+assert not r["reads"] and r["median_px"] < 4, r
+# near: a lamp 6 m from the lens lighting the drops around it
+near_l = lamp("near", (1.0, 6.0, 1.0), 200.0)
+near_r = fx.rain(sc.collection, cam, 8.0, far=12.0, d_min=1.0, seed=4)
+r2 = fx.streak_report(sc, [near_r, far_r], [near_l, far_l])
+assert r2["reads"] and r2["median_px"] > 10, r2
+print("FX-STREAKS-OK", round(r["median_px"], 2), round(r2["median_px"], 1))
+'''
+
+
+@needs_blender
+def test_streak_report_warns_when_lit_rain_is_noise(tmp_path):
+    """Rain lit only 300 m out draws ~1 px streaks (the v2 runway: viewers saw noise) and must be flagged; a lamp
+    beside the lens lights drops whose streaks are tens of px long."""
+    f = tmp_path / "s.py"
+    f.write_text(STREAKS % (ROOT,))
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0 and "FX-STREAKS-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
+    assert "WARNING: the lit rain's streaks" in r.stdout

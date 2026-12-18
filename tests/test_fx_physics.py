@@ -113,3 +113,22 @@ def test_drop_radiance_weights_the_environment():
     th, K = fx.drop_phase()
     dOmega = (2 * np.pi / 64) * (np.pi / 32) * np.sqrt(1 - d[2] ** 2)
     assert behind == pytest.approx(K[0] * 1000.0 * dOmega, rel=0.05)
+
+
+def test_streak_px_and_lit_streaks():
+    """A 1 m/s-shutter streak's on-screen length: a drop falling 8 m/s for 1/60 s (13.3 cm) 10 m ahead of a 50 mm
+    full-frame camera (th = 18/50) on a 1920 px frame is 0.1333/10 / 0.36 x 960 = 35.6 px; 300 m out, 1.2 px. The
+    light-weighted median follows the drops that carry the light, and under 4 px it reads as noise."""
+    M = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]], float)   # camera at 0 looking +Y
+    th = 18 / 50
+    P = np.array([[0.0, 10.0, 0.0], [0.0, 300.0, 0.0], [0.0, -5.0, 0.0]])
+    V = np.array([[0.0, 0.0, -8.0]] * 3)
+    L, ok = fx.streak_px(P, V, M, th, 1920, 1 / 60)
+    assert L[0] == pytest.approx(0.13333 / 10 / th * 960, rel=1e-3)
+    assert L[1] == pytest.approx(0.13333 / 300 / th * 960, rel=1e-3) and L[1] < 2
+    assert not ok[2] and L[2] == 0                                    # behind the lens
+    near = fx.lit_streaks(L[:2], [1.0, 1e-4])
+    far = fx.lit_streaks(L[:2], [1e-4, 1.0])
+    assert near["reads"] and near["median_px"] == pytest.approx(L[0])
+    assert not far["reads"] and far["median_px"] == pytest.approx(L[1])
+    assert fx.lit_streaks(L[:2], [0.0, 0.0])["lit"] == 0

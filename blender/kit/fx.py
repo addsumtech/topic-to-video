@@ -528,6 +528,101 @@ def splashes(collection, cam, rate=5.0, *, ground=0.0, far=12.0, d_min=1.5, ejec
 _SOLID = {"MESH", "CURVE", "SURFACE", "META", "FONT", "CURVES", "POINTCLOUD"}
 
 
+def streak_px(P, V, M, th, width_px, shutter_s):
+    """On-screen length (px) of the streaks a shutter of `shutter_s` s draws for drops at P (n,3, m) moving at V
+    (n,3, m/s), seen by a camera with world->camera matrix M (4x4), half-width tangent th and an image `width_px`
+    wide. Returns (length_px, in_front): a drop behind the lens has length 0 and in_front False."""
+    P, V = np.asarray(P, float), np.asarray(V, float)
+    R, t = M[:3, :3], M[:3, 3]
+    a, b = P @ R.T + t, (P - V * shutter_s) @ R.T + t
+    ok = (a[:, 2] < -1e-3) & (b[:, 2] < -1e-3)
+    f = width_px / 2 / th
+    za, zb = np.where(ok, -a[:, 2], 1.0), np.where(ok, -b[:, 2], 1.0)
+    d = np.hypot(a[:, 0] / za - b[:, 0] / zb, a[:, 1] / za - b[:, 1] / zb) * f
+    return np.where(ok, d, 0.0), ok
+
+
+def lit_streaks(L, E, min_px=4.0):
+    """From streak lengths L (px) and the light each drop sends the lens E (any linear unit: `streak_report` uses
+    irradiance x the streak's on-screen area): the E-weighted median length of the rain that will be seen lit, and
+    whether it reads as rain (>= min_px) or as noise. Returns {"median_px", "p90_px", "lit": drops with E > 1e-3 of the brightest, "reads": bool}."""
+    L, E = np.asarray(L, float), np.asarray(E, float)
+    keep = E > 1e-3 * E.max() if len(E) and E.max() > 0 else np.zeros(len(E), bool)
+    if not keep.any():
+        return {"median_px": 0.0, "p90_px": 0.0, "lit": 0, "reads": False}
+    o = np.argsort(L[keep])
+    l, w = L[keep][o], E[keep][o]
+    cw = np.cumsum(w) / w.sum()
+    med, p90 = float(l[np.searchsorted(cw, 0.5)]), float(l[min(len(l) - 1, np.searchsorted(cw, 0.9))])
+    return {"median_px": med, "p90_px": p90, "lit": int(keep.sum()), "reads": med >= min_px}
+
+
+def streak_report(scene, objects, lamps=None, *, samples=3, min_px=4.0):
+    """How long the LIT rain's streaks are on screen: every lamp's irradiance on every drop (point/spot power /
+    4 pi d^2 inside the cone, the camera and lamps posed at `samples` frames over the clip) times the streak's true
+    on-screen area (what reaches the lens), weighted into the median streak length of the drops the viewer sees lit. Prints it, per lamp for the 5 that light most, and a
+    WARNING when it is under `min_px` (2026-12-18 runway: the only lit rain was in a landing light 300 m out, 1-2 px
+    streaks, and the viewer saw noise). Returns the report (also in scene["fx_streaks"])."""
+    sc = scene
+    cam = sc.camera
+    lamps = [o for o in sc.objects if o.type == "LIGHT" and not o.hide_render and o.data.type in ("POINT", "SPOT")] \
+        if lamps is None else lamps
+    shutter = (sc.render.motion_blur_shutter if sc.render.use_motion_blur else 0.5) / _fps(sc)
+    W = sc.render.resolution_x * sc.render.resolution_percentage / 100
+    heads, vel, t0s, rad = [], [], [], []
+    for ob in objects:
+        a = ob.data.attributes
+        n = len(a["position"].data)
+        x = np.zeros(n * 3, np.float32); a["position"].data.foreach_get("vector", x)
+        v = np.zeros(n * 3, np.float32); a["v0"].data.foreach_get("vector", v)
+        t = np.zeros(n, np.float32); a["t0"].data.foreach_get("value", t)
+        r = np.zeros(n, np.float32); a["r"].data.foreach_get("value", r)
+        heads.append(x.reshape(-1, 3)[0::2]); vel.append(v.reshape(-1, 3)[0::2]); t0s.append(t[0::2])
+        rad.append(r[0::2])
+    X0, V, T0, RAD = np.concatenate(heads), np.concatenate(vel), np.concatenate(t0s), np.concatenate(rad)
+    f0 = sc.frame_current
+    Ls, Es, per = [], [], {}
+    for f in np.linspace(sc.frame_start, sc.frame_end, samples).round().astype(int):
+        sc.frame_set(int(f))
+        t = (f - 1) / _fps(sc)
+        P = X0 + V * np.maximum(t - T0, 0.0)[:, None]
+        M, th, tv = _camera_frame(cam, sc)
+        L, ok = streak_px(P, V, M, th, W, shutter)
+        ok &= _in_view(P, M, th, tv, 0.05, 1e9, margin=0.0)
+        z = np.maximum(-(P @ M[:3, :3].T + M[:3, 3])[:, 2], 1e-3)
+        area = np.maximum(L, 1.0) * (2 * RAD / z) * (W / 2 / th)       # the streak's true on-screen area, px^2
+        E = np.zeros(len(P))
+        for lo in lamps:
+            mw = lo.matrix_world
+            d = P - np.array(mw.translation)
+            r2 = np.maximum((d * d).sum(1), 1e-4)
+            e = lo.data.energy / (4 * math.pi * r2)
+            if lo.data.type == "SPOT":
+                axis = -np.array(mw.col[2].xyz.normalized())
+                cos = (d @ axis) / np.sqrt(r2)
+                e = e * (cos > math.cos(lo.data.spot_size / 2))
+            e = e * ok * area
+            E += e
+            per[lo.name] = per.get(lo.name, 0.0) + float(e.sum())
+            per.setdefault("_px_" + lo.name, []).append((L, e))
+        Ls.append(L[ok]); Es.append(E[ok])
+    sc.frame_set(f0)
+    rep = lit_streaks(np.concatenate(Ls), np.concatenate(Es), min_px)
+    top = sorted((k for k in per if not k.startswith("_px_")), key=lambda k: -per[k])[:5]
+    rep["lamps"] = {}
+    for k in top:
+        L = np.concatenate([a for a, _ in per["_px_" + k]]); e = np.concatenate([b for _, b in per["_px_" + k]])
+        rep["lamps"][k] = lit_streaks(L, e, min_px)["median_px"]
+    print("[fx] lit rain: streaks %.1f px (median, light-weighted; p90 %.1f) over %d lit drops; by lamp: %s"
+          % (rep["median_px"], rep["p90_px"], rep["lit"],
+             ", ".join("%s %.1f px" % (k, v) for k, v in rep["lamps"].items())))
+    if not rep["reads"]:
+        print("[fx] WARNING: the lit rain's streaks are %.1f px long (< %g): it reads as noise, not rain -- bring a "
+              "light near the lens or the drops nearer" % (rep["median_px"], min_px))
+    sc["fx_streaks"] = {k: v for k, v in rep.items() if k != "lamps"}
+    return rep
+
+
 def _is_solid(ob):
     """An object the camera sees as a surface (a volume-only mesh, a light or an empty is not)."""
     if ob.type not in _SOLID:
@@ -711,10 +806,12 @@ def rain_pass(scene, objects, *, samples=8, name="fx_rain", probe_at=None, probe
     a few %, so 8 is enough; 0 = the scene's).
     Scene edits: objects linked straight to the scene collection move into child collections fx_solids / fx_lit (a
     view layer can hold out only collections); every other top-level collection with a solid in it is held out in
-    the rain layer, so keep volumes and lights out of those. Returns the rain view layer."""
+    the rain layer, so keep volumes and lights out of those. First prints `streak_report` (and its WARNING when the
+    lit rain is too short to read as rain). Returns the rain view layer."""
     sc = scene
     if name in sc.view_layers:
         raise ValueError("rain_pass: scene already has a view layer %r" % name)
+    streak_report(sc, [o for o in objects if "v0" in o.data.attributes])   # prints; warns when lit rain is noise
     mats = set()
     cam = sc.camera
     env = _light_probe(sc, tuple(probe_at or cam.matrix_world.translation), objects, probe_res, probe_samples)
