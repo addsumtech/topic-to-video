@@ -324,7 +324,8 @@ def _beam_attrs(light, rng, jitter):
     """(axis, rgb, cd) for two beam slots; an empty slot has cd 0."""
     slots = []
     for d, tint, cd, toe in light["beams"][:2]:
-        ax = (0.0, 0.0, 0.0) if d == 0 else tuple(beam_axis(d, toe))
+        da, de = light.get("aim", (0.0, 0.0))           # a fixture's own aim error, deg (real fixtures drift)
+        ax = (0.0, 0.0, 0.0) if d == 0 else tuple(beam_axis(d, toe + da, LIGHTS["beam_elev"] + de))
         slots.append((ax, TINT[tint], cd * (1 + jitter * (2 * rng.random() - 1))))
     while len(slots) < 2:
         slots.append(((0.0, 0.0, 1.0), (0.0, 0.0, 0.0), 0.0))
@@ -335,7 +336,8 @@ def build_lights(collection, lights, *, name="airfield_lights", seed=0, jitter=0
     """One mesh of every fixture: an elevated light is a 25 mm stem + a domed lens at its height `z` over the light's
     `ground` (z of the pavement there, default 0: set it on a crowned or sloped runway), an inset light a
     flush lens; the lens faces carry the beam attributes `fixture_material` reads (emission per face). `jitter`
-    spreads each fixture's intensity (real lamps age apart). Returns the object."""
+    spreads each fixture's intensity (real lamps age apart); a light's optional "aim" =
+    (toe, elevation) error in degrees turns its beams and its `lamps` spot off the standard's axis. Returns the object."""
     import bpy
     rng = np.random.default_rng(seed)
     V, F, Fm, attrs = [], [], [], {k: [] for k in ("fx_axis_a", "fx_axis_b", "fx_rgb_a", "fx_rgb_b", "fx_s_a", "fx_s_b")}
@@ -573,7 +575,8 @@ def lamps(collection, lights, cam_xy, radius, *, temp_k=HALOGEN_K, name="airfiel
             if d:
                 L.spot_size = math.radians(2.5 * 2 * LIGHTS["beam_h"])
                 L.spot_blend = 0.8
-                ax = Vector(tuple(beam_axis(d, toe)))
+                da, de = li.get("aim", (0.0, 0.0))
+                ax = Vector(tuple(beam_axis(d, toe + da, LIGHTS["beam_elev"] + de)))
                 o.rotation_euler = ax.to_track_quat("-Z", "Y").to_euler()
             collection.objects.link(o)
             out.append(o)
