@@ -409,6 +409,10 @@ parented: a landing light) is followed by drivers on its world transform.
 It prints `streak_report`: how many lit streaks a frame stand >= 0.02 (display) above the background per pixel
 (drop optics x coverage spread by shutter AND defocus; 0.02 measured on the car-headlight rain photo) and a WARNING
 under 100. Length is not enough: v2's lit streaks were 31 px, out of focus at f/2.8, ~1 code value: seen as noise.
+A WARNING is reliable (v2, v3 flagged); a pass is not proof: runway v4 passed with 5 000-13 000 visible streaks clustered at
+one or two ground lights and the judge still saw almost no rain. Only the stills decide. Real night rain reads where a strong
+light sits within a few metres of in-focus drops across the frame (the car-headlight photo); at a runway framing with the
+aircraft 100 m+ out it shows only as wet ground and halos, so plan that or bring the light near the lens.
 
 ## Airfields (blender/kit/airfield.py)
 

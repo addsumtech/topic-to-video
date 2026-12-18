@@ -603,6 +603,8 @@ def streak_report(scene, objects, lamps=None, *, background, samples=3, min_px=4
     Prints the visible streaks per frame, the lit drops' 99th-percentile contrast and median length, and a WARNING
     under READS_MIN visible streaks. Why contrast and not length: the runway v2 clip's lit streaks were 31 px long and
     the viewer still saw noise (out of focus at f/2.8 and 1.5 % of the exposure per pixel: ~1 code value).
+    A WARNING is reliable; a pass is not proof (runway v4 passed with the visible streaks clustered at one or two ground
+    lights and the judge saw almost no rain), so the stills still decide.
     Returns the report (also in scene["fx_streaks"])."""
     sc = scene
     cam = sc.camera
