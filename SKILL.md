@@ -214,7 +214,7 @@ VoxCPM2** (recommended: ~3.5 GB, local and offline after, can clone a reference 
 install`) · **edge-tts** (online, no download; remembered in the profile); `references/tts-voices.md`. Then
 `python3 scripts/script_audition.py <film_dir>` speaks five lines (hook, a middle pair, the payoff, the close) in the
 film's voice into `audition.mp3`; `voice_qa.py <film_dir>` marks places to listen for (advisory). Listen yourself (an
-agent without ears uses `voice_asr_qa.py`, below, and says so), fix what sounds written, then **checkpoint 1**: show
+agent without ears uses `voice_asr_qa.py`, below, and says so: the user's ear decides), fix what sounds written, then **checkpoint 1**: show
 the script and audition, and ask: **keep this voice** (free, recommended) · **my reference clip** (VoxCPM2: the user's
 own voice or one they have rights to, `voxcpm_setup.py reference`) · **MiniMax** (paid, most natural in Chinese) ·
 **OpenAI** (paid) · Other (accent, gender). A paid pick: say how many characters the film sends, key out of band (never
