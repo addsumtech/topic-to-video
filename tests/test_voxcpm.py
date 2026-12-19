@@ -5,7 +5,6 @@ mlx-audio installed. What they hold: the spec; the default (VoxCPM2 when ready, 
 the refusals (not Apple Silicon, mlx-audio missing, model missing) naming the command that fixes each; every line
 spoken from the SAME reference clip and seed, the model loaded once; the clip and its words where voice_assemble reads
 them; the voice recorded in the script so a re-voiced line matches; the text never sent to the online edge voice."""
-import importlib.machinery
 import json
 import os
 import sys
@@ -23,22 +22,64 @@ ZH = "地球的半径是六千三百多公里。"
 
 
 # ---------- fakes ----------
+# The engine is faked at its real boundary: a fake venv whose `python` runs the real scripts/voxcpm_worker.py against a
+# stand-in `mlx_audio` / `mlx.core` that log every load, seed and generate call to a file.
 
-class _FakeModel:
-    def __init__(self, log):
-        self.log = log
+_FAKE_UTILS = r"""
+import json, os
+import numpy as np
+from mlx.core import random as _r
 
+def _log(**kw):
+    with open(os.environ["FAKE_VOXCPM_LOG"], "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(kw, ensure_ascii=False) + "\n")
+
+class _Res:
+    def __init__(self, n):
+        self.audio = (0.3 * np.sin(np.arange(n) / 9.0)).astype(np.float32)
+        self.sample_rate = 48000
+
+class _Model:
     def generate(self, text, **kw):
-        self.log["generate"].append(dict(kw, text=text, seed=self.log["seed"][-1] if self.log["seed"] else None))
-        n = 4800 + 48 * len(text)
-        audio = (0.3 * np.sin(np.arange(n) / 9.0)).astype(np.float32)
-        yield types.SimpleNamespace(audio=audio, sample_rate=48000, audio_duration="00:00:00.100")
+        _log(kind="generate", text=text, seed=_r.last, **kw)
+        yield _Res(4800 + 48 * len(text))
+
+def load_model(path, **kw):
+    _log(kind="load", path=str(path), offline=os.environ.get("HF_HUB_OFFLINE"))
+    return _Model()
+"""
+_FAKE_CORE = """
+class _R:
+    last = None
+    def seed(self, s):
+        _R.last = s
+random = _R()
+"""
+
+
+class _Engine:
+    def __init__(self, log, snap):
+        self.log, self.snap = log, snap
+
+    def calls(self, kind):
+        if not os.path.exists(self.log):
+            return []
+        return [r for r in (json.loads(l) for l in open(self.log, encoding="utf-8")) if r["kind"] == kind]
+
+    def clear(self):
+        open(self.log, "w").close()
+
+
+def _stop_workers():
+    for w in list(tts._VOXCPM_WORKER.values()):
+        w.stdin.close()
+        w.wait(timeout=20)
+    tts._VOXCPM_WORKER.clear()
 
 
 @pytest.fixture
 def engine(monkeypatch, tmp_path):
-    """A ready VoxCPM2: Apple Silicon, a fake mlx-audio importable, the model in a fake HF cache, local timings."""
-    log = {"load": [], "generate": [], "seed": []}
+    """A ready VoxCPM2: Apple Silicon, the skill's venv installed (fake), the model in a fake HF cache, local timings."""
     hub = tmp_path / "hub"
     snap = hub / "models--mlx-community--VoxCPM2-8bit" / "snapshots" / "abc"
     snap.mkdir(parents=True)
@@ -49,27 +90,32 @@ def engine(monkeypatch, tmp_path):
     wsnap = hub / "models--Systran--faster-whisper-small" / "snapshots" / "w1"
     wsnap.mkdir(parents=True)
     (wsnap / "model.bin").write_text("x")
+    mods = tmp_path / "fake_mods"
+    (mods / "mlx_audio" / "tts").mkdir(parents=True)
+    (mods / "mlx").mkdir()
+    (mods / "mlx_audio" / "__init__.py").write_text("")
+    (mods / "mlx_audio" / "tts" / "__init__.py").write_text("")
+    (mods / "mlx_audio" / "tts" / "utils.py").write_text(_FAKE_UTILS)
+    (mods / "mlx" / "__init__.py").write_text("")
+    (mods / "mlx" / "core.py").write_text(_FAKE_CORE)
+    venv = tmp_path / "venv"
+    (venv / "bin").mkdir(parents=True)
+    py = venv / "bin" / "python"
+    py.write_text('#!/bin/sh\nPYTHONPATH="%s" exec "%s" "$@"\n' % (mods, sys.executable))
+    py.chmod(0o755)
+    (venv / ".voxcpm-ready").write_text("fake\n")
+    log = tmp_path / "engine.log"
+    monkeypatch.setenv("FAKE_VOXCPM_LOG", str(log))
+    monkeypatch.setenv("TTV_VOXCPM_VENV", str(venv))
     monkeypatch.setenv("HF_HUB_CACHE", str(hub))
+    monkeypatch.setenv("TTV_PROFILE", str(tmp_path / "profile.json"))
     monkeypatch.delenv("TTV_VOXCPM_MODEL", raising=False)
     monkeypatch.setattr(tts.platform, "machine", lambda: "arm64")
     monkeypatch.setattr(tts.sys, "platform", "darwin")
-
-    def load_model(path, **kw):
-        log["load"].append(path)
-        return _FakeModel(log)
-
-    pkg = types.ModuleType("mlx_audio"); pkg.__spec__ = importlib.machinery.ModuleSpec("mlx_audio", None)
-    sub = types.ModuleType("mlx_audio.tts")
-    utils = types.ModuleType("mlx_audio.tts.utils"); utils.load_model = load_model
-    mlx = types.ModuleType("mlx"); core = types.ModuleType("mlx.core")
-    core.random = types.SimpleNamespace(seed=lambda s: log["seed"].append(s))
-    for name, mod in (("mlx_audio", pkg), ("mlx_audio.tts", sub), ("mlx_audio.tts.utils", utils),
-                      ("mlx", mlx), ("mlx.core", core)):
-        monkeypatch.setitem(sys.modules, name, mod)
     real_have = tts._have_module
-    monkeypatch.setattr(tts, "_have_module", lambda m: True if m in ("mlx_audio", "faster_whisper") else real_have(m))
-    monkeypatch.setattr(tts, "_VOXCPM_MODEL", {})
+    monkeypatch.setattr(tts, "_have_module", lambda m: True if m == "faster_whisper" else real_have(m))
     monkeypatch.setattr(tts, "_have_edge", lambda: True)
+    _stop_workers()
 
     def heard(target, language, model_dir, prompt=None):     # the local recogniser hears the line as written
         chars = [c for c in prompt if word_align._n(c)]
@@ -77,8 +123,8 @@ def engine(monkeypatch, tmp_path):
     monkeypatch.setattr(word_align, "_hear", heard)
     monkeypatch.setattr(tts, "align_words_from_edge",
                         lambda *a, **k: pytest.fail("a VoxCPM2 line was sent to the online edge voice for timings"))
-    log["snap"] = str(snap)
-    return log
+    yield _Engine(str(log), str(snap))
+    _stop_workers()
 
 
 # ---------- spec ----------
@@ -105,29 +151,31 @@ def test_ready_picks_voxcpm_and_says_so(engine, capsys):
 
 def test_ready_check_loads_nothing(engine):
     assert tts.voxcpm_status()[1] is None
-    assert engine["load"] == [] and engine["generate"] == []
+    assert engine.calls("load") == [] and engine.calls("generate") == [] and not tts._VOXCPM_WORKER
 
 
 @pytest.mark.parametrize("break_it, why", [
     ("machine", "not Apple Silicon"),
-    ("mlx", "python3 -m pip install mlx-audio"),
-    ("model", "hf download mlx-community/VoxCPM2-8bit"),
-    ("whisper", "faster-whisper"),
+    ("venv", "not installed"),
+    ("model", "model missing"),
+    ("whisper", "no local word timings"),
 ])
 def test_not_ready_falls_back_to_edge_with_the_reason(engine, monkeypatch, capsys, break_it, why):
     if break_it == "machine":
         monkeypatch.setattr(tts.platform, "machine", lambda: "x86_64")
-    elif break_it == "mlx":
-        monkeypatch.setattr(tts, "_have_module", lambda m: m != "mlx_audio")
+    elif break_it == "venv":
+        os.remove(tts.voxcpm_marker())                 # the venv never finished installing
     elif break_it == "model":
         import shutil
-        shutil.rmtree(engine["snap"])
+        shutil.rmtree(engine.snap)
     else:
         monkeypatch.setattr(tts, "_have_module", lambda m: m != "faster_whisper")
     prov, name, _l, _ = tts.film_voice({"voice": "auto"}, [{"narration": ZH}])
     assert (prov, name) == ("edge", "zh-CN-XiaoxiaoNeural")
     out = capsys.readouterr().out
     assert "VoxCPM2 not ready" in out and why in out and "using edge" in out
+    if break_it != "machine":
+        assert "voxcpm_setup.py install" in out
 
 
 def test_explicit_voice_wins_over_a_ready_voxcpm(engine):
@@ -165,7 +213,7 @@ def _script(tmp_path, voice=None):
 def test_every_line_is_spoken_from_one_reference_and_seed_with_the_model_loaded_once(engine, tmp_path):
     sp = _script(tmp_path)
     assert say.main(["--lines", str(sp), "--out-dir", str(tmp_path / "voice")]) == 0
-    gens = engine["generate"]
+    gens = engine.calls("generate")
     anchor, lines = gens[0], gens[1:]
     assert anchor.get("instruct") and not anchor.get("ref_audio")          # the voice is designed ONCE...
     assert len(lines) == 3
@@ -173,8 +221,8 @@ def test_every_line_is_spoken_from_one_reference_and_seed_with_the_model_loaded_
     assert len(refs) == 1 and os.path.isfile(refs.pop())                  # ...and every line cloned from that clip
     assert all(not g.get("instruct") for g in lines)
     assert {g["seed"] for g in gens} == {tts.VOXCPM_SEED}
-    assert len(engine["load"]) == 1 and str(engine["load"][0]) == engine["snap"]   # a local path: nothing to download
-    assert os.environ.get("HF_HUB_OFFLINE") == "1"
+    loads = engine.calls("load")
+    assert len(loads) == 1 and loads[0]["path"] == engine.snap and loads[0]["offline"] == "1"   # once, from disk
 
 
 def test_clips_and_words_land_where_voice_assemble_reads_them(engine, tmp_path):
@@ -195,11 +243,11 @@ def test_the_voice_is_recorded_and_a_re_voiced_line_reuses_it(engine, tmp_path):
     say.main(["--lines", str(sp), "--out-dir", str(tmp_path / "voice")])
     recorded = json.load(open(sp, encoding="utf-8"))["voice"]
     assert recorded.startswith("voxcpm:ref=") and not os.path.isabs(recorded.split("=", 1)[1])
-    first_ref = engine["generate"][1]["ref_audio"]
-    engine["generate"].clear()
+    first_ref = engine.calls("generate")[1]["ref_audio"]
+    engine.clear()
     say.main(["--lines", str(sp), "--out-dir", str(tmp_path / "voice")])          # the edit: voiced again
-    assert all(not g.get("instruct") for g in engine["generate"])                # no new voice designed
-    assert {g["ref_audio"] for g in engine["generate"]} == {first_ref}
+    assert all(not g.get("instruct") for g in engine.calls("generate"))          # no new voice designed
+    assert {g["ref_audio"] for g in engine.calls("generate")} == {first_ref}
 
 
 def test_the_audition_records_the_voice_the_film_then_uses(engine, tmp_path):
@@ -208,9 +256,9 @@ def test_the_audition_records_the_voice_the_film_then_uses(engine, tmp_path):
     assert os.path.getsize(out) > 0
     assert voice.startswith("voxcpm:ref=")
     assert json.load(open(tmp_path / "script.json", encoding="utf-8"))["voice"] == voice
-    engine["generate"].clear()
+    engine.clear()
     say.main(["--lines", str(tmp_path / "script.json"), "--out-dir", str(tmp_path / "voice")])
-    assert all(not g.get("instruct") for g in engine["generate"])                # the lines are the auditioned voice
+    assert all(not g.get("instruct") for g in engine.calls("generate"))                # the lines are the auditioned voice
 
 
 def test_a_missing_recorded_reference_stops_rather_than_inventing_a_new_voice(engine, tmp_path):
@@ -276,6 +324,102 @@ def test_voice_compare_writes_one_file_per_engine_and_the_text(engine, tmp_path,
     out = voice_compare.compare(lines, str(tmp_path / "cmp"))
     assert [os.path.basename(p) for p in out] == ["edge.wav", "voxcpm.wav"] and all(os.path.getsize(p) for p in out)
     assert spoken == ["zh-CN-XiaoxiaoNeural"] * 2
-    assert len({g["ref_audio"] for g in engine["generate"][1:]}) == 1
+    assert len({g["ref_audio"] for g in engine.calls("generate")[1:]}) == 1
     txt = (tmp_path / "cmp" / "text.txt").read_text(encoding="utf-8")
     assert ZH in txt and "edge:zh-CN-XiaoxiaoNeural" in txt and "VoxCPM2" in txt
+
+
+# ---------- the offer: ask on Apple Silicon, install on yes, remember a no ----------
+
+def test_status_ready_ask_and_edge(engine, monkeypatch):
+    import user_profile
+    import voxcpm_setup
+    assert voxcpm_setup.status() == "ready"
+    os.remove(tts.voxcpm_marker())
+    assert voxcpm_setup.status().startswith("ask: ") and "voxcpm_setup.py install" in voxcpm_setup.status()
+    user_profile.set_entry("default", "voice_engine", "edge", said="不用下载，用 edge 就好")
+    assert voxcpm_setup.status().startswith("edge: the user chose edge-tts")       # a no is not asked again
+    user_profile.forget("default", "voice_engine")                                 # changing one's mind
+    assert voxcpm_setup.status().startswith("ask: ")
+    monkeypatch.setattr(tts.platform, "machine", lambda: "x86_64")
+    assert voxcpm_setup.status().startswith("edge: not Apple Silicon")            # never asked off Apple Silicon
+
+
+def test_install_makes_the_venv_downloads_and_verifies_idempotently(engine, monkeypatch, tmp_path):
+    import shutil
+    import voxcpm_setup
+    venv = tmp_path / "fresh_venv"
+    monkeypatch.setenv("TTV_VOXCPM_VENV", str(venv))
+    shutil.rmtree(engine.snap)
+    ran = []
+
+    def run(cmd, env=None):
+        ran.append(cmd)
+        if cmd[1:3] == ["-m", "venv"]:
+            (venv / "bin").mkdir(parents=True)
+            (venv / "bin" / "python").write_text("")
+        if "snapshot_download" in " ".join(cmd):
+            assert "HF_HUB_OFFLINE" not in (env or {})
+            if "VoxCPM2" in cmd[-1]:
+                os.makedirs(engine.snap, exist_ok=True)
+                open(os.path.join(engine.snap, "config.json"), "w").write("{}")
+                open(os.path.join(engine.snap, "model.safetensors"), "w").write("x")
+        return True
+    monkeypatch.setattr(voxcpm_setup, "_run", run)
+    assert voxcpm_setup.install() == 0
+    py = str(venv / "bin" / "python")
+    assert [py, "-m", "pip", "install", "mlx-audio"] in ran                       # into the skill's venv...
+    assert not any(c[0] == sys.executable and "mlx-audio" in c for c in ran)      # ...never the user's python
+    assert [py, "-c", "import mlx_audio.tts.utils"] in ran and os.path.isfile(tts.voxcpm_marker())
+    assert sum("snapshot_download" in " ".join(c) for c in ran) == 2
+    ran.clear()
+    assert voxcpm_setup.install() == 0                                             # again: nothing reinstalled
+    assert not any("pip" in c for c in ran)
+
+
+def test_install_refuses_off_apple_silicon(engine, monkeypatch):
+    import voxcpm_setup
+    monkeypatch.setattr(tts.platform, "machine", lambda: "x86_64")
+    monkeypatch.setattr(voxcpm_setup, "_run", lambda *a, **k: pytest.fail("installed on a machine that cannot run it"))
+    assert voxcpm_setup.install() == 1
+
+
+def test_a_run_with_no_one_to_ask_never_downloads(engine, monkeypatch, capsys):
+    import voxcpm_setup
+    os.remove(tts.voxcpm_marker())
+    monkeypatch.setattr(voxcpm_setup, "_run", lambda *a, **k: pytest.fail("downloaded unasked"))
+    assert tts.film_voice({"voice": "auto"}, [{"narration": ZH}])[0] == "edge"
+    assert "using edge" in capsys.readouterr().out
+
+
+def test_profile_accepts_the_voice_engine_choice(tmp_path, monkeypatch):
+    import user_profile
+    monkeypatch.setenv("TTV_PROFILE", str(tmp_path / "p.json"))
+    assert user_profile.main(["set", "default", "voice_engine", "edge", "--said", "use edge"]) == 0
+    assert any("voice_engine: edge" in l for l in user_profile.brief())
+
+
+# ---------- the user's own reference voice ----------
+
+def test_a_reference_clip_becomes_the_films_voice(engine, tmp_path):
+    import subprocess as sp
+    import voxcpm_setup
+    sp_ = _script(tmp_path)
+    clip = tmp_path / "me.m4a"
+    sp.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=200:d=6", "-ac", "2", str(clip)], check=True)
+    assert voxcpm_setup.main(["reference", str(tmp_path), str(clip)]) == 0
+    spec = json.load(open(sp_, encoding="utf-8"))["voice"]
+    assert spec.startswith("voxcpm:ref=voxcpm_ref_") and (tmp_path / spec.split("=", 1)[1]).is_file()
+    say.main(["--lines", str(sp_), "--out-dir", str(tmp_path / "voice")])
+    gens = engine.calls("generate")
+    assert len(gens) == 3 and all(not g.get("instruct") for g in gens)            # nothing designed: the user's voice
+    assert {os.path.basename(g["ref_audio"]) for g in gens} == {spec.split("=", 1)[1]}
+
+
+def test_a_reference_clip_too_short_is_refused(engine, tmp_path):
+    import subprocess as sp
+    import voxcpm_setup
+    _script(tmp_path)
+    clip = tmp_path / "blip.wav"
+    sp.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=200:d=1", str(clip)], check=True)
+    assert voxcpm_setup.main(["reference", str(tmp_path), str(clip)]) == 1

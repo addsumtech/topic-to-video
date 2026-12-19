@@ -220,17 +220,20 @@ def _minimax(text, out_path, voice, meta):
 
 
 # --- VoxCPM2 (local, offline: MLX 8-bit on Apple Silicon) ------------------------------------
-# THE DEFAULT VOICE WHEN IT IS READY (film_voice): Apple Silicon, mlx-audio importable, the model already on disk, and
-# the local recogniser that times its words. The user downloads the model; nothing here ever downloads it (the model is
-# loaded from its local folder with HF_HUB_OFFLINE=1). The text never leaves the machine: not for the voice, not for
-# the word timings (align_words: the local recogniser, never the online edge reference).
+# THE DEFAULT VOICE WHEN IT IS READY (film_voice): Apple Silicon, the skill's own VoxCPM2 venv installed, the model on
+# disk, and the local recogniser that times its words. `scripts/voxcpm_setup.py install` makes all of it (asked first,
+# at the voice checkpoint); nothing here ever downloads (the model is loaded from its folder, HF_HUB_OFFLINE=1). The
+# text never leaves the machine: not for the voice, not for the word timings (align_words: the local recogniser).
+# ITS OWN PYTHON. mlx-audio pulls numpy 2.5 and transformers 5, so it lives in a venv (VOXCPM_VENV) and speaks through
+# scripts/voxcpm_worker.py, one process per run that loads the model once and voices every line sent to it.
 # ONE VOICE PER FILM. mlx-audio's VoxCPM2 (models/voxcpm2/voxcpm2.py, 0.6.12) samples its diffusion noise from
-# mx.random, so a zero-shot or voice-design line is a new speaker each time. A reference clip (`ref_audio`, cloning)
-# fixes the speaker. So the voice is DESIGNED once (an instruct for the language, a fixed seed) into
-# <film>/voxcpm_voice_<hash>.wav, recorded in the script as `voxcpm:ref=<that clip>`, and every line — and every line
-# voiced again later — is cloned from that clip under the same seed. Its `ref_text` argument is accepted and unused.
+# mx.random (dit.py), so a zero-shot or voice-design line is a new speaker each time. A reference clip (`ref_audio`,
+# cloning) fixes the speaker. So the voice is DESIGNED once (an instruct for the language, a fixed seed) into
+# <film>/voxcpm_voice_<hash>.wav — or is the user's own clip — recorded in the script as `voxcpm:ref=<that clip>`, and
+# every line, and every line voiced again later, is cloned from it under the same seed. `ref_text` is accepted by
+# mlx-audio and unused, so a reference clip needs no transcript.
 VOXCPM_REPO = "mlx-community/VoxCPM2-8bit"
-VOXCPM_FETCH = "hf download " + VOXCPM_REPO
+VOXCPM_SETUP = "python3 scripts/voxcpm_setup.py install"
 VOXCPM_SEED = 1234
 VOXCPM_STEPS = 7                    # inference_timesteps, as the model card runs it (mlx-audio's own default is 10)
 VOXCPM_CFG = 2.0
@@ -247,7 +250,20 @@ VOXCPM_ANCHOR_TEXT = {
     "en": "Hello, and welcome. Over the next few minutes, we will take one idea that looks complicated "
           "and walk through it slowly, step by step.",
 }
-_VOXCPM_MODEL = {}
+_VOXCPM_WORKER = {}
+
+
+def voxcpm_venv():
+    return os.environ.get("TTV_VOXCPM_VENV") or os.path.join(os.path.expanduser("~"), ".topic-to-video", "venvs", "voxcpm")
+
+
+def voxcpm_python():
+    return os.path.join(voxcpm_venv(), "bin", "python")
+
+
+def voxcpm_marker():
+    """Written by voxcpm_setup.py install once the venv's python has imported mlx_audio: readiness reads this file."""
+    return os.path.join(voxcpm_venv(), ".voxcpm-ready")
 
 
 def _have_module(name):
@@ -270,24 +286,28 @@ def _hf_snapshot(repo, need):
     return next((d for d in snaps if all(glob.glob(os.path.join(d, n)) for n in need)), None)
 
 
+def apple_silicon():
+    return sys.platform == "darwin" and platform.machine() == "arm64"
+
+
 def voxcpm_status():
     """(model folder, None) when VoxCPM2 can speak here, else (None, why — with the command that fixes it). Cheap: it
-    looks, it loads nothing. `TTV_VOXCPM_MODEL` names a model folder of the user's own instead of the HF cache."""
-    if sys.platform != "darwin" or platform.machine() != "arm64":
+    looks at files, it loads nothing. `TTV_VOXCPM_MODEL` names a model folder of the user's own instead of the HF cache."""
+    if not apple_silicon():
         return None, "not Apple Silicon: VoxCPM2 runs on MLX, an M-series Mac only"
-    if not _have_module("mlx_audio"):
-        return None, "mlx-audio missing: python3 -m pip install mlx-audio"
+    if not (os.path.isfile(voxcpm_python()) and os.path.isfile(voxcpm_marker())):
+        return None, "not installed (its venv %s): %s" % (voxcpm_venv(), VOXCPM_SETUP)
     own = os.environ.get("TTV_VOXCPM_MODEL")
     if own:
         ok = os.path.isfile(os.path.join(own, "config.json")) and any(
             n.endswith(".safetensors") for n in (os.listdir(own) if os.path.isdir(own) else []))
-        return (own, None) if ok else (None, "model missing at TTV_VOXCPM_MODEL=%s: %s --local-dir %s"
-                                       % (own, VOXCPM_FETCH, own))
+        return (own, None) if ok else (None, "model missing at TTV_VOXCPM_MODEL=%s: hf download %s --local-dir %s"
+                                       % (own, VOXCPM_REPO, own))
     d = _hf_snapshot(VOXCPM_REPO, ("config.json", "*.safetensors"))
     if not d:
-        return None, "model missing: " + VOXCPM_FETCH
+        return None, "model missing: " + VOXCPM_SETUP
     if not (_have_module("faster_whisper") and _hf_snapshot(WHISPER_REPO, ("model.bin",))):
-        return None, ("no local word timings: python3 -m pip install faster-whisper && hf download " + WHISPER_REPO)
+        return None, "no local word timings (faster-whisper and its small model): " + VOXCPM_SETUP
     return d, None
 
 
@@ -310,24 +330,30 @@ def voxcpm_design(meta):
 
 
 def _voxcpm_generate(text, out_path, **kw):
-    """One take of VoxCPM2 at a fixed seed into out_path (any extension ffmpeg writes). The model loads once a process."""
+    """One take of VoxCPM2 at the film's seed into out_path, through this run's worker (started once: the model loads
+    once a process, however many lines follow)."""
     mdir, why = voxcpm_status()
     if why:
         raise RuntimeError("VoxCPM2: " + why)
-    os.environ["HF_HUB_OFFLINE"] = "1"                  # belt: the model is loaded from its folder, nothing is fetched
-    if mdir not in _VOXCPM_MODEL:
-        from pathlib import Path
-        from mlx_audio.tts.utils import load_model
-        _VOXCPM_MODEL[mdir] = load_model(Path(mdir))
-    import mlx.core as mx
-    import numpy as np
-    mx.random.seed(VOXCPM_SEED)
-    parts = list(_VOXCPM_MODEL[mdir].generate(text=text, inference_timesteps=VOXCPM_STEPS, cfg_value=VOXCPM_CFG, **kw))
-    if not parts:
-        raise RuntimeError("VoxCPM2 returned no audio")
-    audio = np.concatenate([np.asarray(p.audio, dtype=np.float32).reshape(-1) for p in parts])
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(parts[0].sample_rate), "-ac", "1", "-i", "-",
-                    out_path], input=audio.tobytes(), check=True)
+    w = _VOXCPM_WORKER.get(mdir)
+    if w is None or w.poll() is not None:
+        worker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "voxcpm_worker.py")
+        w = subprocess.Popen([voxcpm_python(), worker, mdir], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                             encoding="utf-8", env=dict(os.environ, HF_HUB_OFFLINE="1", PYTHONPATH=""))
+        _VOXCPM_WORKER[mdir] = w
+    job = dict(kw, text=text, out=os.path.abspath(out_path), seed=VOXCPM_SEED, steps=VOXCPM_STEPS, cfg=VOXCPM_CFG)
+    try:
+        w.stdin.write(json.dumps(job, ensure_ascii=False) + "\n")
+        w.stdin.flush()
+        answer = w.stdout.readline()
+    except (BrokenPipeError, OSError):
+        answer = ""
+    if not answer:
+        _VOXCPM_WORKER.pop(mdir, None)
+        raise RuntimeError("VoxCPM2: the worker stopped (exit %s; its own message is printed above)" % w.poll())
+    r = json.loads(answer)
+    if r.get("error"):
+        raise RuntimeError("VoxCPM2: " + r["error"])
 
 
 def _voxcpm(text, out_path, name, meta):

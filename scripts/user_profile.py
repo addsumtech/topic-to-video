@@ -15,6 +15,7 @@ CORRECTED, as rules; this keeps who they are and what they CHOSE, so the intake 
   who       their own words about themselves: role, usual viewers, where the films play (<= 6 keys)
   defaults  per purpose (teach, promo, ...): language, length, voice, music, aspect, look (the code Look, assets/looks/,
             the user approved at checkpoint 2: SKILL.md step 5 sets it, the designer offers it first next time)
+            voice_engine: "edge" once the user declined the local VoxCPM2 voice (scripts/voxcpm_setup.py: not asked again)
   dials     graded preferences in their words (pace: brisk; density: rich; boldness: bold) (<= 10)
   films     the last 10 delivered: purpose, language, length, voice, music, aspect, look, concept, signature
 
@@ -39,7 +40,7 @@ import subprocess
 import sys
 import time
 
-FIELDS = ("language", "length", "voice", "music", "aspect", "look")
+FIELDS = ("language", "length", "voice", "music", "aspect", "look", "voice_engine")
 CAPS = {"who": 6, "dials": 10}
 KEEP_FILMS = 10
 ANY = "any"

@@ -73,4 +73,4 @@ def _private_taste_ledger(tmp_path_factory, monkeypatch):
 # machine, subprocesses included: a test that means VoxCPM2 builds its own (tests/test_voxcpm.py).
 @pytest.fixture(autouse=True)
 def _no_local_voxcpm(monkeypatch):
-    monkeypatch.setenv("TTV_VOXCPM_MODEL", os.path.join(HERE, "no-voxcpm-model-in-tests"))
+    monkeypatch.setenv("TTV_VOXCPM_VENV", os.path.join(HERE, "no-voxcpm-venv-in-tests"))
