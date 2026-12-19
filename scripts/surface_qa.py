@@ -13,8 +13,22 @@ shading): content = pixels > 24 RGB from the frame's dominant colour; regions = 
 (gradient >= 8 /px); a region over 0.5 % of the frame is MODELLED when its luma p95-p5 >= 25.
 
     python scripts/surface_qa.py <out_dir | film.mp4> [--every 2.0] [--json]
+    python scripts/surface_qa.py --stills <design/keyframes | still.png ...> [--json]
 
 ADVISORY: prints the film's numbers beside the band and never fails a render.
+
+CLAY (--stills; 2026-12-19). Three bench rounds built 3D heroes as bare boxes in one flat colour; every blind review and
+the user said "flat matte boxes under clay-like light, no material read on the steel". The band above did not see it: a
+clay box under an area light is MODELLED (its luma ramps). What it lacks is any fine texture: a real surface at its
+screen size carries grain, pores, tool marks, wear; a flat material carries none. Measured on PNG/JPG stills at a short
+side of 1080 px (the burned caption, the bottom 20 %, ignored): regions as above; for each region over 1 % of the frame
+with mean luma >= 30, its texture is the MEDIAN |band-pass| (luma blurred sigma 1.5 px minus blurred 6 px: the stage's
+1-level dither and JPEG blocks fall under it). A region under 0.12 levels is clay; the still's clay share is their area
+over the frame. On the bench keyframes: the elevator page judged finished (board-formed concrete, brushed steel) 0.000,
+0.000, 0.000 (its least textured region 0.14); the rail page judged clay 0.065 and 0.299; the rail page "chamfered boxes
+under clay-like light" 0.378; flat-graphic films (ripgrep) 0.000. A still at or over 0.05 prints a CLAY line: the
+builder gives its surfaces their material (Stage3D.surface, a scan, a real model), never a flatter light. Judge PNG
+stills: an H.264 encode can smooth a fine texture away.
 """
 import json
 import os
@@ -60,6 +74,68 @@ def frame_stats(a):
             flat += int(area[r])
     n = float(content.size)
     return {"modelled": modelled / n, "flat_area": flat / n, "content": float(content.mean())}
+
+
+CLAY_TEXTURE = 0.12          # median |band-pass| (luma levels) under which a region carries no texture (bench: 0.14 vs <= 0.10)
+CLAY_REGION = 0.01           # regions over this share of the frame
+CLAY_SHARE = 0.05            # a still whose clay regions cover this share of the frame is reported (bench: 0.007 vs >= 0.065)
+
+
+def clay_stats(a):
+    """{clay, regions: [(share, texture)]} of one RGB still (H x W x 3, any size): CLAY in the docstring."""
+    import numpy as np
+    from PIL import Image
+    from scipy import ndimage as ndi
+    a = np.asarray(a, dtype="float32")
+    if a.ndim != 3 or a.shape[2] < 3 or min(a.shape[:2]) < 64:
+        raise ValueError("surface_qa: expected an RGB still, got shape %r" % (a.shape,))
+    k = 1080.0 / min(a.shape[:2])
+    if abs(k - 1) > 1e-3:
+        im = Image.fromarray(np.clip(a[..., :3], 0, 255).astype("uint8"))
+        a = np.asarray(im.resize((round(a.shape[1] * k), round(a.shape[0] * k)), Image.LANCZOS), dtype="float32")
+    a = a[: int(a.shape[0] * (1 - CAPTION)), :, :3]
+    Lf = 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
+    band = np.abs(ndi.gaussian_filter(Lf, 1.5) - ndi.gaussian_filter(Lf, 6.0))
+    w = 480
+    h = round(a.shape[0] * w / a.shape[1])
+    s = np.asarray(Image.fromarray(a.astype("uint8")).resize((w, h), Image.BILINEAR), dtype="float32")
+    q = (s // 24).astype(int)
+    codes = q[..., 0] * 10000 + q[..., 1] * 100 + q[..., 2]
+    vals, cnt = np.unique(codes, return_counts=True)
+    bg = s[codes == vals[cnt.argmax()]].mean(axis=0)
+    content = np.linalg.norm(s - bg, axis=-1) > 24
+    L = ndi.gaussian_filter(0.299 * s[..., 0] + 0.587 * s[..., 1] + 0.114 * s[..., 2], 1.0)
+    gy, gx = np.gradient(L)
+    lab, n = ndi.label(content & (np.hypot(gx, gy) < EDGE))
+    area = np.bincount(lab.ravel(), minlength=n + 1)
+    big = np.asarray(Image.fromarray(lab.astype("int32")).resize((Lf.shape[1], Lf.shape[0]), Image.NEAREST))
+    regions, clay = [], 0.0
+    for r in np.where(area > CLAY_REGION * content.size)[0]:
+        if r == 0 or L[lab == r].mean() < 30:
+            continue
+        t = float(np.median(band[big == r]))
+        share = float(area[r]) / content.size
+        regions.append((round(share, 3), round(t, 3)))
+        if t < CLAY_TEXTURE:
+            clay += share
+    return {"clay": round(clay, 3), "regions": sorted(regions, reverse=True)}
+
+
+def stills(paths):
+    """[(path, clay_stats)] for still images, or every .png/.jpg in a folder."""
+    import numpy as np
+    from PIL import Image
+    files = []
+    for p in paths:
+        if os.path.isdir(p):
+            files += sorted(os.path.join(p, f) for f in os.listdir(p) if f.lower().endswith((".png", ".jpg", ".jpeg")))
+        elif os.path.isfile(p):
+            files.append(p)
+        else:
+            raise FileNotFoundError("surface_qa: no still at %s" % p)
+    if not files:
+        raise FileNotFoundError("surface_qa: no .png/.jpg stills in %s" % " ".join(paths))
+    return [(f, clay_stats(np.asarray(Image.open(f).convert("RGB"), dtype="float32"))) for f in files]
 
 
 def _grab(mp4, t):
@@ -118,9 +194,22 @@ def measure(path, every=2.0):
 
 
 def main(argv):
-    if not argv or argv[0].startswith("-"):
+    if not argv or (argv[0].startswith("-") and argv[0] != "--stills"):
         print(__doc__.strip().splitlines()[0])
         return 2
+    if argv[0] == "--stills":
+        rows = stills([a for a in argv[1:] if a != "--json"])
+        if "--json" in argv:
+            print(json.dumps({os.path.basename(f): r for f, r in rows}))
+            return 0
+        for f, r in rows:
+            flag = "CLAY" if r["clay"] >= CLAY_SHARE else "ok  "
+            print("[surface] %s %s clay share %.3f (report at %.2f; regions share/texture %s)"
+                  % (flag, os.path.basename(f), r["clay"], CLAY_SHARE, r["regions"][:5]))
+        if any(r["clay"] >= CLAY_SHARE for _f, r in rows):
+            print("  CLAY: a lit surface with no texture at its size (a flat material, no detail): give it its material "
+                  "(Stage3D.surface / a scan / a real model: references/object-authoring.md), not a flatter light")
+        return 0
     every = float(argv[argv.index("--every") + 1]) if "--every" in argv else 2.0
     r = measure(os.path.abspath(argv[0]), every)
     if "--json" in argv:
