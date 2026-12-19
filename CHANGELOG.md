@@ -2,7 +2,7 @@
 
 All notable changes to topic-to-video. Dates are commit dates. Releases are tagged `vX.Y.Z`.
 
-## Unreleased (since v4.0.0, 2026-11-28)
+## 5.0.0 (2026-12-19), since v4.0.0 (2026-11-28)
 
 ### Voice
 - **VoxCPM2, a local offline voice (Apple Silicon).** Used by default when it is installed. Otherwise the default is edge-tts, which remains an option.
