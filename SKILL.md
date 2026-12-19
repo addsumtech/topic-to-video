@@ -28,7 +28,7 @@ say it in a few plain words; everything they cannot be expected to know is your 
 **Why this path is the default.** In blind tests (2026-11-16/17) the old per-beat assembly (a shot chosen per beat
 from a 227-shot library) never won: rich content, but it read as assembled. The skill's research and content plan,
 handed to one director who designs the whole film in one look, with the skill's picture checks on the result, won
-or tied every round. The old flow is kept whole on the `classic-frozen` branch; its strongest
+or tied every round. The old flow is kept whole at the `classic-frozen` tag; its strongest
 parts are tools here.
 
 **Full effort, every time** (the user, 2026-11-14: "make the skill never shy away from effort, at any point; use your full potential and creativity"):
@@ -585,7 +585,7 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
 brief, a spoken passage per slide, the audition and voice pick, the voice, the sample, the render, its checks and
 the hand-off). Follow it whole when that path is chosen. The rest of the classic pipeline (the per-beat storyboard,
 the designed-HTML and cinematic Remotion tiers, their interview, critics and gates) is frozen on the
-`classic-frozen` branch.
+`classic-frozen` tag.
 Other references: `director-toolbox.md` (the director path's commands), `research-and-plan.md` (step 2),
 `promo-shotcraft.md` (product-film technique), `pipeline-scripts.md` (every script),
 `troubleshooting.md`, `engineering-case-law.md` (why the rules are what they are), `motion-grammar.md`,

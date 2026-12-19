@@ -3,7 +3,7 @@
 The full entry for each script: field semantics, flags, the measured history behind each rule, and the
 library-maintenance tooling. The director path's commands are in `director-toolbox.md` and a voiced deck's in
 `voice-a-deck.md`; entries that speak of the storyboard tiers (html pages, the remotion bespoke-shot tier) describe
-code the director path still imports, whose workflow is frozen on branch `classic-frozen`. Read the entry for a script
+code the director path still imports, whose workflow is frozen on tag `classic-frozen`. Read the entry for a script
 before you change how you call it, set a `meta.*` field it reads that the index does not explain, or act on a
 finding it prints that you do not understand.
 

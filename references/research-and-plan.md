@@ -1,5 +1,5 @@
 <!-- Moved from references/classic-pipeline.md steps 3 and 3.5 on 2026-12-01, when the classic storyboard pipeline
-was frozen on branch `classic-frozen`. SKILL.md's director path (step 2) and the voice-a-deck path both run these.
+was frozen on tag `classic-frozen`. SKILL.md's director path (step 2) and the voice-a-deck path both run these.
 The text is the classic one, with `<out_dir>` read as the film's folder; nothing was dropped. -->
 # Research and the content plan
 

@@ -5,7 +5,7 @@ close it; strike it through only when that has been run and reported.
 
 The shot library's ledger (sections A-D: baselines, instrument work, peer-library gaps, decided items; the B11, D1
 and D4 that `scripts/cjk_type_qa.py`, `scripts/prop_reach.py`, `remotion/src/Film.tsx` and `pipeline-scripts.md`
-cite are there) is kept with the classic pipeline on branch `classic-frozen`, `references/open-work.md`.
+cite are there) is kept with the classic pipeline on tag `classic-frozen`, `references/open-work.md`.
 
 ## Checks
 

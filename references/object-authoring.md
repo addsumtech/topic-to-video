@@ -10,7 +10,7 @@ that has a slot for one — `ObjectStage`, `ObjectCompare`, `ObjectPath`, `Objec
 > **Designing a shot from nothing** — the premium checklist (one idea, encoding, focal hierarchy, restraint, type hierarchy, colour that means, motion that reveals, a signature moment) is below, "Designing a shot from nothing". `references/building-blocks.md` is what you assemble the result FROM.
 
 ## Designing a shot from nothing — the per-beat checklist (premium, not merely new)
-<!-- moved from agents/shot-director.md Step 0.55 on 2026-12-01 (that agent is frozen on branch classic-frozen) -->
+<!-- moved from agents/shot-director.md Step 0.55 on 2026-12-01 (that agent is frozen at tag classic-frozen) -->
 - [ ] **What the viewer must see** — the one claim, as a picture; one strong visual idea per beat.
 - [ ] **Encoding** — which quantity/relation rides on position, size, colour, motion or sequence (each channel
       means one thing; nothing decorative on a channel that carries data).

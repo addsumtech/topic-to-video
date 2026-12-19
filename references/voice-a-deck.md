@@ -1,6 +1,6 @@
 <!-- Written 2026-12-01 from references/classic-pipeline.md (the 原样配音 / voice-as-is tier: its interview
 questions, steps 2-10 as they applied to `type:"slide"` boards, its guardrails, failure table and red lights), when
-the rest of the classic pipeline was frozen on branch `classic-frozen`. -->
+the rest of the classic pipeline was frozen on tag `classic-frozen`. -->
 # Voice a deck as-is
 
 The user's own deck (a .pptx, a .pdf or a folder of slide images, a slide-maker deck included) narrated unchanged:
