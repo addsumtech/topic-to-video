@@ -1281,7 +1281,16 @@ agent on the beats it points at.
   paragraph) instead of the whole file; `--toc` lists the parts with line numbers. Agents read references by part.
 - `scripts/run_cost.py <run.jsonl | session.jsonl>` — where a run's time and tokens went: per agent turns, minutes,
   context at its end and share (dollars when the run reports its total, else shares), the token classes, the tool
-  output that filled the context and its largest results. Its summary goes into the film's NOTES.md.
+  output that filled the context and its largest results. Its summary goes into the film's NOTES.md. `--stage <name>
+  [session.jsonl]` (live: the session of CLAUDE_CODE_SESSION_ID), after each director step: what ran since the
+  previous `--stage` call against that stage's budget (`STAGE_BUDGET`), the main thread's context, any wait that
+  outlived the cache, and over budget the largest things that entered the context.
+- `scripts/wait_until.py (--exists FILE | --match REGEX LOG | --gone PID) [--slice 270]` — waits in the foreground
+  for at most one slice (exit 0 done, 3 still waiting: call it again), so a subagent's 5-minute prompt cache never
+  expires during a render or a sub-agent's run (an expired cache writes the whole context again at 1.25x).
+- `scripts/fact_pack.py <film_dir> [--per-line 3] [--chars 300]` — `fact_pack.md` for the fact checker: every item
+  fact_qa gates, each with its candidate source passages and a resolving `ref:`, the brief's cited passages, and a
+  fact_check.json skeleton with the exact texts. Leads, not verdicts.
 - `scripts/animatic.py <film_dir> [--page film.html] [--width 1280] [--fps 12]` — the film's boards cut to its real
   voice (checkpoint 3): own boards, hero keyframes, or (`--page`) the blocking page at 20/50/85 % of each shot; a grey
   BOARD MISSING card from the treatment otherwise; each caption drawn at the film's caption home (bottom centre), the

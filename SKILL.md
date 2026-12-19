@@ -200,8 +200,8 @@ voice past natural.
 **Fact-check before a word is voiced.** Dispatch `agents/fact-checker.md` (fresh context, the film_dir, the purpose):
 the subject's most knowledgeable viewer reads the script, writes what a viewer will believe after it, and checks
 every claim, including the unspoken ones (what a thing IS, how two things DIFFER, WHY something was done, a word
-like each / all / only / the same), against the passage in a primary source that asserts it. It writes
-`fact_check.json`; apply every fix (its smallest true wording), send back only the changed lines, and repeat until
+like each / all / only / the same), against the passage in a primary source that asserts it (start it on `scripts/fact_pack.py <film_dir>`'s
+`fact_pack.md`). It writes `fact_check.json`; apply every fix (its smallest true wording), send back only the changed lines, and repeat until
 `python3 scripts/fact_qa.py <film_dir>` is OK. A line edited later reads as unchecked: re-check it before it is
 re-voiced. WHY: every number can trace and the framing still be wrong (`agents/fact-checker.md`, "Why you exist"). In
 a product or explainer film, being right about how the thing works is the content.
@@ -246,20 +246,20 @@ and forgettable.
    context — for the DESIGN only (first `design/study.md`: 2-3 better films of the kind broken down into structure,
    transitions, motion, type/look and sound; then concepts, hero keyframes, treatment, the draft plan). The blocking (5b), the build
    (6) and every fix run at the default effort: dispatch the designer again WITHOUT `effort` (it keeps its files), or
-   do them in the main thread. Measured on a headless slide-maker promo (2026-12-09): the high-effort designer that
-   also blocked and built took 307 min and ~75 % of the run's tokens, ~16 turns of ~15 min of reasoning each, ten of
-   them on blocking and fixes (reading a .pptx, editing a few lines of HTML); its files were ~40 k tokens of the 495 k
-   it produced. **Spend on the film, not on re-reading** (the Meta Muse run, 2026-12-10: 117 min, ~$35, 62 % of it
-   re-reading context; agents ended at 250-325 k tokens, filled by whole references, the film's own files read again
-   and 151 opened images): a re-dispatch for the blocking, the build or a fix is a FRESH agent with a short handoff
-   (what to do, which shots, which files), never the designer's grown context; every agent reads a long doc by part
-   (`scripts/doc_section.py <doc> --toc`, then the part) and its own `design/*.md`, not whole references again; looks
+   work in the main thread while `run_cost --stage` shows it under ~120k. A high-effort designer that also blocked and
+   built took 307 min and ~75 % of a run's tokens (2026-12-09). **Spend on the film, not on
+   re-reading**: cost is turns x context (2026-12-19: 63 % is re-reading it; directors built at
+   ~185k). A re-dispatch for the blocking, the build or a fix is a FRESH agent with a short handoff (what to do,
+   which shots, which files), never a grown one; every agent reads a long doc by part
+   (`doc_section.py <doc> --toc`, then the part) and its own `design/*.md`, not whole references; looks
    at frames through one sheet (`film_frames.py --at` writes `sheet.jpg`; `review_sheet.py` for a video) and opens a
    full frame only for a cell in doubt, a picture once (it writes down what it showed); edits `film.html` by
    `grep -n` + `sed -n` ranges after its first read; a fix pass applies every fix of a review, renders the affected
-   moments once and judges that sheet, repeating only what still fails; shell loops print counts, not every file.
-   After delivery `python3 scripts/run_cost.py <the run's transcript>` goes into NOTES.md (where the time and tokens
-   went), so the next change is checked against it. Give it the brief, `script.json`, `timeline.json`, the purpose and length, the material in `input/`, and
+   moments once and judges that sheet, repeating only what still fails; shell loops print counts, not every file;
+   waits on a render or an agent with `scripts/wait_until.py` in the foreground (a subagent's cache dies after 5 min
+   and its whole context is written again). After steps 2, 4, 5, 5b, each sequence of 6, 7 and 8 run
+   `scripts/run_cost.py --stage <understand|script|design|animatic|build:<seq>|sound|deliver>`; over budget,
+   look at what it names first, never drop a quality step. The whole-run report goes in NOTES.md. Give it the brief, `script.json`, `timeline.json`, the purpose and length, the material in `input/`, and
    the user's taught taste (`python3 scripts/taste_ledger.py brief --stage all`: every stage's rules in the user's own
    words, because the designer also builds the objects and the blocking) and who they are
    (`python3 scripts/user_profile.py brief`: their role, viewers and graded dials); nothing about gates. The films this skill already delivered are strips in `~/.topic-to-video/films/` (kept by
