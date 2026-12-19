@@ -44,6 +44,8 @@ import * as BOD from './bodies.js';
 import * as RIG from './rigs.js';
 import * as moves from './moves.js';
 import * as MEAS from './measured.js';
+import * as craft from './craft.js';
+import * as STUDIO_ENV from './studio_env.js';
 import RIGS from '../../../blender/kit/rigs.json';
 import HDRIS from '../../../blender/kit/hdri/library.json';
 
@@ -289,6 +291,23 @@ const lerp3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2],
 const stages = [];
 const baseName = (src, fallback) => (typeof src === 'string' ? src.split('/').pop().replace(/\.[a-z0-9]+$/i, '') : fallback);
 
+// the embedded studio HDRI (studio_env.js: RGBE, rows top-down) as an equirect texture, made once a page
+let STUDIO_TEX = null;
+function studioEnv() {
+  if (STUDIO_TEX) return STUDIO_TEX;
+  const bin = atob(STUDIO_ENV.RGBE), W = STUDIO_ENV.W, H = STUDIO_ENV.H, d = new Float32Array(W * H * 4);
+  if (bin.length !== W * H * 4) throw new Error('Stage3D.studio: the embedded HDRI is ' + bin.length + ' bytes, not ' + W * H * 4);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const s = 4 * (j * W + i), o = 4 * ((H - 1 - j) * W + i), e = bin.charCodeAt(s + 3), f = e ? Math.pow(2, e - 136) : 0;
+    d[o] = bin.charCodeAt(s) * f; d[o + 1] = bin.charCodeAt(s + 1) * f; d[o + 2] = bin.charCodeAt(s + 2) * f; d[o + 3] = 1;
+  }
+  const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType);
+  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace;
+  t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  STUDIO_TEX = t;
+  return t;
+}
+
 function create(o) {
   o = o || {};
   const solids = [];   // panels and characters: what contacts() judges
@@ -477,7 +496,7 @@ function create(o) {
     // reflections; background: true shows it (blurred) behind the scene.
     hdri(url, h) {
       h = h || {};
-      const p = new HDRLoader().loadAsync(url).then((tex) => {
+      const p = (url && url.isTexture ? Promise.resolve(url) : new HDRLoader().loadAsync(url)).then((tex) => {
         tex.mapping = THREE.EquirectangularReflectionMapping;
         const cut = h.cutKey ? cutKey(tex, h.cutKey) : null;
         const pm = new THREE.PMREMGenerator(renderer);
@@ -632,13 +651,25 @@ function create(o) {
       });
       pending.push(p); return p;
     },
+    // THE DEFAULT LIGHT when a film has no Look: await st.studio({subject, cam}) is the kit's product rig
+    // (st.rig('product_soft'): soft boxes placed from the subject's bounds and the camera, AgX view) over a real
+    // photographed studio, the kit's studio_small_09 embedded in the stage at 256 x 128 (nothing to copy beside the
+    // page); resolves to the rig's placement. WHY: the high-speed rail bench page lit its track with st.studio()'s
+    // procedural room and one sun, and every review read its steel and concrete as clay (2026-12-19).
+    // st.studio() with no subject keeps what films made before it were lit by (a key + rim + fill and a procedural
+    // room environment for reflections; test_stage3d_finish_splat's r169 golden frame holds it): never a new film's light.
     studio(s) {
       s = s || {};
+      if (s.subject || s.cam) {
+        if (!(s.subject && s.cam)) throw new Error('Stage3D.studio: the product rig needs both subject (the hero, or its box) and cam [x, y, z]');
+        return st.rig('product_soft', s.subject, {cam: s.cam, url: studioEnv(), room: s.room});
+      }
       const pm = new THREE.PMREMGenerator(renderer);
       scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
       scene.environmentIntensity = s.env == null ? 0.35 : s.env;
       const key = new THREE.DirectionalLight(s.keyColor || '#fff4e6', s.key == null ? 2.2 : s.key);
-      key.position.set(-6, 9, 7); key.castShadow = true;
+      key.position.set(-6, 9, 7);
+      key.castShadow = true;
       key.shadow.mapSize.set(2048, 2048); key.shadow.camera.left = -12; key.shadow.camera.right = 12;
       key.shadow.camera.top = 12; key.shadow.camera.bottom = -12; key.shadow.radius = 6; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;   // no self-shadow acne (striped rims) on curved bodies
       const rim = new THREE.DirectionalLight(s.rimColor || '#cfe3ff', s.rim == null ? 1.4 : s.rim);
@@ -656,12 +687,15 @@ function create(o) {
       L.position.set(...(s.from || [0, 9, 6])); L.castShadow = true; L.shadow.mapSize.set(2048, 2048);
       L.target = target; scene.add(L); return L;
     },
+    // f.surface: a real ground (Stage3D.surface's kind: 'concrete', 'asphalt', 'ballast', 'steel', ..., or a material
+    // it made, a scan's included): seeded micro-variation, a second larger sample so no tile repeats to the horizon.
+    // Without it: a dark, slightly glossy floor that catches soft reflections of the screens (it grounds them).
     floor(f) {
       f = f || {};
-      const g = new THREE.PlaneGeometry(200, 200);
-      // default: a dark, slightly glossy floor that catches soft reflections of the screens (it grounds them)
-      const m = new THREE.MeshStandardMaterial({color: f.color || '#0e1013', roughness: f.roughness == null ? 0.38 : f.roughness,
-                                                metalness: f.metalness == null ? 0.55 : f.metalness});
+      const g = new THREE.PlaneGeometry(f.size || 200, f.size || 200);
+      const m = f.surface ? (f.surface.isMaterial ? f.surface : craft.surface(f.surface, f.seed == null ? {} : {seed: f.seed}))
+        : new THREE.MeshStandardMaterial({color: f.color || '#0e1013', roughness: f.roughness == null ? 0.38 : f.roughness,
+                                          metalness: f.metalness == null ? 0.55 : f.metalness});
       const mesh = new THREE.Mesh(g, m); mesh.name = 'floor'; mesh.rotation.x = -Math.PI / 2; mesh.position.y = f.y || 0;
       mesh.receiveShadow = true; scene.add(mesh); return mesh;
     },
@@ -1727,6 +1761,8 @@ const DEVICES = DEV.SPEC;
 
 // a material of a measured kind (blender/kit/measured.json), as Blender's materials.measured reaches the page by glTF
 const measured = (kind, over) => MEAS.measured(THREE, kind, over);
+// a material with the finish a real surface has (craft.js): micro-variation, edge wear, cavities; Stage3D.craft: its geometry
+const surface = (kind, o) => craft.surface(kind, o);
 
 // a swarm out of a screen or a region into a designed end state (emit.js)
-export {measured, moves, emit, screen, lintScreens, screenTexts, brackets, caret, terminal, DEVICES, create, stages, ease, easeOut, lerp, lerp3, clamp01, hop, carry, blink, look, rng, portal, reveal, THREE_PAGE as THREE};
+export {measured, surface, craft, moves, emit, screen, lintScreens, screenTexts, brackets, caret, terminal, DEVICES, create, stages, ease, easeOut, lerp, lerp3, clamp01, hop, carry, blink, look, rng, portal, reveal, THREE_PAGE as THREE};
