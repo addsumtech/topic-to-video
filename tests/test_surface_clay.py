@@ -40,6 +40,12 @@ def test_the_stage_dither_does_not_pass_for_texture():
     assert surface_qa.clay_stats(dith)["clay"] > 0.15
 
 
+def test_a_sky_gradient_behind_the_scene_is_not_clay():
+    a = np.full((1080, 1920, 3), 12.0)
+    a[:300] = np.linspace(168, 176, 300)[:, None, None]                              # the rail page's sky: rows only
+    assert surface_qa.clay_stats(a)["clay"] == 0
+
+
 def test_a_portrait_still_is_measured_at_the_same_scale():
     a = np.full((1920, 1080, 3), 12.0)
     a[300:1200, 200:900] = 150.0
@@ -51,7 +57,8 @@ def test_a_portrait_still_is_measured_at_the_same_scale():
     ("ab/elevator/y/design/keyframes/k1_hook.png", False),
     ("ab/elevator/y/design/keyframes/k2_clamp.png", False),
     ("ab/elevator/y/design/keyframes/k3_close.png", False),
-    ("ab2/rail/x/design/keyframes/h1_clamp_29.0s.jpg", True),
+    ("ab2/rail/x/design/keyframes/sig_nolength_44.6s.jpg", True),
+    ("ab2/rail/y/design/keyframes/k2_l11_signature_cells.png", True),
     ("ab2/rail/x/design/keyframes/h3_breather_55.5s.jpg", True),
     ("ab2/rail/y/design/keyframes/k3_l13_lock_midway.png", True),
 ])

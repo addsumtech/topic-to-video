@@ -22,11 +22,14 @@ the user said "flat matte boxes under clay-like light, no material read on the s
 clay box under an area light is MODELLED (its luma ramps). What it lacks is any fine texture: a real surface at its
 screen size carries grain, pores, tool marks, wear; a flat material carries none. Measured on PNG/JPG stills at a short
 side of 1080 px (the burned caption, the bottom 20 %, ignored): regions as above; for each region over 1 % of the frame
-with mean luma >= 30, its texture is the MEDIAN |band-pass| (luma blurred sigma 1.5 px minus blurred 6 px: the stage's
+with mean luma >= 30 that is not a sky (a region reaching the frame's top whose luma ramps with the row alone: a
+background gradient), its texture is the MEDIAN |band-pass| (luma blurred sigma 1.5 px minus blurred 6 px: the stage's
 1-level dither and JPEG blocks fall under it). A region under 0.12 levels is clay; the still's clay share is their area
-over the frame. On the bench keyframes: the elevator page judged finished (board-formed concrete, brushed steel) 0.000,
-0.000, 0.000 (its least textured region 0.14); the rail page judged clay 0.065 and 0.299; the rail page "chamfered boxes
-under clay-like light" 0.378; flat-graphic films (ripgrep) 0.000. A still at or over 0.05 prints a CLAY line: the
+over the frame. On the bench keyframes: the elevator page judged finished (board-formed concrete, brushed steel) 0.000
+on all three (its least textured region 0.14); the rail pages judged clay 0.311 and 0.537 (x: the bare slabs; the
+ground that "reads as sand", 0.119) and 0.276 and 0.378 (y: "chamfered boxes under clay-like light"); flat-graphic films
+(ripgrep) 0.000. It MISSES a clay made of many small parts (rail x h1: 0.011, each sleeper under 1 % of the frame;
+rail y k1: 0.026): the reviewer's eye stays the judge. A still at or over 0.05 prints a CLAY line: the
 builder gives its surfaces their material (Stage3D.surface, a scan, a real model), never a flatter light. Judge PNG
 stills: an H.264 encode can smooth a fine texture away.
 """
@@ -115,10 +118,27 @@ def clay_stats(a):
             continue
         t = float(np.median(band[big == r]))
         share = float(area[r]) / content.size
+        if t < CLAY_TEXTURE and _sky(L, lab == r):
+            continue
         regions.append((round(share, 3), round(t, 3)))
         if t < CLAY_TEXTURE:
             clay += share
     return {"clay": round(clay, 3), "regions": sorted(regions, reverse=True)}
+
+
+def _sky(L, m):
+    """A sky or a backdrop gradient, not a surface: the region reaches the frame's top, its luma ramps (>= 8 levels, or
+    any ramp when it spans the whole width) and the row alone explains it (within 3 levels): a screen-space gradient
+    behind the scene (the rail page's sky). A flat face cut by the top edge is not one: it does not ramp."""
+    import numpy as np
+    if not m[0].any():
+        return False
+    v = L[m]
+    if np.percentile(v, 95) - np.percentile(v, 5) < 8 and not (m[:, 0].any() and m[:, -1].any()):
+        return False                                    # a faint gradient counts only across the whole width
+    rows = np.where(m, L, 0).sum(axis=1) / np.maximum(m.sum(axis=1), 1)
+    res = (L - rows[:, None])[m]
+    return float(np.percentile(res, 95) - np.percentile(res, 5)) < 3
 
 
 def stills(paths):
