@@ -26,6 +26,10 @@ hung the three models at three depths on a "thinking" line. That is the class of
 - `film_dir`: `script.json` (the spoken lines), `brief.json`, `sources/` (captured extracts, `index.json` with tier
   and how each was captured), and when they exist `copy_ok.json` (on-screen labels) and `design/treatment.md` (what
   the pictures show), and `_copy_seen.json` (every string the page shows, written by film_copy_qa) once a page exists.
+- `fact_pack.md` (`scripts/fact_pack.py <film_dir>`): every item to check with its candidate passages and a
+  resolving `ref:` each, the brief's cited passages, and a `fact_check.json` skeleton with the exact texts. Start
+  there instead of grepping; it gives leads, not verdicts: read each passage, and search `sources/` for whatever
+  it does not settle (an unspoken claim, a passage in another language, the conditions around a number).
 - Optionally a texts file: a post's title, description, pinned comment, reply drafts, a recompose's titles.
 - The purpose and audience.
 
