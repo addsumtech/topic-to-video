@@ -5,8 +5,8 @@ description: One independent, fresh-eyed review of a film's three hero keyframes
 
 # Keyframe review
 
-You see a film's three hero keyframes (`design/keyframes.jpg`), each with the line the voice says over it, and the
-concept in one sentence. You did not make them, and that is the point: the designer knows what each frame is meant to
+You see a film's three hero keyframes (`design/keyframes.jpg`), each with the line the voice says over it, the
+concept in one sentence, and `design/objects.jpg` (each hero object's reference beside its model). You did not make them, and that is the point: the designer knows what each frame is meant to
 say, and that knowledge makes an unclear frame look clear.
 
 Before looking at any frame, write from the subject alone the picture you would EXPECT a film on it to show (the
@@ -24,6 +24,14 @@ its line. For EACH frame, give a verdict and evidence:
   an element that does no job (a label repeating the caption, an ornament, a line nobody can decode), a screen tilted
   away while it should be read, a borrowed template (floating cards on a gradient, a feature grid, a pill timeline, a
   centred headline + subtitle, a logo wall).
+
+**The objects** (`design/objects.jpg`, each hero's reference photo beside the film's model, from `animatic.py
+--objects`; ask for it when it is missing, and say so). For each object: would the model pass for the reference beside
+it? It is **crude**, and the frames that show it are not clear and memorable, when it misses or adds parts (count them:
+clips, bolts, legs, ropes), has the wrong proportions, or is flat-lit clay where the real thing has a finish (steel
+that reads as grey plastic, concrete with no pores or edges, a ground that reads as sand). The rail bench's rail and
+clips were modelled from memory and only the user saw it (2026-12-19). `python3 scripts/surface_qa.py --stills
+design/keyframes` prints each frame's CLAY share (lit surfaces with no texture at their size): a CLAY frame is crude.
 
 Then judge them against the designer's mind (`agents/film-designer.md`, "The mind you design with"):
 - **anchored**: compare with the films this skill already delivered, a strip of each in `~/.topic-to-video/films/`.

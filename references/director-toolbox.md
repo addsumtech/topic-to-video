@@ -166,11 +166,11 @@ spot. The Numbers film's `tools/build_page.py` is a worked example of the page d
 **The 3D stage** — `assets/html/stage3d.js`, one classic script (three.js 0.180 from the stage's own pinned toolchain,
 `assets/html/stage3d/package.json`, bundled by `scripts/build_stage3d.sh`), so a film page loads it with a plain `<script>`:
 
-    const st = Stage3D.create({canvas, background: '#06070a', fog: {near: 9, far: 22}, dof: {aperture: 0.0016}});
-    st.studio();                                   // key + rim + fill + a room environment for reflections
-    st.floor({});                                  // dark, slightly glossy: it reflects and grounds the screens
+    const st = Stage3D.create({canvas, background: '#06070a', toneMapping: 'agx', fog: {near: 9, far: 22}, dof: {aperture: 0.0016}});
+    st.floor({});                                  // dark, slightly glossy: it reflects and grounds the screens; {surface: 'concrete'}: a real ground
     const hero = st.panel('screens/dash.png', {width: 2.6, x: 2.5, y: 1.4, rotY: -0.55});   // a physical screen
     st.panel('screens/chat.png', {width: 1.8, x: 0.9, y: 1.15, z: -2.2, dim: 0.5});        // a background one
+    st.studio({subject: hero, cam: [0.5, 1.8, 6]});   // the product rig over a real studio HDRI (a bare st.studio() is old films' light)
     st.spot(hero, {from: [0.5, 8, 6]});            // the one placed light
     await st.ready();
     window.seek = (t) => st.render({pos: [...], look: [...], fov: 30, focus: 7});           // pure function of t
@@ -182,6 +182,10 @@ text and characters' edges stay crisp in the capture (the default 1 read as "low
 keep it off when near objects carry marks or words, or set `focus` on them; new films use `st.finish({dof})` (below),
 which never blurs a word or a real picture (`create({dof})` stays as it was for the films made with it). Two objects never end in the same place
 (coplanar cards flicker through each other): send what has done its job out of frame and hide it.
+**Finished, not clay** (rail bench 2026-12-19): a physical object the page builds takes `Stage3D.craft` geometry
+(rounded edges, filleted profiles) and `Stage3D.surface(kind)` materials (micro-variation, edge wear, cavities), the
+ground `st.floor({surface})`: `references/3d-engines.md`, "three.js at its ceiling" item 8. `scripts/surface_qa.py
+--stills` reports a CLAY still.
 **Built fine, not only rendered fine** (Titanic 2026-11-27; pixelRatio 2 was on, and the user still saw both faults):
 - a line that follows a curve (a deck, a sheer, a waterline on a hull, a cable) is ONE geometry along the curve
   (`TubeGeometry` on a `CatmullRomCurve3`, or a strip sampled densely), never a chain of short level boxes: those
