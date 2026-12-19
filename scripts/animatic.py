@@ -42,7 +42,10 @@ re-render (Grok Bot 2026-11-18). The industry's order is boards -> animatic -> b
 THE OBJECTS (2026-11-27). `shot_plan.json` lists the film's recurring objects: `"objects": [{"name", "reference",
 "render"}]`, the reference a real photo or plan in the film folder and the render the model the film draws, at a
 comparable angle. The animatic writes `design/objects.jpg`, each reference beside its render, which is shown to the
-user at the design checkpoint with the keyframes. A film with no recurring physical object says why in
+user at the design checkpoint with the keyframes. `--objects` writes that sheet ALONE (no timeline, no voice), at the
+keyframes: the designer builds each hero beside its reference and the keyframe reviewer judges the pair (2026-12-19:
+the rail bench modelled its rail and clips from memory, references still "TO_FETCH_...", and no reviewer saw one
+before the animatic). Each render's surface_qa CLAY share is printed beside it (a lit surface with no texture). A film with no recurring physical object says why in
 `"objects_note"`. WHY: the Titanic film's hero, the ship, was a box-built stand-in from its first blocking to its
 build, seen from 0:13 on. The keyframes never showed it whole, so nobody compared it with the ship. The user: "this
 shouldn't be your mistake; make every object as refined and beautiful as possible".
@@ -77,7 +80,8 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
 
-_USAGE = "usage: animatic.py <film_dir> [--out design/animatic.mp4] [--fps 12] [--width 1280] [--page film.html]"
+_USAGE = ("usage: animatic.py <film_dir> [--out design/animatic.mp4] [--fps 12] [--width 1280] [--page film.html]\n"
+          "       animatic.py <film_dir> --objects      (design/objects.jpg alone, at the keyframes)")
 STEPS = (0.2, 0.5, 0.85)
 
 
@@ -348,6 +352,13 @@ def object_sheet(d, plan):
             sheet.paste(_fit(p, W, H), (k * W, y + 48))
     out = os.path.join(d, "design", "objects.jpg")
     sheet.save(out, quality=88)
+    import numpy as np
+    import surface_qa
+    for name, _ref, ren in rows:
+        c = surface_qa.clay_stats(np.asarray(Image.open(ren).convert("RGB"), dtype="float32"))["clay"]
+        if c >= surface_qa.CLAY_SHARE:
+            print("CLAY  object %r: its render %s has %.2f of the frame in lit surfaces with no texture (surface_qa "
+                  "--stills): give it its material (Stage3D.surface, a scan, a real model)" % (name, os.path.relpath(ren, d), c))
     return probs, out
 
 
@@ -402,7 +413,29 @@ def page_checks(d, page):
     return {"overlaps": (r.stdout + r.stderr).strip()} if r.returncode != 0 else {}
 
 
+def objects_only(d):
+    """--objects: design/objects.jpg alone. Exit 0 written, 1 a listed object has no reference or render file."""
+    sp = os.path.join(d, "shot_plan.json")
+    if not os.path.isfile(sp):
+        print("animatic --objects: needs shot_plan.json in %s" % d, file=sys.stderr)
+        return 2
+    os.makedirs(os.path.join(d, "design"), exist_ok=True)
+    probs, sheet = object_sheet(d, json.load(open(sp, encoding="utf-8")))
+    if sheet:
+        print("[animatic] objects: %s (each reference beside the film's model; the keyframe reviewer gets it)"
+              % os.path.relpath(sheet, d))
+    for p in probs:
+        print("OBJECTS  " + p)
+    return 1 if probs else 0
+
+
 def main(argv):
+    if "--objects" in argv:
+        args = [a for a in argv if a != "--objects"]
+        if len(args) != 1 or not os.path.isdir(args[0]):
+            print(_USAGE, file=sys.stderr)
+            return 2
+        return objects_only(os.path.abspath(args[0]))
     _c.refuse_unknown(argv, valued=("out", "fps", "width", "page"), usage=_USAGE)
     vals = {k: _c.argflag(argv, k, None) for k in ("out", "fps", "width", "page")}
     args = [a for a in argv if not a.startswith("--") and a not in vals.values()]

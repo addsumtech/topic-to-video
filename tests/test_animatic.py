@@ -331,3 +331,26 @@ window.seek = (t) => { c.textContent = t >= 0.2 && t < 1.2 ? 'The first line.' :
     r = subprocess.run([sys.executable, SCRIPT, str(d), "--width", "640", "--page", "film.html"], capture_output=True,
                        text=True, timeout=300)
     assert r.returncode == 1 and "CAPTIONS" in r.stdout and "floor" in r.stdout, r.stdout + r.stderr
+
+
+def test_objects_mode_makes_the_reference_sheet_at_design_time_and_names_a_clay_render(tmp_path):
+    # the rail bench (2026-12-19): objects.jpg came only with the animatic, after the keyframes; the designer modelled
+    # the rail and its clips from memory (references "TO_FETCH_...") and the keyframe reviewer never saw a reference
+    d = tmp_path
+    (d / "design").mkdir()
+    (d / "shot_plan.json").write_text(json.dumps({"objects": [
+        {"name": "clip", "reference": "refs/TO_FETCH_clip.jpg", "render": "design/clip.png"}]}))
+    Image.new("RGB", (1920, 1080), (12, 12, 12)).save(d / "design" / "clip.png")
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--objects"], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 1 and "no reference file" in r.stdout, r.stdout + r.stderr       # no timeline needed
+    (d / "refs").mkdir()
+    Image.new("RGB", (1200, 800), (90, 90, 90)).save(d / "refs" / "clip.jpg")
+    a = Image.new("RGB", (1920, 1080), (12, 12, 12))
+    a.paste((150, 150, 150), (500, 150, 1400, 650))                                           # a flat clay slab
+    a.save(d / "design" / "clip.png")
+    (d / "shot_plan.json").write_text(json.dumps({"objects": [
+        {"name": "clip", "reference": "refs/clip.jpg", "render": "design/clip.png"}]}))
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--objects"], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0 and "design/objects.jpg" in r.stdout, r.stdout + r.stderr
+    assert "CLAY" in r.stdout and "clip" in r.stdout, r.stdout
+    assert not (d / "design" / "animatic.mp4").exists()
