@@ -90,22 +90,29 @@ VoxCPM2 (`mlx-community/VoxCPM2-8bit`, Apache-2.0, 3.2 GB, 48 kHz, 30 languages 
 MLX: the text never leaves the machine — not for the voice, and not for its word timings, which the local recogniser
 hears back (`word_align.from_recogniser`, faster-whisper `small`) instead of the online edge reference.
 
-**It is the default when ready**: Apple Silicon, `mlx-audio` importable, the model on disk, faster-whisper and its
-`small` model on disk. Otherwise the default is edge, and every voicing says why in one line:
-`[tts] VoxCPM2 not ready (model missing: hf download mlx-community/VoxCPM2-8bit), using edge`. An explicit
-`meta.voice` / `--voice` always wins. `python3 scripts/doctor.py` reports it.
+**It is the default when ready**: Apple Silicon, the skill's VoxCPM2 venv installed, the model on disk, and
+faster-whisper with its `small` model (the local recogniser). Otherwise the default is edge, and every voicing says why
+in one line: `[tts] VoxCPM2 not ready (not installed (its venv …): python3 scripts/voxcpm_setup.py install), using edge`.
+An explicit `meta.voice` / `--voice` always wins. `python3 scripts/doctor.py` reports it.
 
-**Install (once).** Into the Python that runs the skill; the downloads are yours, nothing downloads at voicing time
-(the model is loaded from its folder with `HF_HUB_OFFLINE=1`):
+**Offered at the voice checkpoint (SKILL.md step 4).** `python3 scripts/voxcpm_setup.py status` prints one line:
+- `ready` — VoxCPM2 is the voice; nothing to ask.
+- `ask: …` — Apple Silicon, not installed, never declined. Ask (`AskUserQuestion`, recommended first): **download
+  VoxCPM2** (~3.5 GB: the model 3.0 GB + the recogniser 464 MB, plus mlx-audio; local and offline afterwards; can
+  clone a reference voice) · **edge-tts** (online, no download). Yes → `python3 scripts/voxcpm_setup.py install`.
+  No → edge, remembered: `python3 scripts/user_profile.py set default voice_engine edge --said "<their words>"`.
+- `edge: …` — not Apple Silicon, or the user already chose edge: use edge, ask nothing.
+Changing one's mind: `voxcpm_setup.py install` at any time, or `user_profile.py forget default voice_engine` to be asked
+again. With no one to ask (a non-interactive run): VoxCPM2 if ready, else edge — never a download unasked.
 
-```bash
-python3 -m pip install mlx-audio faster-whisper
-hf download mlx-community/VoxCPM2-8bit            # -> ~/.cache/huggingface/hub (or $HF_HUB_CACHE)
-hf download Systran/faster-whisper-small          # the local recogniser that times the words
-```
-
+**`voxcpm_setup.py install`** is idempotent (run it again to resume a broken download), shows each download's progress
+and verifies the result. It makes the skill's OWN venv, `~/.topic-to-video/venvs/voxcpm` (`TTV_VOXCPM_VENV`
+overrides), and installs mlx-audio there — never into the Python the skill runs on, whose numpy and transformers
+mlx-audio would replace. Voicing runs in that venv through `scripts/voxcpm_worker.py`, one process per run that loads
+the model once for every line. The model goes to the Hugging Face cache (`~/.cache/huggingface/hub`, or
+`$HF_HUB_CACHE`); nothing downloads at voicing time (the model is loaded from its folder with `HF_HUB_OFFLINE=1`).
 A model kept elsewhere: `hf download mlx-community/VoxCPM2-8bit --local-dir <dir>` and `export TTV_VOXCPM_MODEL=<dir>`.
-Missing pieces stop with the command that fixes them; on an Intel Mac or another OS it refuses (MLX is Apple-Silicon only).
+Off Apple Silicon it refuses (MLX is Apple-Silicon only).
 
 **Try it** (one Chinese sentence to a file, run in the skill folder):
 
@@ -133,9 +140,17 @@ audition, `say.py --lines`, or `tts.py` — records `voxcpm:ref=voxcpm_voice_<ha
 every line voiced again after an edit, is cloned from that clip under the same seed. Keep the clip with the film: if
 it is gone, voicing stops rather than invent a new voice.
 
-**A reference clip of your own** (`voxcpm:ref=`): 5-15 s of clean speech. It must be **your own voice or one you have
-the right to use** — never a real person's voice without their consent. The skill never clones anyone by default:
-its default voice is designed from a description.
+**A reference voice** — offered at the same checkpoint: a voice designed from a description (the default) or "use my
+reference clip". 5-15 s of clean speech, any format ffmpeg reads; no transcript is needed (mlx-audio's VoxCPM2 clones
+from the audio alone — its `ref_text` is accepted and unused). It must be **the user's own voice or one they have the
+right to use** — never anyone else's. The skill never clones a real person by default.
+
+```bash
+python3 scripts/voxcpm_setup.py reference <film_dir> ~/Desktop/my_voice.m4a
+```
+
+It copies the clip into the film as `voxcpm_ref_<hash>.wav` and records `voxcpm:ref=voxcpm_ref_<hash>.wav` as the
+film's voice, so every line and every re-voiced line is cloned from it.
 
 ---
 

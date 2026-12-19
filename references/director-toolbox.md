@@ -100,8 +100,8 @@ script's `voice`, else its language's default; `--voice` only for a voice the us
 - per-word timings in `<clip>.words.json`, in the WRITTEN words (the caption's spelling);
 - a pronunciation lexicon `{written: spoken}` applied for the voice only (多音字, brand names, a misread term);
 - initialisms spelled for a Chinese voice (AI as A-I);
-- engines: `voxcpm` (VoxCPM2, local and offline, the default when installed: install, one voice per film and an
-  edge-vs-VoxCPM2 comparison in `references/tts-voices.md`), `edge:<id>` (free), `minimax:<id>` / `openai:<id>` only
+- engines: `voxcpm` (VoxCPM2, local and offline, the default when installed: `voxcpm_setup.py status|install|reference`,
+  one voice per film, the user's own reference clip and an edge comparison in `references/tts-voices.md`), `edge:<id>` (free), `minimax:<id>` / `openai:<id>` only
   with the user's own key, `say:<name>` offline;
 - a transient edge failure retried; any other failure stops with its reason (never a silent different voice).
 

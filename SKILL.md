@@ -209,17 +209,17 @@ a product or explainer film, being right about how the thing works is the conten
 ### 4. Hear the script, choose the voice — then lock the cut
 
 **The script is approved by EAR, not by reading** (a script that passed every metric was called machine-written on
-its first listen). `python3 scripts/script_audition.py <film_dir>` speaks five lines (hook, a middle pair, the
-payoff, the close) in the film's voice into `audition.mp3`; `python3 scripts/voice_qa.py <film_dir>` marks places to
-listen for (advisory). Listen yourself (an agent without ears uses `voice_asr_qa.py`, below, and says so: the user's
-ear still decides), fix what sounds written, then **checkpoint 1**: show the script and the
-audition, and ask (`AskUserQuestion`): **keep this voice** (free, recommended for an explainer) · **MiniMax** (paid,
-the most natural, especially Chinese) · **OpenAI** (paid) · Other (an accent, a gender). A paid pick: say how many
-characters the full film sends, get the key out of band (never pasted into chat), then for MiniMax ask the gender
-and play `scripts/voice_sample.py` candidates; re-audition in the chosen voice with
-`script_audition.py <film_dir> --voice minimax:<id> --allow-paid`; the user signs off on the voice they will get.
-Never spend before that pick. A voice the profile remembers is auditioned and offered first; a remembered paid voice
-is still asked and costed for this film.
+its first listen). First `python3 scripts/voxcpm_setup.py status`; on `ask:` ask once (`AskUserQuestion`): **download
+VoxCPM2** (recommended: ~3.5 GB, local and offline after, can clone a reference voice; yes runs `voxcpm_setup.py
+install`) · **edge-tts** (online, no download; remembered in the profile); `references/tts-voices.md`. Then
+`python3 scripts/script_audition.py <film_dir>` speaks five lines (hook, a middle pair, the payoff, the close) in the
+film's voice into `audition.mp3`; `voice_qa.py <film_dir>` marks places to listen for (advisory). Listen yourself (an
+agent without ears uses `voice_asr_qa.py`, below, and says so), fix what sounds written, then **checkpoint 1**: show
+the script and audition, and ask: **keep this voice** (free, recommended) · **my reference clip** (VoxCPM2: the user's
+own voice or one they have rights to, `voxcpm_setup.py reference`) · **MiniMax** (paid, most natural in Chinese) ·
+**OpenAI** (paid) · Other (accent, gender). A paid pick: say how many characters the film sends, key out of band (never
+in chat), MiniMax's gender and `voice_sample.py` candidates, re-audition with `--voice minimax:<id> --allow-paid` (the
+user signs off on the voice they get); never spend before. A remembered voice is offered first; a paid one costed again.
 
 Then voice every line with `scripts/say.py` (the skill's voice layer: word timings in the written words, a
 pronunciation lexicon for characters with more than one reading and for names, initialisms spelled for a Chinese
