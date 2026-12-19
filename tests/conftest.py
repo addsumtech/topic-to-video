@@ -67,3 +67,10 @@ def _private_taste_ledger(tmp_path_factory, monkeypatch):
         monkeypatch.setenv("TTV_HOUSE_RULES", "off")
     if "TTV_PROFILE" not in os.environ:                  # nor writes the user's profile on a test delivery
         monkeypatch.setenv("TTV_PROFILE", str(tmp_path_factory.mktemp("profile") / "profile.json"))
+
+
+# THE DEFAULT VOICE IS VoxCPM2 WHEN IT IS INSTALLED (tts.voxcpm_status). The suite runs as if it were not, on every
+# machine, subprocesses included: a test that means VoxCPM2 builds its own (tests/test_voxcpm.py).
+@pytest.fixture(autouse=True)
+def _no_local_voxcpm(monkeypatch):
+    monkeypatch.setenv("TTV_VOXCPM_MODEL", os.path.join(HERE, "no-voxcpm-model-in-tests"))

@@ -57,6 +57,11 @@ def _has_blender():
     import blender_plate
     return blender_plate.blender_bin() is not None
 
+def _has_voxcpm():
+    # the local voice: the default when ready (Apple Silicon, mlx-audio, the model on disk, local word timings)
+    import tts
+    return tts.voxcpm_status()[1] is None
+
 CHECKS = [
     ("ffmpeg",      True,  _has_tool("ffmpeg"),   "rendering clips + concat",        "brew install ffmpeg"),
     ("ffprobe",     True,  _has_tool("ffprobe"),  "audio duration (slide timing)",   "comes with ffmpeg (brew install ffmpeg)"),
@@ -64,6 +69,7 @@ CHECKS = [
     ("PyMuPDF",     False, _has_module("fitz"),   "pdf/pptx -> frames (ingest)",     "pip install pymupdf"),
     ("python-pptx", False, _has_module("pptx"),   "pptx speaker notes (ingest)",     "pip install python-pptx"),
     ("edge-tts",    False, _has_module("edge_tts"), "neural voice + per-word timings", "pip install edge-tts (else falls back to macOS 'say')"),
+    ("VoxCPM2",     False, _has_voxcpm, "the local, offline voice (the default when ready; else edge-tts)", "Apple Silicon only: python3 -m pip install mlx-audio faster-whisper && hf download mlx-community/VoxCPM2-8bit && hf download Systran/faster-whisper-small (references/tts-voices.md)"),
     ("pyte",        False, _has_module("pyte"), "real terminal screens for a film (scripts/term_capture.py)", "pip install pyte (else a terminal window is drawn without a real capture)"),
     ("faster-whisper", False, _has_module("faster_whisper"), "the voice heard back against the script (scripts/voice_asr_qa.py)", "pip install faster-whisper (else the voice check says NOT MEASURED; the model downloads once)"),
     ("onnxruntime", False, _has_module("onnxruntime"), "photos that move in 3D: a depth map from one photo (scripts/photo_depth.py)", "pip install onnxruntime (the depth model, ~99 MB, downloads once)"),

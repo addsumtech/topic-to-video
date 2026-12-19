@@ -6,8 +6,10 @@ Voice spec in storyboard meta['voice']:
   "edge:<id>"           -> edge-tts neural (free, network); also emits per-word timings
   "minimax:<voice_id>"  -> MiniMax T2A (very natural, esp. zh; needs MINIMAX_API_KEY); falls back
                            to say. "minimax" alone picks a voice by language+gender from the catalog.
+  "voxcpm[:design=<description>|:ref=<clip.wav>]" -> VoxCPM2, local and offline (MLX, Apple Silicon); the DEFAULT
+                           voice when it is ready (voxcpm_status), else edge. One voice per film: see voxcpm_voice.
 """
-import argparse, json, os, re, subprocess
+import argparse, json, os, platform, re, subprocess, sys
 import _common
 import storyboard as sb
 
@@ -215,6 +217,158 @@ def _minimax(text, out_path, voice, meta):
             f.write(bytes.fromhex(audio_hex))
         return
     raise RuntimeError(f"minimax: all hosts failed ({last})")
+
+
+# --- VoxCPM2 (local, offline: MLX 8-bit on Apple Silicon) ------------------------------------
+# THE DEFAULT VOICE WHEN IT IS READY (film_voice): Apple Silicon, mlx-audio importable, the model already on disk, and
+# the local recogniser that times its words. The user downloads the model; nothing here ever downloads it (the model is
+# loaded from its local folder with HF_HUB_OFFLINE=1). The text never leaves the machine: not for the voice, not for
+# the word timings (align_words: the local recogniser, never the online edge reference).
+# ONE VOICE PER FILM. mlx-audio's VoxCPM2 (models/voxcpm2/voxcpm2.py, 0.6.12) samples its diffusion noise from
+# mx.random, so a zero-shot or voice-design line is a new speaker each time. A reference clip (`ref_audio`, cloning)
+# fixes the speaker. So the voice is DESIGNED once (an instruct for the language, a fixed seed) into
+# <film>/voxcpm_voice_<hash>.wav, recorded in the script as `voxcpm:ref=<that clip>`, and every line — and every line
+# voiced again later — is cloned from that clip under the same seed. Its `ref_text` argument is accepted and unused.
+VOXCPM_REPO = "mlx-community/VoxCPM2-8bit"
+VOXCPM_FETCH = "hf download " + VOXCPM_REPO
+VOXCPM_SEED = 1234
+VOXCPM_STEPS = 7                    # inference_timesteps, as the model card runs it (mlx-audio's own default is 10)
+VOXCPM_CFG = 2.0
+WHISPER_REPO = "Systran/faster-whisper-small"       # the local recogniser (voice_asr_qa's `small`) that times the words
+VOXCPM_DESIGN = {
+    ("zh", "female"): "一位成年女性讲解员，声音温暖清晰，语速平稳自然",
+    ("zh", "male"): "一位成年男性讲解员，声音沉稳清晰，语速平稳自然",
+    ("_", "female"): "An adult female narrator, warm and clear, at a calm, natural pace",
+    ("_", "male"): "An adult male narrator, steady and clear, at a calm, natural pace",
+}
+# what the designed voice says: a neutral sentence (no claim in it); another language designs from the film's own lines
+VOXCPM_ANCHOR_TEXT = {
+    "zh": "大家好，欢迎收看。今天我们用几分钟时间，把一件看似复杂的事情，从头到尾慢慢讲清楚。",
+    "en": "Hello, and welcome. Over the next few minutes, we will take one idea that looks complicated "
+          "and walk through it slowly, step by step.",
+}
+_VOXCPM_MODEL = {}
+
+
+def _have_module(name):
+    import importlib.util
+    return importlib.util.find_spec(name) is not None
+
+
+def _hf_snapshot(repo, need):
+    """The local folder of `repo` in the Hugging Face cache when it holds every file in `need` (a glob each), or None.
+    A directory listing: no import, no network."""
+    import glob
+    hub = os.environ.get("HF_HUB_CACHE") or os.path.join(
+        os.environ.get("HF_HOME") or os.path.expanduser("~/.cache/huggingface"), "hub")
+    base = os.path.join(hub, "models--" + repo.replace("/", "--"))
+    try:
+        main = open(os.path.join(base, "refs", "main")).read().strip()
+    except OSError:
+        main = None
+    snaps = sorted(glob.glob(os.path.join(base, "snapshots", "*")), key=lambda d: os.path.basename(d) != main)
+    return next((d for d in snaps if all(glob.glob(os.path.join(d, n)) for n in need)), None)
+
+
+def voxcpm_status():
+    """(model folder, None) when VoxCPM2 can speak here, else (None, why — with the command that fixes it). Cheap: it
+    looks, it loads nothing. `TTV_VOXCPM_MODEL` names a model folder of the user's own instead of the HF cache."""
+    if sys.platform != "darwin" or platform.machine() != "arm64":
+        return None, "not Apple Silicon: VoxCPM2 runs on MLX, an M-series Mac only"
+    if not _have_module("mlx_audio"):
+        return None, "mlx-audio missing: python3 -m pip install mlx-audio"
+    own = os.environ.get("TTV_VOXCPM_MODEL")
+    if own:
+        ok = os.path.isfile(os.path.join(own, "config.json")) and any(
+            n.endswith(".safetensors") for n in (os.listdir(own) if os.path.isdir(own) else []))
+        return (own, None) if ok else (None, "model missing at TTV_VOXCPM_MODEL=%s: %s --local-dir %s"
+                                       % (own, VOXCPM_FETCH, own))
+    d = _hf_snapshot(VOXCPM_REPO, ("config.json", "*.safetensors"))
+    if not d:
+        return None, "model missing: " + VOXCPM_FETCH
+    if not (_have_module("faster_whisper") and _hf_snapshot(WHISPER_REPO, ("model.bin",))):
+        return None, ("no local word timings: python3 -m pip install faster-whisper && hf download " + WHISPER_REPO)
+    return d, None
+
+
+def voxcpm_parse(name):
+    """('auto', None) | ('design', <voice description>) | ('ref', <clip path>) for the part after 'voxcpm:'."""
+    name = (name or "auto").strip()
+    if name == "auto":
+        return "auto", None
+    kind, _, arg = name.partition("=")
+    if kind in ("design", "ref") and arg.strip():
+        return kind, arg.strip()
+    raise ValueError("meta.voice voxcpm:%s — the voice is voxcpm, voxcpm:design=<a voice description> or "
+                     "voxcpm:ref=<a clip of your own voice>.wav" % name)
+
+
+def voxcpm_design(meta):
+    lang = (meta.get("language") or "").lower().split("-")[0]
+    g = meta.get("voice_gender") if meta.get("voice_gender") in ("female", "male") else "female"
+    return VOXCPM_DESIGN.get((lang, g)) or VOXCPM_DESIGN[("_", g)]
+
+
+def _voxcpm_generate(text, out_path, **kw):
+    """One take of VoxCPM2 at a fixed seed into out_path (any extension ffmpeg writes). The model loads once a process."""
+    mdir, why = voxcpm_status()
+    if why:
+        raise RuntimeError("VoxCPM2: " + why)
+    os.environ["HF_HUB_OFFLINE"] = "1"                  # belt: the model is loaded from its folder, nothing is fetched
+    if mdir not in _VOXCPM_MODEL:
+        from pathlib import Path
+        from mlx_audio.tts.utils import load_model
+        _VOXCPM_MODEL[mdir] = load_model(Path(mdir))
+    import mlx.core as mx
+    import numpy as np
+    mx.random.seed(VOXCPM_SEED)
+    parts = list(_VOXCPM_MODEL[mdir].generate(text=text, inference_timesteps=VOXCPM_STEPS, cfg_value=VOXCPM_CFG, **kw))
+    if not parts:
+        raise RuntimeError("VoxCPM2 returned no audio")
+    audio = np.concatenate([np.asarray(p.audio, dtype=np.float32).reshape(-1) for p in parts])
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(parts[0].sample_rate), "-ac", "1", "-i", "-",
+                    out_path], input=audio.tobytes(), check=True)
+
+
+def _voxcpm(text, out_path, name, meta):
+    kind, ref = voxcpm_parse(name)
+    if kind != "ref" or not os.path.isabs(ref):
+        raise ValueError("voxcpm:%s reached the engine unanchored: one voice per film means every line is cloned from the "
+                         "film's clip (tts.voxcpm_voice resolves it)" % name)
+    if not os.path.isfile(ref):
+        raise RuntimeError("VoxCPM2: the voice's reference clip %s is missing" % ref)
+    _voxcpm_generate(text, out_path, ref_audio=ref)
+
+
+def voxcpm_voice(name, meta, film_dir, texts, log=print):
+    """(name to RECORD in the script, name to SPEAK with) for a voxcpm voice in `film_dir`. 'auto' / 'design=…' design
+    the voice once into <film_dir>/voxcpm_voice_<hash>.wav (kept: the same design reuses it) and become 'ref=<that clip>';
+    'ref=<clip>' is checked to exist (relative to film_dir). A missing recorded clip stops: a new one is a new voice."""
+    import hashlib
+    kind, arg = voxcpm_parse(name)
+    if kind == "ref":
+        path = arg if os.path.isabs(arg) else os.path.join(film_dir, arg)
+        if not os.path.isfile(path):
+            raise ValueError("voxcpm: the film's voice clip %s is missing — restore it, or set the voice to voxcpm to "
+                             "design a new one (lines already voiced will then not match)" % path)
+        return name, "ref=" + os.path.abspath(path)
+    design = arg if kind == "design" else voxcpm_design(meta)
+    fn = "voxcpm_voice_%s.wav" % hashlib.sha1(design.encode("utf-8")).hexdigest()[:8]
+    path = os.path.join(film_dir, fn)
+    if not os.path.isfile(path):
+        lang = (meta.get("language") or "").lower().split("-")[0]
+        said = VOXCPM_ANCHOR_TEXT.get(lang)
+        if not said:
+            said = ""
+            for t in texts:
+                if len(said) >= 80:
+                    break
+                said = (said + " " + (t or "").strip()).strip()
+        os.makedirs(film_dir or ".", exist_ok=True)
+        log("[tts] VoxCPM2: designing the film's voice once (%s, seed %d) -> %s" % (design, VOXCPM_SEED, path))
+        _voxcpm_generate(said, path, instruct=design)
+    return "ref=" + fn, "ref=" + os.path.abspath(path)
+
 
 def _words_from_boundaries(chunks):
     """Pure: list of edge WordBoundary chunks -> [{'w':word,'t':start_seconds}]. offset is in 100ns ticks."""
@@ -509,6 +663,8 @@ def _resolve_voice(meta):
         # expand a bare "minimax" / "minimax:auto" to a concrete catalog voice for the language
         if spec in ("minimax", "minimax:auto"):
             return f"minimax:{resolve_minimax_voice(lang, meta.get('voice_gender', 'female'))}"
+        if spec == "voxcpm":
+            return "voxcpm:auto"
         return spec
     if _have_edge():
         vid = resolve_edge_voice(lang, gender="female")
@@ -1088,7 +1244,22 @@ def film_voice(meta, slides):
     lang = meta.get("language") or "auto"
     if lang == "auto":
         lang = _detect_language(slides or [])
-    prov, name = _provider(_resolve_voice(dict(meta, language=lang)))
+    spec = meta.get("voice") or "auto"
+    if spec == "auto":
+        # THE DEFAULT: VoxCPM2 (local, offline) when it is ready, else the language's edge voice — said, either way
+        _mdir, why = voxcpm_status()
+        if not why:
+            print("[tts] voice: VoxCPM2, local and offline (installed; meta.voice / --voice picks another)")
+            return "voxcpm", "auto", lang, None
+        prov, name = _provider(_resolve_voice(dict(meta, language=lang)))
+        print("[tts] VoxCPM2 not ready (%s), using %s" % (why, prov))
+    else:
+        prov, name = _provider(_resolve_voice(dict(meta, language=lang)))
+    if prov == "voxcpm":
+        voxcpm_parse(name)
+        _mdir, why = voxcpm_status()
+        if why:
+            raise ValueError("meta.voice is voxcpm, and VoxCPM2 cannot speak here: " + why)
     note = None
     if prov == "say":
         name, note = _resolve_say_voice(name, lang)
@@ -1173,8 +1344,40 @@ def speak(text, dest, meta, prov, name):
         _minimax(said, dest, name, meta)
     elif prov == "say":
         _say(said, dest, name)
+    elif prov == "voxcpm":
+        _voxcpm(said, dest, name, meta)
     else:
-        raise ValueError("unknown voice provider %r (edge / say / openai / minimax)" % prov)
+        raise ValueError("unknown voice provider %r (edge / say / openai / minimax / voxcpm)" % prov)
+
+
+def align_words(text, dest, meta, prov):
+    """Word timings for a clip whose engine reports none: VoxCPM2's from the LOCAL recogniser (its text stays on the
+    machine), every other engine's from the edge voice saying the same words (align_words_from_edge)."""
+    if prov == "voxcpm":
+        return align_words_local(text, dest, meta)
+    return align_words_from_edge(text, dest, meta)
+
+
+def align_words_local(text, dest, meta):
+    """<dest>.words.json from the local recogniser (faster-whisper `small`, offline) hearing `dest`: word_align.
+    from_recogniser carries its times onto the words the voice was given. Raises RuntimeError when it cannot."""
+    import word_align
+    mdir = _hf_snapshot(WHISPER_REPO, ("model.bin",))
+    if not (_have_module("faster_whisper") and mdir):
+        raise RuntimeError("no word timings: VoxCPM2's are heard back by the local recogniser — python3 -m pip install "
+                           "faster-whisper && hf download " + WHISPER_REPO)
+    lang = meta.get("language") or "auto"
+    if lang == "auto":
+        lang = _detect_language([{"narration": text}])
+    said, back = spoken_text(text, meta, "voxcpm", "")
+    try:
+        words = word_align.from_recogniser(said, dest, lang, mdir)
+    except ValueError as e:
+        raise RuntimeError("word timing failed: %s" % e) from e
+    out = os.path.splitext(dest)[0] + ".words.json"
+    with open(out, "w") as fh:
+        json.dump(written_words(words, back), fh, ensure_ascii=False)
+    return out
 
 
 def align_words_from_edge(text, dest, meta):
@@ -1220,6 +1423,9 @@ def synthesize(out_dir, only=None):
     data["meta"]["language"] = lang          # filled so voice selection is right (an explicit one is kept)
     if note:
         print(note)
+    if prov == "voxcpm":                     # one voice for the film: designed once, recorded, every line cloned from it
+        rec, name = voxcpm_voice(name, data["meta"], out_dir, [s.get("narration") for s in data["slides"]])
+        data["meta"]["voice"] = "voxcpm:" + rec
     # A malformed `meta.tts_lexicon` is an authoring error, not an engine failure: check it HERE, before the
     # loop, or the per-clip fallback below would catch it and quietly voice every beat with `say`.
     spoken_text("", data["meta"], prov, name)
@@ -1271,7 +1477,7 @@ def synthesize(out_dir, only=None):
             used_primary.append(s["index"])
         s["audio"] = rel
         pending.append((s, dest))   # mastered below, once the film's own sentence pause is known
-        # Only edge-tts emits per-word timings. For any other provider (say/openai/minimax) drop a
+        # Only edge-tts emits per-word timings. For any other provider (say/openai/minimax/voxcpm) drop a
         # leftover words.json from a PRIOR edge run (stale timings would mis-cue render_html), then ALIGN this clip's
         # own from the edge voice saying the same words, as say.py does for the director path: deleting them left a
         # paid voice's reveals and captions on text-position estimates. Alignment needs edge-tts; without it the
@@ -1281,7 +1487,7 @@ def synthesize(out_dir, only=None):
             if os.path.exists(wj):
                 os.remove(wj)
             try:
-                align_words_from_edge(text, dest, data["meta"])
+                align_words(text, dest, data["meta"], prov)     # a VoxCPM2 film's text stays local, fallback lines too
             except RuntimeError as e:
                 print(f"[tts] scene {s['index']}: no word timings ({e}); reveals follow text positions")
 

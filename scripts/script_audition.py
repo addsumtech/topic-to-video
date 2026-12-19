@@ -145,6 +145,19 @@ def load(out_dir):
     return meta, slides
 
 
+def record_voice(out_dir, spec):
+    """Write `spec` as the film's voice — storyboard.json's meta.voice, else script.json's voice — so every line voiced
+    later is the voice that was heard (VoxCPM2: the film's one reference clip)."""
+    board = os.path.join(out_dir, "storyboard.json")
+    path = board if os.path.isfile(board) else os.path.join(out_dir, "script.json")
+    data = json.load(open(path, encoding="utf-8"))
+    holder = data.setdefault("meta", {}) if path == board else data
+    if holder.get("voice") != spec:
+        holder["voice"] = spec
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False, indent=2)
+
+
 def audition(out_dir, beats=None, out_name="audition.mp3", allow_paid=False, voice=None):
     """Synthesize the picked beats through the board's OWN voice and join them with its own pause.
 
@@ -161,6 +174,7 @@ def audition(out_dir, beats=None, out_name="audition.mp3", allow_paid=False, voi
     checkpoint, and an audition on a key must follow that choice, not a board that merely carries one.
     """
     meta, slides = load(out_dir)
+    candidate = bool(voice)
     if voice:                                    # a candidate voice auditioned at the checkpoint, the script untouched
         meta = dict(meta, voice=voice)
     picked = named(slides, beats) if beats else pick(slides)
@@ -169,6 +183,13 @@ def audition(out_dir, beats=None, out_name="audition.mp3", allow_paid=False, voi
 
     prov, name, lang, _note = _tts.film_voice(meta, slides)
     voice = "%s:%s" % (prov, name)
+    if prov == "voxcpm":
+        # the film's ONE voice, designed now if it has none and recorded, so the lines voiced later are this voice; a
+        # candidate (--voice) is heard, not recorded
+        rec, name = _tts.voxcpm_voice(name, dict(meta, language=lang), out_dir, [s["narration"] for s in slides])
+        voice = "voxcpm:" + rec
+        if not candidate:
+            record_voice(out_dir, voice)
     if prov in _tts.PAID_PROVIDERS and not allow_paid:
         raise RuntimeError(
             "meta.voice is %s, a PAID engine: this audition would synthesize %d beat(s), %d characters, on "
@@ -222,7 +243,7 @@ def main():
     ap.add_argument("--allow-paid", action="store_true",
                     help="speak through a paid engine (OpenAI/MiniMax) — only once the user has chosen it")
     ap.add_argument("--voice", default=None,
-                    help="audition THIS voice (edge:<id> | minimax:<id> | openai:<voice> | say:<name>) without changing "
+                    help="audition THIS voice (voxcpm | edge:<id> | minimax:<id> | openai:<voice> | say:<name>) without changing "
                          "the script: the candidates at the voice checkpoint")
     a = ap.parse_args()
     try:

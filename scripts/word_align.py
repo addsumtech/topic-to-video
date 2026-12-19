@@ -14,9 +14,13 @@ report their own true timings — median error ~10-30 ms, worst ~80 ms; the film
 REFUSES loudly (exit 1 / ValueError): a silent recording, or a warp whose slope says the two do not say the same
 thing (the end of one matched at the start of the other).
 Output format = edge's: [{"w": <word>, "t": <start s>}].
+A VOICE WHOSE TEXT STAYS LOCAL (VoxCPM2) is timed by `from_recogniser` instead: the local recogniser's word times, with
+no online reference (below).
 """
+import difflib
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -133,6 +137,74 @@ def align(ref_audio, ref_words, target_audio):
         t = max(t, last)                       # monotonic, as the words are spoken
         out.append({"w": w["w"], "t": round(t, 3)})
         last = t
+    return out
+
+
+# ---------- a voice whose text must stay on the machine (VoxCPM2): the local recogniser's times ----------
+# The edge reference above sends the text to an online voice. For VoxCPM2, chosen to keep it local, the clip is heard
+# back by faster-whisper (offline, the folder given) with word times, and those times are carried onto the words the
+# voice was GIVEN, character by character (difflib), so the words are the script's, never the recogniser's spelling.
+# A character the recogniser wrote differently (六千 heard as 6000, a traditional form) takes a time interpolated from
+# its neighbours. Coarser than the edge alignment: a recogniser's word times are good to ~0.1-0.2 s (voice_asr_qa).
+_CJK = "぀-ヿ㐀-鿿가-힯"
+_WHISPER = {}
+
+
+def _n(s):
+    return re.sub(r"[^\w]", "", s.lower())
+
+
+def _hear(target, language, model_dir, prompt=None):
+    """[(word, start, end)] heard in `target` by faster-whisper loaded from `model_dir` (local files only)."""
+    from faster_whisper import WhisperModel
+    if model_dir not in _WHISPER:
+        _WHISPER[model_dir] = WhisperModel(model_dir, device="cpu", compute_type="int8", local_files_only=True,
+                                           cpu_threads=max(2, (os.cpu_count() or 4) // 2))
+    # decoded here (16 kHz mono, as voice_asr_qa does): faster-whisper's own decoder (PyAV) broke on av 19
+    segs, _ = _WHISPER[model_dir].transcribe(_pcm(target).astype(np.float32), language=language, word_timestamps=True, beam_size=5,
+                                             condition_on_previous_text=False, initial_prompt=prompt)
+    return [(w.word.strip(), float(w.start), float(w.end)) for s in segs for w in (s.words or []) if w.word.strip()]
+
+
+def from_recogniser(said, target, language, model_dir):
+    """[{w, t}] for the words of `said` (the text the voice spoke) on `target`, from the local recogniser. A CJK
+    character is a word of its own, any other run between spaces one word (punctuation trimmed). Raises ValueError when
+    the recogniser heard less than half of the line: the clip does not say it."""
+    toks = [re.sub(r"^\W+|\W+$", "", t) for t in re.findall(r"[%s]|[^\s%s]+" % (_CJK, _CJK), said)]
+    toks = [t for t in toks if _n(t)]
+    lang = (language or "").lower().split("-")[0] or None
+    hc, ht = [], []                                   # the heard characters and the time each is spoken at
+    for w, a, b in _hear(target, lang, model_dir, prompt=said):
+        cs = _n(w)
+        for k, c in enumerate(cs):
+            hc.append(c)
+            ht.append(a + (b - a) * k / len(cs))
+    sc, first = [], []
+    for t in toks:
+        first.append(len(sc))
+        sc.extend(_n(t))
+    when = [None] * len(sc)
+    for blk in difflib.SequenceMatcher(None, sc, hc, autojunk=False).get_matching_blocks():
+        for k in range(blk.size):
+            when[blk.a + k] = ht[blk.b + k]
+    hit = [i for i, t in enumerate(when) if t is not None]
+    if not sc or len(hit) < 0.5 * len(sc):
+        raise ValueError("%s does not say the line: the recogniser heard %d of its %d characters"
+                         % (target, len(hit), len(sc)))
+    for i in range(len(sc)):                          # the unheard characters: interpolated between heard neighbours
+        if when[i] is None:
+            lo = max((j for j in hit if j < i), default=None)
+            hi = min((j for j in hit if j > i), default=None)
+            if lo is None:
+                when[i] = when[hi]
+            elif hi is None:
+                when[i] = when[lo]
+            else:
+                when[i] = when[lo] + (when[hi] - when[lo]) * (i - lo) / float(hi - lo)
+    out, last = [], 0.0
+    for t, i in zip(toks, first):
+        last = max(last, when[i])                     # monotonic, as the words are spoken
+        out.append({"w": t, "t": round(last, 3)})
     return out
 
 
