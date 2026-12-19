@@ -139,8 +139,8 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
 
 // per kind: base (colour as linear RGB or a measured kind), the tile it repeats over (m), and texel(u, v) -> [tint
 // multiplier r, g, b, height mm, roughness delta]. Albedos are lookdev.py's (its sources: US EPA "Cool Pavements"
-// 2008 for concrete and asphalt; Hoffman 2015 / physicallybased.info for iron's F0); rock and rubber colours, like
-// lookdev's, are set from reference photos, not measured.
+// 2008 for concrete and asphalt; Hoffman 2015 / physicallybased.info for iron's F0); rubber's base is measured.json's.
+// The ballast tone and every variation amplitude below are set by eye on the rail bench, not measured.
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };   // three.Color(hex) is linear already
 const scaleTo = (rgb, albedo) => { const l = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]; return rgb.map((x) => x * albedo / l); };
 export const KINDS = {
