@@ -141,6 +141,33 @@ picture most:
    transmission + thickness + ior for glass, emissive strength for LEDs and screens. Use the kit finishes in Blender
    (`blender/kit/materials.py`) and export.
 
+8. **The finish pass for an object the page builds** (`assets/html/stage3d/craft.js`; WHY: three bench rounds,
+   2026-12, built heroes as bare boxes in `MeshStandardMaterial({color})` under a sun and every review said clay; the
+   one page judged finished had hand-rolled rounded edges, textured concrete, brushed steel and an HDRI). The page's
+   counterpart of `detail.py` + `lookdev.py`:
+   - geometry: `Stage3D.craft.roundedBox(w, h, d, r)`; `Stage3D.craft.extrude(Stage3D.craft.profile(points, r), depth,
+     r)` (corners filleted, cap edges rounded, area-weighted creased normals: Blender's Weighted Normal);
+     `craft.weightedNormals(geo)` for any other; `craft.bevelWidth(extent, screenPx)` is `detail.bevel_width` (1.5 px
+     at the shot, never under 0.5 mm): draw the real radius when it is larger;
+   - material: `Stage3D.surface(kind, {color, roughness, seed, tile, edge, cavity})`: `concrete`, `asphalt`
+     (lookdev's sourced albedos), `ballast`, `steel` (iron F0), `painted` (needs the paint's `color`), `rubber`, any
+     measured kind (`stainless_steel`, `aluminium`, `plastic_pc` ...), each with seeded micro-variation of albedo and
+     roughness and a bump in metres, projected on three axes from the object's own space (any geometry, any UVs; a
+     second 6.7x larger sample hides the tile), edge wear on convex turns tighter than `edgeRadius` (4 mm) and
+     cavity darkening in concave ones, measured from the surface's own curvature, so only where they are true
+     (`edge: 0`, `cavity: 0` turn them off). A CC0 scan: `asset_fetch.py <film> ambientcg <id>`, then `await
+     Stage3D.surface('scan', {maps: {color, roughness, height}, tile, depth})`;
+   - ground: `st.floor({surface: 'concrete' | 'asphalt' | 'ballast' | a material, y, size})`;
+   - every map is made once from its seed: frames stay a pure function of t (the determinism probe).
+   Measured by `python3 scripts/surface_qa.py --stills design/keyframes` (CLAY: lit regions with no texture at their
+   size; the bench numbers are in its docstring). The rail bench page re-rendered with it and the product rig: its
+   breather frame 0.274 -> 0.077, the rest being the flat backdrop strip, not a part (`~/Desktop/泛化验证/做工_前后.jpg`).
+9. **No Look still means a real light**: `await st.studio({subject, cam})` is the product rig (`product_soft`, AgX
+   view: `create({toneMapping: 'agx'})`) over the kit's studio HDRI, embedded in the stage (nothing to copy). A bare
+   `st.studio()` is the old procedural room + a directional key, kept so films made with it render the same (the r169
+   golden frame): never a new film's light. A film with a Look uses its rig; an outdoor scene a library HDRI
+   (`daylight_side`).
+
 **Its limits.** Props bounce no light into one another (a bright prop's own shadow comes out darker than Cycles'); props
 mirror each other only through `mirrors`; glass refracts only what the camera itself sees behind it (a solid ball shows
 the card behind it inverted, a little softer), so glass behind glass is invisible; subsurface has no glTF/three form.

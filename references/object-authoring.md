@@ -151,6 +151,10 @@ object ships, check it has:
   with its can and wrap, a coil with its turns — never a flat placeholder block;
 - **assembly a technician would recognise** (2026-11-11, fridge film): seals, hinges, fasteners, joints, vents —
   the details the 2D kit already drew must survive into a Blender rebuild (the first one lost the gasket and vents);
+- **a material at its screen size** (2026-12-19, three bench rounds called the 3D stage's boxes clay): a page-built
+  part is `Stage3D.craft` geometry in a `Stage3D.surface(kind)` (grain, pores, tool marks, wear where they are true),
+  checked beside its reference in `design/objects.jpg` (`animatic.py --objects`) and by `surface_qa.py --stills`
+  (CLAY); `references/3d-engines.md`, "three.js at its ceiling" item 8;
 - **a rim against the ground** — `runtime/lighting` rim/key falloff in 2D, `blender/kit/stage.py product_rig` in
   Blender; `subject_craft_qa.py` reports light range, rim separation and highlight on the settled hero frame
   (ANC's Blender earbud measured a highlight of 0.04–0.13: matte, unlit plastic).

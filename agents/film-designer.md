@@ -304,7 +304,11 @@ The film's recurring objects (the ship, the device, the machine, the character) 
 in Blender to its standard, the stage's kit for devices; and listed in `shot_plan.json` `objects`:
 `[{"name", "reference": "<real photo/plan in the film folder>", "render": "<the model at a comparable angle>"}]`.
 `animatic.py` refuses a plan without them and sets each reference beside its render in `design/objects.jpg`, which
-the user sees with the keyframes. A film with no recurring object says why in `"objects_note"`.
+the user sees with the keyframes. Make that sheet BEFORE the keyframes are judged: fetch each reference first (a file
+named `TO_FETCH_...` is not a reference: the rail bench modelled its rail and clips from memory, 2026-12-19), list its
+parts beside it, build the hero to it, render it at the reference's angle, then `python3 scripts/animatic.py
+<film_dir> --objects` (the sheet alone; exit 1 while a reference or render is missing). It goes to the keyframe
+reviewer with `design/keyframes.jpg`. A film with no recurring object says why in `"objects_note"`.
 **When Commons has no reference** (no results, or `cirrussearch-too-busy`: imagefetch retries it and exits 2,
 which is a failed request, never a finding), go down this order, never to memory: (1) imagefetch again —
 `--candidates 8` to see what is there, a plainer query or fewer `--require` terms, re-run after a busy refusal;
@@ -368,7 +372,15 @@ proportion or limit the build must keep. Record what each target gave or was ref
 light, depth, materials, composition; where real physics caps what a moment shows, pick the instant in the shot where
 it reads. A target never ships; checkpoint 2 shows it beside its keyframe, labelled "design target, not in the film" in
 the user's language: the keyframe is what is approved.
-For the 3D stage: capture with Chrome's `--allow-file-access-from-files` (or serve the folder over http);
+For the 3D stage, a page-built object gets the finish pass (`references/3d-engines.md`, "three.js at its ceiling" item
+8): geometry from `Stage3D.craft` (`roundedBox`, `profile` + `extrude`: edges rounded at the shot's size, never a bare
+`BoxGeometry`), every part a `Stage3D.surface(kind)` (concrete, asphalt, ballast, steel, painted, rubber, any measured
+kind, or a CC0 scan), never `MeshStandardMaterial({color})` alone; the ground `st.floor({surface})`, never a speckle
+canvas (it read as sand); lit by the Look's rig, else `st.studio({subject, cam})` (the product rig over a real HDRI;
+a bare `st.studio()` is old films' light), never one directional sun + a hemisphere. Then `python3
+scripts/surface_qa.py --stills design/keyframes`: a CLAY line (a lit surface with no texture at its size) is fixed
+before the review, by material, never by flatter light.
+Capture with Chrome's `--allow-file-access-from-files` (or serve the folder over http);
 `Stage3D.panel()` takes the CLEAN screens (crop out any documentation annotations first); `st.inflate()` takes a
 WHOLE character or mark on a transparent background: cut it out of a screenshot with `scripts/cutout.py` (never one
 cropped by a phone frame), every character from the one official image that pairs it with its role.
