@@ -269,7 +269,7 @@ and forgettable.
    keyframes (`design/keyframes.jpg`, redesigned until each reads in a second and stays in the memory), a
    `design/treatment.md` with every shot's picture (not only the heroes'), and a draft `shot_plan.json` whose
    `objects` lists the film's recurring objects, each modelled to its real reference and rendered beside it
-   (`design/objects.jpg`, written by `animatic.py`; a metaphor object for an abstract mechanism: the designer's §3), and
+   (`design/objects.jpg` by `animatic.py --objects` before the keyframes; stage heroes in `Stage3D.craft`/`surface`: §3-4), and
    whose `physics` says how each physical process the film shows really behaves, with its source. A simulation that
    fails to show the phenomenon its line claims is missing physics, not honest: add the missing term from the sources,
    or show the real phenomenon (a real photograph, credited); never ship a picture that contradicts its narration. If a
@@ -279,7 +279,7 @@ and forgettable.
    and ask (`AskUserQuestion`): go with this concept, take another of the three, or push it further. An approved Look is
    remembered: `user_profile.py set default look <id> --said "<their words>" --purpose <purpose>`. **Non-interactive:** one
    round of `agents/keyframe-review.md` (a fresh-eyed reviewer, effort "high") on the keyframes, given each frame's
-   spoken line and the baseline film when one exists; the designer revises
+   line, `objects.jpg`, `surface_qa.py --stills` (CLAY) and any baseline film; the designer revises
    every frame it calls unclear or forgettable, then the build starts. One round, not a loop.
 3. **A style the user named** ("a Memphis style", "like a blueprint", "like a documentary") is a constraint on the
    designer's concepts, not a replacement for them. A brand's own colours and logo always apply.

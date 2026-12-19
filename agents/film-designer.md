@@ -385,6 +385,11 @@ Capture with Chrome's `--allow-file-access-from-files` (or serve the folder over
 WHOLE character or mark on a transparent background: cut it out of a screenshot with `scripts/cutout.py` (never one
 cropped by a phone frame), every character from the one official image that pairs it with its role.
 
+**Waiting costs your context.** Wait on a render, a Blender job or a sub-agent with `python3 <skill>/scripts/wait_until.py
+--exists <file>` (or `--match <regex> <log>`, `--gone <pid>`) in the foreground (Bash timeout 300000), run again on
+exit 3; never end your turn on a background wait longer than ~4 minutes: your cache lives 5 minutes, after which the
+whole context is written again (a builder paid ~259k units for one 6.4-minute render, 2026-12-19).
+
 ## 5. The treatment — `design/treatment.md` and a draft `shot_plan.json`
 
 A picture's encoding is a claim: what an axis means, the order things stand in, their sizes, what hangs from what.
