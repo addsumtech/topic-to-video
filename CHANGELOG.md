@@ -1,0 +1,108 @@
+# Changelog
+
+All notable changes to topic-to-video. Dates are commit dates. Releases are tagged `vX.Y.Z`.
+
+## Unreleased (since v4.0.0, 2026-11-28)
+
+### Voice
+- **VoxCPM2, a local offline voice (Apple Silicon).** Used by default when it is installed. Otherwise the default is edge-tts, which remains an option.
+  - `scripts/voxcpm_setup.py install` creates the skill's own venv (`~/.topic-to-video/venvs/voxcpm`; your Python is untouched), installs `mlx-audio` and downloads `mlx-community/VoxCPM2-8bit`. Re-running it resumes an interrupted download.
+  - At the voice checkpoint the director offers the download once. Declining is remembered in the user profile.
+  - Runs with nobody to ask never download.
+- **One voice per film.** A designed voice (from a description and a seed) or your own reference clip (`voxcpm_setup.py reference`) is recorded in the script, so re-voiced lines match. Only your own voice, or one you have the rights to.
+- **Word timings for VoxCPM2 are made locally** with faster-whisper, so the text is never sent to an online service.
+- **`scripts/voice_compare.py`** voices the same lines with edge-tts and VoxCPM2 for an A/B listen.
+- **Other voice fixes:**
+  - one source for the default voice, so the voice you audition is the voice you get;
+  - clip names now match what `voice_assemble` reads;
+  - lexicon respellings are folded back in Chinese and mixed lines (`node_modules` is no longer read as "node underscore modules");
+  - `voice_asr_qa` compares Chinese numerals by sound.
+
+### Ideas (巧思)
+- **Research hunts for surprises.** The brief collects 3-6 sourced or measured `surprises`, each with what it breaks, the fact, its source and how a viewer would retell it.
+- **Plan and script build on a surprise.** The plan sketches two or three spines on different surprises and marks what the viewer expects at each beat. The script's hook makes the viewer commit to the guess, and the climax lands the fact.
+- **The designer generates before choosing.** About 20 one-line ideas from nine questions asked of the subject (broken expectation, same-structure analogue, native medium, the hidden, one demonstration, a change of meaning, scale with an anchor, defamiliarisation, a gap the viewer closes). The new `references/ingenuity.md` is read only after that list. It holds the selection tests and 35 sourced works, and was fact-checked against its sources.
+- **Choosing.** Concepts compete on the same floors (unusual and relevant, the device carries a fact, true, resolvable); none is the default. The pick is made for a true surprise.
+- **Showing.** The signature moment is tested in grey box before the finish. A turn is shown, not told: the cause stays on screen while its effect plays.
+- **Review.** The keyframe reviewer writes the expected picture and a one-sentence retell. "Forgettable" sends the designer back to the ideas.
+
+### Finish of 3D-stage objects
+- **`Stage3D.craft`:** rounded and bevelled geometry at screen size.
+- **`Stage3D.surface(kind)`:** measured materials with seeded micro-variation, edge wear, cavity and scan support. Kinds include concrete, asphalt, ballast, steel, painted metal, rubber and the measured kinds.
+- **`st.floor({surface})`** gives a real ground.
+- **`st.studio({subject, cam})`:** the product rig over an embedded HDRI, so "no Look" no longer means flat light.
+- **`animatic.py --objects`** writes the reference-beside-model sheet before the keyframes, and the keyframe reviewer judges "crude" from it.
+- **`surface_qa.py --stills`** reports CLAY: lit surfaces with no texture at screen size.
+
+### Cost
+- **`scripts/run_cost.py --stage`** reports each stage's measured cost against a budget, during the run. It names what filled the context and never asks to drop a quality step.
+- **`scripts/wait_until.py`** waits in cache-length slices, so a long render or sub-agent wait no longer rewrites the whole context. That rewrite was 13 % of sub-agent cost.
+- **`scripts/fact_pack.py`** gives the fact-checker each line's candidate source passages. It still reads the sources itself.
+- **The director still reads the sources first-hand.** Content correctness comes before token savings.
+
+### Correctness and generality (an independent audit and fixes by class)
+- **Blender kit:**
+  - every width in metres reaches object space through one conversion (bevels on scaled or inch rigs);
+  - the rain pass follows every lamp's evaluated transform;
+  - an empty rain region is refused instead of crashing Blender;
+  - `roomplate.fit_camera` refuses a pitched camera and requires `walls_square`;
+  - `to_linear` reports per-band error;
+  - `airfield.runway_layout` holds only where its clauses do;
+  - `fx.streak_report` counts every lamp type.
+- **`imagegen`:** the paid budget is per film, and a call outside a film needs `--ledger`.
+- **Checks no longer misfire:**
+  - cadence on a ticking readout;
+  - glide on computed line art;
+  - ASR on Chinese numerals;
+  - decimals and model names read as versions;
+  - textbook facts flagged for lacking a primary source (a `reference` tier);
+  - `film_copy_qa` reading a 150k-glyph texture atlas (now ~2 s).
+- **Checks no longer pass bad frames:**
+  - labels under the 32 px font floor (`page_overlap_qa` SMALL);
+  - a 3D-projected label over an instanced body;
+  - moved instanced meshes being culled.
+- **Tools:**
+  - `sources.py` reads PDFs as text;
+  - `film_qc --frames` works before assembly;
+  - `film_deliver --encode --from/--to`;
+  - `contact_sheet --images`;
+  - `film_frames` units are explicit;
+  - `look_kit: null` is allowed;
+  - keyframes are rendered at the film's own frame size;
+  - a fallback order when Commons has no object reference;
+  - `--help` works on every script.
+- **Docs:**
+  - five contradictions removed;
+  - `3d-engines.md` cut to rules (logs moved to `3d-kit-notes.md`);
+  - "Writing your own" and a runnable `stage3d_starter.html`;
+  - a capability index;
+  - general laws lifted out of single-film notes.
+
+### Visual system (2026-12-13 to 2026-12-18)
+- `kit.detail` finish pass;
+- `kit.airfield`;
+- rain region and moving lamps;
+- `kit.grain` measured from a reference;
+- `kit.roomplate` generated room plates;
+- image-generation policy and budgets;
+- `window.filmShots` held to the shot plan.
+
+### Earlier in this cycle (2026-11-28 to 2026-12-12)
+- **Motion and moves:**
+  - `explainer.js` (11 shot moves);
+  - `promo.js` (20 moves);
+  - `motionkit.js` (D3, simplex noise);
+  - `moments.js`;
+  - Stage3D `emit`, `portal`, motion blur and text-safe depth of field.
+- **Real material:**
+  - a measured macOS desktop (`sysui`);
+  - `uikit` acting on real screens;
+  - b-roll from Mixkit;
+  - a tagged music and SFX library;
+  - guided desktop-app recording.
+- **Process:**
+  - the classic per-beat pipeline frozen at tag `classic-frozen`;
+  - a user profile;
+  - register and truth checks;
+  - a line sheet judged per sentence;
+  - every frame size re-composed for its shape.
