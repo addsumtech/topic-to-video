@@ -42,6 +42,11 @@ don't carry. This step is what makes the script good.
     of `{what, resolution}`.
   `python3 scripts/brief_qa.py <film_dir>` gates this structurally before planning; `agents/critic-content.md`
   **C0** audits it for DEPTH.
+- **Look for the authority's own picture of the subject.** For a science, engineering or data subject, an agency,
+  observatory, standards body or the maker often publishes its own visualization (NASA SVS, ESA, NOAA, USGS, a
+  museum, the product's own animation). Read it as the reference for what is true to show; where its licence allows,
+  fetch it as real footage or stills, credited (`scripts/asset_fetch.py <film_dir> svs <page> <file>` or
+  `nasa-image <id>`, which refuse what is not theirs to give).
 - **CAPTURE THE SOURCE TEXT as you read — `scripts/sources.py`.** A web page is captured WHOLE, in its own words:
   `python scripts/sources.py fetch <film_dir> --sid <slug> --url <url> --tier primary|reference|secondary|community --fetched <today> [--as-of <date>]`
   (a JS-rendered docs page goes through headless Chrome; a PDF is stored as its text or refused).

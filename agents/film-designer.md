@@ -109,6 +109,9 @@ Before any picture: what must THIS viewer understand, feel, and do by the end, a
 usually: the tension they live with → how the product works (the real workflow, step by step, so they can picture
 using it) → what they get → why to start now. A film that only shows results ("look what it made") without showing how
 is a gallery, not a launch. Write the journey as 4-7 movements, each with the line of narration it rides on.
+Show the product working on ONE real example from start to end, one the viewer also learns something true from, so
+every feature acts on the same thing and the demo is itself a payoff. When the product makes the same kind of thing
+as the film (a video, a design, a deck, a document), the film can be its own proof: say so near the end.
 A narrated product film is a promo and an explainer in one: its design leans promo (the product's own world, the
 `promo.js` moves and transitions), its explaining leans explainer; every movement is novel AND tells the newcomer one
 thing they need before the next. **The principle is shown on the product's real UI first** (the real run doing it);
@@ -227,6 +230,11 @@ film; ask each, combine two, expect most answers to be bad, and keep the good pa
 7. At what scale, in space or time, does it become astonishing, and what familiar, true anchor carries the viewer there?
 8. What does it look like unnamed, seen for the first time by an outsider?
 9. What can the viewer complete: two shots that collide, a piece left out, a step they supply themselves?
+Then ask once at the size of the whole film: what ONE thing (a shape, an object, a word, a sound, a running example)
+can run through it, back at the hook, the turn and the close, meaning something new each time? A thread like that is
+what a viewer remembers the film by. If one holds, list its appearances in `design/treatment.md` (where, what it means
+there, and how the seam carries it: a match on its shape, position or motion, `"seam_out": "match"`); if none holds
+honestly, say so in one line rather than force one.
 Only then read `references/ingenuity.md` (how to choose, and the same operations in 35 works, each with its source); its examples
 come after your own list because shown examples get copied. Then develop three concepts from the best ideas. Each
 of the three names its **share moment**: the one beat a viewer would describe to a friend afterwards, built on the
