@@ -15,7 +15,7 @@ description: >-
   "make a launch video for this product", "做一个讲解视频介绍X", "turn these slides into
   a video", "narrate my pptx", "add a voiceover to my slides", "把幻灯片做成视频",
   "把英文幻灯片配成中文解说视频". Accepts a topic, .pptx, .pdf, an image folder, or a
-  hand-off from slide-maker. Free by default (edge-tts + ffmpeg); optional cloud TTS.
+  hand-off from slide-maker. Free by default: a local voice (VoxCPM2) when installed, else edge-tts; optional cloud TTS.
   Trigger even without the word "skill".
 ---
 
@@ -52,7 +52,7 @@ If a request is ambiguous between a new film and voicing a deck as-is, ask (one 
 
 Run `python3 scripts/doctor.py` once: it reports missing tools and what each gates. Required: ffmpeg/ffprobe, Python
 with PIL/numpy/scipy; for building, headless Chrome or the skill's Remotion project; Blender 5 for real 3D. Free by
-default (edge voices, Codex for images); a paid voice or image API only with the user's key and permission.
+default (the local VoxCPM2 voice when installed, else edge; Codex for images); a paid voice or image API only with the user's key and permission.
 **`references/director-toolbox.md` has the exact command for everything below** — the voice layer, ingest, capture,
 looks and themes, Blender clips and devices, library shots as parts, accents, score and SFX, the checks — every one
 verified in a director-path folder. Open it when you build.
@@ -223,7 +223,7 @@ is still asked and costed for this film.
 
 Then voice every line with `scripts/say.py` (the skill's voice layer: word timings in the written words, a
 pronunciation lexicon for characters with more than one reading and for names, initialisms spelled for a Chinese
-voice; a paid or `say` voice, which reports no timings, gets them ALIGNED from the free voice saying the same words —
+voice; a paid or `say` voice, which reports no timings, gets them ALIGNED from the free voice saying the same words (VoxCPM2: heard back locally) —
 `scripts/word_align.py`, median error ~10-30 ms; voices and flags in the toolbox). Then hear it back:
 `python3 scripts/voice_asr_qa.py <film_dir>` transcribes the voice (faster-whisper, ~30 s for 2 minutes) and holds
 every line against the script and its caption times — a dropped or doubled phrase or drifting captions are red, a

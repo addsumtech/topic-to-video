@@ -9,7 +9,8 @@ with a gentle Ken Burns move. Nothing is redesigned. For a NEW film that uses a 
 director path (SKILL.md).
 
 The film is one folder, `<out_dir>`, whose source of truth is `storyboard.json`: you edit text and timing in it,
-the scripts make the media. Free by default (edge-tts + ffmpeg; LibreOffice for .pptx).
+the scripts make the media. Free by default (the local VoxCPM2 voice when installed, else edge-tts; ffmpeg;
+LibreOffice for .pptx).
 
 ## 1. Ask — once, with options
 

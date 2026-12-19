@@ -100,7 +100,9 @@ script's `voice`, else its language's default; `--voice` only for a voice the us
 - per-word timings in `<clip>.words.json`, in the WRITTEN words (the caption's spelling);
 - a pronunciation lexicon `{written: spoken}` applied for the voice only (多音字, brand names, a misread term);
 - initialisms spelled for a Chinese voice (AI as A-I);
-- engines: `edge:<id>` (free), `minimax:<id>` / `openai:<id>` only with the user's own key, `say:<name>` offline;
+- engines: `voxcpm` (VoxCPM2, local and offline, the default when installed: install, one voice per film and an
+  edge-vs-VoxCPM2 comparison in `references/tts-voices.md`), `edge:<id>` (free), `minimax:<id>` / `openai:<id>` only
+  with the user's own key, `say:<name>` offline;
 - a transient edge failure retried; any other failure stops with its reason (never a silent different voice).
 
 **The audition and the voice pick (checkpoint 1).** `python3 scripts/script_audition.py <film_dir> [--voice <spec>]
@@ -109,7 +111,8 @@ line, a middle pair) and speaks them in the script's voice or `--voice` into `au
 `--allow-paid`, i.e. after the user picked it); `python3 scripts/voice_qa.py <film_dir>` marks where it sounds written
 (advisory). MiniMax candidates: `MINIMAX_API_KEY=… python3 scripts/voice_sample.py <film_dir> --gender female|male
 --lang <code> --text "<the hook line>"` -> `voice_samples/` (the key out of band, never in chat or a file). A paid or
-`say` voice reports no word timings: `say.py` aligns them from the free edge voice speaking the same words
+`say` voice reports no word timings: `say.py` aligns them from the free edge voice speaking the same words (VoxCPM2's
+are heard back by the local recogniser instead, so its text never leaves the machine)
 (`scripts/word_align.py`; measured median 0-18 ms, p90 <= 60 ms, worst ~0.2 s at a line's last word), and stops with
 the reason if it cannot (no edge-tts): the timeline is never guessed.
 

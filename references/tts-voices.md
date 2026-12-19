@@ -10,7 +10,8 @@ Set `meta.voice` in `storyboard.json` before running `tts.py`:
 }
 ```
 
-Format: `"provider:name"`. Provider is `edge` (preferred, free neural), `say` (offline macOS fallback), `openai`, or `minimax` (cloud, paid).
+Format: `"provider:name"`. Provider is `voxcpm` (local VoxCPM2, the default when installed), `edge` (free neural, the
+default otherwise), `say` (offline macOS fallback), `openai`, or `minimax` (cloud, paid).
 
 ---
 
@@ -83,7 +84,62 @@ before committing to a full TTS pass.
 
 ---
 
-## edge-tts (preferred free voice — natural neural, cross-platform)
+## Local: VoxCPM2 (offline, Apple Silicon — the default voice when installed)
+
+VoxCPM2 (`mlx-community/VoxCPM2-8bit`, Apache-2.0, 3.2 GB, 48 kHz, 30 languages incl. zh/en) runs on the Mac through
+MLX: the text never leaves the machine — not for the voice, and not for its word timings, which the local recogniser
+hears back (`word_align.from_recogniser`, faster-whisper `small`) instead of the online edge reference.
+
+**It is the default when ready**: Apple Silicon, `mlx-audio` importable, the model on disk, faster-whisper and its
+`small` model on disk. Otherwise the default is edge, and every voicing says why in one line:
+`[tts] VoxCPM2 not ready (model missing: hf download mlx-community/VoxCPM2-8bit), using edge`. An explicit
+`meta.voice` / `--voice` always wins. `python3 scripts/doctor.py` reports it.
+
+**Install (once).** Into the Python that runs the skill; the downloads are yours, nothing downloads at voicing time
+(the model is loaded from its folder with `HF_HUB_OFFLINE=1`):
+
+```bash
+python3 -m pip install mlx-audio faster-whisper
+hf download mlx-community/VoxCPM2-8bit            # -> ~/.cache/huggingface/hub (or $HF_HUB_CACHE)
+hf download Systran/faster-whisper-small          # the local recogniser that times the words
+```
+
+A model kept elsewhere: `hf download mlx-community/VoxCPM2-8bit --local-dir <dir>` and `export TTV_VOXCPM_MODEL=<dir>`.
+Missing pieces stop with the command that fixes them; on an Intel Mac or another OS it refuses (MLX is Apple-Silicon only).
+
+**Try it** (one Chinese sentence to a file, run in the skill folder):
+
+```bash
+python3 scripts/say.py "今天我们用三分钟，讲清楚地球内部是什么样子。" --out ~/Desktop/voxcpm_try.mp3 --voice voxcpm
+```
+
+**Compare it with edge by ear** (the same lines in both engines -> `edge.wav`, `voxcpm.wav`, `text.txt`):
+
+```bash
+python3 scripts/voice_compare.py "第一句。" "第二句。" "第三句。" --out-dir ~/Desktop/voice_compare
+```
+
+**Pick it**: `meta.voice` (storyboard.json) / `voice` (script.json) / `say.py --voice` / `script_audition.py --voice`:
+
+| Spec | Voice |
+|---|---|
+| `voxcpm` | the default designed voice for the language (female; `meta.voice_gender: male` for male) |
+| `voxcpm:design=<description>` | a voice designed from your description, e.g. `voxcpm:design=A calm adult male narrator` |
+| `voxcpm:ref=<clip.wav>` | cloned from a clip (path relative to the film folder) |
+
+**One voice for the whole film.** Generated from text alone, VoxCPM2 samples a new speaker on every line. So the voice
+is designed ONCE (a description, a fixed seed) into `<film>/voxcpm_voice_<hash>.wav`, and the first voicing — the
+audition, `say.py --lines`, or `tts.py` — records `voxcpm:ref=voxcpm_voice_<hash>.wav` in the script. Every line, and
+every line voiced again after an edit, is cloned from that clip under the same seed. Keep the clip with the film: if
+it is gone, voicing stops rather than invent a new voice.
+
+**A reference clip of your own** (`voxcpm:ref=`): 5-15 s of clean speech. It must be **your own voice or one you have
+the right to use** — never a real person's voice without their consent. The skill never clones anyone by default:
+its default voice is designed from a description.
+
+---
+
+## edge-tts (free online neural voice — the default when VoxCPM2 is not installed)
 
 `edge-tts` uses Microsoft Edge's free online neural voices — far more natural than `say`,
 and it runs on any OS (not just macOS). Install once:
