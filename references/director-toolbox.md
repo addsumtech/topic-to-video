@@ -131,7 +131,8 @@ each sequence seam; no clipping, even loudness across lines.
   board (`design/boards/<shot>.png`, else the hero keyframes in hero order, else — with `--page` — the page itself at
   20/50/85 % of the shot, else a grey card from the treatment marked BOARD MISSING), each caption ON the picture: the
   page's own `data-caption` (with `--page`), else at the film's caption home; never over a keyframe (it has its own); the shot id and line in a strip under it, the voice on the timeline. With `--page` it runs the
-  fast layout checks on the blocking: the caption home must be clear ground, and it runs page_overlap_qa (~80 s for
+  fast layout checks on the blocking: the caption home must be quiet ground (scenery the letters read on passes; drawn
+  content, words or melting letters do not: `caption_spots.py`), and it runs page_overlap_qa (~80 s for
   2 minutes). It exits 1 until they pass. The user approves it before the full build. To look at a blocking between
   animatic runs, render only the moments (`film_frames.py <film_dir> --at 2.9,8.9 --out work/look`), never the whole
   film: that is the build's render, after approval.
@@ -1054,7 +1055,8 @@ A starting point measured on 20 official launch films (`references/craft-standar
 `python3 scripts/film_qc.py <film_dir>` (each check's own doc in `references/pipeline-scripts.md`): flash, rewind (against `_plan.json`'s cuts), picture glide, empty frames,
 shake, overlaps (`page_overlap_qa`: words or controls colliding on `film.html` over time, judged per line
 fragment; mark a deliberate stack `data-overlap-ok`) and caption size (`caption_size_qa`: the burned caption line ≥ 4.6 % of the frame height in glyph ink, i.e. a
-~54-56 px font at 1080p) on `final.mp4`; exit 1 on any red. `_plan.json`:
+~54-56 px font at 1080p) on `final.mp4`; exit 1 on any red. Glide, shake and pan speed print LOOK, never red: they are
+craft findings to judge on the frames (`film_qc.LOOK` says why). `_plan.json`:
 `{"video": "final.mp4", "fps": 30, "frames": N, "cuts": [...], "segments": [{"start", "end", "kind": "shot"|"loop"}]}`,
 the cuts computed by the same rule the renderer uses to switch shots (a plan that rounded differently put a cut one
 frame off and rewind_qa reported a replay). picture_glide_qa judges a tile only in the directions its texture pins

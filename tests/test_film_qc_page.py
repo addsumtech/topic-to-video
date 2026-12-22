@@ -117,3 +117,16 @@ def test_frames_mode_works_before_the_film_is_assembled(tmp_path):
     (tmp_path / "shot_plan.json").unlink()
     r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--frames", "10-30"], capture_output=True, text=True)
     assert r.returncode == 2 and "shot_plan.json" in r.stderr and "timeline.json" in r.stderr, r.stderr
+
+
+def test_a_craft_finding_is_shown_and_a_defect_is_red(tmp_path, monkeypatch, capsys):
+    (tmp_path / "final.mp4").write_bytes(b"x")
+    (tmp_path / "_plan.json").write_text('{"video": "final.mp4", "fps": 30, "frames": 30, "cuts": [], "segments": []}')
+    bad = [sys.executable, "-c", "print('THING <- found'); raise SystemExit(1)"]
+    monkeypatch.setattr(film_qc, "checks", lambda *a, **k: [(n, bad) for n in film_qc.LOOK])
+    assert film_qc.main([str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert out.count("LOOK ") == len(film_qc.LOOK) and "THING <- found" in out and "CLEAN" in out
+    monkeypatch.setattr(film_qc, "checks", lambda *a, **k: [("copy", bad), ("glide", bad)])
+    assert film_qc.main([str(tmp_path)]) == 1
+    assert "RED — copy" in capsys.readouterr().out

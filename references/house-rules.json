@@ -151,7 +151,7 @@
   },
   {
    "id": "no-caption-band-or-strip-under-the-picture-the",
-   "rule": "no caption band or strip under the picture: the picture fills the frame and each caption sits on its own empty ground (white sheet, dark ground) for its whole time, covering nothing (caption_spots.py)",
+   "rule": "no caption band or strip under the picture: the picture fills the frame and each caption sits on quiet ground it reads on (sky, water, a wall, a dim floor, a clean sheet) for its whole time, never over the subject, a face or words (caption_spots.py)",
    "stage": "design",
    "date": "2026-11-25",
    "status": "active"
@@ -228,14 +228,14 @@
   },
   {
    "id": "a-product-film-covers-the-product-s-general",
-   "rule": "A product film covers the product's general promise and real range (its kinds of input, uses, styles), never one example case stretched over the film; a worked example gets at most one beat",
+   "rule": "A product film argues one claim through ONE real example carried from start to finish, chosen so the product's main strength is seen on it, and then shows the real range (other inputs, uses, styles) in one fast passage, so the example never reads as the product's only use",
    "stage": "plan",
    "date": "2026-12-08",
    "status": "active"
   },
   {
    "id": "a-product-film-is-about-that-product-alone-the",
-   "rule": "A product film is about that product alone: the film's own craft is the maker's demonstration, never a segment about how the film itself was made or a second product's pitch",
+   "rule": "A product film is about that product alone: never a segment about how the film itself was made or a second product's pitch; when the product makes the kind of thing the film is, one line may say so",
    "stage": "plan",
    "date": "2026-12-08",
    "status": "active"

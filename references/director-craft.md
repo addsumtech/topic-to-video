@@ -47,14 +47,15 @@ coverage inside a sequence).
   scale, never from changing the look.
 - **Hierarchy:** one focal point per frame, then at most two supporting levels. Achieve it with size, contrast and
   position before colour. Squint test: blur the frame; the focal point must still win.
-- **Colour:** a neutral ground, ink, and ONE accent that means "what the voice is pointing at". A second accent
+- **Colour:** the film's colours come from its subject and change with its story (a colour script: one light and two or
+  three colours per sequence); ONE accent means "what the voice is pointing at". A second accent
   only for a real second meaning (good vs bad). Colour carries meaning across the whole film: the same thing is
   the same colour every time.
 - **Type:** one or two families; three or four sizes in a clear ratio; lining figures for numbers; short lines.
   Text in a video is read in the time it is on screen: under ~7 words per label, and on screen long enough to
   read twice.
 - **Grid and margins:** a consistent grid and generous margins (title-safe ~5-10 % from each edge); keep the
-  caption band clear of pictures. Alignment is what makes a frame look designed.
+  caption's home on quiet ground (scenery it reads on, never the subject). Alignment is what makes a frame look designed.
 - **Gestalt:** proximity groups, similarity relates, a shared region binds. Use them instead of boxes and lines.
 - **White space is a choice.** A sparse frame is strong when its one object is the point; a frame left nearly
   empty while the voice goes on is a hole (`empty_frame_qa` reports holds of 1 s or more).
@@ -106,6 +107,11 @@ stays readable. `assets/html/accents.js` gives them as pure functions of time, w
 - **Silence** before the payoff line makes it land.
 
 ## 6. Structure — what every short film needs
+- **Somebody, somewhere, wanting something.** People follow a person with a problem further than a fact: emotional design
+  helps people remember and understand, modestly but reliably (meta-analyses: Brom et al. 2018, 33 samples; Wong & Adesope
+  2021), and a decorative detail off the point does the opposite. So the feeling comes FROM the content: the person it
+  happened to, the stake, the moment it was found out.
+- **But, so, until.** Each sequence happens because of the last. If "and then" joins two of them, one is out of place.
 - **Hook in the first 3-5 s:** a question, a surprising demonstration, or a tension the viewer wants resolved.
   Show it; do not announce it.
 - **One message.** Every sequence serves `the_one_thing` from the brief; anything that does not is cut.

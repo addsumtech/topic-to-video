@@ -30,6 +30,9 @@ your plan. You do not write final narration; you design content beats.
   "subject": "real | mechanism | product | tutorial | data | maths | story — what the film is ABOUT, which sets the designer's register: `real` when its truth is what a real place, person or history looked like and did (cameras and records caught it; the film must then show them: scripts/register_qa.py); `mechanism` when it is how something works inside, even inside a real event (Apollo 11's computer overloading, the Titanic's compartments filling)",
   "director_note": { "thesis": "one sentence — what this video argues", "not": ["explicit exclusions"], "tone": "one word", "audience": "who watches, in a phrase — from the interview's Purpose answer", "override_why": "OPTIONAL — one line per override (arc_kind, tempo), only when one is overridden" },
   "anti_slop": ["faithfulness bans, e.g. no stat without a source_ref", "no invented numbers/citations"],
+  "person": "who it is about or matters to, from the sources, and where they appear — or null plus why (rule 7e)",
+  "claim": "PRODUCT films: the one sentence the viewer must believe at the end (rule 7d)",
+  "carrier": "PRODUCT films: the ONE real task carried from first beat to last, whose it is, what it teaches (rule 7d)",
   "rhythm": "the PACING arc, e.g. hook-fast → 3 build beats → SLOW climax → sparse hold",
   "assumed_known": ["concepts/terms the audience may start with — a dependency may rest on these without an introducing beat"],
   "beats": [
@@ -44,6 +47,7 @@ your plan. You do not write final narration; you design content beats.
       "builds_on": ["already-introduced concepts (or assumed_known) this beat depends on"],
       "stage": "hook | ground | build | why | land — the beat's role in BUILDING understanding (see the learning arc)",
       "energy": "low | medium | high | peak — the beat's emotional register (feeds the designer's rhythm)",
+      "feeling": "one word: what the viewer should feel here; it changes across the film (rule 7e)",
       "est_seconds": 5,
       "climax": true,
       "hold": true } ] }
@@ -129,12 +133,14 @@ your plan. You do not write final narration; you design content beats.
    on it in story order, never flashed ahead as a teaser of a later moment (slide-maker v2, 2026-12-08: a 7 s
    flash-forward cold open; the user: "前7秒是在干什么我也不理解，是在预告吗"). The user's own example of a film worth
    watching was a product intro woven with real use.
-7d. **A product film plans the product, all of it, and only it.** Its beats cover the general promise and the real
-   range a buyer weighs (the kinds of input, the uses, the styles or modes, how the user stays in control), each
-   from the product's own sources; one worked example gets at most one beat, never the spine (slide-maker v2: a
-   general PPT skill planned as "a paper becomes a deck", the user: "这个skill是一个通用的ppt skill"). The film is
-   about that product alone: never a segment about how the film itself was made, nor a second product's pitch, even
-   when the maker is the user's own (the user: "更多的像是ppt skill和video skill的杂糅").
+7d. **A product film argues one claim through one example, then shows its reach.** Write `"claim"`: the one sentence a viewer
+   must believe at the end, in the product's own promise. Write `"carrier"`: the ONE real task that is carried from the
+   first beat to the last, whose it is, and what the viewer learns from it for its own sake. Every feature beat does
+   something TO the carrier; a feature the carrier does not need goes in the `reach` (one fast beat that shows the other
+   inputs, uses and styles) or is cut. This is how both failures are avoided: a list of features nobody can retell, and
+   one example that reads as the product's only use (slide-maker v2, the user: "这个skill是一个通用的ppt skill"). The beats run
+   want → obstacle → turn → proof → reach → start. The film is about that product alone: never a segment about how the
+   film itself was made, nor a second product's pitch (the user: "更多的像是ppt skill和video skill的杂糅").
    Its `"playback"` (every plan has one) decides what can be read: a README autoplays muted ~800 px wide, a feed plays on
    a phone. The first beat of a product film names the
    product and its one-line promise in the product's own words within 3 s; every claim a beat makes pays off on screen
@@ -148,8 +154,16 @@ your plan. You do not write final narration; you design content beats.
    A **narrated product film** is planned as an explainer of the product (point 8 holds; the user, 2026-12-10: "站在没
    使用过的用户角度…看完之后有使用的兴趣"): positioning is the `ground`, told as a contrast — how the viewer does it
    today → how it goes with the product — after the 3 s name-and-promise; ONE principle (how it works, simplified but
-   true) is the `build` the features rest on; 3-5 features, each shown in use WITH its result (more becomes a feature
-   tour); the `land` is why a first-time user should try it now.
+   true) is the `build` the features rest on; the few features the `carrier` needs, each shown in use WITH its result; the
+   `land` is why a first-time user should try it now.
+7e. **Someone, and how it feels.** Write `"person"`: who this is about or who it matters to, from the sources (who found it,
+   who it happened to, whose job it is), and where they appear; or null with one line of why, for a subject that truly has
+   none. Never invent a person, a quote or a feeling and present it as real; a typical user may stand for users when they are
+   plainly that. Give each beat a `"feeling"`: one word for what the viewer should feel there (curious, uneasy, awed,
+   relieved, amused, sad). The words must change across the film, and the change is the story: a plan whose every beat is
+   "interested" is a report. A sober subject is moved by restraint, not by adjectives.
+7f. **Few numbers.** A viewer keeps two or three. Choose the ones the story turns on, give each a familiar measure, and leave
+   the rest to the sources (the Gemini 4 film read out more than a dozen in under two minutes).
 8. **Learning arc + prerequisite ordering (build understanding step by step).** Beyond the tension arc,
    scaffold the KNOWLEDGE via each beat's `stage`: (1) after the `hook`, ≥1 `ground` beat anchors the topic
    in something the audience already knows BEFORE the first `build` (name the familiar anchor in

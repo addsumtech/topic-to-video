@@ -125,6 +125,16 @@ knows the topic is explaining it to you — not like a press release or a chatbo
   read it before writing narration in any language. Its numbers mark where to LOOK, never a target:
   rules remove only about half of AI flavour, and over-applying them produces its own "rule voice".
 
+**4b. Make it matter.** Correct and flat is a failure too.
+- Write from someone's side: the plan's `person` wants, fears, waits or loses something, as the sources have it. One true
+  detail of theirs (what time it was, what they had in their hands) does more than an adjective. No invented feelings.
+- Join lines with *but*, *so*, *until*. If two lines could swap places, one is not doing its job.
+- Follow each beat's `feeling`: let the sentences get shorter as it tightens and longer as it opens. Humour is welcome where
+  the subject is not somber; it comes from the facts.
+- Leave room. Where the picture should land alone, end the line and give it a `"pause"` (0.8-2.5 s) in `script.json`. The
+  strongest line of the film is usually short, plain, and followed by silence.
+- Two or three numbers, each beside something the viewer can picture.
+
 **5. Stay strictly faithful — non-negotiable.**
 Every claim, number, name, and date must trace to a `source_ref` or the material. Invent nothing —
 no figures, no citations, no "facts" the source doesn't support. If a beat's intent asks for

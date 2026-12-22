@@ -84,3 +84,31 @@ def test_by_default_every_caption_has_one_home_and_a_blocked_home_is_red_not_mov
     assert cs.main([str(d), "--caps", "caps.json"]) == 1
     spots = json.loads((d / "work" / "caption_spots.json").read_text())
     assert spots == {"0": [960, 1012, "light"]}
+
+
+def _hills(lo, hi, seed=3):
+    """A textured landscape band: a gradient with soft shapes and grain between two luminances."""
+    from scipy import ndimage
+    r = np.random.default_rng(seed)
+    n = ndimage.gaussian_filter(r.standard_normal((104, 900)), 14)
+    y = lo + (hi - lo) * (0.5 + 0.5 * n / np.abs(n).max()) + r.standard_normal((104, 900)) * 1.5
+    return np.repeat(np.clip(y, 0, 255)[..., None], 3, 2).astype(np.uint8)
+
+
+def test_scenery_a_caption_reads_on_is_quiet_ground():
+    # 2026-12-22: the uniform-ground rule failed every landscape, so films were built on flat near-black
+    assert cs.ground([_hills(20, 85)]) == "dark"
+    assert cs.ground([_hills(170, 235)]) == "light"
+
+
+def test_scenery_where_the_letters_melt_or_the_detail_is_as_fine_as_they_are_is_not():
+    assert cs.ground([_hills(40, 235)]) is None                     # half bright, half dark: no ink reads
+    busy = _hills(20, 60)
+    busy[:, ::6] = 95                                               # a fence of strokes behind the words
+    assert cs.ground([busy]) is None
+
+
+def test_a_mark_on_a_flat_sheet_is_still_content():
+    a = np.full((104, 900, 3), 250, np.uint8)
+    a[40:60, 300:420] = 150
+    assert cs.ground([a]) is None

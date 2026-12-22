@@ -4,6 +4,15 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 
 ## Unreleased
 
+### Fuller frames, stories, fewer rules
+- **Captions no longer need empty ground.** `caption_spots` (and the animatic that uses it) accepted only a box of one flat colour, which pushed films onto flat near-black or off-white. It now accepts scenery the letters read on (contrast and fine detail measured) and still refuses drawn content on a flat sheet.
+- **`scripts/film_siblings.py`** sets each keyframe beside the delivered frames it most resembles and prints how much of it is void; shown at checkpoint 2 and to the keyframe reviewer.
+- **The designer** (rewritten, 7,300 to 2,700 words): the picture is a source that adds what the words cannot; the frame is a place the subject fills; a colour script; a person where the story has one; and a comparison with past films.
+- **Product films** argue one claim through one real example from start to finish, then show the product's reach in one passage. Two contradictory house rules reconciled.
+- **Feeling:** the plan names a `person` and a `feeling` per beat; the writer makes it matter without inventing; a line can carry its own `pause`; a story, history or place film is asked about music.
+- **SKILL.md** (rewritten, 9,400 to 3,400 words): five things bind, everything else is judgement. The operational detail moved to `references/build-rules.md`.
+- **Checks:** glide, shake and pan speed are now LOOK findings, not reds.
+
 ### Ideas (巧思)
 - The designer asks one film-scale question after the nine: what single thing (a shape, object, word, sound or running example) can run through the whole film, returning at the hook, the turn and the close with a new meaning each time; its appearances and their match seams go in the treatment.
 - Product films show the product working on one real example the viewer also learns from; when the product makes the same kind of thing as the film, the film can be its own proof.

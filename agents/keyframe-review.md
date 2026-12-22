@@ -34,8 +34,12 @@ clips were modelled from memory and only the user saw it (2026-12-19). `python3 
 design/keyframes` prints each frame's CLAY share (lit surfaces with no texture at their size): a CLAY frame is crude.
 
 Then judge them against the designer's mind (`agents/film-designer.md`, "The mind you design with"):
-- **anchored**: compare with the films this skill already delivered, a strip of each in `~/.topic-to-video/films/`.
-  A frame that repeats one of them in look, layout, staging or signature move is a fail; name the film it repeats.
+- **anchored**: `design/siblings.jpg` (`scripts/film_siblings.py <film_dir>`; run it when it is missing) sets each frame beside
+  the three delivered frames it most resembles. One that could belong to an older film is a fail; name the film.
+- **unplaced**: you cannot say where we are, the subject floats mid-size in a dark or pale void nobody justified in the
+  treatment, or there is no near, middle and far. The fix is a place, a light or a scale, not more objects.
+- **silent**: it shows exactly what its line says and nothing else. Name what the picture could tell that the words do not.
+- **unfelt**: you feel nothing, or the same thing in all three.
 - **too small**: is any frame something a motion designer would save to their reference folder? A frame that is
   only correct is "clear but forgettable".
 - **one trick**: do the three frames use the techniques their content asks for, or one technique for everything?

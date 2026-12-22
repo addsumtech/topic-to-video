@@ -89,4 +89,4 @@ def test_accents_are_pure_finite_and_never_go_back(tmp_path):
 
 def test_skill_md_points_at_the_accents():
     skill = open(os.path.join(os.path.dirname(__file__), "..", "SKILL.md"), encoding="utf-8").read()
-    assert "assets/html/accents.js" in skill
+    assert "assets/html/" in skill and "`accents.js`" in skill

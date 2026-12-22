@@ -25,7 +25,7 @@ is a caption-free blocking frame. The user approves the animatic with the captio
 On 2026-11-26 the Apollo animatic showed the line only under the picture. Re-framing every shot for a fixed caption
 after approval cost a full re-render.
 
-THE LAYOUT CHECKS (with --page), before the user sees the cut: every capture's caption home must be one clear ground
+THE LAYOUT CHECKS (with --page), before the user sees the cut: every capture's caption home must be quiet ground
 (caption_spots.ground), plus page_overlap_qa (words colliding, a readable line cut by the frame's edge; ~80 s for a
 2-minute film) on the blocking page, plus the 3D stage's contacts at every capture (st.contacts(): a thing cutting
 through another or sunk into the floor, one inside another, a body in front of a screen's words; ~0.1 s a capture).

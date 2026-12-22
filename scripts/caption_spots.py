@@ -19,10 +19,23 @@ explicit --x/--y candidate lists. Then the search below runs, and the choice get
 HOW. Render the film once with its captions hidden (the page's own switch), then run this. `caps.json` is
 [[t0, t1, text], ...] in film seconds (a caption starting before 0 is checked from frame 0). For each caption, the
 first candidate centre (the previous caption's spot first, so captions do not jump; then every --y row by every --x)
-whose box — the text's width at --size plus a
-margin — is ONE uniform ground on every frame while the caption is on screen (sampled every 2nd frame) wins:
-nothing drawn there, no edge or moving thing passing through. The ground's tone picks the ink: "light" ground →
-dark text, "dark" ground → light text. The page then draws each caption at its spot.
+whose box — the text's width at --size plus a margin — is QUIET GROUND of one tone on every frame while the caption is
+on screen (sampled every 2nd frame) wins. The ground's tone picks the ink: "light" ground → dark text, "dark" ground →
+light text. The page then draws each caption at its spot.
+
+QUIET GROUND IS NOT EMPTY GROUND (2026-12-22). It was one: 99.8 % of the box within 18 levels of its median, so sky,
+water, a hillside, fog or a lit floor all failed, and the only picture that passed was a flat near-black or off-white
+one. 16 of the skill's 23 films are over three-quarters such ground; a 5-minute 3D history film with a landscape behind
+every caption, each one easy to read, passed at 5 % of its moments. Two cases now:
+  a FLAT ground (a page, a sheet: most of the box is one colour to within FLAT levels): anything else in the box was
+    drawn there on purpose, so it is content, and the box fails as before;
+  SCENERY (a photograph, a 3D world, a gradient): the letters must read: at most MELT of the box is under 4.5:1 (WCAG)
+    against the ink, and at most BUSY of it is detail as fine as the letters' own strokes.
+Calibrated on 19 boxes just above that film's captions (13 pass; five of the six that fail have a sunset, people, city
+lights or an object's foot in them, one is a faint wave on a flat sky) and on 11 boxes of screens, code, charts and streets
+(9 fail; the two that pass hold part of a card on a soft gradient, which the page's own overlap check and the
+animatic's sheet must catch). What the pixels cannot know stays with the designer: scenery behind a caption is never
+the subject, a face, or anything the line names.
 A caption with no clean spot is printed and the exit is 1: change the edit (a framing with empty ground under its
 content, a pause in the voice while something sweeps the frame, an action timed after the caption) — never a
 strip, a scrim or a smaller caption.
@@ -47,19 +60,42 @@ FPS = 30
 MARGIN = 24          # px of empty ground kept around the text on each side
 OFF = 18             # a pixel this far (any channel) from the ground's median is not ground
 TOLERANCE = 0.002    # share of a box's pixels allowed off the ground (JPEG noise)
+FLAT, FLAT_SHARE = 3, 0.6   # most of the box this close to its median: a designed flat ground, not scenery
+MELT = 0.09          # scenery: share of the box whose contrast with the ink may be under 4.5:1
+BUSY, STROKE = 0.13, 12     # scenery: share of the box with detail of STROKE levels at a letter stroke's scale
 FONTS = ("/System/Library/Fonts/Helvetica.ttc", "/System/Library/Fonts/SFNS.ttf",
          "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 
 
+def _scenery_tone(a):
+    """'light' / 'dark' when a caption reads on this textured ground (the ink that melts least), else None."""
+    from scipy import ndimage
+    c = a / 255.0
+    c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722])
+    white, dark = ((1.05 / (c + 0.05)) < 4.5).mean(), (((c + 0.05) / 0.0565) < 4.5).mean()   # white; #101010-ish ink
+    if min(white, dark) > MELT:
+        return None
+    g = a @ np.array([0.299, 0.587, 0.114])
+    if (np.abs(g - ndimage.gaussian_filter(g, 4)) > STROKE).mean() > BUSY:
+        return None
+    return "dark" if white <= dark else "light"
+
+
 def ground(regions):
-    """'light' / 'dark' when every region (one per sampled frame) is one uniform ground of one tone, else None."""
+    """'light' / 'dark' when every region (one per sampled frame) is quiet ground of one tone, else None."""
     tones = set()
     for a in regions:
         a = np.asarray(a, dtype=int)
-        med = np.median(a.reshape(-1, 3), 0)
-        if (np.abs(a - med).max(2) > OFF).mean() > TOLERANCE:
-            return None
-        tones.add("light" if med.mean() > 128 else "dark")
+        off = np.abs(a - np.median(a.reshape(-1, 3), 0)).max(2)
+        if (off > OFF).mean() <= TOLERANCE:
+            tones.add("light" if np.median(a) > 128 else "dark")
+        elif (off <= FLAT).mean() >= FLAT_SHARE:
+            return None                       # something drawn on a flat ground
+        else:
+            tone = _scenery_tone(a)
+            if tone is None:
+                return None
+            tones.add(tone)
     return tones.pop() if len(tones) == 1 else None
 
 

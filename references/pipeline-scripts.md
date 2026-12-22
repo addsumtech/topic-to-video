@@ -1305,6 +1305,9 @@ agent on the beats it points at.
 - `scripts/line_sheet.py <film_dir> [--page film.html | --video PATH | --check]` — every spoken sentence beside its
   picture at 90 % of it (captions hidden), `design/lines/sheet_NN.jpg`, and `design/line_ledger.json` for the reviewer's
   per-line verdict (SHOWS / PARTLY / NOT-SHOWN / CONTRADICTS + why); `--check` reds a missing verdict or a CONTRADICTS.
+- `scripts/film_siblings.py <film_dir> [--images design/keyframes] [--out design/siblings.jpg]` — each keyframe beside the
+  three delivered frames it most resembles (`~/.topic-to-video/films/` strips), with its `void` share (flat near-black or
+  off-white above the caption band). A sheet to look at; advisory.
 - `scripts/film_deliver.py <film_dir> --encode --from A --to B` encodes frames A..B-1 with the voice to
   `work/range_A-B.mp4` (a sequence to watch before assembly); `film_qc --frames A-B` works before assembly from
   shot_plan.json + timeline.json.

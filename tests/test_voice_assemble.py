@@ -107,3 +107,22 @@ def test_words_already_written_back_by_the_voice_layer_pass_as_they_are():
     assert va.written_words(line, spoken, {"重庆": "崇庆"}) == [("他", 0.1), ("在", 0.2), ("重庆", 0.3)]
     with pytest.raises(va.AssembleError, match="l05"):
         va.written_words(line, _w(("他", 0.1), ("在", 0.2), ("成都", 0.3)), {"重庆": "崇庆"})
+
+
+def test_a_line_s_own_pause_replaces_the_gap_and_the_seam(tmp_path):
+    word = lambda w: [{"w": w, "t": 0.5}]                            # noqa: E731
+    one = [(0.5, 1.0)]
+    d = _film(tmp_path, [({"id": "a", "text": "Listen.", "pause": 1.5}, one, word("Listen")),
+                         ({"id": "b", "text": "Gone.", "pause": 0}, one, word("Gone")),
+                         ({"id": "c", "text": "Still.", "pause": 3}, one, word("Still"))])
+    tl = va.assemble(str(d), gap=0.35, seam=0.7, end=2.0)
+    a, b, c = tl["lines"]
+    assert b["start"] - a["end"] == pytest.approx(1.5, abs=0.02) and tl["seams"] == [b["start"]]
+    assert c["start"] - b["end"] == pytest.approx(0, abs=0.02)
+    assert tl["duration"] == pytest.approx(c["end"] + 2.0, abs=0.02)      # the last line is followed by the end hold
+
+
+def test_a_pause_that_is_not_a_silence_is_refused(tmp_path):
+    d = _film(tmp_path, [({"id": "a", "text": "Listen.", "pause": 30}, [(0.5, 1.0)], [{"w": "Listen", "t": 0.5}])])
+    with pytest.raises(va.AssembleError, match="pause"):
+        va.assemble(str(d))

@@ -61,6 +61,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # cost a second full one; caption size is now the animatic's)
 PAGE_CHECKS = ("overlaps", "copy", "facts", "pictures", "blur", "placeholders", "images", "contacts", "voice", "shot plan",
                "realism")
+# A CRAFT finding is a place to look, not a defect: printed as LOOK, never red. WHY (2026-12-22): 23 of the 33
+# last whole-film records (_qc.json) still held a red glide, and a keyword count of the films' notes finds a glide, shake
+# or pan-speed red argued away about three times as often as fixed; slide-maker v3 lost pushes the user had approved to a glide red. What
+# stays red is what a viewer cannot forgive: a wrong or unreadable word, a cut-off or blurred picture, a flash, a jump
+# back in time, a dropped frame.
+LOOK = ("glide", "shake", "pan speed")
 FILM_WIDE = ("repetition", "light", "mix", "shot plan", "voice", "images", "facts", "realism")
 
 
@@ -283,6 +289,9 @@ def main(argv):
             print("WARN %s\n%s" % (name, "\n".join("     " + l for l in warns[:6])))
         elif r.returncode == 0:
             print("OK   %s" % name)
+        elif r.returncode == 1 and name in LOOK:
+            print("LOOK %s (craft: judge it on the frames; fix it only if a viewer would see it)\n%s"
+                  % (name, "\n".join("     " + l for l in _findings(out, 12))))
         else:
             red.append(name)
             print("RED  %s (exit %d)\n%s" % (name, r.returncode, "\n".join("     " + l for l in _findings(out))))
