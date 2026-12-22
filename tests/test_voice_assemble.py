@@ -126,3 +126,12 @@ def test_a_pause_that_is_not_a_silence_is_refused(tmp_path):
     d = _film(tmp_path, [({"id": "a", "text": "Listen.", "pause": 30}, [(0.5, 1.0)], [{"w": "Listen", "t": 0.5}])])
     with pytest.raises(va.AssembleError, match="pause"):
         va.assemble(str(d))
+
+
+def test_a_respelled_word_the_voice_layer_already_wrote_back_is_taken_as_written(tmp_path):
+    # the heartbeat film (2026-12-22): lexicon {"Laennec": "Lah-eh-neck"}; say.py returned "Laennec", an English line
+    # waited for the reading and stopped, though a Chinese line had always taken either
+    d = _film(tmp_path, [({"id": "a", "text": "Laennec heard it."}, [(0.5, 1.5)],
+                          [{"w": "Laennec", "t": 0.5}, {"w": "heard", "t": 0.9}, {"w": "it", "t": 1.2}])],
+              lexicon={"Laennec": "Lah-eh-neck"})
+    assert [w["w"] for w in va.assemble(str(d))["lines"][0]["words"]] == ["Laennec", "heard", "it"]

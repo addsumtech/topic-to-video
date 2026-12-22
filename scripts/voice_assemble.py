@@ -137,7 +137,8 @@ def written_words(line, spoken, lex):
         if k >= len(spoken):
             raise AssembleError("%s: the voice ran out of words at %r" % (lid, w))
         t0 = spoken[k]["t"]
-        if core in lex:                                # consume spoken tokens until they spell the lexicon's reading
+        if core in lex and _norm(spoken[k]["w"]) != _norm(core):   # (say.py may have folded it back already)
+                                                       # consume spoken tokens until they spell the lexicon's reading
             want, got = _norm(lex[core]), ""
             while got != want:
                 if k >= len(spoken) or not want.startswith(got + _norm(spoken[k]["w"])):
