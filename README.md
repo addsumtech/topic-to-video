@@ -77,7 +77,7 @@ And every film gets a **signature idea** only its subject could have: a brain sl
 | **Designer** | Three concepts, a signature idea and finished hero keyframes; then the whole film as a rough cut on the real voice |
 | **Builders** | Blender and a lit 3D stage for objects, typed motion for text, real photos, maps and satellite images, apps, web apps and terminals captured from the real programs |
 | **Sound** | Effects on real events; a score only for launch films, held under the voice |
-| **Checker** | Up to 23 automatic checks on the rendered film (flashes, steps in a camera move, banding, clipped or overlapping text, objects passing through each other, a click that misses its button), then every shot opened at full size |
+| **Checker** | Up to 26 automatic checks on the rendered film (flashes, shots out of focus, steps in a camera move, banding, clipped or overlapping text, objects passing through each other, a click that misses its button), then every shot opened at full size |
 
 ## Two paths
 
