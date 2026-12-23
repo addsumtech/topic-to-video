@@ -27,9 +27,9 @@
 
 <table>
   <tr>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#heartbeat-sound"><img src="docs/assets/films/heartbeat-sound.jpg" alt="你的心跳声到底是什么声音"></a><br/><sub><strong>你的心跳声到底是什么声音（new）</strong> · 英文 · 1:37<br/>把一次心跳放慢约一百倍，穿过心脏看一遍，全程 Blender</sub></td>
     <td width="33%"><a href="https://video.addsumtech.com/cn/#claude-getting-started"><img src="docs/assets/films/claude-getting-started.jpg" alt="Claude 与 Claude Code 上手讲解"></a><br/><sub><strong>Claude 与 Claude Code 上手讲解</strong> · 英文 · 2:34<br/>真实的 App 界面和真实的 Claude Code 会话，录自一个演示项目</sub></td>
     <td width="33%"><a href="https://video.addsumtech.com/cn/#titanic-sinking"><img src="docs/assets/films/titanic-sinking.jpg" alt="泰坦尼克号为什么用了 2 小时 40 分钟才沉没"></a><br/><sub><strong>泰坦尼克号为什么用了 2 小时 40 分钟才沉没</strong> · 英文 · 1:49<br/>船按 1911 年图纸在 Blender 里建模；进水过程依据 1912 年的调查报告</sub></td>
-    <td width="33%"><a href="https://video.addsumtech.com/cn/#heartbeat-sound"><img src="docs/assets/films/heartbeat-sound.jpg" alt="你的心跳声到底是什么声音"></a><br/><sub><strong>你的心跳声到底是什么声音</strong> · 英文 · 1:37<br/>把一次心跳放慢约一百倍，穿过心脏看一遍，全程 Blender</sub></td>
   </tr>
   <tr>
     <td width="33%"><a href="https://video.addsumtech.com/cn/#sky-blue-sunset"><img src="docs/assets/films/sky-blue-sunset.jpg" alt="天空为什么是蓝的，晚霞为什么是红的"></a><br/><sub><strong>天空为什么是蓝的，晚霞为什么是红的</strong> · 中文 · 1:38<br/>每一片天空都按片中讲的瑞利散射算出来</sub></td>

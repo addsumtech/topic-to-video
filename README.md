@@ -27,9 +27,9 @@ Each of these began as one sentence in a chat. Click one to watch it, or see all
 
 <table>
   <tr>
+    <td width="33%"><a href="https://video.addsumtech.com/#heartbeat-sound"><img src="docs/assets/films/heartbeat-sound.jpg" alt="What your heartbeat sound really is"></a><br/><sub><strong>What your heartbeat sound really is (new)</strong> · English · 1:37<br/>A ride through one heartbeat, slowed about a hundred times, all in Blender</sub></td>
     <td width="33%"><a href="https://video.addsumtech.com/#claude-getting-started"><img src="docs/assets/films/claude-getting-started.jpg" alt="Getting started with Claude and Claude Code"></a><br/><sub><strong>Getting started with Claude and Claude Code</strong> · English · 2:34<br/>The real apps and real Claude Code sessions, captured in a demo project</sub></td>
     <td width="33%"><a href="https://video.addsumtech.com/#titanic-sinking"><img src="docs/assets/films/titanic-sinking.jpg" alt="Why the Titanic took 2 h 40 min to sink"></a><br/><sub><strong>Why the Titanic took 2 h 40 min to sink</strong> · English · 1:49<br/>The ship in Blender from the 1911 plans; the flooding as the 1912 inquiry found it</sub></td>
-    <td width="33%"><a href="https://video.addsumtech.com/#heartbeat-sound"><img src="docs/assets/films/heartbeat-sound.jpg" alt="What your heartbeat sound really is"></a><br/><sub><strong>What your heartbeat sound really is</strong> · English · 1:37<br/>A ride through one heartbeat, slowed about a hundred times, all in Blender</sub></td>
   </tr>
   <tr>
     <td width="33%"><a href="https://video.addsumtech.com/#sky-blue-sunset"><img src="docs/assets/films/sky-blue-sunset.jpg" alt="Why the sky is blue and sunsets are red"></a><br/><sub><strong>Why the sky is blue and sunsets are red</strong> · Chinese · 1:38<br/>Every sky computed from Rayleigh scattering, the physics the film explains</sub></td>
