@@ -31,7 +31,10 @@ it? It is **crude**, and the frames that show it are not clear and memorable, wh
 clips, bolts, legs, ropes), has the wrong proportions, or is flat-lit clay where the real thing has a finish (steel
 that reads as grey plastic, concrete with no pores or edges, a ground that reads as sand). The rail bench's rail and
 clips were modelled from memory and only the user saw it (2026-12-19). `python3 scripts/surface_qa.py --stills
-design/keyframes` prints each frame's CLAY share (lit surfaces with no texture at their size): a CLAY frame is crude.
+design/keyframes` prints each frame's CLAY share (lit surfaces with no texture at their size): a CLAY frame is crude. A SOFT
+frame (no detail at the finest size) you open at 100 %: unless the softness is the point (haze, a shadow on cloth), name
+what makes it soft (a lens blur, a material with nothing finer than ten pixels) as its first fix. The heartbeat film's
+soft keyframe was approved small on a sheet, and its user found the finished shots out of focus (2026-12-23).
 
 Then judge them against the designer's mind (`agents/film-designer.md`, "The mind you design with"):
 - **anchored**: `design/siblings.jpg` (`scripts/film_siblings.py <film_dir>`; run it when it is missing) sets each frame beside

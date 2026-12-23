@@ -4,6 +4,17 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 
 ## Unreleased
 
+### From making a whole film with it (the heartbeat film, all Blender)
+- **A soft shot is now reported.** `surface_qa` measures whether a picture has detail at its finest size: SOFT on keyframes and stills, and per shot of the finished film in `film_qc` (a LOOK finding). On that film's first version it names the very stretch its viewer called out of focus.
+- **No lens blur in a designed 3D shot;** close-up detail goes into the colour, where the denoiser keeps it (`detail.grain`, `detail.pixel_m`).
+- **`blender_clip` checks its own render** against a second Blender process and draws again any stretch that differs: a long Cycles process had lost an object for 57 of 129 frames without a word in its log. It also resumes a stopped render, redraws after an edit (it used to keep the old frames), and waits for memory beside another Blender render.
+- **No designed trembling:** at 24-30 fps it reads as a fault.
+- **`mix.py` names effects a phone or laptop cannot play** (nothing above 180 Hz).
+- **The share copy keeps more detail** (CRF 19, was 23; still under 95 MB).
+- **Two false alarms gone:** `seam_qa` no longer calls one camera going on through a cut, or a picture coming up from black, a cross-dissolve; `rewind_qa` says how to declare a cycle shown whole on purpose.
+- **Films at the plan's frame rate:** capture, encode and the page checks read it from `_plan.json` (they assumed 30 fps).
+- **Smaller:** a lexicon word in an English line is no longer refused by `voice_assemble`; one `images_ok.json` entry can speak for a folder of the film's own rendered frames; the user is told how long the renders will take before approving the build.
+
 ### Fuller frames, stories, fewer rules
 - **Captions no longer need empty ground.** `caption_spots` (and the animatic that uses it) accepted only a box of one flat colour, which pushed films onto flat near-black or off-white. It now accepts scenery the letters read on (contrast and fine detail measured) and still refuses drawn content on a flat sheet.
 - **`scripts/film_siblings.py`** sets each keyframe beside the delivered frames it most resembles and prints how much of it is void; shown at checkpoint 2 and to the keyframe reviewer.

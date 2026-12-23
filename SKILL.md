@@ -191,7 +191,8 @@ model. A page slow to seek (over ~1 s) blocks in draft (`const DRAFT = true`: `p
   clock's audio, `design/motion_preview.mp4`) and dispatch `agents/blind-viewer.md`, fresh, told nothing but the file and
   `playback`. Fix every confusion it names. One blind viewer finds in minutes what every insider missed.
 
-**Checkpoint 3: the user watches the animatic and the preview.** Ask: build it · change something (which shot, what). A
+**Checkpoint 3: the user watches the animatic and the preview.** Say how long the renders will take (a Blender shot: one
+final frame's seconds x its frames). Ask: build it · change something (which shot, what). A
 change here costs minutes; after the build, a re-render each. Never render the whole film at full quality before this.
 
 ### 6. Build — sequence by sequence, ONE pass
@@ -219,7 +220,9 @@ user approved.
   text is never enlarged.
 - **Camera moves have a job and an end**: they land and hold. Every shot has its subject on screen from its first frame.
 - **Before a sequence is handed on**, look at its settled frames on one sheet and run `python3 scripts/film_qc.py <film_dir>
-  --frames A-B`. A Blender shot is settled on stills and a small clip before its one full render.
+  --frames A-B`. A Blender shot is settled on stills and a small clip before its one full render, and its first final
+  frames are opened at 100 % while the rest render: soft, a saw edge or a dark slit is cheap to fix there
+  (`references/3d-engines.md`, "Soft or sharp").
 - **A photoreal shot** has a `cine` spec and at most three blind rounds of `agents/realism-judge.md` (`references/3d-engines.md`,
   "Photoreal shots").
 

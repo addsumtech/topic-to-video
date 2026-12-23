@@ -71,6 +71,8 @@ def _args(argv):
     ap.add_argument("--anchors", default="")
     ap.add_argument("--objects", default="")
     ap.add_argument("--still", type=int)
+    ap.add_argument("--probe", default="", help="only these frames (1,40,90), to <out>/probe/NNNN.png: a second process's "
+                    "word on a clip's frames (scripts/blender_clip.py)")
     ap.add_argument("--samples", type=int, default=64)
     ap.add_argument("--layout", action="store_true", help="the ID pass and anchors only, no picture")
     ap.add_argument("--no-reuse", dest="reuse", action="store_false", help="render every frame whole")
@@ -85,6 +87,7 @@ def _args(argv):
     if a.screen and not _screenseq.frames_in(a.screen):
         raise SystemExit("--screen %s holds no pictures" % a.screen)
     a.anchors = [x for x in a.anchors.split(",") if x]
+    a.probe = [int(x) for x in a.probe.split(",") if x]
     a.objects = [x for x in a.objects.split(",") if x]
     if a.frames < 1 or a.fps < 1 or a.w < 2 or a.h < 2:
         raise SystemExit("frames/fps must be >= 1 and the frame at least 2x2")
@@ -195,13 +198,14 @@ def main(argv):
     if sc.render.use_motion_blur:        # one frame either side: the shutter opens before and closes after a frame
         span = range(a.still - 1, a.still + 2) if a.still else range(0, a.frames + 2)
         print("RUNNER-BLUR-KEYED " + json.dumps(_bake_pose(sc, mod, k, span, a.fps)))
-    if a.still:
-        sc.frame_set(a.still)
-        mod.pose(k, (a.still - 1) / a.fps)
-        show_screen(a.still)
-        sc.render.filepath = os.path.join(a.out, "still_%04d.png" % a.still)
-        bpy.ops.render.render(write_still=True)
-        print("RUNNER-DONE " + json.dumps({"still": a.still, "seconds": round(time.time() - t0, 1)}))
+    if a.still or a.probe:
+        for f, name in [(a.still, "still_%04d.png" % a.still)] if a.still else [(f, "probe/%04d.png" % f) for f in a.probe]:
+            sc.frame_set(f)
+            mod.pose(k, (f - 1) / a.fps)
+            show_screen(f)
+            sc.render.filepath = os.path.join(a.out, name)
+            bpy.ops.render.render(write_still=True)
+        print("RUNNER-DONE " + json.dumps({"still": a.still, "probe": a.probe, "seconds": round(time.time() - t0, 1)}))
         return
     colors = _idpass.palette(a.objects)
     if a.layout and not a.objects:

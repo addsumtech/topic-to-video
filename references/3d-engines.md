@@ -228,6 +228,43 @@ What lifts the picture, in order (each judged on the bench or in the craft study
 - **Model for three.js with `--glb`**: modifiers applied, sheen fixed, AO atlas optional; build at real scale in
   metres (glTF is metres, Y-up; the exporter converts Blender's Z-up).
 
+### Soft or sharp: a CG shot is judged at 100 %, from its keyframe on
+
+A designed 3D picture (a cutaway, the inside of a body, a mechanism) is as sharp as a photograph of the thing would be.
+The heartbeat film's first version was not, and its user saw it at once ("都存在一些虚化的感觉": it all looks slightly
+out of focus), in 28 seconds of it and already in the keyframe they had approved, and no check had said so (2026-12-23). The causes, in
+the order to rule them out:
+
+1. **Depth of field.** None in an illustrated or explanatory shot: at f/6 the near tissue, which is what the eye goes
+   to, was blurred, and it reads as a bad picture, not as depth. Near and far are told apart by light, size and overlap.
+   A lens blur belongs to a photoreal shot's `cine` spec.
+2. **The denoiser.** At few samples keep OIDN's defaults (prefilter Accurate, quality High): Fast / Balanced smeared
+   the texture at 8 samples.
+3. **No detail at that size.** A material whose finest feature is ~10 px on screen looks out of focus however sharp the
+   lens is. Give the shot's own size to `detail.grain(m, 3 * detail.pixel_m(distance, lens), stretch=...)`: fibres or
+   grain in the COLOUR. In the bump alone the denoiser smooths them away again. On a mesh that deforms, place it by the
+   rest position (`rest=`), else it swims.
+
+**Measured**: `python3 scripts/surface_qa.py --stills <keyframes or frames>` prints SOFT under 0.35 of `sharp`; `film_qc`
+lists the soft shots of the finished film (LOOK `soft`). It also names softness that is meant (a shadow on a curtain, an
+old press photograph): look at 100 % and decide.
+
+**The first finals are looked at while the rest render**: one frame of each shot at 100 %, beside a sharp one. In that
+film a row of saw teeth and two black slits stood in the first finals for hours, and were found after the last one.
+- **A border between two materials** is a mask in the shader, never a material switched face by face: that is the saw.
+- **A lamp that reaches 0** leaves Cycles' count of lamps and the light jumps in one frame (164 to 190 of 255 there):
+  keep it at a tiny power, or fade the whole light. `blender_clip.py` names such jumps.
+
+**A frame can be wrong without a word in the log.** One long process drew an object black for 57 of 129 frames and
+recovered by itself, and objects were lost three times more that day; a new process drew them right. `blender_clip.py` therefore asks a second
+process about the frames after each jump of light and draws the wrong stretch again. Rendering another way (your own
+loop, a queue)? Do the same: compare every repaired frame with the one it replaces.
+
+**What it costs, said before the user approves the build**: one final frame's seconds x its frames. A 97 s film that is
+Cycles from end to end was some 2,300 frames at 1080p, 8 samples, 8.6 s each on an M4: about 5.5 h for one pass, and
+each repaired shot adds its own. One heavy scene took 13 of the machine's 24 GB, so renders go one at a time (`blender_clip.py` waits
+for room beside another Blender).
+
 Blender 5 API traps met or documented: the compositor is `scene.compositing_node_group` (a `CompositorNodeTree` with a
 Group Output, `scene.node_tree` is gone); EEVEE's id is `BLENDER_EEVEE`; a UV-layer reference dangles after
 `uv_layers.new()`; with `--factory-startup` no GPU is enabled unless set (the kit's `render.configure` enables it and

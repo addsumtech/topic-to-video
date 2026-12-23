@@ -194,7 +194,8 @@ and prints how much of it is void. Look at the sheet. A frame that could belong 
 justify in a line, goes back to its place, light or scale, not to polish.
 
 A finish you are unsure of gets a design target first; stage objects take `Stage3D.craft` geometry and
-`Stage3D.surface` materials under a real rig; `surface_qa.py --stills` names clay (build-rules, "Finishing a keyframe").
+`Stage3D.surface` materials under a real rig; `surface_qa.py --stills` names clay and softness (build-rules, "Finishing a keyframe"). A keyframe is as
+sharp as the film must be: no lens blur outside a photoreal shot, and detail at the size the shot shows.
 
 ## 5. The treatment — `design/treatment.md` and a draft `shot_plan.json`
 

@@ -22,7 +22,8 @@ Runs, in order: flash_qa (a frame unlike both neighbours), rewind_qa (the pictur
 against the plan's cuts), picture_glide_qa (a picture stepping instead of gliding under a moving camera),
 empty_frame_qa (a blank hold of a second or more), shake_qa (the whole frame vibrating instead of travelling),
 cadence_qa (moving content stepped on a lower cadence than the film's fps: a 24 fps clip in a 30 fps film) and
-caption_size_qa (burned captions too small to read on a phone); with a film.html, page_overlap_qa (words or
+caption_size_qa (burned captions too small to read on a phone); surface_qa --film (LOOK: a shot with no detail at its
+finest size, i.e. soft); with a film.html, page_overlap_qa (words or
 controls colliding on the page over time, a readable line cut by the frame's edge, or a label whose glyphs are under
 the 32 px floor), film_copy_qa (every word shown
 comes from the sources or is declared), fact_qa (every spoken line and stated label passed agents/fact-checker.md as
@@ -66,7 +67,7 @@ PAGE_CHECKS = ("overlaps", "copy", "facts", "pictures", "blur", "placeholders", 
 # or pan-speed red argued away about three times as often as fixed; slide-maker v3 lost pushes the user had approved to a glide red. What
 # stays red is what a viewer cannot forgive: a wrong or unreadable word, a cut-off or blurred picture, a flash, a jump
 # back in time, a dropped frame.
-LOOK = ("glide", "shake", "pan speed")
+LOOK = ("glide", "shake", "pan speed", "soft")
 FILM_WIDE = ("repetition", "light", "mix", "shot plan", "voice", "images", "facts", "realism")
 
 
@@ -95,6 +96,7 @@ def checks(d, video, plan, span=None, page_dir=None):
         ("captions", [py, os.path.join(HERE, "caption_size_qa.py"), video]
          + (["--page", os.path.join(page_dir, "film.html")] if os.path.isfile(os.path.join(page_dir, "film.html")) else [])),
         ("colour", [py, os.path.join(HERE, "check_av.py"), "--colour", video]),
+        ("soft", [py, os.path.join(HERE, "surface_qa.py"), "--film", d]),
     ]
     page = os.path.isfile(os.path.join(page_dir, "film.html"))
     out = list(base)

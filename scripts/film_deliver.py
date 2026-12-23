@@ -18,7 +18,7 @@ a cover image, and the copy to the user's Desktop.
            the reason written to NOTES.md and _renders.jsonl.
            WHY THE GRAIN: an 8-bit dark gradient encodes as visible steps; the Grok Bot night sky measured CAMBI 8.0
            (visible past 5) on 9 of 26 shots; with grain 3 the worst was 4.1 and the median 0.13, UI text unchanged.
-Always:    `<video stem>.share.mp4`, the film small enough to send or host (CRF 23, under 95 MB; `share()`), delivered
+Always:    `<video stem>.share.mp4`, the film small enough to send or host (CRF 19, under 95 MB; `share()`), delivered
            beside the master as "<name> - share.mp4"; `<video stem>.credits.txt`, the credit every sourced picture the
            page shows, its map data and the assets its 3D shots fetched are owed (imagefetch.credit_lines,
            geo.credit_lines, asset_fetch.credit_lines), delivered beside it.
@@ -311,13 +311,13 @@ def cover(d, video, plan, out, page="film.html"):
     return "the video's frame at %.2fs — WITH its caption (mark the page's caption element data-caption)" % t
 
 
-SHARE_CRF = 23
+SHARE_CRF = 19         # at 23 the copy people watch had lost 8-17 % of the master's fine detail (heartbeat film, 2026-12-23)
 SHARE_CAP_MB = 95      # under GitHub's 100 MB file limit and most chat apps' video limits
 
 
 def share(video, cap_mb=SHARE_CAP_MB):
-    """`<video stem>.share.mp4`: the same film small enough to send or host (CRF 23, AAC 128k, faststart), re-encoded
-    to a bitrate under `cap_mb` when CRF 23 is still larger. Kept while it is newer than the film. Returns its path.
+    """`<video stem>.share.mp4`: the same film small enough to send or host (CRF 19, AAC 128k, faststart), re-encoded
+    to a bitrate under `cap_mb` when that is still larger. Kept while it is newer than the film. Returns its path.
     WHY: the MRI film's master (CRF 17 + grain) was 145 MB, over GitHub's 100 MB limit, and was re-encoded by hand for
     the showcase site (23 MB at CRF 23); every delivered film needs that copy."""
     out = os.path.splitext(video)[0] + ".share.mp4"

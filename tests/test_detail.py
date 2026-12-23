@@ -303,3 +303,56 @@ def test_layers_added_to_a_material_measure_metres_on_a_scaled_object(tmp_path):
     assert len(got) == 3, r.stdout[-2000:]
     for tag, span in got.items():                     # 9 px over 0.1 m: centres span 8/9 of it
         assert span == pytest.approx(0.1 * 8 / 9, rel=0.03), (tag, span)
+
+
+def test_a_pixel_on_the_surface():
+    assert detail.pixel_m(1.0, 36.0, 1920) == pytest.approx(1 / 1920)
+    assert detail.pixel_m(0.1, 72.0, 960) == pytest.approx(0.05 / 960)
+    with pytest.raises(ValueError):
+        detail.pixel_m(0.0, 50.0)
+
+
+GRAIN = r'''
+import sys, os, bpy
+sys.path.insert(0, %(root)r)
+from blender.kit import detail, lookdev as L
+T = %(tmp)r
+sc = bpy.context.scene
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+bpy.ops.mesh.primitive_plane_add(size=0.6, rotation=(1.5708, 0, 0))
+ob = bpy.context.object
+m = bpy.data.materials.new("tissue"); m.use_nodes = True
+g = L._G.on(m)
+px = detail.pixel_m(0.3, 50, 960)
+g.put(g.p.inputs["Base Color"], g.mixc(g.mapr(g.noise(30 * px, 2.0), 0.35, 0.65), (0.35, 0.06, 0.06, 1), (0.8, 0.4, 0.36, 1)))   # nothing finer than ~10 px
+ob.data.materials.append(m)
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
+cam.location, cam.rotation_euler = (0, -0.3, 0), (1.5708, 0, 0)
+cam.data.lens = 50
+sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sc.collection.objects.link(sun)
+sun.rotation_euler, sun.data.energy = (1.2, 0, 0.3), 3
+sc.render.engine = "CYCLES"
+sc.cycles.device = "CPU"              # never the GPU in a test
+sc.cycles.samples, sc.cycles.use_denoising = 8, True
+sc.render.resolution_x, sc.render.resolution_y = 960, 540
+for name in ("plain", "grain"):
+    if name == "grain":
+        detail.grain(m, 3 * px)
+    sc.render.filepath = os.path.join(T, name + ".png")
+    bpy.ops.render.render(write_still=True)
+print("GRAIN-OK")
+'''
+
+
+@needs_blender
+def test_grain_takes_a_close_view_out_of_softness_through_the_denoiser(tmp_path):
+    from PIL import Image
+    import surface_qa
+    f = tmp_path / "t.py"
+    f.write_text(GRAIN % dict(root=ROOT, tmp=str(tmp_path)))
+    r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(f)],
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0 and "GRAIN-OK" in r.stdout, r.stdout[-3000:] + r.stderr[-3000:]
+    sharp = {k: surface_qa.soft_stats(np.asarray(Image.open(tmp_path / (k + ".png")).convert("RGB"))) for k in ("plain", "grain")}
+    assert sharp["plain"]["sharp"] < surface_qa.SOFT < sharp["grain"]["sharp"], sharp

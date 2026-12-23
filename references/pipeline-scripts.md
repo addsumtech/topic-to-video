@@ -1185,7 +1185,8 @@ agent on the beats it points at.
 ## Director path (SKILL.md, the default since 2026-11-16)
 - `scripts/film_qc.py <film_dir>` — the director path's picture checks in one command: flash_qa, rewind_qa (against
   `_plan.json`'s cuts), picture_glide_qa (`--video=` the plan's video) and empty_frame_qa on `<film_dir>/final.mp4`,
-  plus shake, cadence (moving content stepped below the film's fps), captions, pan_speed; with a film.html page_overlap and film_copy; on a stage3d page stage_contacts; with
+  plus shake, cadence (moving content stepped below the film's fps), captions, pan_speed, soft (`surface_qa.py --film`,
+  LOOK: the finest octave of detail against the next ones, per shot); with a film.html page_overlap and film_copy; on a stage3d page stage_contacts; with
   a shot plan shot_plan and seam (which also fails a plain cross-dissolve passed off as a planned travel/push/light).
   One line per check; exit 1 on any red, 2 when `_plan.json` or the video is missing. A whole-film run writes
   `<film_dir>/_qc.json` (the reds against the video's mtime; an `--only` run re-judges on top of it) for film_status. `--frames A-B`: a builder's
@@ -1199,9 +1200,12 @@ agent on the beats it points at.
   shot or object to `<film_dir>/clips/<Name>.mp4` at full size, silent, so a film assembled outside the storyboard
   renderer can place the kit's lit / material / 3D work in it. Counted in the render ledger (`_renders.jsonl`).
 - `scripts/blender_clip.py <film_dir> <scene.py> --seconds S [--name N] [--fps 30] [--size WxH] [--engine eevee|cycles]
-  [--samples N] [--env] [--params JSON] [--still F]` — a Blender scene (the plate scene API and kit) rendered as a
+  [--samples N] [--env] [--params JSON] [--still F] [--probe 4]` — a Blender scene (the plate scene API and kit) rendered as a
   clip for a director-path film, with no storyboard: `blender/runner.py --no-reuse` into `<film_dir>/clips/<name>/rgba/`
   (alpha PNGs, or opaque with `--env`) plus a preview `<name>.mp4`; `--still F` renders one frame to look at first.
+  `--probe K` frames (after the largest jumps of light, the middle, the last) are drawn again by a second process; a
+  stretch that differs is thrown away and drawn again (3 rounds, then exit 1). Frames are kept across runs only for the
+  same code, params and settings (`clip.json`). Waits beside another background Blender while under 40 % of memory is free.
   Each still or clip is counted in the render ledger (`_renders.jsonl`).
 - `scripts/caption_size_qa.py <film.mp4 | dir> [--json]` — burned captions too small for a phone: the tallest caption
   line in the bottom 22 %, median over 16 frames, under 4.6 % of the frame height in glyph ink (~54 px font at
@@ -1214,7 +1218,8 @@ agent on the beats it points at.
 - `scripts/seam_qa.py <film_dir> [--json]` — each cut of `_plan.json` measured for a bare swap (≥85 % of the change
   within ±8 frames in one step, no flash spike; calibrated on synthetic hard cut 1.00 / flash 0.51 / cross-fade 0.58 /
   push 0.28) and checked against the plan's seam: a seam planned as hidden that measures bare is an error, and so is a
-  plain cross-dissolve (each frame a blend of the cut's two ends) where the plan names any seam but `fade`. Without a
+  plain cross-dissolve (each frame a blend of the cut's two ends; not one view going on through the cut, nor a picture
+  coming up from black) where the plan names any seam but `fade`. Without a
   shot plan, bare cuts are only noted. Part of film_qc when the plan exists.
 - `scripts/page_overlap_qa.py <film_dir> [--page film.html] [--every 0.25] [--frames A-B] [--json]` — steps a film page's
   `window.seek(t)` in headless Chrome and reports visible words / controls whose boxes overlap (per line fragment, by

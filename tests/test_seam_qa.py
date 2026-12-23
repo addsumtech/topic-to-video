@@ -72,3 +72,22 @@ def test_a_dissolve_passed_off_as_a_push_is_red_and_as_a_fade_passes(tmp_path):
     assert seam_qa.main([str(tmp_path)]) == 1
     _shot_plan(tmp_path, "fade")
     assert seam_qa.main([str(tmp_path)]) == 0
+
+
+def _one_view(d, kind):
+    """A cut at frame 60 with no second viewpoint in it: one still picture whose light rises from black after the cut, or
+    one camera sliding on through the cut."""
+    src = "testsrc2=s=640x360:r=30:d=4"
+    vf = {"from_black": "loop=-1:1,trim=0:4,fade=t=in:st=1.93:d=0.6:color=black",
+          "same_view": "loop=-1:1,trim=0:4,scale=1280:720,gblur=sigma=12,crop=640:360:x='40+n*0.5':y=100"}[kind]
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", src, "-vf", vf + ",setpts=N/30/TB", "-t", "4", str(d / "final.mp4")],
+                   check=True)
+    (d / "_plan.json").write_text(json.dumps({"video": "final.mp4", "fps": 30, "cuts": [60]}))
+
+
+@pytest.mark.parametrize("kind", ["from_black", "same_view"])
+def test_a_seam_with_one_viewpoint_is_not_a_cross_dissolve(tmp_path, kind):
+    # the heartbeat film (2026-12-23): one camera going on through its cut, and a light coming up from black, were red
+    _one_view(tmp_path, kind)
+    _shot_plan(tmp_path, "travel")
+    assert seam_qa.main([str(tmp_path)]) == 0

@@ -53,6 +53,8 @@ def measure(frames, cut):
     return {"share": round(share, 3), "spike": round(spike, 1), "bare": share >= BARE_SHARE and spike < SPIKE}
 
 
+SAME_VIEW = 0.95          # the two ends correlate over this: one view going on across the cut, nothing double-exposed
+FLAT = 0.9                # one end is this share one flat level: a picture coming up from (or going to) black or white
 DISSOLVE_RESID = 0.30     # a frame within the cut is a blend of the two ends when the fit leaves < 30 % of their difference
 FADE_OK = {"fade", "end"}   # seams where a cross-dissolve IS the planned seam
 
@@ -60,7 +62,9 @@ FADE_OK = {"fade", "end"}   # seams where a cross-dissolve IS the planned seam
 def dissolve(frames, cut):
     """Is the cut a plain cross-dissolve? For half-widths k = 2..WIN, take A (before the blend) and B (after it) and
     fit each frame between as (1-w)A + wB. A dissolve: most frames fit with a small residual, w rising in between.
-    Returns {k, frames_fit} for the best k, or None. A push, a travel or a flash is not a blend of its two ends."""
+    Returns {k, frames_fit} for the best k, or None. A push, a travel or a flash is not a blend of its two ends. Nor are
+    two seams that fit the sum but double-expose nothing (heartbeat film, 2026-12-23): one camera going on through the
+    cut (its ends correlate 0.97-0.99), and a light coming up from black."""
     best = None
     for k in range(2, WIN + 1):
         ia, ib = cut - k - 1, cut + k
@@ -70,6 +74,8 @@ def dissolve(frames, cut):
         D = B - A
         dd = float((D * D).sum())
         if dd < (4.0 ** 2) * D.size:          # the two ends barely differ: nothing to judge
+            continue
+        if any(np.mean(np.abs(E - np.median(E)) <= 4) >= FLAT for E in (A, B)) or np.corrcoef(A.ravel(), B.ravel())[0, 1] >= SAME_VIEW:
             continue
         ws, fit = [], 0
         for i in range(ia + 1, ib):

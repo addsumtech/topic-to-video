@@ -128,3 +128,16 @@ def test_the_master_lands_on_target_with_true_peak_held_on_a_peaky_mix(tmp_path)
     rep = mix.mix(str(tmp_path / "v.wav"), None, None, str(tmp_path / "o.wav"), lufs=-14.0, tp=-2.0)
     assert abs(rep["lufs"] + 14.0) <= 0.3, rep
     assert rep["true_peak"] <= -1.9, rep
+
+
+def test_an_effect_a_small_speaker_cannot_play_is_named():
+    sr = mix.SR
+    t = np.arange(4 * sr) / sr
+    env = lambda at: np.exp(-np.clip(t - at, 0, None) * 12) * (t >= at)   # noqa: E731
+    thud = 0.5 * np.sin(2 * np.pi * 55 * t) * env(1.0)                    # a low heartbeat
+    click = 0.5 * np.sin(2 * np.pi * 900 * t) * env(3.0)
+    both = np.stack([thud + click] * 2, axis=1)
+    assert [round(at) for at, _loss in mix.low_only(both)] == [1]
+    over = thud + 0.6 * np.sin(2 * np.pi * 330 * t) * 0.5 * env(1.0)      # the same thud with an overtone
+    assert mix.low_only(np.stack([over + click] * 2, axis=1)) == []
+    assert mix.low_only(np.zeros((sr, 2))) == []

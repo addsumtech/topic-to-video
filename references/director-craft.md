@@ -82,6 +82,10 @@ coverage inside a sequence).
   overshoot and settle at the end. Use sparingly; on every element it reads cartoonish.
 - **Motion has a job:** reveal, connect, compare, transform or direct attention. Motion for its own sake (a
   constant drift, a wobble) is noise, and on fine detail it shimmers (`picture_glide_qa` catches it).
+- **No trembling.** A shake or a quiver drawn on purpose (a tight cord, a cold hand, strain) turns round every frame or
+  two at 24-30 fps and reads as a rendering fault, even under a pixel (the heartbeat film's straining muscle: its user
+  asked whether it was an error, 2026-12-23). Show strain by a slow pull, a form that tightens, a sound. A single jolt
+  that lands with its sound and is over in a quarter of a second is a different thing.
 - **Time runs one way.** A state that was reached stays reached unless the story undoes it; a picture that jumps
   back after a cut reads as a mistake (`rewind_qa`).
 - **Camera:** a push-in to focus, a pull-out to give context, a pan to follow a process. One camera language per
@@ -104,6 +108,8 @@ stays readable. `assets/html/accents.js` gives them as pure functions of time, w
   cuts. A track that fights the voice is worse than none.
 - **SFX are punctuation:** a few, on real events (a tear, a click, a card landing, the final lockup), short and
   high-passed so they do not mask speech. Not every cut gets a sound.
+- **A low sound needs overtones.** A phone or a laptop plays almost nothing under ~180 Hz: a real heartbeat, a distant
+  thud or an engine is silent there until a soft-clipped, high-passed copy is added on top (`mix.py` names such effects).
 - **Silence** before the payoff line makes it land.
 
 ## 6. Structure — what every short film needs

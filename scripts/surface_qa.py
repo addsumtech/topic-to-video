@@ -32,6 +32,18 @@ ground that "reads as sand", 0.119) and 0.276 and 0.378 (y: "chamfered boxes und
 rail y k1: 0.026): the reviewer's eye stays the judge. A still at or over 0.05 prints a CLAY line: the
 builder gives its surfaces their material (Stage3D.surface, a scan, a real model), never a flatter light. Judge PNG
 stills: an H.264 encode can smooth a fine texture away.
+
+SOFT (--stills, and --film; 2026-12-23). The heartbeat film's user: "从40秒左右到1分多一点，都存在一些虚化的感觉" (from about
+40 s to a little past 1:00 it all looks slightly out of focus). It was: depth of field on the near tissue, a fast
+denoiser, and no detail finer than ~10 px, in the Blender shots of that stretch AND in the keyframe the user had approved, and no check
+said so (blur_qa reads a page's own blurs and leaves CG alone). Measured at a short side of 1080 px (caption ignored):
+in 90 px tiles that carry a texture (4-8 px octave, std over TEXTURED), the finest octave over that coarser one. A
+picture in focus keeps detail at every size; a soft one runs out of it. `sharp` is the lower quartile over those tiles;
+under SOFT the still is reported. Calibrated on that film's frames, the soft shots against the same shots made
+again (the user: "新版还可以"), and on eleven delivered films (numbers beside SOFT). It cannot tell a softness that is
+MEANT (a shadow on a curtain, haze, a glow) from a mistake: look at the still at 100 % and decide.
+
+    python scripts/surface_qa.py --film <film_dir>     # film_qc "soft": each shot of _plan.json in the film as delivered
 """
 import json
 import os
@@ -141,8 +153,35 @@ def _sky(L, m):
     return float(np.percentile(res, 95) - np.percentile(res, 5)) < 3
 
 
+TEXTURED = 1.5               # luma std of a tile's 4-8 px octave over which it carries a texture to judge
+SOFT = 0.35                  # `sharp` of a clean still under which it is soft (heartbeat: soft shots 0.25-0.32, made again 0.41+)
+SOFT_FILM = 0.38             # ...of a delivered film's frame: its grain (film_deliver --grain) adds fine detail of its own
+SOFT_TILES = 20              # fewer textured tiles than this: nothing to judge (type on a flat ground)
+
+
+def soft_stats(a):
+    """{sharp, tiles} of one frame (RGB or luma): SOFT in the docstring; sharp is None when too little of it is
+    textured."""
+    import numpy as np
+    from PIL import Image
+    from scipy.ndimage import gaussian_filter as blur
+    a = np.asarray(a, dtype="float32")
+    L = a if a.ndim == 2 else 0.299 * a[..., 0] + 0.587 * a[..., 1] + 0.114 * a[..., 2]
+    k = 1080.0 / min(L.shape)
+    if k < 1 - 1e-3:                                    # a larger picture is judged at the size a 1080 film shows it
+        L = np.asarray(Image.fromarray(L).resize((round(L.shape[1] * k), round(L.shape[0] * k)), Image.LANCZOS))
+    L = L[: int(L.shape[0] * (1 - CAPTION))]
+    T = 90
+    h, w = L.shape[0] // T, L.shape[1] // T
+    std = lambda b: b[:h * T, :w * T].reshape(h, T, w, T).std(axis=(1, 3))   # noqa: E731
+    fine, coarse = std(L - blur(L, 1)), std(blur(L, 4) - blur(L, 8))
+    tex = coarse > TEXTURED
+    n = int(tex.sum())
+    return {"sharp": round(float(np.percentile(fine[tex] / coarse[tex], 25)), 3) if n >= SOFT_TILES else None, "tiles": n}
+
+
 def stills(paths):
-    """[(path, clay_stats)] for still images, or every .png/.jpg in a folder."""
+    """[(path, clay_stats + soft_stats)] for still images, or every .png/.jpg in a folder."""
     import numpy as np
     from PIL import Image
     files = []
@@ -155,7 +194,33 @@ def stills(paths):
             raise FileNotFoundError("surface_qa: no still at %s" % p)
     if not files:
         raise FileNotFoundError("surface_qa: no .png/.jpg stills in %s" % " ".join(paths))
-    return [(f, clay_stats(np.asarray(Image.open(f).convert("RGB"), dtype="float32"))) for f in files]
+    out = []
+    for f in files:
+        a = np.asarray(Image.open(f).convert("RGB"), dtype="float32")
+        out.append((f, dict(clay_stats(a), **soft_stats(a))))
+    return out
+
+
+def _lumas(mp4, frames):
+    """{frame number: luma at full size} of a film, in one decode (a seek per frame decodes from its last keyframe: 57
+    of them took 38 s on a 97 s film, one pass 10)."""
+    import numpy as np
+    want = sorted(set(frames))
+    w, h = (int(v) for v in subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", mp4],
+        capture_output=True, text=True, check=True).stdout.strip().split(",")[:2])
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", mp4, "-vf", "select=" + "+".join("eq(n\\,%d)" % f for f in want),
+                          "-fps_mode", "passthrough", "-pix_fmt", "gray", "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
+    out = {}
+    for f in want:
+        px = p.stdout.read(w * h)
+        if len(px) == w * h:
+            out[f] = np.frombuffer(px, np.uint8).reshape(h, w)
+    p.stdout.close()
+    p.wait()
+    if not out:
+        raise RuntimeError("could not read frames of %s" % mp4)
+    return out
 
 
 def _grab(mp4, t):
@@ -213,7 +278,40 @@ def measure(path, every=2.0):
     return out
 
 
+def film_soft(d):
+    """[(shot number, first frame, end frame, sharp)] for the shots of <d>/_plan.json in the film as delivered: the
+    median of three frames of each (at 1/4, 1/2, 3/4); sharp None where fewer than two of them carry a texture."""
+    import numpy as np
+    from concurrent.futures import ThreadPoolExecutor
+    plan = json.load(open(os.path.join(d, "_plan.json"), encoding="utf-8"))
+    video = os.path.join(d, plan.get("video", "final.mp4"))
+    if not os.path.isfile(video):
+        raise FileNotFoundError("surface_qa: no film at %s" % video)
+    n = int(plan["frames"])
+    cuts = [0] + sorted(int(c) for c in plan.get("cuts") or [] if 0 < c < n) + [n]
+    segs = list(zip(cuts, cuts[1:]))
+    at = [(i, a + int((b - a) * x)) for i, (a, b) in enumerate(segs) for x in (0.25, 0.5, 0.75)]
+    pics = _lumas(video, [f for _i, f in at])
+    at = [(i, f) for i, f in at if f in pics]
+    with ThreadPoolExecutor(max(2, (os.cpu_count() or 4) // 2)) as ex:
+        got = list(ex.map(lambda j: soft_stats(pics[j[1]])["sharp"], at))
+    out = []
+    for i, (a, b) in enumerate(segs):
+        v = [g for (k, _f), g in zip(at, got) if k == i and g is not None]
+        out.append((i + 1, a, b, round(float(np.median(v)), 3) if len(v) > 1 else None))
+    return out
+
+
 def main(argv):
+    if argv[:1] == ["--film"] and len(argv) == 2:
+        rows = film_soft(os.path.abspath(argv[1]))
+        bad = [r for r in rows if r[3] is not None and r[3] < SOFT_FILM]
+        for i, a, b, v in bad:
+            print("SOFT   shot %d (frames %d-%d): fine detail %.2f of the coarse (in focus: %.2f and up)" % (i, a, b, v, SOFT_FILM))
+        print("[surface] %s  %d of %d shot(s) soft%s" % ("OK" if not bad else "SOFT", len(bad), len(rows), "" if not bad else
+              ": open one frame of each at 100 % beside a sharp shot; a CG shot loses its detail to depth of field, a fast "
+              "denoiser or a material with none at this size (references/3d-engines.md, \"Soft or sharp\")"))
+        return 1 if bad else 0
     if not argv or (argv[0].startswith("-") and argv[0] != "--stills"):
         print(__doc__.strip().splitlines()[0])
         return 2
@@ -223,12 +321,17 @@ def main(argv):
             print(json.dumps({os.path.basename(f): r for f, r in rows}))
             return 0
         for f, r in rows:
-            flag = "CLAY" if r["clay"] >= CLAY_SHARE else "ok  "
-            print("[surface] %s %s clay share %.3f (report at %.2f; regions share/texture %s)"
-                  % (flag, os.path.basename(f), r["clay"], CLAY_SHARE, r["regions"][:5]))
+            soft = r["sharp"] is not None and r["sharp"] < SOFT
+            flag = " ".join([w for w, on in (("CLAY", r["clay"] >= CLAY_SHARE), ("SOFT", soft)) if on]) or "ok  "
+            print("[surface] %s %s clay share %.3f (report at %.2f; regions share/texture %s), sharp %s (soft under %.2f)"
+                  % (flag, os.path.basename(f), r["clay"], CLAY_SHARE, r["regions"][:5], r["sharp"], SOFT))
         if any(r["clay"] >= CLAY_SHARE for _f, r in rows):
             print("  CLAY: a lit surface with no texture at its size (a flat material, no detail): give it its material "
                   "(Stage3D.surface / a scan / a real model: references/object-authoring.md), not a flatter light")
+        if any(r["sharp"] is not None and r["sharp"] < SOFT for _f, r in rows):
+            print("  SOFT: no detail at the finest size: look at it at 100 %; unless the softness is meant, take out the depth "
+                  "of field, keep the denoiser from smoothing, give the material detail at this size (references/3d-engines.md, "
+                  "\"Soft or sharp\")")
         return 0
     every = float(argv[argv.index("--every") + 1]) if "--every" in argv else 2.0
     r = measure(os.path.abspath(argv[0]), every)

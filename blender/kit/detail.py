@@ -10,6 +10,7 @@ faceting, clay); this module FIXES them, sized to the shot:
     m = detail.material("cover", "car_paint", "#f3f2ef", roughness=0.22)   # measured library first (materials.py)
     detail.wear(m, edge=0.3, cavity=0.4, scans={"fingerprints": 0.2, "smudges": 0.15, "dust": 0.2})
     detail.seams(m, [dict(point=(0, -0.5, 0), normal=(0, 1, 0), width=0.004)], space_ob=rig)
+    detail.grain(m, 3 * detail.pixel_m(cam_distance, cam.data.lens))       # a close view: detail at ~3 px, in the colour
     detail.bake(objs, ppu=1000 / 3.85)                     # only for a GLB (the stage, model_check): Cycles-only layers
     # then model_check again: the razor / faceting / clay findings must be gone
 
@@ -38,6 +39,13 @@ def bevel_width(extent_m, screen_px, px=PX_EDGE):
     if extent_m <= 0 or screen_px <= 0 or px <= 0:
         raise ValueError("detail.bevel_width: extent, screen size and px must be > 0")
     return max(px * extent_m / screen_px, MIN_EDGE_M)
+
+
+def pixel_m(distance_m, lens_mm, width_px=1920, sensor_mm=36.0):
+    """The size (m) of one screen pixel on a surface `distance_m` from the lens."""
+    if min(distance_m, lens_mm, width_px, sensor_mm) <= 0:
+        raise ValueError("detail.pixel_m: distance, lens, width and sensor must be > 0")
+    return distance_m * sensor_mm / lens_mm / width_px
 
 
 def plan(r):
@@ -236,6 +244,29 @@ def wear(m, edge=0.0, cavity=0.0, scans=None, edge_radius=0.006, cavity_dist=0.0
         g.put(g.p.inputs["Roughness"], g.m_("MINIMUM", g.add(rough, add_r), 1.0))
     for kind, amount in (WEAR_DEFAULT if scans is None else scans).items():
         M.wear(m, kind, amount, seed=seed)
+    return m
+
+
+def grain(m, size, amount=0.5, stretch=None, rest=None, seed=0):
+    """Detail at the finest size the shot shows, in the COLOUR: a fractal noise whose features are ~`size` metres (3 px:
+    pixel_m) darkens the base colour in its lows and lightens it in its highs, by up to `amount`.
+    `stretch`: a coordinate scale for fibres or grain, the long axis the smallest entry ((1, 1, 0.1): along z).
+    `rest`: on a mesh that DEFORMS, the name of a point attribute holding each vertex's position at rest, in metres;
+    without it the detail swims over the surface as it moves (a rigid object needs none).
+    WHY (heartbeat film, 2026-12-23): tissue whose finest detail was ~10 px looked out of focus in a close view, and
+    detail put in the bump alone was smoothed away again by the denoiser at 8 samples: it keeps what the ALBEDO shows.
+    Measured there by surface_qa's `sharp`: 0.25-0.32 -> 0.41-0.51. Returns m."""
+    from . import lookdev as L
+    L._pos(size=size)
+    L._unit(amount=amount)
+    g = L._G.on(m, seed)
+    co = g.node("ShaderNodeAttribute", attribute_name=rest).outputs["Vector"] if rest else None
+    n = g.noise(size, detail=4.0, rough=0.6, co=co, stretch=stretch)
+    base = g.p.inputs["Base Color"]
+    col = _colour(base)
+    col = g.mixc(g.lin(g.mapr(n, 0.52, 0.34, smooth=True), amount), col, g.mul(col, (0.3, 0.3, 0.3, 1.0)))
+    col = g.mixc(g.lin(g.mapr(n, 0.54, 0.72, smooth=True), 0.4 * amount), col, (1.0, 1.0, 1.0, 1.0), "SCREEN")
+    g.put(base, col)
     return m
 
 

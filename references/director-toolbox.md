@@ -377,10 +377,12 @@ API"), using the kit: `studio.world` (the HDRI), `studio.softboxes(<position>)`,
 `materials`. Look at one frame first, then render the clip:
 
     python3 scripts/blender_clip.py <film_dir> scene.py --seconds S --still F            # one frame to look at
-    python3 scripts/blender_clip.py <film_dir> scene.py --seconds S --size 960x540 --samples 8 --name N_draft   # the move, fast
+    python3 scripts/blender_clip.py <film_dir> scene.py --seconds S --size 960x540 --samples 8 --name N_draft --probe 0   # the move, fast
     python3 scripts/blender_clip.py <film_dir> scene.py --seconds S --engine cycles      # alpha PNGs + preview mp4, once
 
-Output: `<film_dir>/clips/<name>/rgba/NNNN.png` (alpha, or opaque with `--env`) and `<name>.mp4`. Glass, gems, water
+Output: `<film_dir>/clips/<name>/rgba/NNNN.png` (alpha, or opaque with `--env`) and `<name>.mp4`. A stopped render goes on
+where it was; an edited scene is drawn anew (delete the clip's folder after changing only a model or a picture it loads).
+The finished clip is checked against a second Blender process (`--probe`, 4 frames), and wrong stretches are drawn again. Glass, gems, water
 and metal show only what they refract or mirror: render them in Cycles with the kit's HDRI and soft boxes. In EEVEE
 with no world a diamond came out flat grey; with them, a believable stone at 10 s a frame (640x360).
 
@@ -1056,7 +1058,8 @@ A starting point measured on 20 official launch films (`references/craft-standar
 shake, overlaps (`page_overlap_qa`: words or controls colliding on `film.html` over time, judged per line
 fragment; mark a deliberate stack `data-overlap-ok`) and caption size (`caption_size_qa`: the burned caption line ≥ 4.6 % of the frame height in glyph ink, i.e. a
 ~54-56 px font at 1080p) on `final.mp4`; exit 1 on any red. Glide, shake and pan speed print LOOK, never red: they are
-craft findings to judge on the frames (`film_qc.LOOK` says why). `_plan.json`:
+craft findings to judge on the frames (`film_qc.LOOK` says why); so does `soft` (`surface_qa.py --film`: shots with no
+detail at their finest size, opened at 100 %). `_plan.json`:
 `{"video": "final.mp4", "fps": 30, "frames": N, "cuts": [...], "segments": [{"start", "end", "kind": "shot"|"loop"}]}`,
 the cuts computed by the same rule the renderer uses to switch shots (a plan that rounded differently put a cut one
 frame off and rewind_qa reported a replay). picture_glide_qa judges a tile only in the directions its texture pins
@@ -1064,7 +1067,8 @@ down above the grain, so a sky or light whose colours change with nothing moving
 longer read as steps (the v4.0.0 sky film's s02, s11 and s19, 2026-12-02); a shot whose only texture is such ground
 reads "too little texture" or "nothing moving", which is not a pass by eye. Still open (open-work.md): a tilt under a
 recomputed sky (the 2026-11-16 sky film's opening, 0.128) and a slow push with captions changing (the diamond film,
-0.120) can read as steps; prove such a red on its frames. A turning object that repeats by design is a `kind: "loop"` segment in `_plan.json`, with
+0.120) can read as steps; prove such a red on its frames. A turning object that repeats by design, or one whole cycle shown on purpose (a
+heartbeat that ends where it began), is a `kind: "loop"` segment in `_plan.json`, with
 the seam proved (the wrap frame differs no more than consecutive frames).
 Content moving over much of the frame under a camera move (tops spinning, films playing in windows, a line being typed)
 reads as stepping: MRI s13 0.126 px, topic-to-video s04 0.134 and s08 0.400 (2026-11-19); the two topic-to-video

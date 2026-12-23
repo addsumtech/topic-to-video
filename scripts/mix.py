@@ -9,7 +9,8 @@
 While the voice speaks, the music sits `--under` dB below it (measured RMS over the speech, 20 by default: WCAG 1.4.7
 asks background sound to be at least 20 dB under speech, and mixers use 18-24); between lines (a pause of 0.6 s or
 more) it rises `--lift` dB, never above 6 dB under the voice. The ducking follows the voice track itself: down 0.12 s
-before each line starts, back up over 0.5 s after it ends. SFX are high-passed at 160 Hz. The sum is mastered to
+before each line starts, back up over 0.5 s after it ends. SFX are high-passed at 160 Hz; one that has little above SMALL Hz (a heartbeat, a distant
+thud, an engine) is named with its time, because a phone or a laptop cannot play it. The sum is mastered to
 `--lufs` integrated with true peak at or under `--tp`. It prints the separation it reached (voice over music, per
 half second of speech) and exits 1 when a tenth of the speech has less than `--under` - 3 dB: the music would
 compete with the words. The same is held in the 1-4 kHz band where consonants live: while the voice speaks, the
@@ -142,6 +143,26 @@ def band_duck(voice, bed, mask, under, deep, hop=2400, span=0.5):
     return bed + (envelope(mask[:k], extra, n=len(bed))[:, None] - 1.0) * bb
 
 
+SMALL = 180            # Hz: what a laptop's or a phone's speaker still plays
+LOW_LOSS = 15.0        # an effect that loses this much (dB) without what is under SMALL is gone on such a speaker
+
+
+def low_only(sfx, hop=2400):
+    """[(seconds, dB lost)] of the effects (runs of 50 ms frames within 20 dB of the loudest) a small speaker cannot
+    play. WHY (heartbeat film, 2026-12-23): the real heartbeat the film is about lost 15-31 dB without what is under
+    180 Hz: next to nothing on a laptop. With overtones added on top (the recording's own low part, soft-clipped and
+    high-passed) it lost 8-13 dB, and this names nothing; of nine other films' effects tracks it names four sounds."""
+    from scipy.signal import butter, sosfiltfilt
+    full = _rms_db(sfx, hop)
+    high = _rms_db(sosfiltfilt(butter(4, SMALL, btype="high", fs=SR, output="sos"), sfx, axis=0), hop)
+    out, idx = [], np.flatnonzero(full > max(full.max() - 20, -60))
+    for run in np.split(idx, np.flatnonzero(np.diff(idx) > 4) + 1) if len(idx) else []:
+        loss = float(full[run].max() - high[run].max())
+        if loss > LOW_LOSS:
+            out.append((round(float(run[np.argmax(full[run])]) * hop / SR, 1), round(loss, 1)))
+    return out
+
+
 def master(total, out_p, lufs, tp):
     """A linear gain to `lufs`, then a limiter at 4x oversampling (so it holds TRUE peak under `tp`); the limiter can
     take a little loudness, so the gain is corrected from the measured result (<= 3 rounds, to within 0.2 LU)."""
@@ -213,7 +234,9 @@ def mix(voice_p, music_p, sfx_p, out_p, under=20.0, lift=8.0, sfx_gain=0.8, lufs
     if sfx_p:
         from scipy.signal import lfilter
         b, a = _hp(160)                       # on the SFX alone: in the master chain it would thin the voice too
-        total = total + lfilter(b, a, load(sfx_p, n) * sfx_gain, axis=0)
+        sfx = load(sfx_p, n)
+        report["low_only"] = low_only(sfx)
+        total = total + lfilter(b, a, sfx * sfx_gain, axis=0)
     master(total, out_p, lufs, tp)
     report["lufs"], report["true_peak"], report["max_short_term"] = (round(v, 1) if v is not None else None
                                                                      for v in _ebu(out_p))
@@ -309,6 +332,9 @@ def main(argv):
     if loud:      # EBU R128 s1 (short-form): max short-term loudness within programme + 5 LU
         print("[mix] NOTE max short-term %s LUFS is more than 5 LU over the programme: a hit or riser jumps out"
               % rep["max_short_term"])
+    for t, loss in rep.get("low_only") or []:
+        print("[mix] NOTE the effect at %.1f s loses %.0f dB on a phone or laptop speaker (nothing above %d Hz): give it "
+              "overtones (soft-clip a copy, high-pass it, add it on top)" % (t, loss, SMALL))
     print("[mix] %s -> %s" % ("SHORT: the music competes with the voice" if short else
                               "SHORT: the music competes with the consonants (1-4 kHz)" if short_band else "OK", out))
     short = short or short_band

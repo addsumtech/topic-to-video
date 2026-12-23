@@ -203,7 +203,8 @@ kind, or a CC0 scan), never `MeshStandardMaterial({color})` alone; the ground `s
 canvas (it read as sand); lit by the Look's rig, else `st.studio({subject, cam})` (the product rig over a real HDRI;
 a bare `st.studio()` is old films' light), never one directional sun + a hemisphere. Then `python3
 scripts/surface_qa.py --stills design/keyframes`: a CLAY line (a lit surface with no texture at its size) is fixed
-before the review, by material, never by flatter light.
+before the review, by material, never by flatter light. A SOFT line (nothing at the finest size) is looked at at 100 %
+and fixed here too, unless the softness is meant: an approved soft keyframe became 28 s of soft film.
 Capture with Chrome's `--allow-file-access-from-files` (or serve the folder over http);
 `Stage3D.panel()` takes the CLEAN screens (crop out any documentation annotations first); `st.inflate()` takes a
 WHOLE character or mark on a transparent background: cut it out of a screenshot with `scripts/cutout.py` (never one
@@ -400,8 +401,9 @@ is not ready. (Every insider review missed what one blind viewer found in minute
   blurry original, not as an effect (Airbnb 2026-11-25; the user: "anyone who doesn't know would think the original picture is blurry"). Push one back by size,
   dimming or overlap; blur only as motion inside a whip (under 0.5 s). `blur` in film_qc (`blur_qa.py`) is red on a
   picture held out of focus; a blur that IS the point says why in `data-blur-ok="<why>"`. A CG render (a Blender clip)
-  is not a real picture and `blur` exempts it: a photoreal shot's shutter and lens follow its `cine` spec, a designed
-  shot keeps the designer's blur limits (`agents/film-designer.md`).
+  is not a real picture and `blur` exempts it, but its viewer reads softness the same way: only a photoreal shot has a
+  lens blur (its `cine` spec); a designed one has none, and `soft` in film_qc lists the shots with no fine detail
+  (`references/3d-engines.md`, "Soft or sharp").
 - Text on screen is labels, keywords and numbers, never the narration as body text.
 - **Text is either read or texture.** Words meant to be read are big enough on a phone: captions ≥ ~56 px on a 1080 px
   short side (about 5 % of the frame's short side; `caption_size_qa` measures it), labels ≥ ~32 px, counted on the rendered frame
@@ -417,7 +419,7 @@ is not ready. (Every insider review missed what one blind viewer found in minute
   (MRI 2026-11-19: seven checks red across four builders' shots, an hour).
 - A Blender shot is settled (framing, move, easing, look) on `--still` frames and a small fast clip
   (`--size 960x540 --samples 8`) before its ONE full render: a full 1080p clip costs minutes per second of film (MRI:
-  one 2.8 s shot, 34 min to re-render in a fix round).
+  one 2.8 s shot, 34 min to re-render in a fix round). Its first final frames are opened at 100 % while the rest render.
 
 ## Building a sequence
 **The unit is the sequence.** Each sequence is one world (subject, ground, camera language) and flows inside
