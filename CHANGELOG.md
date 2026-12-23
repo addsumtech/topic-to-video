@@ -13,6 +13,7 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 - **The share copy keeps more detail** (CRF 19, was 23; still under 95 MB).
 - **Two false alarms gone:** `seam_qa` no longer calls one camera going on through a cut, or a picture coming up from black, a cross-dissolve; `rewind_qa` says how to declare a cycle shown whole on purpose.
 - **Films at the plan's frame rate:** capture, encode and the page checks read it from `_plan.json` (they assumed 30 fps).
+- **On the site:** [What your heartbeat sound really is](https://video.addsumtech.com/#heartbeat-sound), the film these changes come from; the README gallery shows it in place of the Grok Bot promo.
 - **Smaller:** a lexicon word in an English line is no longer refused by `voice_assemble`; one `images_ok.json` entry can speak for a folder of the film's own rendered frames; the user is told how long the renders will take before approving the build.
 
 ### Fuller frames, stories, fewer rules
