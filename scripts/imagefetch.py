@@ -689,7 +689,8 @@ def candidate_sheet(keep, path):
 # Every picture a film page names must say where it came from: its own sidecar (written by fetch()), or an entry in
 # <film_dir>/images_ok.json — {"<file>": {"from": "<a file with a sidecar>"}} for a crop or treatment of a sourced
 # picture (its credit carries over), {"own": "<why>"} for a picture the film made (a render, a computed image),
-# {"generated": "<why>"} for generated atmosphere (never a real subject). The user's material (input/) and the film's
+# {"generated": "<why>"} for generated atmosphere (never a real subject). A key ending in "/" speaks for every picture in
+# that folder (a film's own rendered frames: {"final/": {"own": "..."}}). The user's material (input/) and the film's
 # own renders (clips/, work/, design/) need nothing.
 # WHY: the MRI film showed a chest X-ray, knee and spine scans and a brain slice cropped from licensed originals in
 # design/refs/; the crops in img/ carried no record, so the film's credits could not be written and nothing could say
@@ -773,7 +774,7 @@ def provenance(film_dir, rel, decl=None, seen=None):
         if not (meta.get("source") or meta.get("credit")):
             return "sourced", meta, "%s: its record has no source link for the credit" % rel
         return "sourced", meta, None
-    d = decl.get(rel)
+    d = decl.get(rel) or next((v for k, v in decl.items() if k.endswith("/") and rel.replace(os.sep, "/").startswith(k)), None)
     if isinstance(d, dict) and d.get("from"):
         src = os.path.normpath(d["from"])
         if not os.path.isfile(os.path.join(film_dir, src)):

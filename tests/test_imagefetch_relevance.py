@@ -259,3 +259,15 @@ def test_a_folder_the_code_builds_names_in_counts_with_every_picture_in_it(tmp_p
     (d / "film.js").write_text((d / "film.js").read_text() + " frame.src = 'media/s07/' + pad(n) + '.jpg';")
     assert F.film_pictures(str(d)) == ["geo/years/l9_2025.png", "geo/years/mss1979.png"]
     assert [p.split(" ")[0] for p in F.check_film(str(d))] == ["geo/years/l9_2025.png"], "the one without a record is said"
+
+
+def test_a_folder_of_the_films_own_rendered_frames_is_declared_once(tmp_path):
+    """The heartbeat film (2026-12-23) shows 2,292 rendered frames from final/<shot>/: one line speaks for the folder,
+    and only for that folder."""
+    for rel in ("final/s01/0000.jpg", "final/s02/0001.jpg", "finale/x.jpg"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_bytes(b"x")
+    (tmp_path / "film.html").write_text("<script>const F = ['final/s01/0000.jpg', 'final/s02/0001.jpg', 'finale/x.jpg']</script>")
+    (tmp_path / "images_ok.json").write_text(json.dumps({"final/": {"own": "rendered for this film"}}))
+    prob = F.check_film(str(tmp_path))
+    assert len(prob) == 1 and prob[0].startswith("finale/x.jpg"), prob
