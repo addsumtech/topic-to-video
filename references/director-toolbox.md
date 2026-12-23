@@ -380,7 +380,8 @@ API"), using the kit: `studio.world` (the HDRI), `studio.softboxes(<position>)`,
     python3 scripts/blender_clip.py <film_dir> scene.py --seconds S --size 960x540 --samples 8 --name N_draft --probe 0   # the move, fast
     python3 scripts/blender_clip.py <film_dir> scene.py --seconds S --engine cycles      # alpha PNGs + preview mp4, once
 
-Output: `<film_dir>/clips/<name>/rgba/NNNN.png` (alpha, or opaque with `--env`) and `<name>.mp4`. A stopped render goes on
+More than a shot or two: `scripts/render_queue.py <film_dir>` (a final still of each for the user first, then the hours;
+`references/3d-engines.md`, "The render queue"). Output: `<film_dir>/clips/<name>/rgba/NNNN.png` (alpha, or opaque with `--env`) and `<name>.mp4`. A stopped render goes on
 where it was; an edited scene is drawn anew (delete the clip's folder after changing only a model or a picture it loads).
 The finished clip is checked against a second Blender process (`--probe`, 4 frames), and wrong stretches are drawn again. Glass, gems, water
 and metal show only what they refract or mirror: render them in Cycles with the kit's HDRI and soft boxes. In EEVEE

@@ -1205,8 +1205,18 @@ agent on the beats it points at.
   (alpha PNGs, or opaque with `--env`) plus a preview `<name>.mp4`; `--still F` renders one frame to look at first.
   `--probe K` frames (after the largest jumps of light, the middle, the last) are drawn again by a second process; a
   stretch that differs is thrown away and drawn again (3 rounds, then exit 1). Frames are kept across runs only for the
-  same code, params and settings (`clip.json`). Waits beside another background Blender while under 40 % of memory is free.
+  same code, params and settings (`clip.json`). Takes its turn on the GPU (`gpu_turn.py`: a still goes ahead of a clip, a clip
+  gives way after its next frame). Waits beside another background Blender while under 40 % of memory is free.
   Each still or clip is counted in the render ledger (`_renders.jsonl`).
+- `scripts/render_queue.py <film_dir> [stills [ids|all] | run <ids>|all | same <ids>|all]` — a film's Blender shots, one file
+  each (`renders/<id>.json`: a plate scene, or the film's own Blender command with `{out}` and `{frames}`). `stills`: one
+  final-quality frame per shot, `design/final_stills_*.jpg` with a crop at 100 %, SOFT / CLAY, the measured time of each whole
+  shot; shown to the user. `run`: draws the approved shots one by one, resumes, probes, tries a failed one twice, picks up
+  shots added meanwhile; exit 3 names shots whose present still nobody saw. `same`: after an edit to shared code, six
+  frames compared, so that finished shots whose picture did not change keep their frames. Without a verb: the state and the
+  hours left.
+- `scripts/gpu_turn.py [--what TEXT] -- <command>` — one heavy render on the GPU at a time on this machine, short looks first
+  (`~/.topic-to-video/gpu`, or `$TTV_GPU_DIR`).
 - `scripts/caption_size_qa.py <film.mp4 | dir> [--json]` — burned captions too small for a phone: the tallest caption
   line in the bottom 22 %, median over 16 frames, under 4.6 % of the frame height in glyph ink (~54 px font at
   1080p; glyph ink ≈ 0.93 of the font size, calibrated on rendered captions). A film without burned captions is not

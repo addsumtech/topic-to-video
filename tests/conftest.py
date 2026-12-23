@@ -69,6 +69,13 @@ def _private_taste_ledger(tmp_path_factory, monkeypatch):
         monkeypatch.setenv("TTV_PROFILE", str(tmp_path_factory.mktemp("profile") / "profile.json"))
 
 
+@pytest.fixture(autouse=True)
+def _own_gpu_line(tmp_path_factory, monkeypatch):
+    """A test's Blender render never stands in line behind (or holds up) a real film's (scripts/gpu_turn.py)."""
+    if "TTV_GPU_DIR" not in os.environ:
+        monkeypatch.setenv("TTV_GPU_DIR", str(tmp_path_factory.mktemp("gpu")))
+
+
 # THE DEFAULT VOICE IS VoxCPM2 WHEN IT IS INSTALLED (tts.voxcpm_status). The suite runs as if it were not, on every
 # machine, subprocesses included: a test that means VoxCPM2 builds its own (tests/test_voxcpm.py).
 @pytest.fixture(autouse=True)

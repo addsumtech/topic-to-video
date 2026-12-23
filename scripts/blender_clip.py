@@ -28,8 +28,10 @@ data, which kit/studio.tune_cycles also sets), so the clip is checked, not trust
 A render that was stopped goes on where it was: frames that exist are kept as long as the scene folder's code, the
 kit, the params and the settings are the ones they were drawn with (clips/<name>/clip.json); any change draws the clip
 anew. A changed ASSET (a model, a picture) is not seen by that key: delete the clip's folder.
-MEMORY. Two heavy scenes at once do not fit (13 GB for one, on a 24 GB Mac, and the system killed the queue): while
-another Blender renders in the background and under ROOM of the memory is free, this waits, and says so.
+THE MACHINE. Renders take turns on the GPU (scripts/gpu_turn.py): a --still goes ahead of every clip, and a clip gives
+way to it after its next frame, then goes on. A film with more than a shot or two of these: scripts/render_queue.py.
+Two heavy scenes at once do not fit either (13 GB for one, on a 24 GB Mac, and the system killed the queue): while
+another Blender (not of this skill) renders in the background and under ROOM of the memory is free, this waits, and says so.
 
 Every still or clip rendered is counted in <film_dir>/_renders.jsonl (scripts/render_ledger.py).
 
@@ -42,11 +44,13 @@ import glob
 import json
 import os
 import subprocess
+import shutil
 import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import gpu_turn  # noqa: E402
 RUNNER = os.path.join(os.path.dirname(HERE), "blender", "runner.py")
 
 
@@ -139,39 +143,169 @@ def wait_for_room(limit=WAIT_MAX, every=15):
         time.sleep(every)
 
 
-def run(cmd):
-    """Blender's run, or None when it failed (its log's tail printed)."""
-    wait_for_room()
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0 or "RUNNER-DONE" not in r.stdout:
-        print("blender_clip: Blender failed (exit %d)\n%s" % (r.returncode, "\n".join((r.stdout + r.stderr).splitlines()[-30:])),
-              file=sys.stderr)
-        return None
-    return r
+def whole(path):
+    """A frame that was written to its end (a render ended or killed in the middle of a file leaves a part of one)."""
+    end = {".png": b"IEND", ".jpg": b"\xff\xd9", ".jpeg": b"\xff\xd9"}.get(os.path.splitext(path)[1].lower(), b"")
+    with open(path, "rb") as fh:
+        size = fh.seek(0, 2)
+        fh.seek(max(0, size - 16))
+        return size > 0 and end in fh.read()
 
 
-def probe(cmd, out, n, k):
-    """Compare k frames of the clip with a second process's: the frame numbers to throw away ([] = all alike), None
-    when Blender failed."""
+class Clip:
+    """One clip: where its frames are and the command that draws some of them. Here a scene in the plate API;
+    render_queue.Own is a film's own script. `nums` are the frames' numbers, `key` what they are drawn with."""
+    ext, cwd = "png", None
+    gpu = 0.0          # s this process has spent drawing it, waiting left out
+
+    def __init__(self, film, name, scene, frames, fps, w, h, engine, samples, env, params, screen=None, blender="blender"):
+        self.film, self.name, self.fps, self.w, self.h = os.path.abspath(film), name, fps, w, h
+        self.out = os.path.join(self.film, "clips", name)
+        self.nums = list(range(1, frames + 1))
+        self.say = "%s, %d samples" % (engine, samples)
+        self.key = clip_key(scene, screen, frames, fps, w, h, engine, samples, env, json.loads(params))
+        self.full = lambda out, still=None: command(blender, scene, out, frames, fps, w, h, engine, samples, env, params, still, screen)
+
+    def frame(self, f, kind="clip"):
+        """The file of frame f: of the clip, of the "probe", or of the "look" (its final-quality still)."""
+        return os.path.join(self.out, {"clip": "rgba", "probe": "probe", "look": os.path.join("look", "probe")}[kind],
+                            "%04d.%s" % (f, self.ext))
+
+    def cmd(self, kind, frames):
+        if kind == "clip":
+            return self.full(self.out)                       # the runner keeps the frames that exist
+        return self.full(os.path.join(self.out, "look") if kind == "look" else self.out) + ["--probe", ",".join(map(str, frames))]
+
+    def have(self):
+        try:
+            there = set(os.listdir(os.path.dirname(self.frame(0))))
+        except OSError:
+            return []
+        return [f for f in self.nums if "%04d.%s" % (f, self.ext) in there]
+
+    def rec(self, name="clip.json", **put):
+        """The clip's own notes (clip.json: what its frames were drawn with; look.json: its still), changed by `put`."""
+        p = os.path.join(self.out, name)
+        try:
+            d = json.load(open(p, encoding="utf-8"))
+        except (OSError, ValueError):
+            d = {}
+        if put:
+            d.update(put)
+            os.makedirs(self.out, exist_ok=True)
+            with open(p, "w", encoding="utf-8") as fh:
+                json.dump(d, fh)
+        return d
+
+
+def _failed(log, code):
+    log.flush()
+    print("blender_clip: Blender failed (exit %s), log %s\n%s"
+          % (code, log.name, "\n".join(open(log.name, encoding="utf-8", errors="replace").read().splitlines()[-30:])), file=sys.stderr)
+
+
+def draw(c, kind, frames):
+    """Draw these frames of the clip: True when every one of them is there at the end."""
+    os.makedirs(os.path.dirname(c.frame(0, kind)), exist_ok=True)
+    with open(os.path.join(c.out, "render.log" if kind == "clip" else kind + ".log"), "w", encoding="utf-8") as log:
+        if kind != "clip":
+            for f in frames:
+                if os.path.isfile(c.frame(f, kind)):
+                    os.remove(c.frame(f, kind))
+            with gpu_turn.turn(long=kind == "probe", what="%s %s" % (c.name, kind)):
+                wait_for_room()
+                t0 = time.time()
+                code = subprocess.run(c.cmd(kind, frames), stdout=log, stderr=subprocess.STDOUT, cwd=c.cwd).returncode
+                s = time.time() - t0
+        else:
+            def left():
+                for f in c.have():
+                    if not whole(c.frame(f)):                 # the one the last process was writing when it ended
+                        os.remove(c.frame(f))
+                have = set(c.have())
+                miss = [f for f in frames if f not in have]
+                if miss:
+                    wait_for_room()
+                return c.cmd(kind, miss) if miss else None
+            code, s = gpu_turn.long_render(left, lambda: len(c.have()), log, "%s (%d frames)" % (c.name, len(frames)), cwd=c.cwd)
+        if code != 0 or not all(os.path.isfile(c.frame(f, kind)) for f in frames):
+            _failed(log, code)
+            return False
+    c.gpu += s
+    return True
+
+
+def probe(c, k):
+    """Compare k frames of the clip with a second process's: the frames to throw away ([] = all alike), None when
+    Blender failed."""
     import numpy as np
     from concurrent.futures import ThreadPoolExecutor
-    F = lambda f: os.path.join(out, "rgba", "%04d.png" % f)     # noqa: E731
-    P = lambda f: os.path.join(out, "probe", "%04d.png" % f)    # noqa: E731
+    n, F = len(c.nums), lambda i: c.nums[i - 1]              # noqa: E731 — i counts from 1, F(i) is the frame's number
     with ThreadPoolExecutor(max(2, (os.cpu_count() or 4) // 2)) as ex:
-        B = np.array(list(ex.map(lambda f: blocks(F(f)), range(1, n + 1))))
+        B = np.array(list(ex.map(lambda f: blocks(c.frame(f)), c.nums)))
     js = jumps(B)
     ask = probe_frames(js, n, k)
-    if run(cmd + ["--probe", ",".join(map(str, ask))]) is None:
+    if not draw(c, "probe", [F(i) for i in ask]):
         return None
-    far = {f: float(np.abs(B[f - 1] - blocks(P(f))).max()) for f in ask}
-    good = [f for f in ask if far[f] <= DIFFERS]
-    wrong = sorted({g for f in ask if f not in good for g in stretch(f, far[f], js, good, n)})
+    far = {i: float(np.abs(B[i - 1] - blocks(c.frame(F(i), "probe"))).max()) for i in ask}
+    good = [i for i in ask if far[i] <= DIFFERS]
+    wrong = sorted({g for i in ask if i not in good for g in stretch(i, far[i], js, good, n)})
     if not wrong:
-        print("[blender_clip] probe OK: frames %s are the same from a second process" % ", ".join(map(str, ask)))
-        for x, f in js[:3]:
+        print("[blender_clip] probe OK: frames %s are the same from a second process" % ", ".join(str(F(i)) for i in ask))
+        for x, i in js[:3]:
             print("[blender_clip] LOOK the light jumps by %.0f of 255 at frame %d, and the scene draws it so: a lamp that "
-                  "reaches 0 (keep it at a tiny power), or meant" % (x, f))
-    return wrong
+                  "reaches 0 (keep it at a tiny power), or meant" % (x, F(i)))
+    return [F(i) for i in wrong]
+
+
+def draw_clip(c, k=4):
+    """The whole clip, checked against a second process: (True when it stands, frames drawn).
+    Frames that exist are kept; the caller has seen to it that they were drawn with this very scene."""
+    if c.rec("look.json").get("key") == c.key:               # its final-quality still is a frame of the clip already
+        for f in c.nums:
+            if os.path.isfile(c.frame(f, "look")) and not os.path.isfile(c.frame(f)):
+                os.makedirs(os.path.dirname(c.frame(f)), exist_ok=True)
+                shutil.copyfile(c.frame(f, "look"), c.frame(f))
+    drawn = len(c.nums) - len(c.have())
+    before = c.gpu
+    if not draw(c, "clip", c.nums):
+        return False, 0
+    if drawn > 1:
+        c.rec(s=round((c.gpu - before) / drawn, 2))
+    for go in range(0 if k < 1 or len(c.nums) < 2 else PROBE_ROUNDS):
+        wrong = probe(c, k)
+        if wrong is None:
+            return False, drawn
+        drawn += min(k, len(c.nums))
+        if not wrong:
+            break
+        print("[blender_clip] frames %d-%d are not what a second Blender process draws (an object lost, or a scene that is "
+              "not a pure function of t): %s" % (wrong[0], wrong[-1], "drawing %d again" % len(wrong) if go < PROBE_ROUNDS - 1
+                                                 else "after %d rounds; both pictures are in %s" % (PROBE_ROUNDS, c.out)), flush=True)
+        if go == PROBE_ROUNDS - 1:
+            return False, drawn
+        for f in wrong:
+            os.remove(c.frame(f))
+        if not draw(c, "clip", c.nums):
+            return False, drawn
+        drawn += len(wrong)
+    return True, drawn
+
+
+def ledger(c, frames, purpose):
+    import render_ledger
+    render_ledger.log(c.film, "blender_clip.py", frames, (c.w, c.h), purpose, seconds=round(c.gpu, 1))
+    c.gpu = 0.0
+
+
+def preview(c):
+    """clips/<name>.mp4, over black."""
+    mp4 = c.out + ".mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(c.fps), "-start_number", str(c.nums[0]), "-i",
+                    os.path.join(os.path.dirname(c.frame(0)), "%04d." + c.ext),
+                    "-filter_complex", "color=black:s=%dx%d:r=%s[b];[b][0:v]overlay=shortest=1,format=yuv420p" % (c.w, c.h, c.fps),
+                    "-c:v", "libx264", "-crf", "16", mp4], check=True)
+    return mp4
 
 
 def command(blender, scene, out, frames, fps, w, h, engine, samples, env, params, still=None, screen=None, glb=None, ao=0,
@@ -250,62 +384,36 @@ def main(argv):
     if a.still is not None and not 1 <= a.still <= frames:
         print("blender_clip: --still %d is outside the clip (frames are numbered 1-%d)" % (a.still, frames), file=sys.stderr)
         return 2
-    out = os.path.join(os.path.abspath(a.film_dir), "clips", name)
-    os.makedirs(out, exist_ok=True)
-    cmd = command(blender, a.scene, out, frames, a.fps, w, h, a.engine, a.samples, a.env, a.params, a.still, a.screen)
-    png = lambda f: os.path.join(out, "rgba", "%04d.png" % f)    # noqa: E731
-    if not a.still:
-        rec = os.path.join(out, "clip.json")
-        key = clip_key(a.scene, a.screen, frames, a.fps, w, h, a.engine, a.samples, a.env, json.loads(a.params))
-        try:
-            same = json.load(open(rec, encoding="utf-8")).get("key") == key
-        except (OSError, ValueError):
-            same = False
-        old = glob.glob(os.path.join(out, "rgba", "[0-9]*.png"))
-        if not same:
-            for p in old:
-                os.remove(p)
-            json.dump({"key": key}, open(rec, "w", encoding="utf-8"))
-        elif old:
-            print("[blender_clip] going on: %d of %d frames were drawn with this very scene" % (len(old), frames))
-    t0 = time.time()
-    if run(cmd) is None:
-        return 1
-    drawn = 1 if a.still else frames
-    for go in range(0 if a.still or a.probe < 1 or frames < 2 else PROBE_ROUNDS):
-        wrong = probe(cmd, out, frames, a.probe)
-        if wrong is None:
-            return 1
-        drawn += min(a.probe, frames)
-        if not wrong:
-            break
-        print("[blender_clip] frames %d-%d are not what a second Blender process draws (an object lost, or a scene that is "
-              "not a pure function of t): %s" % (wrong[0], wrong[-1], "drawing %d again" % len(wrong) if go < PROBE_ROUNDS - 1
-                                                 else "after %d rounds; both pictures are in %s" % (PROBE_ROUNDS, out)), flush=True)
-        if go == PROBE_ROUNDS - 1:
-            return 1
-        for f in wrong:
-            os.remove(png(f))
-        if run(cmd) is None:
-            return 1
-        drawn += len(wrong)
-    import render_ledger
-    render_ledger.log(os.path.abspath(a.film_dir), "blender_clip.py", drawn, (w, h),
-                      "%s %s (%s, %d samples)" % ("still %d of" % a.still if a.still else "clip", name, a.engine, a.samples),
-                      seconds=round(time.time() - t0, 1))
+    gpu_turn.end_with_me()
+    c = Clip(a.film_dir, name, a.scene, frames, a.fps, w, h, a.engine, a.samples, a.env, a.params, a.screen, blender)
+    os.makedirs(c.out, exist_ok=True)
     if a.still:
-        print("[blender_clip] still -> %s" % os.path.join(out, "still_%04d.png" % a.still))
+        still = os.path.join(c.out, "still_%04d.png" % a.still)
+        with gpu_turn.turn(what=name + " still"):
+            wait_for_room()
+            t0 = time.time()
+            with open(os.path.join(c.out, "still.log"), "w", encoding="utf-8") as log:
+                code = subprocess.run(c.full(c.out, a.still), stdout=log, stderr=subprocess.STDOUT).returncode
+                c.gpu += time.time() - t0
+                if code != 0 or not os.path.isfile(still):
+                    _failed(log, code)
+                    return 1
+        ledger(c, 1, "still %d of %s (%s)" % (a.still, name, c.say))
+        print("[blender_clip] still -> %s" % still)
         return 0
-    pngs = sorted(glob.glob(os.path.join(out, "rgba", "*.png")))
-    if len(pngs) != frames:
-        print("blender_clip: expected %d frames, found %d in %s" % (frames, len(pngs), os.path.join(out, "rgba")),
-              file=sys.stderr)
+    old = c.have()
+    if c.rec().get("key") != c.key:
+        for f in old:
+            os.remove(c.frame(f))
+        c.rec(key=c.key)
+    elif old:
+        print("[blender_clip] going on: %d of %d frames were drawn with this very scene" % (len(old), frames))
+    stands, drawn = draw_clip(c, a.probe)
+    if not stands:
         return 1
-    mp4 = os.path.join(os.path.abspath(a.film_dir), "clips", name + ".mp4")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(a.fps), "-i", os.path.join(out, "rgba", "%04d.png"),
-                    "-filter_complex", "color=black:s=%dx%d[b];[b][0:v]overlay=shortest=1,format=yuv420p" % (w, h),
-                    "-c:v", "libx264", "-crf", "16", mp4], check=True)
-    print("[blender_clip] %d frames -> %s (alpha PNGs) and %s (preview over black)" % (frames, os.path.join(out, "rgba"), mp4))
+    ledger(c, drawn, "clip %s (%s)" % (name, c.say))
+    mp4 = preview(c)
+    print("[blender_clip] %d frames -> %s (alpha PNGs) and %s (preview over black)" % (frames, os.path.dirname(c.frame(0)), mp4))
     return 0
 
 

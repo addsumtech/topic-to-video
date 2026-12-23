@@ -4,6 +4,13 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 
 ## Unreleased
 
+### Less waiting for a film with Blender shots
+- **You see a final-quality frame of every shot before the hours of rendering** (`scripts/render_queue.py <film> stills`): each shot whole and at 100 %, what is soft in it, and how long the rest takes. In the heartbeat film five soft shots were noticed only when all 2,241 frames were done, and cost 5.8 h more.
+- **A render queue for the whole film** (`render_queue.py run`): draws the approved shots one by one, goes on where it was stopped, checks and repairs each, and takes shots added while it runs, so finals start while other shots are still being built. For scenes in the plate API and for a film's own Blender scripts.
+- **A quick look no longer waits behind a long render** (`scripts/gpu_turn.py`, used by `blender_clip` and the queue): the long one stops after its next frame and goes on afterwards. Builders had waited up to 29 minutes for one still.
+- **Editing code that finished shots share keeps their frames** when six of them, drawn again, show the same picture (`render_queue.py same`).
+- `blender_clip`'s preview mp4 has every frame at the clip's own rate (a 30 fps clip was previewed at 25).
+
 ### From making a whole film with it (the heartbeat film, all Blender)
 - **A soft shot is now reported.** `surface_qa` measures whether a picture has detail at its finest size: SOFT on keyframes and stills, and per shot of the finished film in `film_qc` (a LOOK finding). On that film's first version it names the very stretch its viewer called out of focus.
 - **No lens blur in a designed 3D shot;** close-up detail goes into the colour, where the denoiser keeps it (`detail.grain`, `detail.pixel_m`).

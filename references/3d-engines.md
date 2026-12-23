@@ -249,8 +249,9 @@ the order to rule them out:
 lists the soft shots of the finished film (LOOK `soft`). It also names softness that is meant (a shadow on a curtain, an
 old press photograph): look at 100 % and decide.
 
-**The first finals are looked at while the rest render**: one frame of each shot at 100 %, beside a sharp one. In that
-film a row of saw teeth and two black slits stood in the first finals for hours, and were found after the last one.
+**A final frame of every shot is looked at before the shots are drawn** (`render_queue.py stills`, below), at 100 %, beside
+a sharp one. In that film a row of saw teeth and two black slits stood in the first finals for hours, and were found
+after the last one.
 - **A border between two materials** is a mask in the shader, never a material switched face by face: that is the saw.
 - **A lamp that reaches 0** leaves Cycles' count of lamps and the light jumps in one frame (164 to 190 of 255 there):
   keep it at a tiny power, or fade the whole light. `blender_clip.py` names such jumps.
@@ -258,12 +259,32 @@ film a row of saw teeth and two black slits stood in the first finals for hours,
 **A frame can be wrong without a word in the log.** One long process drew an object black for 57 of 129 frames and
 recovered by itself, and objects were lost three times more that day; a new process drew them right. `blender_clip.py` therefore asks a second
 process about the frames after each jump of light and draws the wrong stretch again. Rendering another way (your own
-loop, a queue)? Do the same: compare every repaired frame with the one it replaces.
+loop)? Do the same: compare every repaired frame with the one it replaces.
 
 **What it costs, said before the user approves the build**: one final frame's seconds x its frames. A 97 s film that is
 Cycles from end to end was some 2,300 frames at 1080p, 8 samples, 8.6 s each on an M4: about 5.5 h for one pass, and
-each repaired shot adds its own. One heavy scene took 13 of the machine's 24 GB, so renders go one at a time (`blender_clip.py` waits
-for room beside another Blender).
+each repaired shot adds its own.
+
+### The render queue (scripts/render_queue.py)
+Any film with more than a shot or two of Blender, whichever way a shot is written:
+1. **One file per shot**, `<film_dir>/renders/<id>.json`: a scene in the plate API, or the film's own Blender script with its
+   command (`{out}`, `{frames}`). The builder of a shot writes it the moment the shot is right.
+2. **`stills`** draws one final-quality frame of each new shot, sets it beside its richest part at 100 % on
+   `design/final_stills_*.jpg`, names SOFT and CLAY, and says how long each whole shot takes. The user sees these: a
+   low-resolution animatic cannot show softness, and one film's five soft shots cost 5.8 h drawn again (2026-12-23).
+3. **`run <ids>`** draws the shots they said yes to, one at a time, in the background, resumed where it stopped and checked
+   against a second process. Start it with the first shots that are approved, not after the last one is built: it gives
+   the GPU to every look between two frames, so building goes on beside it.
+4. **`same all`** after an edit to code that shots share: six frames of each finished shot are drawn again, and shots whose
+   picture did not change keep their frames.
+
+One heavy job at a time on the GPU: two at once took more than twice as long each, and one scene took 13 of the machine's
+24 GB. `blender_clip.py` and the queue take turns by themselves; a film's own script drawing a look goes behind
+`python3 scripts/gpu_turn.py -- <blender command>`, small (480x270, 2-4 samples, a few frames), never a whole shot.
+
+**What does not make a Cycles frame faster** (one 1080p frame of a tissue interior, 8 samples, ~14 s on a busy M4, 2026-12-23):
+switching the denoiser off (no difference), Cycles' scene-optimised Metal kernels ready before the frame starts (no
+difference). The time goes into shading, about 1.5 s for each sample. So save on frames drawn twice and on an idle GPU.
 
 Blender 5 API traps met or documented: the compositor is `scene.compositing_node_group` (a `CompositorNodeTree` with a
 Group Output, `scene.node_tree` is gone); EEVEE's id is `BLENDER_EEVEE`; a UV-layer reference dangles after

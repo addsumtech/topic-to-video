@@ -319,6 +319,12 @@ a finish that breaks it loses. Record it in `shot_plan.json` as
 exit 3; never end your turn on a background wait longer than ~4 minutes: your cache lives 5 minutes, after which the
 whole context is written again (a builder paid ~259k units for one 6.4-minute render, 2026-12-19).
 
+**Several builders, one GPU** (what each is told when shots are built side by side): every Blender look goes through
+`blender_clip.py --still` or `gpu_turn.py -- <command>`, small and a few frames, never a lock of your own; a shot that is right
+gets its `renders/<id>.json` and `render_queue.py <film_dir> stills <id>` at once, so its final can run while the others are
+built; wait with `wait_until.py`, not `sleep 170`. In the heartbeat film (2026-12-22) four builders waited up to 29 minutes
+for one still behind each other's 100-frame drafts, and no final started before the last shot was built.
+
 **When you are dispatched again** for the blocking, the build or a fix (a fresh context, by design): read the handoff,
 your own `design/*.md` and `shot_plan.json`, and only the doc parts the task needs (`scripts/doc_section.py <doc>
 --toc`, then the part) — not the references again. Look through one sheet (`film_frames.py --at …` writes
