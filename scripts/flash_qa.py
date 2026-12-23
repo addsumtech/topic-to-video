@@ -41,11 +41,17 @@ def _frames(path):
     return np.array(out)
 
 
+def _rate(path):
+    """The film's frame rate (its folder's plan), to name a frame by its second."""
+    import _common as _c
+    return _c.plan_fps(os.path.dirname(os.path.abspath(path))) if path else 30.0
+
+
 def flashes(path):
     """[{frame, frames, t, before, after, across}] — every run of 1..MAX_RUN frames unlike both of its agreeing
     neighbours. `before`/`after` are the run's differences from its neighbours, `across` the neighbours' own."""
     fr = _frames(path)
-    n = len(fr)
+    n, fps = len(fr), _rate(path)
 
     def d(a, b):
         return float(np.abs(fr[a] - fr[b]).mean())
@@ -59,7 +65,7 @@ def flashes(path):
             before, after, across = d(i - 1, i), d(i + w - 1, i + w), d(i - 1, i + w)
             inside = max((d(i + k, i + k + 1) for k in range(w - 1)), default=0.0)
             if min(before, after) > DIFF and across < AGREE * min(before, after) and inside < AGREE * min(before, after):
-                hit = {"frame": i, "frames": w, "t": round(i / 30.0, 2), "before": round(before, 1),
+                hit = {"frame": i, "frames": w, "t": round(i / fps, 2), "before": round(before, 1),
                        "after": round(after, 1), "across": round(across, 1)}
                 break
         if hit:
@@ -81,7 +87,7 @@ def edge_washes(path=None, fr=None):
     in from white and out to white — a flash at both ends, but a 16-frame one, so the rule above (1-2 frames) never saw
     it. Fading a picture to or from black, or to its own ground, keeps the veil at or below it."""
     fr = fr if fr is not None else _frames(path)
-    n = len(fr)
+    n, fps = len(fr), _rate(path)
     if n < 3 * EDGE:
         return []
     y = [float(f.mean()) for f in fr]
@@ -89,11 +95,11 @@ def edge_washes(path=None, fr=None):
     pic_in = float(np.median(y[EDGE:EDGE + 6]))
     k = int(np.argmax(y[:EDGE]))
     if y[k] - pic_in > WASH:
-        out.append({"edge": "in", "frame": k, "t": round(k / 30.0, 2), "peak": round(y[k], 1), "picture": round(pic_in, 1)})
+        out.append({"edge": "in", "frame": k, "t": round(k / fps, 2), "peak": round(y[k], 1), "picture": round(pic_in, 1)})
     pic_out = float(np.median(y[n - EDGE - 6:n - EDGE]))
     k = n - EDGE + int(np.argmax(y[n - EDGE:]))
     if y[k] - pic_out > WASH:
-        out.append({"edge": "out", "frame": k, "t": round(k / 30.0, 2), "peak": round(y[k], 1), "picture": round(pic_out, 1)})
+        out.append({"edge": "out", "frame": k, "t": round(k / fps, 2), "peak": round(y[k], 1), "picture": round(pic_out, 1)})
     return out
 
 

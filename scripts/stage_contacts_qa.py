@@ -157,7 +157,8 @@ def main(argv):
         print("stage_contacts_qa: no page at %s" % os.path.join(d, page), file=sys.stderr)
         return 2
     every = float(vals["every"] or 1 / 15)
-    n = _fp.film_frames_count(d, 30)
+    fps = _c.plan_fps(d)
+    n = _fp.film_frames_count(d, fps)
     if not n:
         print("stage_contacts_qa: no _plan.json \"frames\" or timeline.json \"duration\"", file=sys.stderr)
         return 2
@@ -166,7 +167,7 @@ def main(argv):
     try:
         p = _fp.FilmPage(port, page)
         try:
-            t0, t_end = (span[0] / 30.0, min(n, span[1]) / 30.0) if span else (0.0, n / 30.0)
+            t0, t_end = (span[0] / fps, min(n, span[1]) / fps) if span else (0.0, n / fps)
             t, k = t0, 0
             while t < t_end:
                 p.seek(t)
@@ -192,7 +193,7 @@ def main(argv):
             # pointers with UIKit.pointer is held to it.
             if pointers:
                 for tc in clicks_heard(d):
-                    if t0 <= tc < t_end and not any(p.seek(max(0.0, tc + k / 30.0)) or p.ev(_PRESSED) for k in (0, -1, 1, -2, 2)):
+                    if t0 <= tc < t_end and not any(p.seek(max(0.0, tc + k / fps)) or p.ev(_PRESSED) for k in (0, -1, 1, -2, 2)):
                         samples.append((round(tc, 4), [{"kind": "click-unseen", "a": "click at %.2f s" % tc, "b": "no press on screen", "share": 1}]))
                 samples.sort(key=lambda x: x[0])
         finally:
@@ -219,7 +220,7 @@ def main(argv):
                    else "(%.0f%% of its points)" % (sh * 100))
             print("%-10s %6.2f-%6.2fs  %r %s %r  %s" % (k.upper(), s, e, a, what, b, how))
         print("[stage_contacts_qa] %s  %d contact(s) over %.0f s sampled every %.3f s%s"
-              % ("OK" if not found else "RED", len(found), n / 30.0, every, "" if staged else " (no stage3d stage at any moment: page text only)"))
+              % ("OK" if not found else "RED", len(found), n / fps, every, "" if staged else " (no stage3d stage at any moment: page text only)"))
     return 1 if found else 0
 
 

@@ -150,6 +150,18 @@ def element_anim_seconds(tag_html, table=None):
 # So: one reader that takes BOTH spellings, and one guard that REFUSES what a script did not claim. An
 # unparsed argument must never be a silent change of scope — that is the "degrades loudly" rule applied to
 # the command line, and the loud version costs a second while the quiet one costs an hour.
+def plan_fps(film_dir, default=30.0):
+    """The film's own frame rate: `_plan.json`'s "fps", else `timeline.json`'s, else `default` (a stand-alone shot)."""
+    for name in ("_plan.json", "timeline.json"):
+        p = os.path.join(film_dir, name)
+        if os.path.isfile(p):
+            with open(p, encoding="utf-8") as fh:
+                doc = json.load(fh)
+            if isinstance(doc, dict) and doc.get("fps"):
+                return float(doc["fps"])
+    return float(default)
+
+
 def argflag(argv, name, default=None):
     """The value of `--name=V` or `--name V`, or `default`. `name` is given without dashes."""
     pref = "--%s=" % name

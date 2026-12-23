@@ -247,3 +247,36 @@ def test_a_stretch_with_its_audio_encodes_and_the_audio_starts_at_the_stretch(tm
                          capture_output=True, text=True).stderr
     mean = float(vol.split("mean_volume:")[1].split("dB")[0])
     assert mean > -40, "the stretch's audio is the tone (film seconds 1-2), not the opening silence: %s dB" % mean
+
+
+def test_a_film_planned_at_24_fps_is_drawn_verified_and_encoded_at_24(tmp_path):
+    """The heartbeat film (2026-12-23) is 24 fps: the encode wrote `-framerate 30`, so 97 s of picture would have run
+    in 78 s under a 97 s sound, and the capture tool counted 77.77 s of film."""
+    (tmp_path / "_plan.json").write_text(json.dumps({"video": "final.mp4", "fps": 24, "frames": 48}))
+    fr = tmp_path / "work" / "frames"
+    fr.mkdir(parents=True)
+    for i in range(48):
+        Image.new("RGB", (64, 64), (i * 5, 0, 0)).save(fr / ("f_%05d.jpg" % i))
+    assert _c.plan_fps(str(tmp_path)) == 24 and _c.plan_fps(str(tmp_path / "work")) == 30     # no plan: 30
+    out = tmp_path / "final.mp4"
+    fd.encode(str(tmp_path), str(fr), None, str(out), 0)
+    st = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=r_frame_rate,nb_frames,duration",
+                                    "-of", "json", str(out)], capture_output=True, text=True, check=True).stdout)["streams"][0]
+    assert st["r_frame_rate"] == "24/1" and int(st["nb_frames"]) == 48 and abs(float(st["duration"]) - 2.0) < 0.01, st
+    r = subprocess.run([sys.executable, SCRIPT, str(tmp_path), "--encode", "--from", "24", "--to", "48"],
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0 and "(1.00 s)" in r.stdout, r.stdout + r.stderr
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_a_24_fps_film_is_captured_and_verified_at_its_own_rate(tmp_path):
+    (tmp_path / "_plan.json").write_text(json.dumps({"video": "final.mp4", "fps": 24, "frames": 48}))
+    (tmp_path / "film.html").write_text("""<!doctype html><html><body style="margin:0;background:#000">
+<div id=b style="position:absolute;inset:0"></div>
+<script>window.seek = (t) => { b.style.background = t >= 1.0 - 1e-6 ? '#ffffff' : '#000000'; };</script></body></html>""")
+    frames = os.path.join(ROOT, "scripts", "film_frames.py")
+    subprocess.run([sys.executable, frames, str(tmp_path), "--probe", "0"], check=True, capture_output=True, timeout=300)
+    lum = [Image.open(tmp_path / "work" / "frames" / ("f_%05d.jpg" % i)).convert("L").getpixel((500, 500)) for i in (23, 24)]
+    assert lum[0] < 20 and lum[1] > 235, "frame 24 of a 24 fps film is second 1: %s" % lum
+    picks, changed = fd.verify_stale(str(tmp_path), str(tmp_path / "work" / "frames"), [(0, 47)])
+    assert len(picks) > 3 and not changed, changed

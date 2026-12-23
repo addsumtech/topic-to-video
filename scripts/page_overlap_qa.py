@@ -220,16 +220,16 @@ def main(argv):
         print("page_overlap_qa: no page at %s" % page, file=sys.stderr)
         return 2
     plan = os.path.join(d, "_plan.json")
-    dur = 60.0
+    dur, fps = 60.0, _c.plan_fps(d)
     if os.path.isfile(plan):
         p = json.load(open(plan, encoding="utf-8"))
-        dur = float(p.get("frames", 0)) / float(p.get("fps", 30)) or dur
+        dur = float(p.get("frames", 0)) / fps or dur
     else:                                        # the blocking page, before the build: the voice's clock
         import _filmpage
-        dur = (_filmpage.film_frames_count(d, 30) or dur * 30) / 30.0
+        dur = (_filmpage.film_frames_count(d, fps) or dur * fps) / fps
     times = [round(i * every, 3) for i in range(int(dur / every))]
     if span:                                     # one builder's stretch only (film_qc --frames)
-        times = [t for t in times if span[0] / 30.0 <= t < span[1] / 30.0]
+        times = [t for t in times if span[0] / fps <= t < span[1] / fps]
     # served over http and loaded as film_frames loads it (fonts, window.filmReady): from file:// a page with absolute
     # script paths never defined window.seek, and the check failed on both 2026-11-18 films instead of looking
     import _filmpage as _fp

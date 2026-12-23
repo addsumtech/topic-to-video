@@ -60,7 +60,7 @@ def verdict(n_beats, group):
 
 
 def main(argv):
-    from _common import argflag, refuse_unknown
+    from _common import argflag, plan_fps, refuse_unknown
     if not argv:
         print(__doc__.strip().splitlines()[0])
         return 0
@@ -85,7 +85,7 @@ def main(argv):
     if not os.path.isfile(video):
         print("[repetition] UNMEASURED — no film at %s" % video)
         return 0
-    ts = [((a + (SEAM if k else 0)) + ((b - a - (SEAM if k else 0)) * 0.85)) / 30.0 for k, (a, b) in enumerate(segs)]
+    ts = [((a + (SEAM if k else 0)) + ((b - a - (SEAM if k else 0)) * 0.85)) / plan_fps(out_dir) for k, (a, b) in enumerate(segs)]
     group = largest_staging([_layout(video, t) for t in ts])
     warn = verdict(len(segs), group)
     if "--json" in argv:

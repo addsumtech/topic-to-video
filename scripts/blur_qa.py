@@ -37,7 +37,6 @@ STEP = 0.1
 BLUR_PX = 1.0
 MAX_RUN = 0.5
 FAST = 6.0      # px a frame at 1080p: the stage holds a picture exactly sharp below it (assets/html/stage3d/blur.js HOLD / 2)
-FPS = 30
 
 _BLURRED = r"""
 (() => { const out = [], W = innerWidth, H = innerHeight;
@@ -126,7 +125,8 @@ def main(argv):
     if not os.path.isfile(os.path.join(d, page)):
         print("blur_qa: no page at %s" % os.path.join(d, page), file=sys.stderr)
         return 2
-    n = _fp.film_frames_count(d, 30)
+    fps = _c.plan_fps(d)
+    n = _fp.film_frames_count(d, fps)
     if not n:
         print("blur_qa: no _plan.json \"frames\" or timeline.json \"duration\"", file=sys.stderr)
         return 2
@@ -135,13 +135,13 @@ def main(argv):
     try:
         p = _fp.FilmPage(port, page)
         try:
-            t, t_end = (span[0] / 30.0, min(n, span[1]) / 30.0) if span else (0.0, n / 30.0)
+            t, t_end = (span[0] / fps, min(n, span[1]) / fps) if span else (0.0, n / fps)
             while t < t_end:
                 p.seek(t)
                 hits = [h for h in p.ev(_BLURRED) or [] if not cg_render(d, h.get("src"))]
                 dom = [h for h in hits if "i" in h]
                 if dom:     # a blurred DOM picture: where is it one frame later
-                    p.seek(t + 1.0 / FPS)
+                    p.seek(t + 1.0 / fps)
                     for h, b in zip(dom, p.ev("(%s)(%s)" % (_AT, json.dumps([h["i"] for h in dom]))) or []):
                         h["speed"] = None if b is None else ((b[0] - h["at"][0]) ** 2 + (b[1] - h["at"][1]) ** 2) ** 0.5 * h["k"]
                 samples.append((round(t, 2), [h for h in hits if not moving(h)]))

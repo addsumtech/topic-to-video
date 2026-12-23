@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """film_frames — render a director-path film page to frames: every frame is window.seek(t), captured in headless Chrome.
 
-    python3 scripts/film_frames.py <film_dir> [--page film.html] [--fps 30] [--from A] [--to B] [--workers 4]
+    python3 scripts/film_frames.py <film_dir> [--page film.html] [--fps N, default the plan's] [--from A] [--to B] [--workers 4]
                                    [--out work/frames] [--probe 6] [--quality 95]    # A, B: FRAME numbers
     python3 scripts/film_frames.py <film_dir> --at 2.9,8.9,19.8 [--out work/look]    # just these moments (seconds)
 
@@ -53,7 +53,7 @@ import _common as _c  # noqa: E402
 import _filmpage as _fp  # noqa: E402
 import render_ledger as _rl  # noqa: E402
 
-_USAGE = ("usage: film_frames.py <film_dir> [--page film.html] [--fps 30] [--from A] [--to B] [--workers 4]"
+_USAGE = ("usage: film_frames.py <film_dir> [--page film.html] [--fps N, default the plan's] [--from A] [--to B] [--workers 4]"
           " [--out work/frames] [--probe 6] [--quality 95] | --at T1,T2,...\n"
           "  --from/--to take FRAME numbers (whole numbers; frame = seconds x fps); --at takes SECONDS")
 PROBE_LEVEL = 24        # a pixel differs when its RGB sum moves more than this (PNG: identical renders differ by 0)
@@ -164,7 +164,7 @@ def main(argv):
     if not os.path.isfile(os.path.join(d, page)):
         print("film_frames: no page at %s" % os.path.join(d, page), file=sys.stderr)
         return 2
-    fps = float(vals["fps"] or 30)
+    fps = float(vals["fps"] or _c.plan_fps(d))
     total = _fp.film_frames_count(d, fps)
     a, b = 0, total
     for k in ("from", "to"):

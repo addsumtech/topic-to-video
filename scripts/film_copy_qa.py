@@ -176,7 +176,8 @@ def main(argv):
         print("film_copy_qa: no page at %s" % os.path.join(d, page), file=sys.stderr)
         return 2
     every = float(vals["every"] or 0.5)
-    n = _fp.film_frames_count(d, 30)
+    fps = _c.plan_fps(d)
+    n = _fp.film_frames_count(d, fps)
     if not n:
         print("film_copy_qa: no _plan.json \"frames\" or timeline.json \"duration\"", file=sys.stderr)
         return 2
@@ -188,7 +189,7 @@ def main(argv):
     try:
         p = _fp.FilmPage(port, page, init_script=CANVAS_HOOK)
         try:
-            t, t_end = (span[0] / 30.0, min(n, span[1]) / 30.0) if span else (0.0, n / 30.0)
+            t, t_end = (span[0] / fps, min(n, span[1]) / fps) if span else (0.0, n / fps)
             while t < t_end:
                 p.seek(t)
                 for s in p.ev(_DOM_TEXT) or []:

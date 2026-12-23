@@ -148,7 +148,7 @@ VERIFY_BLOCK = 16   # px; a 16 x 16 block whose mean differs by more than VERIFY
 VERIFY_TOL = 3.0    # above the 1-px raster noise of two renders of one page, below any moved, recoloured or new word
 
 
-def verify_stale(d, frames, ranges, page="film.html", fps=30):
+def verify_stale(d, frames, ranges, page="film.html"):
     """Draw a sample of the stale frames from the CURRENT page and compare each with the frame on disk:
     ([sampled frame numbers], [(frame, worst block difference)] where they differ). WHY: in the Claude intro
     (2026-12-04) the page was edited eight times and the frames each edit touched were re-rendered by hand; every
@@ -158,6 +158,7 @@ def verify_stale(d, frames, ranges, page="film.html", fps=30):
     import numpy as np
     from PIL import Image
     import _filmpage as _fp
+    fps = _c.plan_fps(d)
     picks = sorted({f for a, b in ranges for f in list(range(a, b + 1, VERIFY_EVERY)) + [b]})
     changed = []
     port, srv = _fp.serve(d)
@@ -200,9 +201,10 @@ def encode(d, frames, audio, video, grain, start=0, count=None):
     """`start` / `count`: a stretch of the frames only (film_qc --frames encodes a builder's shots the way the film is)."""
     pat, first = next(((p, f) for p, f in FRAME_PATTERNS if os.path.isfile(os.path.join(frames, p % (f + start)))),
                       frame_pattern(frames) or FRAME_PATTERNS[0])     # a stretch: the pattern its first frame has
-    cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", "30", "-start_number", str(first + start), "-i", os.path.join(frames, pat)]
+    fps = _c.plan_fps(d)
+    cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", "%g" % fps, "-start_number", str(first + start), "-i", os.path.join(frames, pat)]
     if audio:   # a stretch's sound is the film's sound at that time
-        cmd += (["-ss", "%.4f" % (start / 30.0)] if start else []) + ["-i", audio]
+        cmd += (["-ss", "%.4f" % (start / fps)] if start else []) + ["-i", audio]
     if count:   # an output option: before an input it was read as the audio's, and ffmpeg refused (2026-12-18)
         cmd += ["-frames:v", str(count)]
     cmd += ["-vf", _c.BT709_VF + (",noise=c0s=%d:c0f=t+u" % grain if grain > 0 else "")]
@@ -388,7 +390,7 @@ def encode_range(d, vals):
     out = os.path.join(d, vals["out"] or os.path.join("work", "range_%d-%d.mp4" % (a, b)))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     encode(d, frames, audio, out, int(vals["grain"] or 3), start=a, count=b - a)
-    print("[film_deliver] frames %d-%d (%.2f s)%s -> %s" % (a, b - 1, (b - a) / 30.0,
+    print("[film_deliver] frames %d-%d (%.2f s)%s -> %s" % (a, b - 1, (b - a) / _c.plan_fps(d),
           " with %s" % os.path.relpath(audio, d) if audio else ", silent (no audio/mix.wav or audio/voice.wav)", out))
     return 0
 
@@ -434,7 +436,7 @@ def main(argv):
                     old = []
             if old and not vals["stale-ok"]:
                 n = len(glob.glob(os.path.join(frames, "f_*.jpg")))
-                fps = 30
+                fps = _c.plan_fps(d)
                 where = (" The page now draws these differently: %s." % ", ".join(
                     "f_%05d (%.2f s)" % (f, f / fps) for f, _ in changed[:10]) + (" …" if len(changed) > 10 else "")) if changed else ""
                 print("film_deliver: %d of %d frames are older than %s (edited after they were rendered): %s.%s Encoding "
