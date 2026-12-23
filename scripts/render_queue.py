@@ -148,9 +148,11 @@ def span(s):
     return "%.1f h" % (s / 3600) if s >= 5400 else "%.0f min" % max(1, s / 60)
 
 
+SAY = {"done": "done", "earlier": "drawn before its code was edited: `same %s`", "approved": "approved, to be drawn",
+       "seen?": "still to show the user: then `run %s`", "none": "no still of what it is now: `stills %s`"}
+
+
 def status(film, cs):
-    say = {"done": "done", "earlier": "drawn before its code was edited: `same %s`", "approved": "approved, to be drawn",
-           "seen?": "still drawn: show it to the user, then `run %s`", "none": "no still of what it is now: `stills %s`"}
     total, dark = 0.0, 0
     for c in cs.values():
         word, n = state(c)
@@ -158,7 +160,7 @@ def status(film, cs):
         total, dark = total + (t or 0), dark + (t is None)
         s = c.rec().get("s") or c.rec("look.json").get("s")
         print("%-8s %4d/%-4d  %-9s %-9s %s" % (c.name, n, len(c.nums), "%.1f s/f" % s if s else "", span(t) if t else "",
-                                              say[word] % c.name if "%s" in say[word] else say[word]))
+                                              SAY[word] % c.name if "%s" in SAY[word] else SAY[word]))
     print("%d shots, %d frames; left to draw: %s%s" % (len(cs), sum(len(c.nums) for c in cs.values()), span(total) if total else "0",
                                                        ", and %d shot(s) not timed yet" % dark if dark else ""))
 

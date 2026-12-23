@@ -1270,7 +1270,8 @@ agent on the beats it points at.
   and their multiple of the film's frames, animatic captures (the pasted animatic frames apart), Blender/workshop
   frames, full-film passes; design = before the first animatic run, animatic = up to the last one, build = after it.
   It flags the build past ~1.5x the film's frames and any full-film render before the last animatic run; it never
-  refuses. Why: the v4.0.0 bench promo rendered 5,083 frames for a 900-frame film (two whole-film blocking passes
+  refuses. A film with `renders/*.json` gets a "6 Blender shots" step: which shots wait for a still, for the user's yes or
+  to be drawn, and the hours. Why: the v4.0.0 bench promo rendered 5,083 frames for a 900-frame film (two whole-film blocking passes
   before its animatic, a 1.68x build) and nothing counted until the bench did.
 - `scripts/picture_legibility_qa.py <film_dir> [--page film.html] [--every 0.5] [--frames A-B] [--json]` — every
   picture on screen (page img / canvas / video of 160x90 px or more and under 60 % of the frame, and each stage3d panel

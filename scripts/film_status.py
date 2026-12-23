@@ -75,6 +75,20 @@ def status(d):
     step("5 design", all(_m(d, "design/" + f) for f in ("concepts.md", "keyframes.jpg")) or _m(d, "design/keyframes/*") is not None,
          note=None if _m(d, "design/treatment.md") else "no design/treatment.md")
     step("5b animatic", _m(d, "design/animatic.mp4") is not None, next_cmd=S + "animatic.py %s" % d)
+    shots_left = 0.0
+    if _m(d, "renders/*.json"):                              # the film's Blender shots (scripts/render_queue.py)
+        import render_queue as rq
+        try:
+            cs = rq.shots(d)
+            by = {}
+            for c in cs.values():
+                by.setdefault(rq.state(c)[0], []).append(c.name)
+            shots_left = sum(rq.left(c) or 0 for c in cs.values())
+            step("6 Blender shots", list(by) == ["done"], next_cmd=S + "render_queue.py %s" % d,
+                 note="; ".join("%s: %s" % (rq.SAY[w].split(":")[0], " ".join(n)) for w, n in by.items() if w != "done")
+                 + ("; about %s to draw" % rq.span(shots_left) if shots_left else ""))
+        except ValueError as e:
+            step("6 Blender shots", False, next_cmd=S + "render_queue.py %s" % d, note=str(e))
     built = _m(d, "film.html") is not None
     step("6 build (film page)", built)
     n_plan, src = int(plan.get("frames") or 0), _m(d, *page_src)
@@ -110,7 +124,7 @@ def status(d):
             s["state"] = "skipped"
     nxt = next((s for s in steps if s["state"] not in ("done", "skipped")), None)
     # what the mechanical steps left would cost, from their measured rates (never the agent's own steps)
-    left = 0.0
+    left = shots_left
     for s in steps[steps.index(nxt):] if nxt else []:
         if s["step"] == "6 frames":
             left += 0.03 * (n_plan or 3600)

@@ -114,6 +114,18 @@ def test_a_look_goes_ahead_of_a_long_render_which_then_goes_on(film):
     assert len((film / "starts").read_text()) == 3                        # begun, gone on once, and the probe
 
 
+def test_film_status_says_where_the_blender_shots_stand(film):
+    import film_status
+    row = lambda: next((s for s in film_status.status(str(film))["steps"] if s["step"] == "6 Blender shots"), None)     # noqa: E731
+    assert row() is None                                                  # a film without any has no such step
+    shot(film, "s1")
+    assert row()["state"] == "todo" and "no still" in row()["note"] and "s1" in row()["note"]
+    assert go(film, "stills") == 0 and "to show the user" in row()["note"]
+    assert go(film, "run", "all") == 0 and row()["state"] == "done"
+    (film / "renders" / "s2.json").write_text("{}")
+    assert row()["state"] == "todo" and "s2.json" in row()["note"]
+
+
 def test_a_run_that_is_stopped_takes_its_render_with_it_and_goes_on_later(film):
     shot(film, "s1", frames=(0, 19), nap=0.25)
     assert go(film, "stills") == 0
