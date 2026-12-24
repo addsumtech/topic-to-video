@@ -4,6 +4,13 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 
 ## Unreleased
 
+### A designed voice is the voice that was described
+- **The local voice is measured before it is used** (`scripts/voice_cast.py`). VoxCPM2 makes another speaker from the same description at every seed, and the first one was taken unheard: of six draws of "a young man", two were a man's voice, and the default English male voice was one that is not (176 Hz). It now draws until the clip and a line cloned from it are both in the range of the person described, and says so when none is. Pitch is all it judges; the rest is still the listener's.
+- **Every line stays the same person:** a line that comes out more than 2.5 semitones from the film's voice is spoken again. Nineteen lines cloned from one clip had run from 172 to 281 Hz.
+- **A held silence may last 10 s** (was 6): a shot can count, or turn, without a word.
+- **A voice you describe is designed on the film's own first lines,** not on a slow, neutral greeting whose manner every line then copied.
+- **The audition prints what it measured,** and accepts a `--name` without an extension.
+
 ### Less waiting for a film with Blender shots
 - **You see a final-quality frame of every shot before the hours of rendering** (`scripts/render_queue.py <film> stills`): each shot whole and at 100 %, what is soft in it, and how long the rest takes. In the heartbeat film five soft shots were noticed only when all 2,241 frames were done, and cost 5.8 h more.
 - **A render queue for the whole film** (`render_queue.py run`): draws the approved shots one by one, goes on where it was stopped, checks and repairs each, and takes shots added while it runs, so finals start while other shots are still being built. For scenes in the plate API and for a film's own Blender scripts.

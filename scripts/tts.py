@@ -229,8 +229,10 @@ def _minimax(text, out_path, voice, meta):
 # ONE VOICE PER FILM. mlx-audio's VoxCPM2 (models/voxcpm2/voxcpm2.py, 0.6.12) samples its diffusion noise from
 # mx.random (dit.py), so a zero-shot or voice-design line is a new speaker each time. A reference clip (`ref_audio`,
 # cloning) fixes the speaker. So the voice is DESIGNED once (an instruct for the language, a fixed seed) into
-# <film>/voxcpm_voice_<hash>.wav — or is the user's own clip — recorded in the script as `voxcpm:ref=<that clip>`, and
-# every line, and every line voiced again later, is cloned from it under the same seed. `ref_text` is accepted by
+# <film>/voxcpm_voice_<hash>.wav, drawn until it measures as the person described (scripts/voice_cast.py: a "young man"
+# was one in 2 draws of 6) — or is the user's own clip — recorded in the script as `voxcpm:ref=<that clip>`, and
+# every line, and every line voiced again later, is cloned from it under the same seed, or the next one when it came out
+# far from the clip's pitch (voice_cast.steady). `ref_text` is accepted by
 # mlx-audio and unused, so a reference clip needs no transcript.
 VOXCPM_REPO = "mlx-community/VoxCPM2-8bit"
 VOXCPM_SETUP = "python3 scripts/voxcpm_setup.py install"
@@ -329,9 +331,9 @@ def voxcpm_design(meta):
     return VOXCPM_DESIGN.get((lang, g)) or VOXCPM_DESIGN[("_", g)]
 
 
-def _voxcpm_generate(text, out_path, **kw):
-    """One take of VoxCPM2 at the film's seed into out_path, through this run's worker (started once: the model loads
-    once a process, however many lines follow)."""
+def _voxcpm_generate(text, out_path, seed=None, **kw):
+    """One take of VoxCPM2 at the film's seed (a casting draw names its own) into out_path, through this run's worker
+    (started once: the model loads once a process, however many lines follow)."""
     mdir, why = voxcpm_status()
     if why:
         raise RuntimeError("VoxCPM2: " + why)
@@ -341,7 +343,8 @@ def _voxcpm_generate(text, out_path, **kw):
         w = subprocess.Popen([voxcpm_python(), worker, mdir], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                              encoding="utf-8", env=dict(os.environ, HF_HUB_OFFLINE="1", PYTHONPATH=""))
         _VOXCPM_WORKER[mdir] = w
-    job = dict(kw, text=text, out=os.path.abspath(out_path), seed=VOXCPM_SEED, steps=VOXCPM_STEPS, cfg=VOXCPM_CFG)
+    job = dict(kw, text=text, out=os.path.abspath(out_path), seed=VOXCPM_SEED if seed is None else seed,
+               steps=VOXCPM_STEPS, cfg=VOXCPM_CFG)
     try:
         w.stdin.write(json.dumps(job, ensure_ascii=False) + "\n")
         w.stdin.flush()
@@ -363,7 +366,8 @@ def _voxcpm(text, out_path, name, meta):
                          "film's clip (tts.voxcpm_voice resolves it)" % name)
     if not os.path.isfile(ref):
         raise RuntimeError("VoxCPM2: the voice's reference clip %s is missing" % ref)
-    _voxcpm_generate(text, out_path, ref_audio=ref)
+    import voice_cast
+    voice_cast.steady(text, out_path, ref, _voxcpm_generate, VOXCPM_SEED)
 
 
 def voxcpm_voice(name, meta, film_dir, texts, log=print):
@@ -371,6 +375,7 @@ def voxcpm_voice(name, meta, film_dir, texts, log=print):
     the voice once into <film_dir>/voxcpm_voice_<hash>.wav (kept: the same design reuses it) and become 'ref=<that clip>';
     'ref=<clip>' is checked to exist (relative to film_dir). A missing recorded clip stops: a new one is a new voice."""
     import hashlib
+    import voice_cast
     kind, arg = voxcpm_parse(name)
     if kind == "ref":
         path = arg if os.path.isabs(arg) else os.path.join(film_dir, arg)
@@ -383,16 +388,20 @@ def voxcpm_voice(name, meta, film_dir, texts, log=print):
     path = os.path.join(film_dir, fn)
     if not os.path.isfile(path):
         lang = (meta.get("language") or "").lower().split("-")[0]
-        said = VOXCPM_ANCHOR_TEXT.get(lang)
+        # a voice the film DESCRIBES is designed on the film's own opening lines: the clip's manner is cloned into every
+        # line, and the neutral greeting made each "quick, playful" voice a slow, calm one
+        said = VOXCPM_ANCHOR_TEXT.get(lang) if kind != "design" else ""
         if not said:
             said = ""
             for t in texts:
                 if len(said) >= 80:
                     break
                 said = (said + " " + (t or "").strip()).strip()
+            said = said or VOXCPM_ANCHOR_TEXT.get(lang) or VOXCPM_ANCHOR_TEXT["en"]
         os.makedirs(film_dir or ".", exist_ok=True)
-        log("[tts] VoxCPM2: designing the film's voice once (%s, seed %d) -> %s" % (design, VOXCPM_SEED, path))
-        _voxcpm_generate(said, path, instruct=design)
+        log("[tts] VoxCPM2: designing the film's voice once (%s, from seed %d) -> %s" % (design, VOXCPM_SEED, path))
+        line = max([t.strip() for t in texts if t and t.strip() and len(t) <= 120] or [said], key=len)
+        voice_cast.cast(design, said, line, path, _voxcpm_generate, VOXCPM_SEED, log=log)
     return "ref=" + fn, "ref=" + os.path.abspath(path)
 
 

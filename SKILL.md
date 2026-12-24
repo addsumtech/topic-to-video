@@ -148,13 +148,14 @@ written.
 
 **Checkpoint 1: script and audition.** Keep this voice (free, recommended) · **my reference clip** (the user's own voice or
 one they have rights to, `voxcpm_setup.py reference`) · **MiniMax** (paid, most natural in Chinese) · **OpenAI** (paid) ·
-Other (accent, gender). A paid pick: say how many characters it sends, take the key out of band, play
+Other (accent, gender, or a voice described in words: `--voice "voxcpm:design=…"`, offered only when the audition prints "as
+described"). A paid pick: say how many characters it sends, take the key out of band, play
 `voice_sample.py` candidates, re-audition with `--allow-paid`; never spend before the yes (`references/tts-voices.md`).
 
-Voice every line with `scripts/say.py` (word timings, a pronunciation lexicon); hear it back with `python3
+Voice every line with `scripts/say.py` (word timings, a pronunciation lexicon); join it with `scripts/voice_assemble.py`
+(short pauses inside a line, a breath at each seam, the script's own `pause`s); hear it back with `python3
 scripts/voice_asr_qa.py <film_dir>` (a dropped or doubled phrase or drifting captions are red; a misreading is fixed in the
-lexicon, never in the caption); join it with `scripts/voice_assemble.py` (short pauses inside a line, a breath at each seam,
-the script's own `pause`s). It writes `<film_dir>/timeline.json` (`{fps, duration, lines: [{id, text, start, end, words}],
+lexicon, never in the caption). The join writes `<film_dir>/timeline.json` (`{fps, duration, lines: [{id, text, start, end, words}],
 seams}`). **This timeline is the film's clock: every picture is built to it.**
 
 ### 5. Design — concepts, hero moments, keyframes (checkpoint 2)

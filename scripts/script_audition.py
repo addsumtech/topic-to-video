@@ -34,6 +34,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import tts as _tts                                                          # noqa: E402
+import voice_cast                                                           # noqa: E402
 
 # How many beats to audition. Five is the smallest number that can expose a REPEATED shape: with three
 # you hear a device, with five you hear a habit. It is also short enough that nobody skips listening.
@@ -246,6 +247,8 @@ def main():
                     help="audition THIS voice (voxcpm | edge:<id> | minimax:<id> | openai:<voice> | say:<name>) without changing "
                          "the script: the candidates at the voice checkpoint")
     a = ap.parse_args()
+    if not os.path.splitext(a.name)[1]:
+        a.name += ".mp3"                                    # ffmpeg takes the format from the name
     try:
         path, picked, voice = audition(a.out_dir, beats=a.beats, out_name=a.name, allow_paid=a.allow_paid, voice=a.voice)
     except Exception as exc:                                                 # noqa: BLE001 — report, never skip
@@ -254,6 +257,10 @@ def main():
         return 2
     print("[audition] %s  ·  %d beat(s) through %s, joined by the film's own %.2fs pause"
           % (path, len(picked), voice, _tts._tail_pad(load(a.out_dir)[0])))
+    want = voice_cast.asked(a.voice.split("=", 1)[1]) if a.voice and a.voice.startswith("voxcpm:design=") else None
+    hz = voice_cast.pitch(path)
+    print("[audition] measured: %s%s" % (voice_cast.say_pitch(hz), "" if not want else ", as described" if voice_cast.verdict(hz, want, 1.06)
+          else ". NOT the voice described (%d-%d Hz): do not offer it under that description" % want[1:]))
     ids = {s["index"]: s.get("id") for s in load(a.out_dir)[1]}
     for idx, text in picked:
         print("   beat %-3s %s%s" % (idx, "(%s) " % ids[idx] if ids.get(idx) else "", text[:54]))   # board index / line id

@@ -1336,6 +1336,8 @@ agent on the beats it points at.
 - `scripts/script_audition.py` and `scripts/voice_qa.py` also read a director film's `script.json` (the audition picks
   hook, the payoff sequence's first line, the close sequence's first line and a middle pair; `--voice` auditions a
   candidate voice without changing the script).
+- `scripts/voice_cast.py <clip> [--want "<description>"]` — the pitch of a voice clip and whether it is the man or woman
+  described (exit 1 when not). Every VoxCPM2 design runs it on each draw (`references/tts-voices.md`).
 - `scripts/blur_qa.py <film_dir> [--frames A-B] [--json]` — a REAL PICTURE HELD OUT OF FOCUS: steps the page every 0.1 s and
   finds each visible <img>, <video>, svg <image> or background-image under a CSS blur of 1 px or more (its own and its
   ancestors'); one held longer than 0.5 s is RED (a whip's motion blur passes; a <canvas> is not judged). A blur that

@@ -177,8 +177,8 @@ def assemble(film_dir, gap=0.35, seam=0.7, end=2.0, cap=0.28):
                           "words": words})
             pieces.append((t, x))
             held = line.get("pause")
-            if held is not None and not 0 <= float(held) <= 6:
-                raise AssembleError("%s: pause %r is not a silence of 0-6 s" % (line["id"], held))
+            if held is not None and not 0 <= float(held) <= 10:
+                raise AssembleError("%s: pause %r is not a silence of 0-10 s" % (line["id"], held))
             t = stop + (gap if held is None else float(held))
     dur = round(stop + end, 3)
     out = np.zeros(int(dur * SR) + SR, np.float32)

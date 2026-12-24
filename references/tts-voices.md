@@ -140,6 +140,18 @@ audition, `say.py --lines`, or `tts.py` — records `voxcpm:ref=voxcpm_voice_<ha
 every line voiced again after an edit, is cloned from that clip under the same seed. Keep the clip with the film: if
 it is gone, voicing stops rather than invent a new voice.
 
+**The voice is measured before it is kept** (`scripts/voice_cast.py`, run by every design). The same description is
+another speaker at every seed: "A young man, lively and curious" came out at 113, 159, 196, 211, 157 and 128 Hz over
+six seeds, and the first draw used to be the film's voice. Now it draws again (up to 8 times) until the clip and a
+line cloned from it are both in the pitch range of the person described. `NOT AS DESCRIBED` means none was: reword it,
+and do not offer that voice under that description. What a description should be: who (man or woman, an age), then two
+or three words of manner. The manner moves the pitch: "warm and friendly, relaxed storyteller" gave a man in 7 draws
+of 7, "lively and curious" or "playful" in 7 of 47 (it pulls a man's voice up into a woman's range). A voice you
+describe is designed on the film's own first lines, whose manner every line then copies. Every line is then held to
+the clip: one that comes out more than 2.5 semitones away is spoken again, up to 4 takes (cloned under one seed, a
+film's lines still ran from 172 to 281 Hz). Only pitch is judged: age, warmth and humour are for the user's ear.
+`voice_cast.py <clip> --want "<description>"` measures any clip, whichever engine made it.
+
 **A reference voice** — offered at the same checkpoint: a voice designed from a description (the default) or "use my
 reference clip". 5-15 s of clean speech, any format ffmpeg reads; no transcript is needed (mlx-audio's VoxCPM2 clones
 from the audio alone — its `ref_text` is accepted and unused). It must be **the user's own voice or one they have the

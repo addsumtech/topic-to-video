@@ -7,6 +7,7 @@ spoken from the SAME reference clip and seed, the model loaded once; the clip an
 them; the voice recorded in the script so a re-voiced line matches; the text never sent to the online edge voice."""
 import json
 import os
+import subprocess
 import sys
 import types
 
@@ -16,6 +17,7 @@ import pytest
 import say
 import script_audition
 import tts
+import voice_cast
 import word_align
 
 ZH = "地球的半径是六千三百多公里。"
@@ -35,14 +37,26 @@ def _log(**kw):
         fh.write(json.dumps(kw, ensure_ascii=False) + "\n")
 
 class _Res:
-    def __init__(self, n):
-        self.audio = (0.3 * np.sin(np.arange(n) / 9.0)).astype(np.float32)
+    def __init__(self, n, hz):
+        self.audio = (0.3 * np.sin(2 * np.pi * hz * np.arange(n) / 48000)).astype(np.float32)
         self.sample_rate = 48000
 
 class _Model:
+    # a voice of a known pitch: FAKE_VOXCPM_HZ = the pitch of each design draw in turn (default: the person asked for);
+    # a line cloned from the last draw is FAKE_VOXCPM_DRIFT times that (a list: one per line spoken)
+    draws, hz, lines = 0, 200, 0
     def generate(self, text, **kw):
         _log(kind="generate", text=text, seed=_r.last, **kw)
-        yield _Res(4800 + 48 * len(text))
+        if kw.get("instruct"):
+            asked = [float(v) for v in os.environ.get("FAKE_VOXCPM_HZ", "").split(",") if v]
+            man = " male" in kw["instruct"] or "男" in kw["instruct"]
+            self.hz = asked[min(self.draws, len(asked) - 1)] if asked else 115 if man else 210
+            self.draws += 1
+            yield _Res(24000, self.hz)
+        else:
+            drift = [float(v) for v in os.environ.get("FAKE_VOXCPM_DRIFT", "1").split(",")]
+            self.lines += 1
+            yield _Res(4800 + 48 * len(text), self.hz * drift[min(self.lines, len(drift)) - 1])
 
 def load_model(path, **kw):
     _log(kind="load", path=str(path), offline=os.environ.get("HF_HUB_OFFLINE"))
@@ -214,7 +228,8 @@ def test_every_line_is_spoken_from_one_reference_and_seed_with_the_model_loaded_
     sp = _script(tmp_path)
     assert say.main(["--lines", str(sp), "--out-dir", str(tmp_path / "voice")]) == 0
     gens = engine.calls("generate")
-    anchor, lines = gens[0], gens[1:]
+    anchor, probe, lines = gens[0], gens[1], gens[2:]
+    assert probe.get("ref_audio") and not probe.get("instruct")            # one line cloned from it, to measure (voice_cast)
     assert anchor.get("instruct") and not anchor.get("ref_audio")          # the voice is designed ONCE...
     assert len(lines) == 3
     refs = {g["ref_audio"] for g in lines}
@@ -243,7 +258,7 @@ def test_the_voice_is_recorded_and_a_re_voiced_line_reuses_it(engine, tmp_path):
     say.main(["--lines", str(sp), "--out-dir", str(tmp_path / "voice")])
     recorded = json.load(open(sp, encoding="utf-8"))["voice"]
     assert recorded.startswith("voxcpm:ref=") and not os.path.isabs(recorded.split("=", 1)[1])
-    first_ref = engine.calls("generate")[1]["ref_audio"]
+    first_ref = engine.calls("generate")[-1]["ref_audio"]
     engine.clear()
     say.main(["--lines", str(sp), "--out-dir", str(tmp_path / "voice")])          # the edit: voiced again
     assert all(not g.get("instruct") for g in engine.calls("generate"))          # no new voice designed
@@ -324,7 +339,7 @@ def test_voice_compare_writes_one_file_per_engine_and_the_text(engine, tmp_path,
     out = voice_compare.compare(lines, str(tmp_path / "cmp"))
     assert [os.path.basename(p) for p in out] == ["edge.wav", "voxcpm.wav"] and all(os.path.getsize(p) for p in out)
     assert spoken == ["zh-CN-XiaoxiaoNeural"] * 2
-    assert len({g["ref_audio"] for g in engine.calls("generate")[1:]}) == 1
+    assert len({g["ref_audio"] for g in engine.calls("generate")[2:]}) == 1       # after the design and its measured line
     txt = (tmp_path / "cmp" / "text.txt").read_text(encoding="utf-8")
     assert ZH in txt and "edge:zh-CN-XiaoxiaoNeural" in txt and "VoxCPM2" in txt
 
@@ -423,3 +438,101 @@ def test_a_reference_clip_too_short_is_refused(engine, tmp_path):
     clip = tmp_path / "blip.wav"
     sp.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=200:d=1", str(clip)], check=True)
     assert voxcpm_setup.main(["reference", str(tmp_path), str(clip)]) == 1
+
+
+# ---------- the voice is the one described (2026-12-24: "A和B听起来都不像你的描述") ----------
+
+def _design(tmp_path, want, texts=("Ask it, and it says: I carried the one.", "That was Claude.")):
+    log = []
+    rec, _name = tts.voxcpm_voice("design=" + want, {"language": "en"}, str(tmp_path), list(texts), log=log.append)
+    return str(tmp_path / rec.split("=", 1)[1]), "\n".join(log)
+
+
+def test_a_draw_that_is_not_the_person_described_is_drawn_again(engine, tmp_path, monkeypatch):
+    monkeypatch.setenv("FAKE_VOXCPM_HZ", "196,158,118,240")                    # what one description really gave, seed by seed
+    clip, log = _design(tmp_path, "A young man, lively and curious")
+    assert 114 < voice_cast.pitch(clip) < 122 and "kept" in log
+    designs = [g for g in engine.calls("generate") if g.get("instruct")]
+    assert [g["seed"] for g in designs] == [tts.VOXCPM_SEED + i for i in range(3)]          # stops at the first that fits
+    assert not [f for f in os.listdir(tmp_path) if ".take" in f or ".line" in f]
+
+
+def test_a_clip_whose_lines_wander_out_of_the_voice_is_refused(engine, tmp_path, monkeypatch):
+    monkeypatch.setenv("FAKE_VOXCPM_HZ", "201")                                # the woman's clip at 201 Hz whose lines came out at 176
+    monkeypatch.setenv("FAKE_VOXCPM_DRIFT", "0.87")
+    _clip, log = _design(tmp_path, "A warm, curious woman, bright and quick")
+    assert "a line from it at 17" in log and "NOT AS DESCRIBED" in log
+
+
+def test_none_fits_keeps_the_nearest_and_says_so(engine, tmp_path, monkeypatch):
+    monkeypatch.setenv("FAKE_VOXCPM_HZ", "240,230,170,220")
+    clip, log = _design(tmp_path, "A deep-voiced man")
+    assert "NOT AS DESCRIBED" in log and "Do not offer it" in log and 165 < voice_cast.pitch(clip) < 175
+
+
+def test_a_described_voice_is_designed_on_the_films_own_lines_and_the_default_on_the_greeting(engine, tmp_path):
+    _design(tmp_path, "A young man, playful")
+    assert engine.calls("generate")[0]["text"].startswith("Ask it, and it says")      # the manner of the clip is cloned
+    engine.clear()
+    tts.voxcpm_voice("auto", {"language": "en"}, str(tmp_path), ["Ask it."], log=lambda m: None)
+    assert engine.calls("generate")[0]["text"] == tts.VOXCPM_ANCHOR_TEXT["en"]
+
+
+def test_a_description_without_a_person_is_drawn_once_and_not_judged(engine, tmp_path, monkeypatch):
+    monkeypatch.setenv("FAKE_VOXCPM_HZ", "158")
+    _clip, log = _design(tmp_path, "A calm narrator")
+    assert len([g for g in engine.calls("generate") if g.get("instruct")]) == 1 and "names no man or woman" in log
+
+
+@pytest.mark.parametrize("text, who, inside, outside", [
+    ("A young man, lively", "man", 113, 158), ("a deep male voice", "man", 90, 130), ("An adult female narrator", "woman", 175, 150),
+    ("A bright young woman", "woman", 220, 178), ("一位成年男性讲解员，声音低沉", "man", 92, 140), ("一位年轻女性，明亮", "woman", 230, 170),
+    ("A man with a medium-low voice", "man", 120, 160)])
+def test_what_a_description_asks_for(text, who, inside, outside):
+    want = voice_cast.asked(text)
+    assert want[0] == who and voice_cast.verdict(inside, want) and not voice_cast.verdict(outside, want)
+
+
+def test_a_child_or_nobody_is_not_judged_by_pitch():
+    assert [voice_cast.asked(t) for t in ("a cheerful girl", "a calm narrator", "a man and a woman", "", None)] == [None] * 5
+
+
+def test_pitch_reads_a_tone_and_leaves_silence_alone(tmp_path):
+    for hz in (85, 120, 180, 240):
+        p = str(tmp_path / ("%d.wav" % hz))
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "aevalsrc='.2*sin(2*PI*%d*t)+.2*sin(2*PI*%d*t)+.1*sin(2*PI*%d*t)':d=1" % (hz, 2 * hz, 3 * hz), p], check=True)
+        assert abs(voice_cast.pitch(p) - hz) < 3
+    quiet = str(tmp_path / "quiet.wav")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "1", quiet], check=True)
+    assert voice_cast.pitch(quiet) is None and voice_cast.say_pitch(None) == "no voiced sound"
+
+
+def test_the_audition_says_whether_the_candidate_is_the_voice_described(engine, tmp_path, monkeypatch, capsys):
+    _script(tmp_path)
+    monkeypatch.setenv("FAKE_VOXCPM_HZ", "240")
+    monkeypatch.setattr(sys, "argv", ["script_audition.py", str(tmp_path), "--name", "voice_B", "--voice", "voxcpm:design=A young man"])
+    assert script_audition.main() == 0
+    out = capsys.readouterr().out
+    assert "NOT the voice described" in out and os.path.getsize(tmp_path / "voice_B.mp3") > 0     # a name without an extension
+
+
+def test_a_line_far_from_the_films_voice_is_spoken_again(engine, tmp_path, monkeypatch):
+    sp = _script(tmp_path)
+    monkeypatch.setenv("FAKE_VOXCPM_HZ", "216")
+    monkeypatch.setenv("FAKE_VOXCPM_DRIFT", "1,1.02,0.79,1.05,1")              # the probe, L01, L02 (4 semitones down), L02 again, L03
+    say.main(["--lines", str(sp), "--out-dir", str(tmp_path / "voice")])
+    hz = [voice_cast.pitch(str(tmp_path / "voice" / ("%s.mp3" % i))) for i in ("L01", "L02", "L03")]
+    assert all(abs(12 * np.log2(h / 216)) < 1.2 for h in hz)
+    assert [g["seed"] - tts.VOXCPM_SEED for g in engine.calls("generate")[2:]] == [0, 0, 1, 0]
+    assert not [f for f in os.listdir(tmp_path / "voice") if ".take" in f]
+
+
+def test_a_line_that_never_comes_near_keeps_the_nearest_and_says_so(engine, tmp_path, monkeypatch, capsys):
+    sp = _script(tmp_path)
+    monkeypatch.setenv("FAKE_VOXCPM_HZ", "216")
+    monkeypatch.setenv("FAKE_VOXCPM_DRIFT", "1,1.4,1.3,1.2,1.35,1")
+    say.main(["--lines", str(sp), "--out-dir", str(tmp_path / "voice")])
+    assert abs(voice_cast.pitch(str(tmp_path / "voice" / "L01.mp3")) - 216 * 1.2) < 5
+    said = capsys.readouterr().out
+    print(said)
+    assert "L01.mp3: " in said and "semitones from the film's voice after 4 takes" in said
