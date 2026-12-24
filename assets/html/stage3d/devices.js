@@ -169,9 +169,9 @@ const KEYS = (() => {
   for (const [x, y0, y1, c] of [[11.5, .5, 1, '\u25c2'], [12.5, 0, .5, '\u25b4'], [12.5, .5, 1, '\u25be'], [13.5, .5, 1, '\u25b8']]) out.push({r: 5, x, w: 1, y0, y1, t: [c, 'a']});
   return out;
 })();
-// the legends of all keys on one transparent sheet, w x h millimetres
+// the legends of all keys on one transparent sheet, w x h millimetres (a texture, not the film's copy: film_copy_qa)
 function legends(w, h, rects) {
-  const K = 10, c = document.createElement('canvas'); c.width = Math.round(w * K); c.height = Math.round(h * K); const g = c.getContext('2d'); g.scale(K, K);
+  const K = 10, c = document.createElement('canvas'); c.dataset.copy = 'texture'; c.width = Math.round(w * K); c.height = Math.round(h * K); const g = c.getContext('2d'); g.scale(K, K);
   const F = (px, wt) => { g.font = (wt || 400) + ' ' + px + 'px -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif'; }; g.fillStyle = g.strokeStyle = '#d9dadb'; g.lineWidth = .28; g.textBaseline = 'middle';
   const say = (t, x, y, al, px) => { F(px); g.textAlign = al; g.fillText(t, x, y); };
   const tri = (x, y, d, s) => { g.beginPath(); g.moveTo(x - d * s, y - s); g.lineTo(x + d * s * .7, y); g.lineTo(x - d * s, y + s); g.fill(); };

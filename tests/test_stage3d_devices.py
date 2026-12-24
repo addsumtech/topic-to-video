@@ -325,8 +325,11 @@ def test_a_systems_drawn_lookalike_is_reported(tmp_path):
 @pytest.mark.parametrize("model", ["pro", "air"])
 def test_the_laptop_has_its_keys_and_what_is_printed_on_them_at_any_angle(tmp_path, model):
     """The kit's laptop showed blank tiles, a grey bezel and a chin twice too tall (the GPT-J film, 2026-12-24); and the
-    key well, drawn a step nearer than it is, came through the keys at a desk's low angle."""
+    key well, drawn a step nearer than it is, came through the keys at a desk's low angle. The legends are a texture:
+    film_copy_qa asked a film for the source of 'caps lock'."""
     res = _run(tmp_path, """
+      const copy = [], ft = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { if (this.canvas.dataset.copy !== 'texture') copy.push(t); return ft.call(this, t, ...a); };
       const st = Stage3D.create({canvas: document.getElementById('c'), background: '#808080'}); st.studio();
       const S = Stage3D.DEVICES[%r === 'air' ? 'air' : 'laptop'], c = document.createElement('canvas'); [c.width, c.height] = S.disp.px;
       const g = c.getContext('2d'); g.fillStyle = '#2060ff'; g.fillRect(0, 0, c.width, c.height);
@@ -337,6 +340,7 @@ def test_the_laptop_has_its_keys_and_what_is_printed_on_them_at_any_angle(tmp_pa
         const y = S.base + .9, a = at(-125, 24, y), b = at(125, 118, y), x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]); let dark = 0, light = 0, n = 0;
         for (let v = Math.ceil(Math.min(a[1], b[1])); v < Math.max(a[1], b[1]); v++) for (let u = Math.ceil(x0 + 20); u < x1 - 20; u++) { const i = 4 * (v * 960 + u), l = (px[i] + px[i + 1] + px[i + 2]) / 3; n++; if (l < 70) dark++; else if (l > 120) light++; }
         out[k] = [dark / n, light / n, n]; }
-      return out;""" % (model, model))
+      out.copy = copy; return out;""" % (model, model))
     assert res["high"][0] > .45 and res["low"][0] > .35, "black keys fill the well, seen from above and from low: %s" % res
     assert res["high"][1] > .004, "something is printed on them: %s" % res
+    assert res["copy"] == [], "the legends are declared a texture"
