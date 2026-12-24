@@ -23,28 +23,28 @@ A skill for Claude Code and Codex that turns your agent into a small film studio
 
 ## Made with it
 
-Each of these began as one sentence in a chat. Click one to watch it, or see all twenty-four on **[video.addsumtech.com](https://video.addsumtech.com)**.
+Each of these began as one sentence in a chat. Click one to watch it, or see all twenty-five on **[video.addsumtech.com](https://video.addsumtech.com)**.
 
 <table>
   <tr>
-    <td width="33%"><a href="https://video.addsumtech.com/#heartbeat-sound"><img src="docs/assets/films/heartbeat-sound.jpg" alt="What your heartbeat sound really is"></a><br/><sub><strong>What your heartbeat sound really is (new)</strong> · English · 1:37<br/>A ride through one heartbeat, slowed about a hundred times, all in Blender</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/#ai-adds-like-a-clock"><img src="docs/assets/films/ai-adds-like-a-clock.jpg" alt="The AI that adds like a clock"></a><br/><sub><strong>The AI that adds like a clock (new)</strong> · English · 2:12<br/>A real run of GPT-J on a laptop: turn a copy of its dials and the last digit of its answer follows</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/#heartbeat-sound"><img src="docs/assets/films/heartbeat-sound.jpg" alt="What your heartbeat sound really is"></a><br/><sub><strong>What your heartbeat sound really is</strong> · English · 1:37<br/>A ride through one heartbeat, slowed about a hundred times, all in Blender</sub></td>
     <td width="33%"><a href="https://video.addsumtech.com/#claude-getting-started"><img src="docs/assets/films/claude-getting-started.jpg" alt="Getting started with Claude and Claude Code"></a><br/><sub><strong>Getting started with Claude and Claude Code</strong> · English · 2:34<br/>The real apps and real Claude Code sessions, captured in a demo project</sub></td>
-    <td width="33%"><a href="https://video.addsumtech.com/#titanic-sinking"><img src="docs/assets/films/titanic-sinking.jpg" alt="Why the Titanic took 2 h 40 min to sink"></a><br/><sub><strong>Why the Titanic took 2 h 40 min to sink</strong> · English · 1:49<br/>The ship in Blender from the 1911 plans; the flooding as the 1912 inquiry found it</sub></td>
   </tr>
   <tr>
+    <td width="33%"><a href="https://video.addsumtech.com/#titanic-sinking"><img src="docs/assets/films/titanic-sinking.jpg" alt="Why the Titanic took 2 h 40 min to sink"></a><br/><sub><strong>Why the Titanic took 2 h 40 min to sink</strong> · English · 1:49<br/>The ship in Blender from the 1911 plans; the flooding as the 1912 inquiry found it</sub></td>
     <td width="33%"><a href="https://video.addsumtech.com/#sky-blue-sunset"><img src="docs/assets/films/sky-blue-sunset.jpg" alt="Why the sky is blue and sunsets are red"></a><br/><sub><strong>Why the sky is blue and sunsets are red</strong> · Chinese · 1:38<br/>Every sky computed from Rayleigh scattering, the physics the film explains</sub></td>
     <td width="33%"><a href="https://video.addsumtech.com/#diamond-sparkle-3d"><img src="docs/assets/films/diamond-sparkle-3d.jpg" alt="Why a diamond sparkles"></a><br/><sub><strong>Why a diamond sparkles</strong> · Chinese · 1:44<br/>Every stone rendered in Blender; the fire is real dispersion</sub></td>
-    <td width="33%"><a href="https://video.addsumtech.com/#mri-explainer"><img src="docs/assets/films/mri-explainer.jpg" alt="How an MRI scanner makes a picture"></a><br/><sub><strong>How an MRI scanner makes a picture</strong> · English · 2:07<br/>A real brain slice rebuilt from its own chord; the scanner in Blender</sub></td>
   </tr>
   <tr>
+    <td width="33%"><a href="https://video.addsumtech.com/#mri-explainer"><img src="docs/assets/films/mri-explainer.jpg" alt="How an MRI scanner makes a picture"></a><br/><sub><strong>How an MRI scanner makes a picture</strong> · English · 2:07<br/>A real brain slice rebuilt from its own chord; the scanner in Blender</sub></td>
     <td width="33%"><a href="https://video.addsumtech.com/#shenzhen-border-town"><img src="docs/assets/films/shenzhen-border-town.jpg" alt="How Shenzhen became a megacity"></a><br/><sub><strong>How Shenzhen became a megacity</strong> · Chinese · 2:10<br/>Told with real Landsat satellite images, 1979 to 2025</sub></td>
     <td width="33%"><a href="https://video.addsumtech.com/#qr-torn-corner"><img src="docs/assets/films/qr-torn-corner.jpg" alt="Why a torn QR code still scans"></a><br/><sub><strong>Why a torn QR code still scans</strong> · Chinese · 1:45<br/>One real code; every tear checked with a real decoder</sub></td>
-    <td width="33%"><a href="https://video.addsumtech.com/#gemini-4-models"><img src="docs/assets/films/gemini-4-models.jpg" alt="Gemini 4: which one is yours?"></a><br/><sub><strong>Gemini 4: which one is yours?</strong> · English · 1:55<br/>A narrated product film on real Google AI Studio screens; a real prompt answered at its real speed</sub></td>
   </tr>
   <tr>
+    <td width="33%"><a href="https://video.addsumtech.com/#gemini-4-models"><img src="docs/assets/films/gemini-4-models.jpg" alt="Gemini 4: which one is yours?"></a><br/><sub><strong>Gemini 4: which one is yours?</strong> · English · 1:55<br/>A narrated product film on real Google AI Studio screens; a real prompt answered at its real speed</sub></td>
     <td width="33%"><a href="https://video.addsumtech.com/#meta-muse-promo-52s"><img src="docs/assets/films/meta-muse-promo-52s.jpg" alt="Meta Muse in 52 seconds"></a><br/><sub><strong>Meta Muse in 52 seconds</strong> · English · 0:52<br/>Type and music on Meta’s own screens; the tap on Allow lands on the beat</sub></td>
     <td width="33%"><a href="https://video.addsumtech.com/#slide-maker-promo-45s"><img src="docs/assets/films/slide-maker-promo-45s.jpg" alt="slide-maker in 45 seconds"></a><br/><sub><strong>slide-maker in 45 seconds</strong> · English · 0:45<br/>Made from one real run of the tool, from the request to the finished deck</sub></td>
-    <td width="33%"><a href="https://video.addsumtech.com/#excalidraw-promo-45s"><img src="docs/assets/films/excalidraw-promo-45s.jpg" alt="Excalidraw in 45 seconds"></a><br/><sub><strong>Excalidraw in 45 seconds</strong> · English · 0:45<br/>Drawn live in the real editor; the scene becomes its real ciphertext</sub></td>
   </tr>
 </table>
 

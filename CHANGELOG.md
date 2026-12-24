@@ -16,6 +16,9 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 - **`st.laptop(canvas, {model: 'air'})`** is a MacBook Air 13 at its own proportions, checked against a photo of one.
 - **The animatic judges a caption only on the pictures it is shown over.** It tested every caption of a shot on every step and called good shots blocked.
 
+### From making a film about how an AI adds (GPT-J, run for the film)
+- **On the site:** [The AI that adds like a clock](https://video.addsumtech.com/#ai-adds-like-a-clock), the film these changes come from; the README gallery shows it first, in place of the Excalidraw promo.
+
 ### Clean sound in the delivered film
 - **The voice is no longer broken by the encoder** (`film_deliver.py`). ffmpeg's own AAC at 192k damaged a two-minute voice for a few milliseconds in several places, once loudly enough to reach -0.2 dBTP from a mix at -2.2. Films now use Apple's encoder where ffmpeg has it, else 320k, and the share copy carries the master's sound unchanged.
 
