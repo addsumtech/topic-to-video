@@ -62,6 +62,24 @@ def test_under_the_ceiling_the_film_is_not_touched(tmp_path):
     assert hashlib.sha1(open(vid, "rb").read()).hexdigest() == h
 
 
+def test_the_films_sound_is_not_made_by_an_encoder_that_breaks_it(tmp_path, monkeypatch):
+    """ffmpeg's own `aac` broke a voice's waveform in 4 places at 192k, in none at 320k (film_deliver.aac_args)."""
+    def ran(*a, **k):
+        return subprocess.CompletedProcess(a, 0, stdout=enc, stderr="")
+    for enc, want in ((" A....D aac_at  AudioToolbox", "aac_at"), (" A....D aac   AAC", "aac")):
+        film_deliver.aac_args.cache_clear()
+        with monkeypatch.context() as m:
+            m.setattr(film_deliver.subprocess, "run", ran)
+            args = film_deliver.aac_args()
+        assert args[1] == want and (want == "aac_at" or int(args[3][:-1]) >= 320), args
+    film_deliver.aac_args.cache_clear()
+    for ch in ("mono", "stereo"):                         # what this machine picks encodes both
+        out = str(tmp_path / (ch + ".m4a"))
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1:r=48000,aformat=channel_layouts=" + ch,
+                        *film_deliver.aac_args(), out], check=True)
+        assert os.path.getsize(out) > 5000
+
+
 def test_the_ceiling_is_the_mixs_own(tmp_path):
     wav = str(tmp_path / "mix.wav")
     assert film_deliver.mix_tp(wav) == film_deliver.DELIVERY_TP == -2.0

@@ -39,6 +39,7 @@ subtitles: the video is the plan's, else final.mp4, and --frames may name a Blen
 rendered --env so they are opaque) as well as film_frames.py's f_NNNNN.jpg.
 Exit 0 done, 1 a step failed (named), 2 usage error / missing inputs.
 """
+import functools
 import glob
 import json
 import os
@@ -197,6 +198,19 @@ def frame_pattern(frames):
     return None
 
 
+AAC_KBPS = 320      # the most the sound of a delivered film takes
+
+
+@functools.lru_cache(maxsize=None)
+def aac_args():
+    """The encoder of a delivered film's sound: Apple's where ffmpeg has it, else ffmpeg's own at a rate it copes with.
+    WHY: at 192k ffmpeg's own `aac` broke the waveform for a few ms at 4 places of a 132 s voice (error up to 0.36 of
+    full scale; in the delivered film 0.73, a true peak of -0.2 dBTP from a mix at -2.2); at 320k, and with `aac_at`,
+    at none (2026-12-24)."""
+    has = " aac_at " in subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
+    return ("-c:a", "aac_at", "-b:a", "256k") if has else ("-c:a", "aac", "-b:a", "%dk" % AAC_KBPS)
+
+
 def encode(d, frames, audio, video, grain, start=0, count=None):
     """`start` / `count`: a stretch of the frames only (film_qc --frames encodes a builder's shots the way the film is)."""
     pat, first = next(((p, f) for p, f in FRAME_PATTERNS if os.path.isfile(os.path.join(frames, p % (f + start)))),
@@ -210,7 +224,7 @@ def encode(d, frames, audio, video, grain, start=0, count=None):
     cmd += ["-vf", _c.BT709_VF + (",noise=c0s=%d:c0f=t+u" % grain if grain > 0 else "")]
     cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", "17", "-x264-params", "aq-mode=3", "-pix_fmt", "yuv420p"]
     if audio:
-        cmd += ["-c:a", "aac", "-b:a", "192k", "-shortest"]
+        cmd += [*aac_args(), "-shortest"]
     # written beside the video and moved into place when complete: a check reading the video while it was being
     # re-encoded read a truncated file ("the video could not be read", 2026-11-18)
     tmp = os.path.join(os.path.dirname(video), ".encoding." + os.path.basename(video))
@@ -253,7 +267,7 @@ def hold_true_peak(video, audio, target):
                         "aresample=192000,alimiter=limit=%.5f:level=false:attack=1:release=50,aresample=48000" % ceil,
                         "-ar", "48000", lim], check=True)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-i", lim, "-map", "0:v", "-map", "1:a",
-                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", tmp],
+                        "-c:v", "copy", *aac_args(), "-shortest", "-movflags", "+faststart", tmp],
                        check=True)
         os.replace(tmp, video)
     finally:
@@ -316,7 +330,7 @@ SHARE_CAP_MB = 95      # under GitHub's 100 MB file limit and most chat apps' vi
 
 
 def share(video, cap_mb=SHARE_CAP_MB):
-    """`<video stem>.share.mp4`: the same film small enough to send or host (CRF 19, AAC 128k, faststart), re-encoded
+    """`<video stem>.share.mp4`: the same film small enough to send or host (CRF 19, the master's own sound, faststart), re-encoded
     to a bitrate under `cap_mb` when that is still larger. Kept while it is newer than the film. Returns its path.
     WHY: the MRI film's master (CRF 17 + grain) was 145 MB, over GitHub's 100 MB limit, and was re-encoded by hand for
     the showcase site (23 MB at CRF 23); every delivered film needs that copy."""
@@ -325,13 +339,14 @@ def share(video, cap_mb=SHARE_CAP_MB):
         return out
     tmp = os.path.join(os.path.dirname(out), ".encoding." + os.path.basename(out))
     base = ["ffmpeg", "-v", "error", "-y", "-i", video, "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
-            "-profile:v", "high", "-vf", _c.BT709_VF, "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"]
+            "-profile:v", "high", "-vf", _c.BT709_VF, "-c:a", "copy",      # a second lossy pass gains nothing
+            "-movflags", "+faststart"]
     try:
         subprocess.run(base[:8] + ["-crf", str(SHARE_CRF)] + base[8:] + [tmp], check=True)
         if os.path.getsize(tmp) > cap_mb * 1e6:
             dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video],
                                        capture_output=True, text=True).stdout.strip())
-            kbps = max(300, int(cap_mb * 8e3 * 0.95 / dur) - 128)
+            kbps = max(300, int(cap_mb * 8e3 * 0.95 / dur) - AAC_KBPS)
             subprocess.run(base[:8] + ["-b:v", "%dk" % kbps, "-maxrate", "%dk" % kbps, "-bufsize", "%dk" % (2 * kbps)] + base[8:] + [tmp],
                            check=True)
         os.replace(tmp, out)

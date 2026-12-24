@@ -16,6 +16,9 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 - **`st.laptop(canvas, {model: 'air'})`** is a MacBook Air 13 at its own proportions, checked against a photo of one.
 - **The animatic judges a caption only on the pictures it is shown over.** It tested every caption of a shot on every step and called good shots blocked.
 
+### Clean sound in the delivered film
+- **The voice is no longer broken by the encoder** (`film_deliver.py`). ffmpeg's own AAC at 192k damaged a two-minute voice for a few milliseconds in several places, once loudly enough to reach -0.2 dBTP from a mix at -2.2. Films now use Apple's encoder where ffmpeg has it, else 320k, and the share copy carries the master's sound unchanged.
+
 ### Less waiting for a film with Blender shots
 - **You see a final-quality frame of every shot before the hours of rendering** (`scripts/render_queue.py <film> stills`): each shot whole and at 100 %, what is soft in it, and how long the rest takes. In the heartbeat film five soft shots were noticed only when all 2,241 frames were done, and cost 5.8 h more.
 - **A render queue for the whole film** (`render_queue.py run`): draws the approved shots one by one, goes on where it was stopped, checks and repairs each, and takes shots added while it runs, so finals start while other shots are still being built. For scenes in the plate API and for a film's own Blender scripts.
