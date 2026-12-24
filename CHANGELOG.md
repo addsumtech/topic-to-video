@@ -11,6 +11,11 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 - **A voice you describe is designed on the film's own first lines,** not on a slow, neutral greeting whose manner every line then copied.
 - **The audition prints what it measured,** and accepts a `--name` without an extension.
 
+### A laptop that holds up at a desk's distance
+- **The kit's laptop has a real keyboard:** six full rows with printed legends, half-height arrows, the trackpad's fine line, the thumb scoop, a black bezel and the short chin an open lid shows. It had blank tiles and a grey bezel.
+- **`st.laptop(canvas, {model: 'air'})`** is a MacBook Air 13 at its own proportions, checked against a photo of one.
+- **The animatic judges a caption only on the pictures it is shown over.** It tested every caption of a shot on every step and called good shots blocked.
+
 ### Less waiting for a film with Blender shots
 - **You see a final-quality frame of every shot before the hours of rendering** (`scripts/render_queue.py <film> stills`): each shot whole and at 100 %, what is soft in it, and how long the rest takes. In the heartbeat film five soft shots were noticed only when all 2,241 frames were done, and cost 5.8 h more.
 - **A render queue for the whole film** (`render_queue.py run`): draws the approved shots one by one, goes on where it was stopped, checks and repairs each, and takes shots added while it runs, so finals start while other shots are still being built. For scenes in the plate API and for a film's own Blender scripts.

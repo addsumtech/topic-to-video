@@ -291,7 +291,8 @@ def caption_box(text, w, h):
 
 def home_blocked(steps, shots, chunks):
     """[(shot id, step %, caption)] where the caption home is not one clear ground on a page capture, for any caption
-    spoken in the shot. A page's own caption layer (a 4th item) is judged where the page draws it."""
+    spoken in the shot, on the steps it is on screen (the nearest one when it falls between two). A page's own caption
+    layer (a 4th item) is judged where the page draws it."""
     import numpy as np
     from PIL import Image
     import caption_spots as cs
@@ -300,10 +301,15 @@ def home_blocked(steps, shots, chunks):
         caps = [c for c in chunks if c[0] < float(s["end"]) and c[1] > float(s["start"])]
         if not steps.get(s["id"]) or not caps:
             continue
+        s0, span = float(s["start"]), float(s["end"]) - float(s["start"])
+        at = [s0 + STEPS[k] * span for k in range(len(steps[s["id"]]))]
         for k, path in enumerate(steps[s["id"]]):
             a = np.asarray(Image.open(path).convert("RGB"))
             h, w = a.shape[:2]
             for c in caps:
+                on = [i for i, t in enumerate(at) if c[0] <= t < c[1]]
+                if k not in (on or [min(range(len(at)), key=lambda i: abs(at[i] - (c[0] + c[1]) / 2))]):
+                    continue            # it is not on screen in this step: the picture under it then is another one
                 text = c[2]
                 if len(c) > 3:
                     bb = Image.open(c[3]).getchannel("A").getbbox()

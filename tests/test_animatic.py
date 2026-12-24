@@ -268,6 +268,22 @@ def test_a_page_drawn_caption_on_busy_ground_is_reported_not_crashed(tmp_path):
     assert out == [("s01", 20, "A caption.")]
 
 
+def test_a_caption_is_judged_only_on_the_pictures_it_is_shown_over(tmp_path):
+    """Every caption of a shot was judged on every step: a line spoken before the camera moved was red on the picture
+    it never lies on, and the reds sent a builder reframing a good shot (the GPT-J film, 2026-12-24)."""
+    import numpy as np
+    rng = np.random.default_rng(0)
+    quiet, busy = str(tmp_path / "q.png"), str(tmp_path / "b.png")
+    Image.new("RGB", (640, 360), (20, 60, 64)).save(quiet)
+    Image.fromarray(rng.integers(0, 256, (360, 640, 3), dtype=np.uint8)).save(busy)
+    shots, steps = [{"id": "s01", "start": 0, "end": 10}], {"s01": [quiet, quiet, busy]}      # steps at 2, 5 and 8.5 s
+    judged = lambda *caps: animatic.home_blocked(steps, shots, list(caps))
+    assert judged((0.0, 6.0, "Early.")) == []
+    assert judged((6.0, 10.0, "Late.")) == [("s01", 85, "Late.")]
+    assert judged((3.0, 4.0, "Between two, near the quiet one.")) == []
+    assert judged((7.0, 8.0, "Between two, near the busy one.")) == [("s01", 85, "Between two, near the busy one.")]
+
+
 @pytest.mark.skipif(not CHROME, reason="Chrome not installed")
 def test_page_mode_shows_the_hero_moving_and_reads_the_stages_contacts(tmp_path):
     """--page: the hero shot is the page's own (a hero keyframe is a still; the Claude film's reviewer judged its best

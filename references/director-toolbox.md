@@ -464,6 +464,7 @@ picture going back, as on a Memphis film's label pops).
     const ph = st.phone(canvas, {width: 0.71, finish: 'black'});      // canvas at 1179x2556's aspect (official phone screenshots fit)
     const tb = st.tablet(canvas, {width: 2.16});                      // 2064x2752 (the App Store's iPad Pro 13 screenshots)
     const lp = st.laptop(canvas, {width: 3.13, open: 1.9});           // 3024x1964; lp.userData.setLid(a), 0 = shut
+    const la = st.laptop(canvas, {model: 'air', width: 3.04});        // MacBook Air 13: 2560x1664, silver key well, no grilles
     ph.userData.refresh();                                            // after drawing on the canvas, every frame it changes
 - A film's own `lib/stage3d.js` is a COPY: refresh it from `assets/html/stage3d.js` when you revise a film made with an
   older kit (an old copy has no devices, cards or screens).

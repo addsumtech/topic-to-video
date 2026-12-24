@@ -289,7 +289,7 @@ def test_the_laptops_lower_bezel_is_clean_glass_at_low_camera_angles(tmp_path):
       for (const pose of poses) {
         st.render(pose);
         const px = new Uint8Array(4), gl = st.renderer.getContext(), rows = [];
-        for (const y of [1010, 1025, 1040]) {
+        for (const y of [992, 1002, 1012]) {        // on the chin an open lid shows (its foot is down behind the base)
           const row = [];
           for (let x = 120; x <= 1390; x += 5) {
             const s = st.toScreen(st.screenPoint(lp, x, y).pos);
@@ -320,3 +320,23 @@ def test_a_systems_drawn_lookalike_is_reported(tmp_path):
       return await Stage3D.lintScreens();""")
     by = {r["screen"]: [i["kind"] for i in r["issues"]] for r in res}
     assert "lookalike" in by.get("drawn", []) and "lookalike" not in by.get("real", []), by
+
+
+@pytest.mark.parametrize("model", ["pro", "air"])
+def test_the_laptop_has_its_keys_and_what_is_printed_on_them_at_any_angle(tmp_path, model):
+    """The kit's laptop showed blank tiles, a grey bezel and a chin twice too tall (the GPT-J film, 2026-12-24); and the
+    key well, drawn a step nearer than it is, came through the keys at a desk's low angle."""
+    res = _run(tmp_path, """
+      const st = Stage3D.create({canvas: document.getElementById('c'), background: '#808080'}); st.studio();
+      const S = Stage3D.DEVICES[%r === 'air' ? 'air' : 'laptop'], c = document.createElement('canvas'); [c.width, c.height] = S.disp.px;
+      const g = c.getContext('2d'); g.fillStyle = '#2060ff'; g.fillRect(0, 0, c.width, c.height);
+      const lp = st.laptop(c, {model: %r, open: 1.92}); await st.ready(); lp.updateMatrixWorld(true);
+      const D = Stage3D.DEVICES, z0 = -S.dep / 200, at = (x, z, y) => { const v = lp.position.clone().set(x / 100, y / 100, z0 + z / 100).project(st.camera); return [(v.x + 1) * 480, (1 - v.y) * 270]; };
+      const out = {}; for (const [k, pose] of [['high', {pos: [0, 2.6, 1.6], look: [0, 0, -.25], fov: 40}], ['low', {pos: [.3, .95, 4.2], look: [0, .3, 0], fov: 36}]]) {
+        st.render(pose); const cv = document.createElement('canvas'); cv.width = 960; cv.height = 540; const q = cv.getContext('2d'); q.drawImage(document.getElementById('c'), 0, 0, 960, 540); const px = q.getImageData(0, 0, 960, 540).data;
+        const y = S.base + .9, a = at(-125, 24, y), b = at(125, 118, y), x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]); let dark = 0, light = 0, n = 0;
+        for (let v = Math.ceil(Math.min(a[1], b[1])); v < Math.max(a[1], b[1]); v++) for (let u = Math.ceil(x0 + 20); u < x1 - 20; u++) { const i = 4 * (v * 960 + u), l = (px[i] + px[i + 1] + px[i + 2]) / 3; n++; if (l < 70) dark++; else if (l > 120) light++; }
+        out[k] = [dark / n, light / n, n]; }
+      return out;""" % (model, model))
+    assert res["high"][0] > .45 and res["low"][0] > .35, "black keys fill the well, seen from above and from low: %s" % res
+    assert res["high"][1] > .004, "something is printed on them: %s" % res
