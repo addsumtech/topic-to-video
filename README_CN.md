@@ -44,7 +44,7 @@
   <tr>
     <td width="33%"><a href="https://video.addsumtech.com/cn/#gemini-4-models"><img src="docs/assets/films/gemini-4-models.jpg" alt="Gemini 4：哪一款适合你？"></a><br/><sub><strong>Gemini 4：哪一款适合你？</strong> · 英文 · 1:55<br/>带旁白的产品讲解片，全程是真实的 Google AI Studio 界面；真实问题按真实速度作答</sub></td>
     <td width="33%"><a href="https://video.addsumtech.com/cn/#meta-muse-promo-52s"><img src="docs/assets/films/meta-muse-promo-52s.jpg" alt="Meta Muse 52 秒宣传片"></a><br/><sub><strong>Meta Muse 52 秒宣传片</strong> · 英文 · 0:52<br/>只有文字和配乐，全程在 Meta 自己的界面里；点下 Allow 正落在重拍上</sub></td>
-    <td width="33%"><a href="https://video.addsumtech.com/cn/#slide-maker-promo-45s"><img src="docs/assets/films/slide-maker-promo-45s.jpg" alt="slide-maker 45 秒宣传片"></a><br/><sub><strong>slide-maker 45 秒宣传片</strong> · 英文 · 0:45<br/>取材于这个工具的一次真实运行，从请求到做好的课件</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/cn/#slide-maker-promo-45s"><img src="docs/assets/films/slide-maker-promo-45s.jpg" alt="slide-maker 46 秒宣传片"></a><br/><sub><strong>slide-maker 46 秒宣传片</strong> · 英文 · 0:46<br/>取材于真实的 PPT 和真实运行：一句请求、四种设计、八页成品，再到 PowerPoint 里修改</sub></td>
   </tr>
 </table>
 

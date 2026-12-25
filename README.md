@@ -44,7 +44,7 @@ Each of these began as one sentence in a chat. Click one to watch it, or see all
   <tr>
     <td width="33%"><a href="https://video.addsumtech.com/#gemini-4-models"><img src="docs/assets/films/gemini-4-models.jpg" alt="Gemini 4: which one is yours?"></a><br/><sub><strong>Gemini 4: which one is yours?</strong> · English · 1:55<br/>A narrated product film on real Google AI Studio screens; a real prompt answered at its real speed</sub></td>
     <td width="33%"><a href="https://video.addsumtech.com/#meta-muse-promo-52s"><img src="docs/assets/films/meta-muse-promo-52s.jpg" alt="Meta Muse in 52 seconds"></a><br/><sub><strong>Meta Muse in 52 seconds</strong> · English · 0:52<br/>Type and music on Meta’s own screens; the tap on Allow lands on the beat</sub></td>
-    <td width="33%"><a href="https://video.addsumtech.com/#slide-maker-promo-45s"><img src="docs/assets/films/slide-maker-promo-45s.jpg" alt="slide-maker in 45 seconds"></a><br/><sub><strong>slide-maker in 45 seconds</strong> · English · 0:45<br/>Made from one real run of the tool, from the request to the finished deck</sub></td>
+    <td width="33%"><a href="https://video.addsumtech.com/#slide-maker-promo-45s"><img src="docs/assets/films/slide-maker-promo-45s.jpg" alt="slide-maker in 46 seconds"></a><br/><sub><strong>slide-maker in 46 seconds</strong> · English · 0:46<br/>Real decks and real runs: one request, four designs, eight pages, and an edit in PowerPoint</sub></td>
   </tr>
 </table>
 
