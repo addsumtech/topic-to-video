@@ -370,3 +370,29 @@ def test_objects_mode_makes_the_reference_sheet_at_design_time_and_names_a_clay_
     assert r.returncode == 0 and "design/objects.jpg" in r.stdout, r.stdout + r.stderr
     assert "CLAY" in r.stdout and "clip" in r.stdout, r.stdout
     assert not (d / "design" / "animatic.mp4").exists()
+
+
+def test_a_vertical_films_caption_is_drawn_at_phone_size_inside_the_feeds_safe_area():
+    """The caption was sized by the height (100 px on a 1080x1920 frame) and set at y = 1799, under the feed's buttons."""
+    import caption_spots as cs
+    text = "A new study says each one of these is a very young galaxy."
+    lines, font, box = animatic.caption_box(text, 1080, 1920)
+    assert font.size == 56 and not cs.outside_feed(box, 1080, 1920), box
+    assert animatic.caption_box(text, 1920, 1080)[1].size == 56
+
+
+@pytest.mark.skipif(not CHROME, reason="needs Chrome")
+def test_a_vertical_pages_captions_under_the_feeds_buttons_are_red(tmp_path):
+    d = _film(tmp_path)
+    for p in list((d / "design" / "boards").glob("*")) + list((d / "design" / "keyframes").glob("*")):
+        p.unlink()
+    page = """<!doctype html><html><head><meta name="film-size" content="1080x1920"></head>
+<body style="margin:0;width:1080px;height:1920px;background:#101418"><div data-caption style="position:absolute;left:140px;
+width:700px;top:%dpx;font:700 60px Helvetica;color:#fff">A line.</div><script>window.seek = (t) => {};</script></body></html>"""
+    for top, red in ((1700, True), (1100, False)):
+        (d / "film.html").write_text(page % top)
+        r = subprocess.run([sys.executable, SCRIPT, str(d), "--width", "270", "--page", "film.html"], capture_output=True,
+                           text=True, timeout=300)
+        assert ("FEED" in r.stdout) == red, r.stdout + r.stderr
+    w, h = _frame(d / "design" / "animatic.mp4", 0.6).size
+    assert w == 270 and h > 480, "the cut has the film's own shape, not a sliver in a 16:9 frame"

@@ -4,6 +4,7 @@ keyboard, a factory floor), fetched with its licence record and conformed into f
     python3 scripts/broll.py fetch --kind generic "<scene, lower case>" broll/<name>.mp4 [--candidates N | --pick K]
                                    [--size 1920x1080] [--film-fps 30]
     python3 scripts/broll.py fetch --kind specific "<named subject>" broll/<name>.webm [--candidates N | --pick K]
+    python3 scripts/broll.py add <film_dir> <the user's own clip>...
     python3 scripts/broll.py conform <film_dir> broll/<name>.mp4 [--from S] [--dur D] [--size WxH] [--grade JSON]
 
 WHY. An explainer needs establishing footage, and the skill had real stills (imagefetch: Commons / NASA), generated
@@ -43,6 +44,11 @@ carries the title, the Mixkit id and page, the contributor and the licence link,
 card whose title or description names a place or brand (a capitalised word past a sentence's first — a heuristic:
 "Kyoto busy street" and Title Case titles escape it) is ranked last and flagged on the sheet: a generic scene must
 not stand in for a different named place.
+
+THE USER'S OWN CLIPS (2026-12-26). `add` copies each into broll/, declares it theirs in images_ok.json ({"own": ...}: no
+licence, no credit line), draws a sheet of its frames to LOOK at, and says its size, fps, length and whether it has sound.
+A phone's clip is read as it was held (stored sideways with a turn), at an even fps (a phone's varies), and an HDR one
+(an iPhone's default: HLG in BT.2020) is brought to the page's colours; written as it is, its picture is grey and dull.
 
 THE PAGE. `conform` extracts the clip at its NATIVE fps into <clip stem>/0001.jpg ... and declares each frame
 {"from": <clip>} in images_ok.json, so film_qc "images" holds the frames to the clip's record and film_deliver credits
@@ -319,7 +325,8 @@ def _ffprobe(src, timeout=None):
     or a URL ffprobe reads over the network (its header only, not the file)."""
     try:
         out = subprocess.run(["ffprobe", "-v", "error", "-user_agent", _UA, "-select_streams", "v:0", "-show_entries",
-                              "stream=width,height,avg_frame_rate,color_space:format=duration,size", "-of", "json", src],
+                              "stream=width,height,avg_frame_rate,color_space:stream_side_data=rotation:format=duration,size",
+                              "-of", "json", src],
                              capture_output=True, text=True, timeout=timeout).stdout
     except subprocess.TimeoutExpired:
         return None
@@ -330,7 +337,10 @@ def _ffprobe(src, timeout=None):
         fps = float(num) / float(den) if float(den) else 0.0
         cs = s.get("color_space")
         fmt = d.get("format") or {}
-        return int(s["width"]), int(s["height"]), round(fps, 3), float(fmt.get("duration") or 0), \
+        w, h = int(s["width"]), int(s["height"])
+        if any(abs(int(x.get("rotation") or 0)) % 180 == 90 for x in s.get("side_data_list") or []):
+            w, h = h, w                 # stored sideways, shown upright (a phone held upright); ffmpeg turns it as it reads
+        return w, h, round(fps, 3), float(fmt.get("duration") or 0), \
             (cs if cs and cs != "unknown" else None), (int(fmt["size"]) if fmt.get("size") else None)
     except (KeyError, IndexError, ValueError, TypeError):
         return None
@@ -463,6 +473,132 @@ def candidate_sheet(kept, path):
     im.save(path, quality=85)
 
 
+# ── the user's own clips ─────────────────────────────────────────────────────────────────────────────────────
+OWN = "the user's own footage"
+
+
+def _stream(path):
+    """{transfer, variable, sound} of a clip: its transfer curve, whether its frame rate varies, whether it has sound."""
+    d = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                                   "stream=codec_type,color_transfer,r_frame_rate,avg_frame_rate", "-of", "json", path],
+                                  capture_output=True, text=True).stdout or "{}")
+    v = next((s for s in d.get("streams") or [] if s.get("codec_type") == "video"), {})
+
+    def rate(k):
+        a, b = (v.get(k) or "0/1").split("/")
+        return float(a) / float(b) if float(b) else 0.0
+    r, avg = rate("r_frame_rate"), rate("avg_frame_rate")
+    return {"transfer": v.get("color_transfer"), "variable": bool(avg) and abs(r - avg) > 0.01 * avg,
+            "sound": any(s.get("codec_type") == "audio" for s in d.get("streams") or [])}
+
+
+def _hdr_lut(transfer, n=33):
+    """The path of a .cube that takes an HDR signal (HLG or PQ, BT.2020, 0-1) to the page's sRGB, or None for a clip that
+    is not HDR. BT.2100's curves to display light (HLG on its 1000-nit reference display), BT.2408's reference white of
+    203 nits as 1, BT.2020 to BT.709 primaries, and light over 0.75 rolled off toward white by the brightest channel, so a
+    highlight keeps its hue. ffmpeg's own way (zscale) is missing from many builds; lut3d is in all of them."""
+    if transfer not in ("arib-std-b67", "smpte2084"):
+        return None
+    import tempfile
+    import numpy as np
+    path = os.path.join(tempfile.gettempdir(), "ttv_%s_srgb_%d.cube" % (transfer, n))
+    if os.path.isfile(path):
+        return path
+    g = np.linspace(0, 1, n)
+    e = np.stack(np.meshgrid(g, g, g, indexing="ij"), -1).reshape(-1, 3)[:, ::-1]        # a .cube counts red fastest
+    if transfer == "arib-std-b67":
+        a, b, c = 0.17883277, 0.28466892, 0.55991073
+        s = np.where(e <= 0.5, e * e / 3, (np.exp((e - c) / a) + b) / 12)
+        nits = 1000 * s * np.maximum(s @ [0.2627, 0.6780, 0.0593], 1e-9)[:, None] ** 0.2
+    else:
+        m1, m2, c1, c2, c3 = 0.1593017578125, 78.84375, 0.8359375, 18.8515625, 18.6875
+        p = e ** (1 / m2)
+        nits = 10000 * (np.maximum(p - c1, 0) / (c2 - c3 * p)) ** (1 / m1)
+    x = np.maximum(nits / 203 @ np.array([[1.6605, -0.5876, -0.0728], [-0.1246, 1.1329, -0.0083], [-0.0182, -0.1006, 1.1187]]).T, 0)
+    k, top = 0.75, np.maximum(x.max(1, keepdims=True), 1e-9)
+    x = x * np.where(top > k, (k + (1 - k) * (1 - np.exp(-(top - k) / (1 - k)))) / top, 1)
+    y = np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - 0.055)
+    with open(path + ".part", "w") as f:
+        f.write("LUT_3D_SIZE %d\n" % n + "".join("%.6f %.6f %.6f\n" % tuple(v) for v in np.clip(y, 0, 1)))
+    os.replace(path + ".part", path)
+    return path
+
+
+def _to_page(path, W, H, crop=True):
+    """The ffmpeg filters that bring a clip's frames to the page's colours, scaled to cover W x H and centre-cropped
+    (`crop` False: scaled to fit inside it)."""
+    cs, h, lut = probe(path)[4], probe(path)[1], _hdr_lut(_stream(path)["transfer"])
+    # an untagged HD file is BT.709 by convention (as a browser reads it); ffmpeg would assume BT.601
+    matrix = "auto" if cs else ("bt709" if h >= 720 else "bt601")
+    vf = ["scale=%d:%d:force_original_aspect_ratio=%s:flags=lanczos:in_color_matrix=%s"
+          % (W, H, "increase" if crop else "decrease", matrix)] + (["crop=%d:%d" % (W, H)] if crop else [])
+    return vf + (["format=gbrp10", "lut3d=file='%s':interp=tetrahedral" % lut] if lut else []) + ["format=rgb24"]
+
+
+def _own_sheet(path, length, out, n=8, w=480):
+    """`n` frames spread over the clip, each with its time, on one sheet."""
+    from io import BytesIO
+    from PIL import Image, ImageDraw, ImageFont
+    vf, cells = _to_page(path, w, w, crop=False), []
+    for i in range(n):
+        t = length * (i + 0.5) / n
+        png = subprocess.run(["ffmpeg", "-v", "error", "-ss", "%.3f" % t, "-i", path, "-frames:v", "1", "-vf", ",".join(vf),
+                              "-c:v", "png", "-f", "image2pipe", "-"], capture_output=True).stdout
+        if png:
+            cells.append((t, Image.open(BytesIO(png)).convert("RGB")))
+    if not cells:
+        raise ValueError("%s is not a readable video" % path)
+    cw, ch, cols = cells[0][1].width, cells[0][1].height + 24, 4
+    im = Image.new("RGB", (cols * (cw + 8), -(-len(cells) // cols) * (ch + 8)), "white")
+    dr = ImageDraw.Draw(im)
+    font = ImageFont.load_default(18)
+    for k, (t, c) in enumerate(cells):
+        x, y = (k % cols) * (cw + 8), (k // cols) * (ch + 8)
+        im.paste(c, (x, y + 24))
+        dr.text((x + 2, y + 1), "%.1f s" % t, fill="black", font=font)
+    im.save(out, quality=88)
+
+
+def add_own(film_dir, src):
+    """Take a clip of the user's own into the film: broll/<name><ext>, declared {"own"} in images_ok.json, its frames on
+    broll/<name>.sheet.jpg. Returns {clip, sheet, w, h, fps, length, sound, hdr}. The same file again is the same clip;
+    another file of that name gets a number."""
+    import filecmp
+    got = probe(src) if os.path.isfile(src) else None
+    if not got or not got[3]:
+        raise ValueError("%s is not a readable video" % src)
+    stem, ext = os.path.splitext(os.path.basename(src))
+    stem, ext, k = re.sub(r"[^\w-]+", "-", stem.lower()).strip("-") or "clip", ext.lower(), 1
+    os.makedirs(os.path.join(film_dir, "broll"), exist_ok=True)
+    while True:
+        rel = "broll/%s%s%s" % (stem, "-%d" % k if k > 1 else "", ext)
+        dst = os.path.join(film_dir, rel)
+        if not os.path.exists(dst):
+            shutil.copyfile(src, dst + ".part")
+            os.replace(dst + ".part", dst)
+        elif not filecmp.cmp(src, dst, shallow=False):
+            k += 1
+            continue
+        break
+    sheet = os.path.splitext(rel)[0] + ".sheet.jpg"
+    _own_sheet(dst, got[3], os.path.join(film_dir, sheet))
+    _declare(film_dir, {rel: {"own": OWN}})
+    st = _stream(dst)
+    return {"clip": rel, "sheet": sheet, "w": got[0], "h": got[1], "fps": got[2], "length": got[3], "sound": st["sound"],
+            "hdr": bool(_hdr_lut(st["transfer"]))}
+
+
+def _declare(film_dir, new, drop=lambda k: False):
+    """images_ok.json with `new` in it and the entries `drop` names gone. Returns what it held."""
+    p = os.path.join(film_dir, "images_ok.json")
+    decl = json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {}
+    out = {k: v for k, v in decl.items() if not drop(k)}
+    out.update(new)
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=1)
+    return decl
+
+
 # ── conform: the clip as frames the page draws ───────────────────────────────────────────────────────────────
 def _grade_filters(grade):
     """ffmpeg filters for the stage's grade (assets/html/stage3d/finish.js), on the encoded picture as there:
@@ -500,12 +636,13 @@ def conform(film_dir, clip, start=0.0, dur=None, W=1920, H=1080, grade=None, fil
     rel = os.path.relpath(path, film_dir)
     if rel.startswith(".."):
         raise ValueError("%s is outside %s: download b-roll into the film folder (broll/<name>.mp4)" % (clip, film_dir))
-    if not os.path.isfile(path + ".json"):
-        raise ValueError("%s has no record (%s.json): fetch it with broll.py fetch, which writes one" % (rel, rel))
+    if not os.path.isfile(path + ".json") and not (F._declared(film_dir).get(rel.replace(os.sep, "/")) or {}).get("own"):
+        raise ValueError("%s has no record (%s.json): fetch it with broll.py fetch, which writes one, or take in a clip "
+                         "of the user's own with broll.py add" % (rel, rel))
     got = probe(path)
     if not got:
         raise ValueError("%s is not a readable video" % rel)
-    w, h, fps, length, cs = got
+    w, h, fps, length, _cs = got
     scale = max(W / w, H / h)
     if scale > 1.0 + 1e-9:
         raise ValueError("%s is %dx%d: covering %dx%d magnifies it %.2fx past its own pixels — draw it smaller "
@@ -519,24 +656,19 @@ def conform(film_dir, clip, start=0.0, dur=None, W=1920, H=1080, grade=None, fil
     for n in os.listdir(out):
         if re.fullmatch(r"\d{4}\.jpg", n):
             os.remove(os.path.join(out, n))
-    # an untagged HD file is BT.709 by convention (as a browser reads it); ffmpeg would assume BT.601
-    matrix = "auto" if cs else ("bt709" if h >= 720 else "bt601")
-    vf = ["scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos:in_color_matrix=%s" % (W, H, matrix),
-          "crop=%d:%d" % (W, H), "format=rgb24"] + (_grade_filters(grade) if grade else []) + \
+    vf = _to_page(path, W, H) + (_grade_filters(grade) if grade else []) + \
          ["setparams=colorspace=bt470bg:range=pc"]   # a JPEG is read as BT.601 full range: convert to that, not the tag
     cmd = ["ffmpeg", "-v", "error", "-y", "-ss", "%.3f" % start, "-t", "%.3f" % dur, "-i", path, "-an",
-           "-vf", ",".join(vf), "-fps_mode", "passthrough", "-q:v", "2", os.path.join(out, "%04d.jpg")]
+           "-vf", ",".join(vf)] + \
+          (["-fps_mode", "cfr", "-r", "%g" % fps] if _stream(path)["variable"] else ["-fps_mode", "passthrough"]) + \
+          ["-q:v", "2", os.path.join(out, "%04d.jpg")]
     r = subprocess.run(cmd, capture_output=True, text=True)
     names = sorted(n for n in os.listdir(out) if re.fullmatch(r"\d{4}\.jpg", n))
     if r.returncode != 0 or not names:
         raise RuntimeError("ffmpeg could not extract %s: %s" % (rel, (r.stderr or "no frames written").strip()[-400:]))
-    ok_path = os.path.join(film_dir, "images_ok.json")
-    decl = json.load(open(ok_path, encoding="utf-8")) if os.path.isfile(ok_path) else {}
     prefix = frames_rel.replace(os.sep, "/") + "/"
-    decl = {k: v for k, v in decl.items() if not (k.startswith(prefix) and re.fullmatch(r"\d{4}\.jpg", k[len(prefix):]))}
-    decl.update({prefix + n: {"from": rel.replace(os.sep, "/")} for n in names})
-    with open(ok_path, "w", encoding="utf-8") as f:
-        json.dump(decl, f, indent=1)
+    _declare(film_dir, {prefix + n: {"from": rel.replace(os.sep, "/")} for n in names},
+             drop=lambda k: k.startswith(prefix) and re.fullmatch(r"\d{4}\.jpg", k[len(prefix):]))
     return frames_rel.replace(os.sep, "/"), len(names), fps
 
 
@@ -561,6 +693,9 @@ def main(argv=None):
     fa.add_argument("--candidates", type=int, default=None, metavar="N",
                     help="list up to N usable candidates and draw them on <out>.candidates.jpg; download nothing")
     fa.add_argument("--pick", type=int, default=None, metavar="K", help="download the K-th candidate of that list")
+    oa = sub.add_parser("add", help="take the user's own clips into the film (a copy, declared theirs, a sheet to look at)")
+    oa.add_argument("film_dir")
+    oa.add_argument("clips", nargs="+")
     ca = sub.add_parser("conform", help="extract a fetched clip into frames the page draws, declared in images_ok.json")
     ca.add_argument("film_dir")
     ca.add_argument("clip", help="the clip, relative to film_dir (broll/<name>.mp4)")
@@ -572,6 +707,24 @@ def main(argv=None):
                     "'{\"lift\": [0.004,0.004,0.012], \"gain\": [1.03,1,0.96], \"saturation\": 0.9}'")
     ca.add_argument("--film-fps", type=float, default=30)
     a = ap.parse_args(argv)
+    if a.cmd == "add":
+        bad = 0
+        for src in a.clips:
+            try:
+                g = add_own(a.film_dir, src)
+            except ValueError as e:
+                bad += 1
+                print("[broll] NOT TAKEN  %s" % e, file=sys.stderr)
+                continue
+            print("[broll] %s  %dx%d %g fps %.1f s, %s%s; look at %s" % (
+                g["clip"], g["w"], g["h"], g["fps"], g["length"], "with sound" if g["sound"] else "no sound",
+                ", HDR (brought to the page's colours)" if g["hdr"] else "", g["sheet"]))
+        if bad < len(a.clips):
+            print("        then: broll.py conform %s <clip> --from S --dur D --size WxH (frames the page draws; its sound is "
+                  "not carried)" % a.film_dir)
+        if bad:
+            raise SystemExit(2)
+        return
     W, H = _size(a.size)
     if a.cmd == "conform":
         try:

@@ -57,3 +57,46 @@ def test_a_small_pdf_page_is_rendered_at_the_frame_s_width(tmp_path):
     from PIL import Image
     with Image.open(paths[0]) as f:
         assert f.size[0] >= ingest.MIN_PAGE_PX, f.size
+
+
+def test_a_folder_names_every_file_it_did_not_read(tmp_path, capsys, monkeypatch):
+    """A folder of a user's photos AND clips came in as "Ingested 1 slides", exit 0: the clip, a PDF and the notes were
+    dropped without a word (2026-12-26)."""
+    from PIL import Image
+    import sys
+    src = tmp_path / "in"
+    src.mkdir()
+    Image.new("RGB", (400, 200), (200, 30, 30)).save(src / "a.jpg")
+    Image.new("RGB", (400, 200), (20, 30, 200)).save(src / "b.webp")
+    for n in ("harbour.MOV", "plan.pdf", "notes.txt", ".DS_Store"):
+        (src / n).write_bytes(b"x")
+    monkeypatch.setattr(sys, "argv", ["ingest.py", str(src), str(tmp_path / "out")])
+    ingest.main()
+    out = capsys.readouterr()
+    assert "Ingested 2 " in out.out
+    assert "harbour.MOV" in out.err and "broll.py add" in out.err
+    assert "plan.pdf" in out.err and "notes.txt" in out.err and ".DS_Store" not in out.err
+
+
+def test_a_clip_or_a_folder_of_clips_says_where_a_clip_goes(tmp_path):
+    src = tmp_path / "in"
+    src.mkdir()
+    (src / "a.mp4").write_bytes(b"x")
+    for p in (src, src / "a.mp4"):
+        with pytest.raises(ValueError, match="broll.py add"):
+            ingest.ingest(str(p), str(tmp_path / "out"))
+
+
+@pytest.mark.skipif(not shutil.which("sips"), reason="HEIC is read through macOS sips")
+def test_an_iphone_heic_photo_is_read(tmp_path):
+    import subprocess
+    from PIL import Image
+    src = tmp_path / "in"
+    src.mkdir()
+    Image.new("RGB", (400, 200), (200, 30, 30)).save(tmp_path / "p.png")
+    subprocess.run(["sips", "-s", "format", "heic", str(tmp_path / "p.png"), "--out", str(src / "p.HEIC")],
+                   check=True, capture_output=True)
+    data = ingest.ingest(str(src), str(tmp_path / "out"))
+    assert len(data["slides"]) == 1
+    r, g, b = Image.open(tmp_path / "out" / "frames" / "01.png").convert("RGB").getpixel((200, 100))
+    assert r > 170 and g < 70 and b < 70

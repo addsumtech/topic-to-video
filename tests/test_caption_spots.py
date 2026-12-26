@@ -112,3 +112,18 @@ def test_a_mark_on_a_flat_sheet_is_still_content():
     a = np.full((104, 900, 3), 250, np.uint8)
     a[40:60, 300:420] = 150
     assert cs.ground([a]) is None
+
+
+def test_a_phone_film_keeps_its_captions_out_of_the_feeds_own_words_and_buttons():
+    """On 1080x1920 the home was y = 1799: under TikTok's description and buttons (2026-12-26)."""
+    assert cs.home(1920, 1080) == (960, 1012) and cs.home(1080, 1080) == (540, 1012)
+    x, y = cs.home(1080, 1920)
+    x0, y0, x1, y1 = cs.feed_safe(1080, 1920)
+    assert (x0, y0, x1, y1) == (120, 240, 900, 1260)
+    assert x0 < x < x1 and y0 < y - 45 and y + 45 <= y1
+    assert cs.feed_safe(540, 960) == (60, 120, 450, 630), "a share of the frame, whatever its size"
+    assert cs.feed_safe(1920, 1080) is None and cs.feed_safe(1080, 1350) is None, "nothing lies over these in a feed"
+    assert cs.outside_feed((140, 1600, 800, 1700), 1080, 1920) and not cs.outside_feed((140, 1100, 800, 1200), 1080, 1920)
+    assert not cs.outside_feed((140, 1000, 800, 1060), 1920, 1080)
+    assert not cs.outside_feed((58, 1110, 801, 1261), 1080, 1920), "the Xiaohongshu film: a left margin covers nothing"
+    assert cs.outside_feed((300, 1100, 980, 1180), 1080, 1920), "under the button column"

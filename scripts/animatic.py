@@ -2,7 +2,10 @@
 """animatic — the film's boards cut to its real voice, before anything is built: rhythm, cuts and what is on screen
 under each line, judged for seconds of work instead of a full render.
 
-    python3 scripts/animatic.py <film_dir> [--out design/animatic.mp4] [--fps 12] [--width 1280] [--page film.html]
+    python3 scripts/animatic.py <film_dir> [--out design/animatic.mp4] [--fps 12] [--width N] [--page film.html]
+
+The cut has the FILM's shape (the page's film-size, else the first board's), its short side 720 px unless --width says: a
+9:16 film was shown to its user as a sliver in the middle of a 16:9 frame (two films, found 2026-12-26).
 
 Reads `shot_plan.json` (shots: id, start, end, technique, hero), `timeline.json` (the voice clock: lines with start,
 end, text, clip, trim) and the boards: `design/boards/<shot id>.png|jpg` for any shot (a rough blocking frame or a
@@ -19,7 +22,7 @@ animatic is the real composition on the real clock, rough as it is; an own board
 THE CAPTION AT ITS HOME. With --page, the captions are the page's own: its `[data-caption]` element read through the
 film (the cues film_deliver's .srt uses) and drawn by the page alone, so each shows in the film's colour, face, size
 and place. Without a page caption, each chunk of the classic chunker is drawn ON the picture at the film's one
-caption home, bottom centre (caption_spots.HOME), at 56 px of 1080. A hero keyframe is a finished frame that carries
+caption home (caption_spots.home: bottom centre; above the feed's own words on a 9:16 film), at 56 px of the short side's 1080. A hero keyframe is a finished frame that carries
 its own caption: nothing is drawn over it (the slide-maker intro showed two, 2026-12-02); a board in design/boards
 is a caption-free blocking frame. The user approves the animatic with the captions where the film will have them.
 On 2026-11-26 the Apollo animatic showed the line only under the picture. Re-framing every shot for a fixed caption
@@ -80,7 +83,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
 
-_USAGE = ("usage: animatic.py <film_dir> [--out design/animatic.mp4] [--fps 12] [--width 1280] [--page film.html]\n"
+_USAGE = ("usage: animatic.py <film_dir> [--out design/animatic.mp4] [--fps 12] [--width N] [--page film.html]\n"
           "       animatic.py <film_dir> --objects      (design/objects.jpg alone, at the keyframes)")
 STEPS = (0.2, 0.5, 0.85)
 
@@ -226,11 +229,11 @@ def _card(W, H, shot, para):
     im = Image.new("RGB", (W, H), (58, 60, 66))
     g = ImageDraw.Draw(im)
     g.rectangle((int(W * 0.04), int(H * 0.06), int(W * 0.96), int(H * 0.78)), outline=(120, 124, 132), width=3)
-    g.text((int(W * 0.07), int(H * 0.10)), "BOARD MISSING", fill=(255, 170, 90), font=_font(int(H * 0.04), True))
-    g.text((int(W * 0.07), int(H * 0.17)), shot.get("technique") or shot["id"], fill=(240, 240, 244), font=_font(int(H * 0.05), True))
-    body = wrap(para or "(no treatment line)", _font(int(H * 0.032)), int(W * 0.86))[:9]
+    g.text((int(W * 0.07), int(H * 0.10)), "BOARD MISSING", fill=(255, 170, 90), font=_font(int(min(W, H) * 0.04), True))
+    g.text((int(W * 0.07), int(H * 0.17)), shot.get("technique") or shot["id"], fill=(240, 240, 244), font=_font(int(min(W, H) * 0.05), True))
+    body = wrap(para or "(no treatment line)", _font(int(min(W, H) * 0.032)), int(W * 0.86))[:9]
     for i, ln in enumerate(body):
-        g.text((int(W * 0.07), int(H * (0.27 + i * 0.05))), ln, fill=(200, 202, 208), font=_font(int(H * 0.032)))
+        g.text((int(W * 0.07), int(H * (0.27 + i * 0.05))), ln, fill=(200, 202, 208), font=_font(int(min(W, H) * 0.032)))
     return im
 
 
@@ -277,13 +280,14 @@ def caption_chunks(lines):
 
 
 def caption_box(text, w, h):
-    """(lines, font, box) of a caption at the home in a w x h frame: 56 px of 1080, wrapped to 70 % of the width, the
-    last line on the home, earlier lines stacked above it; box (x0, y0, x1, y1) with caption_spots' margin."""
+    """(lines, font, box) of a caption at the home in a w x h frame: 56 px of the short side's 1080, wrapped to 70 % of
+    the width (to the feed's safe area on a 9:16 film), the last line on the home, earlier lines stacked above it; box
+    (x0, y0, x1, y1) with caption_spots' margin."""
     import caption_spots as cs
-    size = round(56 * h / 1080)
+    size = round(56 * min(w, h) / 1080)
     font = _font(size, True)
-    lines = wrap(text, font, 0.7 * w)
-    cx, cy, lh = w * cs.HOME[0], h * cs.HOME[1], size * 1.25
+    (cx, cy), safe, lh = cs.home(w, h), cs.feed_safe(w, h), size * 1.25
+    lines = wrap(text, font, min(0.7 * w, 2 * (min(cx - safe[0], safe[2] - cx) - cs.MARGIN)) if safe else 0.7 * w)
     half = max(font.getlength(ln) for ln in lines) / 2 + cs.MARGIN
     box = (int(cx - half), int(cy - (len(lines) - 1) * lh - size * 0.8), int(cx + half), int(cy + size * 0.8))
     return lines, font, box
@@ -324,6 +328,31 @@ def home_blocked(steps, shots, chunks):
                     out.append((s["id"], int(STEPS[k] * 100), text))
                     break
     return out
+
+
+def under_the_feed(chunks):
+    """[(caption, its box, the frame's size)] of a page's own captions that a vertical feed would draw its words or
+    buttons over (caption_spots.FEED_SAFE)."""
+    from PIL import Image
+    import caption_spots as cs
+    out = []
+    for c in chunks:
+        if len(c) > 3:
+            im = Image.open(c[3])
+            bb = im.getchannel("A").getbbox()
+            if bb and cs.outside_feed(bb, *im.size):
+                out.append((c[2], bb, im.size))
+    return out
+
+
+def film_shape(d, page, bd):
+    """(w, h) of the film being cut: its page's own size, else its first board's, else 16:9."""
+    if page:
+        import _filmpage as _fp
+        return _fp.page_size(os.path.join(d, page))
+    from PIL import Image
+    first = next((p for p in bd.values() if p), None)
+    return Image.open(first).size if first else (1920, 1080)
 
 
 def object_sheet(d, plan):
@@ -459,9 +488,6 @@ def main(argv):
     lines = tl.get("lines") or []
     total = float(tl.get("duration") or max(float(s["end"]) for s in shots))
     fps = float(vals["fps"] or 12)
-    W = int(vals["width"] or 1280)
-    H = W * 9 // 16
-    SH = (int(H * 0.17) // 2) * 2          # the strip under the picture (even, for yuv420p)
     out = os.path.join(d, vals["out"] or os.path.join("design", "animatic.mp4"))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     para = treatment_lines(os.path.join(d, "design", "treatment.md"))
@@ -469,15 +495,21 @@ def main(argv):
     if vals["page"]:   # the page itself, moving, over a hero keyframe's still (an own board in design/boards still wins)
         kf = os.path.join(d, "design", "keyframes")
         bd = {k: (v if v and os.path.dirname(v) != kf else None) for k, v in bd.items()}
+    if vals["page"] and not os.path.isfile(os.path.join(d, vals["page"])):
+        print("animatic: no page at %s" % os.path.join(d, vals["page"]), file=sys.stderr)
+        return 2
+    fw, fh = film_shape(d, vals["page"], bd)
+    W = int(vals["width"] or round(720 * fw / min(fw, fh))) // 2 * 2
+    H = round(W * fh / fw) // 2 * 2
+    S = min(W, H)                          # type is sized by the short side, whatever the shape
+    rows = 2 if W > H else 4               # a line of the script takes more rows on a narrow frame
+    SH = int(S * (0.08 + 0.045 * rows)) // 2 * 2          # the strip under the picture (even, for yuv420p)
     chunks = caption_chunks(lines)
     from PIL import ImageDraw
     cache = {}
     with tempfile.TemporaryDirectory(prefix="animatic_") as td:
         steps, touch, seen, cap_share = {}, [], None, None
         if vals["page"]:
-            if not os.path.isfile(os.path.join(d, vals["page"])):
-                print("animatic: no page at %s" % os.path.join(d, vals["page"]), file=sys.stderr)
-                return 2
             import _filmpage as _fp
             try:
                 steps, layers, touch, seen = page_boards(d, vals["page"], shots, bd, td, total)
@@ -516,16 +548,16 @@ def main(argv):
             elif ch:                        # no page caption: the burned caption, at the film's home
                 cl, cf, (bx0, by0, bx1, by1) = caption_box(ch[2], W, H)
                 for i, c in enumerate(cl):
-                    g.text((W / 2, by1 - cf.size * 0.8 - (len(cl) - 1 - i) * cf.size * 1.25), c, fill=(255, 255, 255),
-                           font=cf, anchor="mm", stroke_width=max(1, round(H / 360)), stroke_fill=(0, 0, 0))
+                    g.text(((bx0 + bx1) / 2, by1 - cf.size * 0.8 - (len(cl) - 1 - i) * cf.size * 1.25), c, fill=(255, 255, 255),
+                           font=cf, anchor="mm", stroke_width=max(1, round(S / 360)), stroke_fill=(0, 0, 0))
             tag = "%s  %05.2fs  %s" % (shot["id"], t, "HERO" if shot.get("hero") else "")
-            g.text((int(W * 0.012), H + int(SH * 0.08)), tag, fill=(255, 220, 120), font=_font(int(H * 0.03), True))
+            g.text((int(W * 0.012), H + int(S * 0.014)), tag, fill=(255, 220, 120), font=_font(int(S * 0.03), True))
             ln = next((l for l in lines if float(l["start"]) <= t <= float(l["end"])), None)
             if ln:
-                cap = wrap(ln["text"], _font(int(H * 0.036)), int(W * 0.97))[:2]
+                cap = wrap(ln["text"], _font(int(S * 0.036)), int(W * 0.97))[:rows]
                 for i, c in enumerate(cap):
-                    g.text((int(W * 0.012), H + int(SH * 0.36) + i * int(H * 0.045)), c, fill=(255, 255, 255),
-                           font=_font(int(H * 0.036)))
+                    g.text((int(W * 0.012), H + int(S * 0.061) + i * int(S * 0.045)), c, fill=(255, 255, 255),
+                           font=_font(int(S * 0.036)))
             im.save(os.path.join(td, "f_%05d.jpg" % f), quality=88)
         voice = _voice(d, lines, total, os.path.join(td, "voice.wav"))
         cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(fps), "-i", os.path.join(td, "f_%05d.jpg")]
@@ -534,6 +566,7 @@ def main(argv):
         cmd += ["-vf", _c.BT709_VF, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-movflags", "+faststart", out]
         subprocess.run(cmd, check=True)
         blocked = home_blocked(steps, shots, chunks) if steps else []
+        under = under_the_feed(chunks)
     import render_ledger
     caps = sum(len(v) for v in steps.values())
     render_ledger.log(d, render_ledger.ANIMATIC_TOOL, caps,
@@ -546,6 +579,13 @@ def main(argv):
         found["captions"] = ("the page's captions are %.1f %% of the frame high (ink), under film_qc's %.1f %% floor "
                              "(caption_size_qa: about a 54 px font at 1080p) - set the caption size now: found at the "
                              "finished film it costs a full re-render" % (cap_share * 100, _csq.FLOOR * 100))
+    if under:
+        import caption_spots as cs
+        text, bb, (fw, fh) = under[0]
+        found["feed"] = ("%d of %d captions sit where a vertical feed draws its own words and buttons, e.g. \"%s\" at "
+                         "x %d-%d, y %d-%d of %dx%d: keep words inside x %d-%d, y %d-%d (caption_spots.FEED_SAFE)"
+                         % ((len(under), len(chunks), text, bb[0], bb[2], bb[1], bb[3], fw, fh)
+                            + tuple(cs.feed_safe(fw, fh)[i] for i in (0, 2, 1, 3))))
     if touch:
         what = {"crosses": "cuts through", "inside": "is inside", "covers": "stands in front of the words of", "label-on": "sits on", "click-miss": "lands on bare ground of", "pointer-unchecked": "is drawn without", "penetrates": "is sunk into",
                 "stacked": "is stacked on", "corners": "shows its square backing behind"}
@@ -560,7 +600,7 @@ def main(argv):
         os.path.relpath(out, d), total, len(shots), len(shots) - len(missing), len(missing),
         (": " + ", ".join(missing)) if missing else "", "" if voice else "  — NO VOICE found (audio/voice.wav or line clips)"))
     for sid, pct, text in blocked:
-        print("CAPTION HOME  %s at %d %%: the bottom-centre caption home is not clear ground (\"%s\") — reframe the shot,"
+        print("CAPTION HOME  %s at %d %%: the caption home is not clear ground (\"%s\") — reframe the shot,"
               " never move the caption" % (sid, pct, text))
     for name, text in found.items():
         print("%s\n%s" % (name.upper(), "\n".join("     " + l for l in text.splitlines()[-12:])))

@@ -2,7 +2,7 @@
 """caption_spots — where each caption can sit ON the picture's own ground, covering nothing.
 
     python3 scripts/caption_spots.py <film_dir> --caps caps.json [--frames work/frames] [--size 56]
-        [--x 960] [--y 1012] [--out work/caption_spots.json]
+        [--x X] [--y Y] [--out work/caption_spots.json]
 
 WHY (2026-11-25). A Numbers tutorial put its captions on a black band under the picture; the user: "底下那个黑色块，
 虽然我知道是用于subtitle，但你可以让subtitle很好的融入背景且不影响内容吗" (that black block — make the subtitle blend into
@@ -15,6 +15,14 @@ of 1080). A search that moved each caption to wherever ground was clear made the
 re-render of the whole film. So the home is fixed at design: every framing leaves it clear, and this script
 VERIFIES it. A film whose picture cannot keep one band clear (a screen recording that fills the frame) may pass
 explicit --x/--y candidate lists. Then the search below runs, and the choice gets one line in NOTES.md.
+
+A FULL-SCREEN VERTICAL FILM (9:16) HAS ANOTHER HOME (2026-12-26). The feed lays its own description, buttons and tabs
+over the picture; at the landscape home a caption sat at y = 1799 of 1920, under all of them. FEED_SAFE is what TikTok's
+"In-Feed Standard LTR" ad template leaves free on 1080x1920: 240 px off the top, 660 off the bottom, 120 at the sides, 180
+on the right from y = 840 (ManyPixels and Socialync each measured the template file, read 2026-11-11 and 2026-10-11).
+TikTok publishes no figures for ordinary posts; the ad template includes the ad's button, so it errs on the safe side,
+and the other vertical feeds are taken to be no worse. Text to be read and the caption home stay inside; the picture
+fills the whole frame.
 
 HOW. Render the film once with its captions hidden (the page's own switch), then run this. `caps.json` is
 [[t0, t1, text], ...] in film seconds (a caption starting before 0 is checked from frame 0). For each caption, the
@@ -53,9 +61,12 @@ from PIL import Image, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
 
-_USAGE = ("usage: caption_spots.py <film_dir> --caps caps.json [--frames work/frames] [--size 56] [--x 960] "
-          "[--y 1012] [--out work/caption_spots.json]")
+_USAGE = ("usage: caption_spots.py <film_dir> --caps caps.json [--frames work/frames] [--size 56] [--x X] "
+          "[--y Y] [--out work/caption_spots.json]")
 HOME = (0.5, 1012 / 1080)   # the caption's centre as a share of the frame's width and height
+FEED = 1.6                  # a frame at least this tall for its width fills a phone's screen: a feed draws over it
+FEED_SAFE = (120 / 1080, 240 / 1920, 900 / 1080, 1260 / 1920)   # left, top, right, bottom of what the feed leaves free
+FEED_HOME = (0.5, 1215 / 1920)
 FPS = 30
 MARGIN = 24          # px of empty ground kept around the text on each side
 OFF = 18             # a pixel this far (any channel) from the ground's median is not ground
@@ -97,6 +108,26 @@ def ground(regions):
                 return None
             tones.add(tone)
     return tones.pop() if len(tones) == 1 else None
+
+
+def feed_safe(w, h):
+    """(x0, y0, x1, y1) px a vertical feed's own words and buttons leave free on a full-screen w x h film; None when
+    nothing is drawn over a film of this shape."""
+    return tuple(round(s * v) for s, v in zip(FEED_SAFE, (w, h, w, h))) if h >= FEED * w else None
+
+
+def home(w, h):
+    """The caption's one home, (x, y) px of its centre, on a w x h frame."""
+    x, y = FEED_HOME if feed_safe(w, h) else HOME
+    return round(w * x), round(h * y)
+
+
+def outside_feed(box, w, h):
+    """True when a box of words (x0, y0, x1, y1) lies under a feed's tabs, buttons or description on a full-screen
+    vertical film. The left margin is taste, not cover (nothing is drawn there), and 2 % of the height is let pass: the
+    ad template errs that way, and a delivered film had its captions 1 px over it."""
+    s, give = feed_safe(w, h), 0.02 * h
+    return bool(s) and (box[1] < s[1] - give or box[2] > s[2] + give or box[3] > s[3] + give)
 
 
 def box_of(cx, cy, width, size, frame_w, frame_h):
@@ -154,8 +185,8 @@ def main(argv):
             cache[i] = np.asarray(Image.open(os.path.join(frames, "f_%05d.jpg" % i)).convert("RGB"))
         return cache[i]
     h, w = frame_at(0).shape[:2]
-    xs = [int(v) for v in (_c.argflag(argv, "x", None) or str(round(w * HOME[0]))).split(",")]
-    ys = [int(v) for v in (_c.argflag(argv, "y", None) or str(round(h * HOME[1]))).split(",")]
+    xs = [int(v) for v in (_c.argflag(argv, "x", None) or str(home(w, h)[0])).split(",")]
+    ys = [int(v) for v in (_c.argflag(argv, "y", None) or str(home(w, h)[1])).split(",")]
     spots, bad = place(caps, frame_at, widths, xs, ys, size, w, h, len(names))
     out = os.path.join(d, _c.argflag(argv, "out", None) or os.path.join("work", "caption_spots.json"))
     json.dump(spots, open(out, "w"), indent=0)

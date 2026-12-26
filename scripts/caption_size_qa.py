@@ -18,7 +18,7 @@ A film without burned captions (fewer than half the frames carry a line) is not 
 A VERTICAL FILM (taller than wide). A phone shows its WIDTH across the screen, so the share is of the frame's short
 side (a landscape film's height, a vertical film's width): 56 px reads the same on 1080x1920 as on 1920x1080. Its
 captions cannot sit in the bottom band either — the feed's own text covers the bottom third (TikTok's description,
-video-producer platforms/tiktok.md §3) — so the band is where the page puts them: `--page <film_dir>/<page.html>`
+caption_spots.FEED_SAFE) — so the band is where the page puts them: `--page <film_dir>/<page.html>`
 reads the page's `[data-caption]` box through the film (film_qc passes it); without a page, 40-70 % of the height.
 WHY: the Gemini 4 portrait (2026-12-12) set its captions at the top of the safe area, which the bottom-22 % band never
 saw (not judged, a silent pass), and 4.6 % of 1920 would have asked for 88 px type.

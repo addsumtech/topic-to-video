@@ -393,3 +393,89 @@ def test_the_cli_lists_candidates_draws_the_sheet_and_downloads_nothing(tmp_path
     assert "  0  1920x1080 29.97fps" in text and "73 MB" in text and "--pick K" in text
     assert "refused  Top aerial spinning shot" in text and "Restricted License" in text
     assert not out.exists() and not any(p.name.endswith((".mp4", ".part")) for p in tmp_path.rglob("*"))
+
+
+# ── the user's own footage ──────────────────────────────────────────────────────────────────────────────────
+@needs_ffmpeg
+def test_a_users_own_clip_is_taken_in_declared_theirs_and_drawn_without_a_credit(tmp_path):
+    """A clip the user handed over had no way into a film: ingest refused it and conform wants a licence record
+    (2026-12-26)."""
+    film, src = tmp_path / "film", tmp_path / "their clips" / "My Harbour 01.MOV"
+    film.mkdir()
+    _clip(str(src), 1280, 720, fps=30, dur=1.0)
+    got = B.add_own(str(film), str(src))
+    assert got["clip"] == "broll/my-harbour-01.mov" and (film / got["clip"]).is_file() and src.is_file()
+    assert (got["w"], got["h"], got["fps"], got["sound"]) == (1280, 720, 30, False)
+    assert (film / got["sheet"]).is_file(), "the frames to look at"
+    B.conform(str(film), got["clip"], 0, 0.2, 640, 360)
+    (film / "film.html").write_text("<script>img.src = 'broll/my-harbour-01/' + pad(n) + '.jpg'</script>")
+    assert len(F.film_pictures(str(film))) == 6
+    assert F.check_film(str(film)) == [] and F.credit_lines(str(film)) == []
+    # another file of the same name is not written over the first
+    other = tmp_path / "day 2" / "My Harbour 01.MOV"
+    _clip(str(other), 640, 360, dur=0.5)
+    assert B.add_own(str(film), str(other))["clip"] == "broll/my-harbour-01-2.mov"
+    assert B.add_own(str(film), str(src))["clip"] == "broll/my-harbour-01.mov", "the same file again is the same clip"
+
+
+@needs_ffmpeg
+def test_a_phone_clip_held_upright_is_measured_upright(tmp_path):
+    """A phone stores 1920x1080 plus "turn it 90 degrees"; read as stored, an upright clip was "magnified" by a
+    1080x1920 frame and refused, and passed for a landscape one it would have been cropped to a third of."""
+    film, flat, up = tmp_path / "film", tmp_path / "flat.mp4", tmp_path / "up.mp4"
+    film.mkdir()
+    _clip(str(flat), 640, 360, dur=0.5)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-display_rotation", "90", "-i", str(flat), "-c", "copy", str(up)], check=True)
+    got = B.add_own(str(film), str(up))
+    assert (got["w"], got["h"]) == (360, 640)
+    B.conform(str(film), got["clip"], 0, 0.2, 360, 640)
+    from PIL import Image
+    assert Image.open(film / "broll" / "up" / "0001.jpg").size == (360, 640)
+
+
+@needs_ffmpeg
+def test_a_phones_hdr_clip_comes_out_in_the_pages_colours(tmp_path):
+    """An iPhone records HLG in BT.2020 by default; written straight to JPEG its picture is grey and dull. HLG's
+    reference white (signal 0.75) is a page's near-white, black stays black, a pure BT.709 red stays red."""
+    from PIL import Image
+    film = tmp_path / "film"
+    (film / "broll").mkdir(parents=True)
+
+    def hlg(rgb709):                                   # a display colour (linear BT.709, 1 = 203 nits) as HLG BT.2020
+        import math
+        m = ((0.6274, 0.3293, 0.0433), (0.0691, 0.9195, 0.0114), (0.0164, 0.0880, 0.8956))
+        d = [203 / 1000 * sum(a * b for a, b in zip(r, rgb709)) for r in m]
+        yd = max(1e-9, 0.2627 * d[0] + 0.6780 * d[1] + 0.0593 * d[2])
+        e = [v * yd ** (1 / 1.2 - 1) for v in d]
+        return [math.sqrt(3 * v) if v <= 1 / 12 else 0.17883277 * math.log(12 * v - 0.28466892) + 0.55991073 for v in e]
+
+    def through(rgb709, trc="arib-std-b67"):
+        c = "0x" + "".join("%02x" % round(255 * v) for v in hlg(rgb709))
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=%s:s=320x180:r=30:d=0.2,format=rgb24" % c,
+                        "-vf", "scale=out_color_matrix=bt2020:out_range=tv,format=yuv420p10le", "-c:v", "libx265",
+                        "-x265-params", "log-level=error:lossless=1:colorprim=bt2020:transfer=%s:colormatrix=bt2020nc" % trc,
+                        "-color_primaries", "bt2020", "-color_trc", trc, "-colorspace", "bt2020nc", str(tmp_path / "h.mp4")], check=True)
+        (film / "broll" / "h.mp4").unlink(missing_ok=True)
+        clip = B.add_own(str(film), str(tmp_path / "h.mp4"))
+        assert clip["hdr"]
+        B.conform(str(film), clip["clip"], 0, 0.1, 320, 180)
+        return Image.open(film / "broll" / "h" / "0001.jpg").convert("RGB").getpixel((160, 90))
+    white, grey, black, red = through((1, 1, 1)), through((0.18,) * 3), through((0, 0, 0)), through((0.5, 0, 0))
+    assert min(white) >= 235 and max(white) - min(white) <= 3, white
+    assert all(abs(v - 118) <= 6 for v in grey), grey          # sRGB of 18 % grey
+    assert max(black) <= 3, black
+    assert abs(red[0] - 188) <= 8 and max(red[1:]) <= 24, red  # sRGB of half-light red
+
+
+@needs_ffmpeg
+def test_the_cli_takes_the_users_clips_and_says_what_each_is(tmp_path, capsys):
+    film = tmp_path / "film"
+    film.mkdir()
+    _clip(str(tmp_path / "a.mp4"), 640, 360, dur=0.5)
+    (tmp_path / "b.mp4").write_bytes(b"not a video")
+    B.main(["add", str(film), str(tmp_path / "a.mp4")])
+    out = capsys.readouterr().out
+    assert "broll/a.mp4" in out and "640x360" in out and "conform" in out
+    with pytest.raises(SystemExit) as e:
+        B.main(["add", str(film), str(tmp_path / "b.mp4")])
+    assert e.value.code == 2 and "not a readable video" in capsys.readouterr().err

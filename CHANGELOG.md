@@ -4,6 +4,13 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 
 ## Unreleased
 
+### Your own clips, and vertical films
+- **Your own video can be used in a film:** `broll.py add <film_dir> <clip>...` copies it in, declares it yours (no credit line) and draws a sheet to look at. A clip held upright, an uneven phone frame rate and an iPhone's HDR colours are taken care of. Before, a single clip was an error, and clips in a folder were skipped without a word.
+- **Nothing in a material folder is skipped silently** (`ingest.py`): every file it does not read is named, `NOT READ`. WebP is read, and HEIC on macOS.
+- **Captions of a vertical film stay clear of the feed's own words and buttons.** The default place was at the very bottom, under the description; it is now inside the area a feed leaves free, and `animatic.py` is red on a caption outside it.
+- **The rough cut of a vertical film is vertical.** It was always cut 16:9, the film a sliver in the middle.
+- **The README says how long a film really takes**, measured: 8 to 23 hours, not "a few hours".
+
 ### Every voice is timed on your machine
 - **The words of a MiniMax, OpenAI or macOS `say` voice are no longer read out by the online edge voice** to find out when each is spoken (issue #3). Every voice but edge, which reports its own times, is timed from its own recording on this machine: an online voice's text goes only to the service you picked, and `say` and VoxCPM2 work with no network at all.
 - **Closer times, one way for all of them** (`scripts/word_align.py`): the known words are aligned to the sound instead of transcribed and matched, and a word after a pause starts where its sound does. Against edge's own times on 12 lines in 5 languages: median about 20 ms, 9 in 10 words within about 0.1 s. The former way of timing VoxCPM2 lost one of these lines and put a word of another 0.97 s out.

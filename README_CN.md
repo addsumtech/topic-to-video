@@ -133,7 +133,7 @@ Make a 2-minute video explaining how an espresso machine pulls a shot.
 ## 需要知道的
 
 - **本地文件，不是云服务。** 产出是 MP4 加 SRT 字幕，没有账号，也没有分享链接。
-- **好片子需要时间。** 一部精心设计的片子要花几个小时的智能体时间，大部分花在设计、制作和检查上；渲染本身只要几分钟。
+- **好片子需要时间。** 在 MacBook Air 上实测，从第一份资料到成片：46 秒宣传片约 8 小时，浏览器 3D 做的 2 分钟讲解片约 16 小时，全程用 Blender 做的 97 秒片子约 23 小时（都含等人答复的时间）。大部分花在设计、制作和检查上；最后渲染从几分钟到 6 小时不等。
 - **缺了什么工具？** 运行 `python3 scripts/doctor.py`，它会列出每个工具和对应的安装命令。
 - **没有声音？** edge-tts 需要联网。macOS 离线时会改用系统自带的 `say` 语音。
 - **和 [slide-maker](https://github.com/addsumtech/slides_maker) 搭配：** 在那边做幻灯片，在这里配成视频。

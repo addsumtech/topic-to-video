@@ -8,7 +8,13 @@ vocabulary SKILL.md's "Design is judgement" refers to. The classic version's oth
 ## Material (step 2)
 - **A deck, PDF or image folder as source material:** `python3 scripts/ingest.py <deck> <film_dir>/deck` renders every
   page to `deck/frames/` and pulls its text and speaker notes into `deck/storyboard.json` (reading material only).
-  Its figures and screenshots can appear in the film.
+  Its figures and screenshots can appear in the film. A folder may hold phone photos (HEIC on macOS); every file it does
+  not read is named, `NOT READ`: deal with each.
+- **The user's own clips:** `python3 scripts/broll.py add <film_dir> <clip>...` copies each into `broll/`, declares it
+  theirs (no credit line), and draws `broll/<name>.sheet.jpg`: look at it before designing. Then `broll.py conform` makes
+  the frames a page draws, as for any b-roll; a clip held upright, an uneven phone frame rate and an iPhone's HDR colours
+  are taken care of. Their footage can be the film's spine. Its sound is not carried: cut what the film uses with
+  ffmpeg into `audio/`, and time words spoken in it with `scripts/word_align.py`.
 - **Real geography (a place, a route, a city growing):** `python3 scripts/geo.py place "Shenzhen"` (lat, lon, box);
   `geo.py ne <film_dir> admin_1_states_provinces --scale 10m --bbox W,S,E,N` (Natural Earth, public domain: countries,
   provinces, coastline, rivers_lake_centerlines, populated_places; a 10m layer downloads once per machine, minutes);
@@ -1043,8 +1049,9 @@ A starting point measured on 20 official launch films (`references/craft-standar
   may become a column (or a column a row, going wider), side by side may become over and under, type beside a
   picture may go under it, a pan may become a travel, a world with depth may get the room it lacked — or none of
   these; judge each shot. The frame's
-  text-safe area comes from the platform (video-producer `platforms/<p>.md` §3): readable text and the caption home
-  inside it; picture fills the whole frame, the world itself doing something below the text zone, never empty ground.
+  text-safe area, on a full-screen vertical film: x 120-900, y 240-1260 of 1080x1920; the feed's own description, buttons
+  and tabs cover the rest (`caption_spots.FEED_SAFE`, with its source; `animatic.py` is red on a caption outside it).
+  Readable text and the caption home stay inside it; picture fills the whole frame, the world itself doing something below the text zone, never empty ground.
   Captures grow up to 1:1 of their pixels (a phone shows 1080 px across). Look as a sequence (`film_frames.py --page
   film_9x16.html --at …`), render with `--page`, encode with the landscape final's audio track (same clock), and judge
   the captions with `caption_size_qa.py <mp4> --page <film_dir>/film_9x16.html` (it reads the page's caption box; a

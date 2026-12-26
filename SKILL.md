@@ -103,7 +103,7 @@ The voice is not asked here: the user picks it at step 4, after hearing it.
 
 Follow `references/research-and-plan.md`. You read the sources yourself.
 - **The brief** (§1): capture every source a claim rests on, whole and in its own words (`scripts/sources.py fetch` / `add`,
-  tiered and dated; a deck, PDF or image folder through `scripts/ingest.py`), and write `<film_dir>/brief.json` (thesis,
+  tiered and dated; a deck, PDF or image folder through `scripts/ingest.py`, the user's own clips through `scripts/broll.py add`), and write `<film_dir>/brief.json` (thesis,
   mechanism, evidence with `source_ref`, why_it_matters, the_one_thing, misconceptions, surprises, unknowns, coverage,
   source_health, self_check). While reading, collect what a film needs and a summary loses: the surprise, the person, the
   place, the object, the moment it happened. Gate: `python3 scripts/brief_qa.py <film_dir>`.

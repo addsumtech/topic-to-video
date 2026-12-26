@@ -133,7 +133,7 @@ It asks a few questions, lets you hear the script, shows you the design and an a
 ## Good to know
 
 - **Local files, not a cloud service.** You get an MP4 plus an SRT. No accounts, no share links.
-- **Quality takes agent time.** A designed film takes a few hours of agent time, mostly design, building and checking. Rendering itself takes minutes.
+- **Quality takes time.** Measured from the first source file to the finished film, on a MacBook Air: about 8 hours for a 46-second promo, 16 hours for a 2-minute explainer in the browser's 3D, 23 hours for a 97-second film made wholly in Blender. That includes the waits for the person's answers. Most of it is design, building and checking; the final render alone took from minutes to 6 hours.
 - **Something missing?** `python3 scripts/doctor.py` lists each tool and the exact command to install it.
 - **No voice?** edge-tts needs a network connection. Offline on macOS, it falls back to the system `say` voice.
 - **Pairs with [slide-maker](https://github.com/addsumtech/slides_maker):** make the deck there, narrate it here.
