@@ -455,7 +455,7 @@ def _chart_values(values, p):
 
 def _resolve_chart_cues(anchors, meta, index, dur):
     """Word-synced chart builds: resolve each anchor in `props.cue` to its SPOKEN time — the SAME path
-    render_html uses (edge per-word timings audio/NN.words.json, else a narration text-position
+    render_html uses (the voice's word timings audio/NN.words.json, else a narration text-position
     estimate) — so a bar grows / a counter lands the instant the narrator says its figure. Returns a
     per-element time list (each clamped to fire before the final frame) or None to keep the blind timer
     (no cue array, or nothing to resolve against — fully backward-compatible)."""
@@ -898,16 +898,16 @@ def html_capture_plan(props, meta, frames, index, html=None, ambient=None):
     cue_param = None        # comma list for seek.js, indexed by data-cue-index (sparse-safe)
     cue_times = []          # the resolved reveal moments (for the capture bursts)
     cue_err = None
-    cue_src = None          # "words" (edge per-word timings) | "text" (narration char-position estimate)
+    cue_src = None          # "words" (the voice's word timings) | "text" (narration char-position estimate)
     ordered = _dedup_cue_pts(pts)
     ctimes = None
-    if ordered and os.path.exists(words_path):        # BEST: exact per-word timings (edge-tts)
+    if ordered and os.path.exists(words_path):        # exact per-word timings
         try:
             words = json.load(open(words_path))
             ctimes = _cues.resolve_cues(words, [a for _, a in ordered]); cue_src = "words"
         except Exception as e:
             ctimes, cue_err = None, str(e)
-    if ordered and ctimes is None:                    # NO word timings (MiniMax/say/openai): estimate
+    if ordered and ctimes is None:                    # a draft, not voiced yet: estimate
         narration = (meta.get("_narration") or "")    # from each anchor's position in the narration text
         if narration.strip():
             ctimes = _cues.estimate_cues_from_text([a for _, a in ordered], narration, dur); cue_src = "text"

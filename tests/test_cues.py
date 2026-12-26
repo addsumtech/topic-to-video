@@ -118,3 +118,15 @@ def test_a_cjk_anchor_matches_an_edge_token_with_a_space_inside():
              {"w": "28 个", "t": 4.11}, {"w": "最多", "t": 4.96}, {"w": "修", "t": 5.33}, {"w": "14 个", "t": 5.55}]
     assert cues.resolve_cues(words, ["修好", "两个纠错", "28 个", "最多修 14 个"]) == [0.1, 2.04, 4.11, 4.96]
     assert cues.resolve_cues(words, ["28个"]) == [4.11]
+
+
+def test_a_phrase_is_found_in_any_alphabet_and_as_a_whole():
+    """Only a-z0-9 were kept: a Russian or Arabic anchor matched nothing and its reveal was spread evenly instead."""
+    w = lambda s: [{"w": x, "t": float(i)} for i, x in enumerate(s.split())]  # noqa: E731
+    assert cues.resolve_cues(w("Крыло отклоняет воздух вниз."), ["воздух", "вниз"]) == [2.0, 3.0]
+    assert cues.resolve_cues(w("الجناح يدفع الهواء إلى الأسفل"), ["الهواء"]) == [2.0]
+    assert cues.resolve_cues(w("Der f Test für alle"), ["für"]) == [3.0]            # not the "f" of a cut-up "für"
+    # the wing that TURNS, not the first wing in the line
+    assert cues.resolve_cues(w("The wing lifts, they say. The wing turns the air."), ["wing turns"]) == [6.0]
+    # an engine that respelled part of the phrase still gives its first significant word
+    assert cues.resolve_cues(w("the cost fell by thirty dollars"), ["cost fell $30"]) == [1.0]

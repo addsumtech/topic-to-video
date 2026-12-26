@@ -19,7 +19,7 @@ def _warn(tmp_path, page, narration):
     (tmp_path / "pages").mkdir(exist_ok=True)
     (tmp_path / "pages" / "scene_01.html").write_text(page)
     warnings = []
-    validate._check_html_assets(str(tmp_path), "pages/scene_01.html", False, 1, [], warnings, narration=narration)
+    validate._check_html_assets(str(tmp_path), "pages/scene_01.html", 1, [], warnings, narration=narration)
     return [w for w in warnings if "same data-cue phrase" in w]
 
 

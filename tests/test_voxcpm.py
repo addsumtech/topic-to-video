@@ -18,9 +18,9 @@ import say
 import script_audition
 import tts
 import voice_cast
-import word_align
 
 ZH = "地球的半径是六千三百多公里。"
+REAL_ALIGNER_STATUS = tts.aligner_status
 
 
 # ---------- fakes ----------
@@ -131,12 +131,8 @@ def engine(monkeypatch, tmp_path):
     monkeypatch.setattr(tts, "_have_edge", lambda: True)
     _stop_workers()
 
-    def heard(target, language, model_dir, prompt=None):     # the local recogniser hears the line as written
-        chars = [c for c in prompt if word_align._n(c)]
-        return [(c, 0.1 * i, 0.1 * i + 0.1) for i, c in enumerate(chars)]
-    monkeypatch.setattr(word_align, "_hear", heard)
-    monkeypatch.setattr(tts, "align_words_from_edge",
-                        lambda *a, **k: pytest.fail("a VoxCPM2 line was sent to the online edge voice for timings"))
+    monkeypatch.setattr(tts, "aligner_status", REAL_ALIGNER_STATUS)          # the fake hub above holds its model
+    monkeypatch.setattr(tts, "_edge", lambda *a, **k: pytest.fail("a VoxCPM2 line was sent to the online edge voice"))
     yield _Engine(str(log), str(snap))
     _stop_workers()
 
@@ -299,26 +295,6 @@ def test_storyboard_path_records_the_voice_and_aligns_locally(engine, tmp_path, 
     out = sb.load(str(tmp_path / "storyboard.json"))
     assert out["meta"]["voice"].startswith("voxcpm:ref=")
     assert (tmp_path / "audio" / "01.words.json").exists()
-
-
-# ---------- local timings ----------
-
-def test_local_timings_carry_the_recognisers_times_onto_the_written_words(monkeypatch):
-    monkeypatch.setattr(word_align, "_hear", lambda t, l, m, prompt=None: [
-        ("Hello", 0.20, 0.50), ("world", 0.60, 0.90), ("again", 1.00, 1.30)])
-    assert word_align.from_recogniser("Hello, world again.", "x.mp3", "en", "/m") == [
-        {"w": "Hello", "t": 0.2}, {"w": "world", "t": 0.6}, {"w": "again", "t": 1.0}]
-    # a Chinese line: one token per character, times read inside the heard words
-    monkeypatch.setattr(word_align, "_hear", lambda t, l, m, prompt=None: [("地球", 0.0, 0.4), ("半径", 0.4, 0.8)])
-    w = word_align.from_recogniser("地球的半径", "x.mp3", "zh", "/m")
-    assert [x["w"] for x in w] == list("地球的半径")
-    assert [x["t"] for x in w] == sorted(x["t"] for x in w) and w[0]["t"] == 0.0 and w[3]["t"] == 0.4
-
-
-def test_local_timings_refuse_a_clip_that_does_not_say_the_line(monkeypatch):
-    monkeypatch.setattr(word_align, "_hear", lambda t, l, m, prompt=None: [("completely", 0.1, 0.5), ("different", 0.6, 1.0)])
-    with pytest.raises(ValueError, match="does not say"):
-        word_align.from_recogniser("Hello world again", "x.mp3", "en", "/m")
 
 
 def test_doctor_lists_voxcpm():

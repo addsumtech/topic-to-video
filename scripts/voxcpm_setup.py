@@ -13,7 +13,7 @@ INSTALL is idempotent, shows each download's progress and verifies the result: t
 (tts.voxcpm_venv(), TTV_VOXCPM_VENV overrides) with mlx-audio in it — never the user's Python, whose numpy and
 transformers mlx-audio would replace — marked ready only once that python has imported mlx_audio; the model
 mlx-community/VoxCPM2-8bit (3.0 GB) into the Hugging Face cache; faster-whisper for the skill's python and its `small`
-model (464 MB), the recogniser that times VoxCPM2's words locally. Exit 0 ready, 1 a step failed (named).
+model (464 MB), which times the words of every voice but edge's locally (scripts/word_align.py). Exit 0 ready, 1 a step failed (named).
 REFERENCE copies a clip — the user's OWN voice, or one they have the right to use, never anyone else's — into the film
 as voxcpm_ref_<hash>.wav and records `voxcpm:ref=…` as the film's voice, so every line (and any line voiced again) is
 cloned from it. 5-15 s of clean speech; no transcript is needed (mlx-audio's VoxCPM2 clones from the audio alone).

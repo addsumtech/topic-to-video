@@ -30,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 
 import numpy as np
 
@@ -38,7 +39,9 @@ import _common as _c  # noqa: E402
 
 DRIFT = 0.35        # s; a caption this far off its word is seen (a recogniser's word times are good to ~0.1-0.2 s)
 RUN = 3             # words in a row: a dropped or extra phrase, not a misheard word
-HEARD_V = 8         # what a cached result was heard AND judged with: a change to either invalidates it (8: numbers by sound)
+RUN_CHARS = 6       # the same in a script read character by character other than Chinese: two or three words
+HEARD_V = 9         # what a cached result was heard AND judged with: a change to either invalidates it (9: every language)
+_BY_CHAR = ("zh", "ja", "ko", "th", "lo", "my", "km")        # words not spaced, or spaced as the writer likes (Korean)
 _USAGE = "usage: voice_asr_qa.py <film_dir> [--model small] [--json]"
 _CJK = re.compile(r"[㐀-鿿豈-﫿]")
 _EN_NUM = set(("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
@@ -83,12 +86,27 @@ def _zh_number(m):
     return _zh_int(int(whole)) + ("点" + "".join(_ZH_DIGIT[int(c)] for c in frac) if frac else "")
 
 
-def tokens(text, zh):
+def _tokens_any(text, lang):
+    """`tokens` for a language other than English and Chinese: its words in its own letters (characters where words are
+    not spaced), numbers as '#'."""
+    pat = r"\d[\d.,]*|[^\W\d_]" + ("" if lang in _BY_CHAR else "+")
+    out = []
+    for wi, w in enumerate(unicodedata.normalize("NFKC", text).casefold().split()):
+        for p in re.findall(pat, w):
+            tok = "#" if p[0].isdigit() else p
+            if not (tok == "#" and out and out[-1][0] == "#"):
+                out.append((tok, wi))
+    return out
+
+
+def tokens(text, lang):
     """[(token, index of the source word)] — words in English, characters in Chinese; every English number one '#'.
     Chinese numbers are compared by SOUND like every other character: digits are first written as they are said
     (30 三十), so 零 heard as 灵, 一 as 移 or 30 as 三十 is the same sound, while a number heard as another (三 as 四) is
     a different one. A range's dash between numbers is said 到 / "to"."""
-    out = []
+    if lang not in ("zh", "en"):
+        return _tokens_any(text, lang)
+    out, zh = [], lang == "zh"
     text = _RANGE.sub("到" if zh else " to ", text)
     text = text.replace("百分之", " ").replace("%", " " if zh else " percent ")   # 百分之六十 = 60% = sixty percent
     if zh:
@@ -213,22 +231,48 @@ def glossary(lines):
     return ("Glossary: " + ", ".join(names) + ".") if names else None
 
 
-def hear(audio, zh, model="small", offset=0.0, prompt=None):
-    """[(word, start s)] heard in the audio, on its own clock plus `offset`; `prompt` (English: glossary()) primes
-    the recogniser with the script's names."""
+def _model(model):
     from faster_whisper import WhisperModel
     if model not in _MODELS:
-        _MODELS[model] = WhisperModel(model, device="cpu", compute_type="int8", cpu_threads=max(2, (os.cpu_count() or 4) // 2))
+        import tts
+        # the copy on this disk, when it is there: by its name, faster-whisper asks huggingface.co about it at every start
+        local = tts.aligner_status()[0] if model == "small" else None
+        _MODELS[model] = WhisperModel(local or model, device="cpu", compute_type="int8",
+                                      cpu_threads=max(2, (os.cpu_count() or 4) // 2))
+    return _MODELS[model]
+
+
+def film_language(d, text):
+    """The language the voice speaks ("de"): what the script or board says, else what its characters show; None when
+    they cannot tell (Latin letters), and the recogniser listens for it. A German film heard as English came back
+    TRANSLATED, every line of it "dropped"."""
+    for name in ("script.json", "storyboard.json"):
+        try:
+            doc = json.load(open(os.path.join(d, name), encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        lang = str(doc.get("language") or (doc.get("meta") or {}).get("language") or "").lower().replace("_", "-").split("-")[0]
+        if lang and lang != "auto":
+            return "zh" if lang in ("yue", "cmn") else lang
+    import tts
+    lang = tts._detect_language([{"narration": text}])
+    return lang if lang != "en" else None
+
+
+def hear(audio, lang, model="small", offset=0.0, prompt=None):
+    """[(word, start s)] heard in the audio, on its own clock plus `offset`; `prompt` (English: glossary()) primes
+    the recogniser with the script's names."""
     # a Chinese voice is written down in traditional characters as often as not (這裡 for 这里, 萬 for 万: every one a
     # false "misheard" on the Shenzhen film); a simplified sentence as the prompt keeps it in the script's own script
-    segs, _ = _MODELS[model].transcribe(audio, language="zh" if zh else "en", word_timestamps=True, beam_size=5,
-                                        condition_on_previous_text=False,
-                                        initial_prompt="以下是普通话的句子，使用简体中文。" if zh else prompt)
+    segs, _ = _model(model).transcribe(audio, language=lang, word_timestamps=True, beam_size=5,
+                                       condition_on_previous_text=False,
+                                       initial_prompt="以下是普通话的句子，使用简体中文。" if lang == "zh" else prompt)
     return [(w.word.strip(), float(w.start) + offset) for s in segs for w in (s.words or []) if w.word.strip()]
 
 
-def judge_line(line, heard, zh, lexicon):
+def judge_line(line, heard, lang, lexicon):
     """{line, ratio, dropped, extra, listen, drift} for one timeline line against the words heard on the clock."""
+    zh, run = lang == "zh", RUN_CHARS if lang in _BY_CHAR and lang != "zh" else RUN
     a, b = float(line["start"]), float(line["end"])
     # a recogniser starts a phrase's first word early (up to ~0.5 s at a segment's start); the neighbours' words this
     # takes in sit at the window's edges and are not judged
@@ -248,7 +292,7 @@ def judge_line(line, heard, zh, lexicon):
         else:
             joined.append((w, t))
     for w, t in joined:
-        for tok, _ in tokens(w, zh):
+        for tok, _ in tokens(w, lang):
             if not (tok == "#" and htoks and htoks[-1] == "#"):
                 htoks.append(tok)
                 htimes.append(t)
@@ -256,7 +300,7 @@ def judge_line(line, heard, zh, lexicon):
         htoks, htimes = _join_latin(htoks, htimes)
     best = None
     for vi, text in enumerate(variants):
-        st = tokens(text, zh)
+        st = tokens(text, lang)
         if zh:
             st = _join_latin_tokens(st)
         sm = difflib.SequenceMatcher(None, [x[0] for x in st], htoks, autojunk=False)
@@ -266,12 +310,12 @@ def judge_line(line, heard, zh, lexicon):
     wtime = [w["t"] for w in script_words]
     # word times line up with the written words only (a respelling changes the count)
     timed = vi == 0 and line.get("words") is not None and len(line["text"].split()) == len(wtime)
-    if zh and vi == 0 and line.get("words") and not timed:
+    if lang in _BY_CHAR and vi == 0 and line.get("words") and not timed:
         # Chinese has no spaces: the line is ONE "word" to split(), so its tokens could never be given the timed words'
         # times and drift was never measured on a Chinese film (a caption track 0.4 s late passed, 2026-11-25). The
         # timed words tokenised the same way give each character the time of the word it is in.
-        wst = tokens(" ".join(w["w"] for w in script_words), zh)
-        wst = _join_latin_tokens(wst)
+        wst = tokens(" ".join(w["w"] for w in script_words), lang)
+        wst = _join_latin_tokens(wst) if zh else wst
         if len(wst) == len(st):
             st = [(tok, wi) for (tok, _), (_, wi) in zip(st, wst)]
             timed = True
@@ -290,9 +334,9 @@ def judge_line(line, heard, zh, lexicon):
                     offs.append(htimes[j] - wtime[st[i][1]])
             continue
         edge = k == 0 or k == len(ops) - 1          # the window's edges overlap the next line's words
-        if op in ("delete", "replace") and i2 - i1 >= RUN:
+        if op in ("delete", "replace") and i2 - i1 >= run:
             res["dropped"].append({"said": said, "heard": got})
-        elif op == "insert" and j2 - j1 >= RUN and not edge:
+        elif op == "insert" and j2 - j1 >= run and not edge:
             res["extra"].append(got)
         elif op in ("delete", "replace") or (op == "insert" and not edge):
             res["listen"].append({"said": said, "heard": got})
@@ -331,14 +375,14 @@ def main(argv):
         print("[voice_asr_qa] NOT MEASURED — faster-whisper is not installed (pip install faster-whisper)")
         return 2
     text = " ".join(l["text"] for l in tl.get("lines") or [])
-    zh = len(_CJK.findall(text)) > 0.3 * max(1, len(re.sub(r"\s", "", text)))
+    lang = film_language(d, text)
     lp = os.path.join(d, "lexicon.json")
     lexicon = json.load(open(lp, encoding="utf-8")) if os.path.isfile(lp) else tl.get("lexicon") or {}
     if isinstance(lexicon, dict) and "words" in lexicon and isinstance(lexicon["words"], dict):
         lexicon = lexicon["words"]
     # heard once per voice: the voice is checked at step 4 and rarely changes after, so film_qc's run reads that
     # result instead of transcribing again (the recogniser took half the cores beside picture_glide_qa: +69 s)
-    key = [_stamp(src), _stamp(tp), _stamp(lp), model, HEARD_V]
+    key = [_stamp(src), _stamp(tp), _stamp(lp), model, HEARD_V, lang]
     cp = os.path.join(d, "_voice_qc.json")
     cached = None
     if os.path.isfile(cp):
@@ -347,7 +391,7 @@ def main(argv):
             cached = c["rows"] if c.get("key") == key else None
         except (ValueError, KeyError):
             cached = None
-    rows = cached if cached is not None else _judge_all(d, src, tl, zh, lexicon, model)
+    rows = cached if cached is not None else _judge_all(d, src, tl, lang, lexicon, model)
     if cached is None:
         with open(cp + ".tmp", "w", encoding="utf-8") as f:
             json.dump({"key": key, "rows": rows}, f, ensure_ascii=False)
@@ -386,21 +430,22 @@ def _stamp(p):
     return [os.path.getmtime(p), os.path.getsize(p)] if os.path.isfile(p) else None
 
 
-def _judge_all(d, src, tl, zh, lexicon, model):
+def _judge_all(d, src, tl, lang, lexicon, model):
     audio = _decode(src)
-    prompt = None if zh else glossary(tl.get("lines") or [])
-    heard = hear(audio, zh, model, prompt=prompt)
+    lang = lang or _model(model).detect_language(audio)[0]
+    prompt = glossary(tl.get("lines") or []) if lang == "en" else None
+    heard = hear(audio, lang, model, prompt=prompt)
     lex = lexicon if isinstance(lexicon, dict) else {}
     rows = []
     for l in tl.get("lines") or []:
-        r = judge_line(l, heard, zh, lex)
+        r = judge_line(l, heard, lang, lex)
         # a recogniser running over the whole film can skip a stretch it did hear (whisper dropped the end of a line and
         # all of the next on the job-hunt film, both voiced at -23 dB): a line found short is heard again on its own
         # before it is called dropped
         if r["dropped"] or r["extra"]:
             a0 = max(0.0, float(l["start"]) - 0.6)
-            again = hear(audio[int(a0 * 16000):int((float(l["end"]) + 0.3) * 16000)], zh, model, offset=a0, prompt=prompt)
-            r2 = judge_line(l, again, zh, lex)
+            again = hear(audio[int(a0 * 16000):int((float(l["end"]) + 0.3) * 16000)], lang, model, offset=a0, prompt=prompt)
+            r2 = judge_line(l, again, lang, lex)
             if len(r2["dropped"]) + len(r2["extra"]) < len(r["dropped"]) + len(r["extra"]):
                 r = r2
         rows.append(r)

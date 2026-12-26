@@ -110,11 +110,11 @@ script's `voice`, else its language's default; `--voice` only for a voice the us
 line, a middle pair) and speaks them in the script's voice or `--voice` into `audition.mp3` (a paid voice only with
 `--allow-paid`, i.e. after the user picked it); `python3 scripts/voice_qa.py <film_dir>` marks where it sounds written
 (advisory). MiniMax candidates: `MINIMAX_API_KEY=… python3 scripts/voice_sample.py <film_dir> --gender female|male
---lang <code> --text "<the hook line>"` -> `voice_samples/` (the key out of band, never in chat or a file). A paid or
-`say` voice reports no word timings: `say.py` aligns them from the free edge voice speaking the same words (VoxCPM2's
-are heard back by the local recogniser instead, so its text never leaves the machine)
-(`scripts/word_align.py`; measured median 0-18 ms, p90 <= 60 ms, worst ~0.2 s at a line's last word), and stops with
-the reason if it cannot (no edge-tts): the timeline is never guessed.
+--lang <code> --text "<the hook line>"` -> `voice_samples/` (the key out of band, never in chat or a file). Only
+edge reports word timings: for every other voice `say.py` works them out from the clip on this machine, nothing sent
+online (`scripts/word_align.py`; median ~20 ms, 9 in 10 within ~0.1 s, a number written in digits up to ~0.3 s; needs
+faster-whisper and its `small` model, checked before a voice is paid for), and stops with the reason if it cannot: the
+timeline is never guessed.
 
 Voices (tts.py EDGE_VOICE_CATALOG, chosen by measured pitch movement): zh `zh-CN-YunyangNeural` /
 `zh-CN-XiaoxiaoNeural`; en `en-US-AndrewNeural` / `en-US-EmmaNeural` (their `…MultilingualNeural` twins also read the English

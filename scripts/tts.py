@@ -32,15 +32,19 @@ def aiff_to_wav(src, dest):
 
 
 def _say(text, out_path, voice, rate=175):
-    # say writes AIFF; a .wav destination gets it rewrapped losslessly (aiff_to_wav). ffprobe reads its real
-    # duration later.
-    if not out_path.endswith(".wav"):
+    # say writes AIFF whatever the name says; a .wav destination gets it rewrapped losslessly (aiff_to_wav), any other
+    # is encoded as its name says: a director film's voice/<id>.mp3 held AIFF, which nothing after it could decode.
+    # ffprobe reads its real duration later.
+    if out_path.endswith(".aiff"):
         _common.run(["say", "-v", voice, "-r", str(rate), "-o", out_path, text])
         return
-    tmp = out_path[:-4] + ".say.aiff"
+    tmp = os.path.splitext(out_path)[0] + ".say.aiff"
     try:
         _common.run(["say", "-v", voice, "-r", str(rate), "-o", tmp, text])
-        aiff_to_wav(tmp, out_path)
+        if out_path.endswith(".wav"):
+            aiff_to_wav(tmp, out_path)
+        else:
+            _common.run(["ffmpeg", "-v", "error", "-y", "-i", tmp, "-q:a", "2", "-map_metadata", "-1", out_path])
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
@@ -162,8 +166,8 @@ def _edge_rate(meta):
 def _minimax(text, out_path, voice, meta):
     """Synthesize via MiniMax T2A v2. Bearer auth; response `data.audio` is HEX-encoded mp3.
     Key from MINIMAX_API_KEY env or ~/.minimax_key (never persisted). Region is auto-detected: a
-    wrong-region key returns 2049 ("invalid api key"), so we transparently try the other host. No
-    per-word timings, so HTML reveals use the paced fallback (use edge-tts for exact audio-sync)."""
+    wrong-region key returns 2049 ("invalid api key"), so we transparently try the other host. Reports no
+    word times: `align_words` works them out from the clip."""
     import requests
     meta = meta or {}
     key = os.environ.get("MINIMAX_API_KEY") or _read_key_file("~/.minimax_key")
@@ -223,7 +227,7 @@ def _minimax(text, out_path, voice, meta):
 # THE DEFAULT VOICE WHEN IT IS READY (film_voice): Apple Silicon, the skill's own VoxCPM2 venv installed, the model on
 # disk, and the local recogniser that times its words. `scripts/voxcpm_setup.py install` makes all of it (asked first,
 # at the voice checkpoint); nothing here ever downloads (the model is loaded from its folder, HF_HUB_OFFLINE=1). The
-# text never leaves the machine: not for the voice, not for the word timings (align_words: the local recogniser).
+# text never leaves the machine: not for the voice, not for the word timings (align_words).
 # ITS OWN PYTHON. mlx-audio pulls numpy 2.5 and transformers 5, so it lives in a venv (VOXCPM_VENV) and speaks through
 # scripts/voxcpm_worker.py, one process per run that loads the model once and voices every line sent to it.
 # ONE VOICE PER FILM. mlx-audio's VoxCPM2 (models/voxcpm2/voxcpm2.py, 0.6.12) samples its diffusion noise from
@@ -239,7 +243,8 @@ VOXCPM_SETUP = "python3 scripts/voxcpm_setup.py install"
 VOXCPM_SEED = 1234
 VOXCPM_STEPS = 7                    # inference_timesteps, as the model card runs it (mlx-audio's own default is 10)
 VOXCPM_CFG = 2.0
-WHISPER_REPO = "Systran/faster-whisper-small"       # the local recogniser (voice_asr_qa's `small`) that times the words
+WHISPER_REPO = "Systran/faster-whisper-small"       # the local model (voice_asr_qa's `small`) that times every voice's words
+ALIGNER_SETUP = "python3 -m pip install faster-whisper && hf download " + WHISPER_REPO
 VOXCPM_DESIGN = {
     ("zh", "female"): "一位成年女性讲解员，声音温暖清晰，语速平稳自然",
     ("zh", "male"): "一位成年男性讲解员，声音沉稳清晰，语速平稳自然",
@@ -288,6 +293,16 @@ def _hf_snapshot(repo, need):
     return next((d for d in snaps if all(glob.glob(os.path.join(d, n)) for n in need)), None)
 
 
+def aligner_status():
+    """(model folder, None) when a clip's words can be timed here (scripts/word_align.py), else (None, why and the
+    command that fixes it). Cheap: it looks at files. Nothing downloads at voicing time."""
+    d = _hf_snapshot(WHISPER_REPO, ("model.bin",)) if _have_module("faster_whisper") else None
+    if d:
+        return d, None
+    return None, ("no local word timings: this voice reports none, and they are made on this machine with faster-whisper "
+                  "and its small model (464 MB, once; offline after): " + ALIGNER_SETUP)
+
+
 def apple_silicon():
     return sys.platform == "darwin" and platform.machine() == "arm64"
 
@@ -308,7 +323,7 @@ def voxcpm_status():
     d = _hf_snapshot(VOXCPM_REPO, ("config.json", "*.safetensors"))
     if not d:
         return None, "model missing: " + VOXCPM_SETUP
-    if not (_have_module("faster_whisper") and _hf_snapshot(WHISPER_REPO, ("model.bin",))):
+    if aligner_status()[1]:
         return None, "no local word timings (faster-whisper and its small model): " + VOXCPM_SETUP
     return d, None
 
@@ -1365,11 +1380,13 @@ def speak(text, dest, meta, prov, name):
     caller that exists to let a person judge the voice must not be handed a different one in silence.
     """
     said, back = spoken_text(text, meta, prov, name)
+    if os.path.exists(words_path(dest)):         # an earlier voice's word times never stand beside this one's clip
+        os.remove(words_path(dest))
     if prov == "openai":
         _openai(said, dest, name)
     elif prov == "edge":
         _edge(said, dest, name, _edge_rate(meta))
-        wj = os.path.splitext(dest)[0] + ".words.json"
+        wj = words_path(dest)
         if os.path.exists(wj):
             with open(wj) as fh:
                 words = json.load(fh)
@@ -1385,68 +1402,29 @@ def speak(text, dest, meta, prov, name):
         raise ValueError("unknown voice provider %r (edge / say / openai / minimax / voxcpm)" % prov)
 
 
-def align_words(text, dest, meta, prov):
-    """Word timings for a clip whose engine reports none: VoxCPM2's from the LOCAL recogniser (its text stays on the
-    machine), every other engine's from the edge voice saying the same words (align_words_from_edge)."""
-    if prov == "voxcpm":
-        return align_words_local(text, dest, meta)
-    return align_words_from_edge(text, dest, meta)
+def words_path(dest):
+    return os.path.splitext(dest)[0] + ".words.json"
 
 
-def align_words_local(text, dest, meta):
-    """<dest>.words.json from the local recogniser (faster-whisper `small`, offline) hearing `dest`: word_align.
-    from_recogniser carries its times onto the words the voice was given. Raises RuntimeError when it cannot."""
+def align_words(text, dest, meta, prov, name):
+    """<dest>.words.json for a clip whose engine reported no word times: worked out on this machine from the clip and the
+    words the voice was given, the same way for every engine (scripts/word_align.py). Nothing goes online. Raises
+    RuntimeError when it cannot: the film is built on these times, so a clip without them is reported, never guessed."""
     import word_align
-    mdir = _hf_snapshot(WHISPER_REPO, ("model.bin",))
-    if not (_have_module("faster_whisper") and mdir):
-        raise RuntimeError("no word timings: VoxCPM2's are heard back by the local recogniser — python3 -m pip install "
-                           "faster-whisper && hf download " + WHISPER_REPO)
+    mdir, why = aligner_status()
+    if why:
+        raise RuntimeError(why)
     lang = meta.get("language") or "auto"
     if lang == "auto":
         lang = _detect_language([{"narration": text}])
-    said, back = spoken_text(text, meta, "voxcpm", "")
+    said, back = spoken_text(text, meta, prov, name)
     try:
-        words = word_align.from_recogniser(said, dest, lang, mdir)
+        words = word_align.align(said, dest, lang, mdir)
     except ValueError as e:
-        raise RuntimeError("word timing failed: %s" % e) from e
-    out = os.path.splitext(dest)[0] + ".words.json"
-    with open(out, "w") as fh:
+        raise RuntimeError("no word timings for %s: %s" % (os.path.basename(dest), e)) from e
+    with open(words_path(dest), "w") as fh:
         json.dump(written_words(words, back), fh, ensure_ascii=False)
-    return out
-
-
-def align_words_from_edge(text, dest, meta):
-    """Word timings for a clip from an engine that reports none (minimax / openai / say): the free edge voice speaks
-    the SAME words as a reference, and scripts/word_align.py carries its per-word starts across onto `dest` by aligning
-    the two recordings. Writes <dest>.words.json (edge's format, under the WRITTEN words) and returns its path.
-    Raises RuntimeError when it cannot (no edge-tts, no reference timings): the director path builds its clock from
-    these words, so a voice without them is an error to report, never a guess."""
-    import tempfile
-    import word_align
-    if not _have_edge():
-        raise RuntimeError("no word timings: this engine reports none, and edge-tts (the alignment reference) is "
-                           "not installed (python3 -m pip install edge-tts)")
-    lang = meta.get("language") or "auto"
-    if lang == "auto":
-        lang = _detect_language([{"narration": text}])
-    ref_voice = resolve_edge_voice(lang, gender="female") or "en-US-JennyNeural"
-    said, back = spoken_text(text, meta, "edge", ref_voice)
-    with tempfile.TemporaryDirectory(prefix="align_") as td:
-        ref = os.path.join(td, "ref.mp3")
-        _edge(said, ref, ref_voice, _edge_rate(meta))
-        rwj = os.path.join(td, "ref.words.json")
-        if not os.path.exists(rwj):
-            raise RuntimeError("the edge reference returned no word timings: nothing to align")
-        with open(rwj) as fh:
-            ref_words = json.load(fh)
-        try:
-            words = word_align.align(ref, ref_words, dest)
-        except ValueError as e:
-            raise RuntimeError("word alignment failed: %s" % e) from e
-    out = os.path.splitext(dest)[0] + ".words.json"
-    with open(out, "w") as fh:
-        json.dump(written_words(words, back), fh)
-    return out
+    return words_path(dest)
 
 
 def synthesize(out_dir, only=None):
@@ -1471,9 +1449,12 @@ def synthesize(out_dir, only=None):
         raise ValueError("; ".join(_merr))
     for _w in _mwarn:
         print("[tts] " + _w)
+    # the word times every engine but edge needs: checked before a voice is made, or a paid one is paid for and stuck
+    if prov != "edge" and aligner_status()[1] and any(
+            (s.get("narration") or "").strip() for s in data["slides"] if only is None or s["index"] == only):
+        raise RuntimeError(aligner_status()[1])
 
     fell_back = []        # indices that dropped to the say fallback (a cloud/edge failure)
-    used_primary = []     # indices that actually used the requested non-say provider
     pending = []          # (slide, path) awaiting mastering — the tail pad is a film-wide measurement
     for s in data["slides"]:
         if only is not None and s["index"] != only:
@@ -1492,10 +1473,8 @@ def synthesize(out_dir, only=None):
             s["audio"] = rel
             s["duration"] = round(max(1.0, _common.audio_duration(dest)), 3)
             continue
-        ok_primary = False
         try:
             speak_retrying(text, dest, data["meta"], prov, name)
-            ok_primary = prov != "say"
         except Exception as e:
             # Fall back to the LANGUAGE-MATCHED say voice — not a hardcoded English one,
             # or a non-English project (e.g. zh) would get garbled English audio.
@@ -1508,23 +1487,14 @@ def synthesize(out_dir, only=None):
             wj = os.path.join(out_dir, "audio", f"{s['index']:02d}.words.json")
             if os.path.exists(wj):
                 os.remove(wj)   # drop stale per-word timings — say has none; a leftover would mis-cue render_html
-        if ok_primary:
-            used_primary.append(s["index"])
         s["audio"] = rel
         pending.append((s, dest))   # mastered below, once the film's own sentence pause is known
-        # Only edge-tts emits per-word timings. For any other provider (say/openai/minimax/voxcpm) drop a
-        # leftover words.json from a PRIOR edge run (stale timings would mis-cue render_html), then ALIGN this clip's
-        # own from the edge voice saying the same words, as say.py does for the director path: deleting them left a
-        # paid voice's reveals and captions on text-position estimates. Alignment needs edge-tts; without it the
-        # clip keeps no timings and that is said, not hidden.
-        if rel.endswith(("." + SAY_EXT, ".aiff")) or prov != "edge":
-            wj = os.path.join(audio_dir, f"{s['index']:02d}.words.json")
-            if os.path.exists(wj):
-                os.remove(wj)
+        # Only edge-tts reports word times; every other voice's (a fallback line's too) are worked out here from its clip.
+        if not os.path.exists(words_path(dest)):
             try:
-                align_words(text, dest, data["meta"], prov)     # a VoxCPM2 film's text stays local, fallback lines too
+                align_words(text, dest, data["meta"], prov, name)
             except RuntimeError as e:
-                print(f"[tts] scene {s['index']}: no word timings ({e}); reveals follow text positions")
+                print(f"[tts] scene {s['index']} NOT TIMED: {e}")
 
     # MASTER LAST. Level + tail-trim must happen before we measure a duration (pacing must see speech,
     # not dead air), but the tail PAD is derived from the whole film's sentence pause — so the clips wait
@@ -1569,16 +1539,23 @@ def synthesize(out_dir, only=None):
     # INCONSISTENT narration voice (and mixed sample rates the render must normalize). This happens on a
     # systemic mid-run failure (MiniMax 1008 insufficient-balance, an expired key, a network outage) that
     # succeeds early then fails for the rest. It used to ship silently — surface it LOUDLY + actionably.
-    if only is None and prov != "say" and fell_back and used_primary:
-        print(f"[tts] ⚠️  MIXED-VOICE RUN — {len(used_primary)} scene(s) used {prov}, "
+    # One slide voiced again (--only) settles that slide and no other: the rest keep their mark.
+    before = (data["meta"].pop("_tts_mixed_voice", None) or {}).get("fell_back", []) if only is not None else []
+    voiced = [s["index"] for s in data["slides"] if (s.get("narration") or "").strip()]
+    fell_back = sorted((set(before) - {only} | set(fell_back)) & set(voiced))
+    data["meta"].pop("_tts_mixed_voice", None)       # a clean run clears a prior mark
+    if prov != "say" and fell_back:
+        data["meta"]["_tts_mixed_voice"] = {"provider": prov, "fell_back": fell_back, "all": len(fell_back) == len(voiced)}
+    if prov != "say" and fell_back and len(fell_back) == len(voiced):
+        print(f"[tts] ⚠️  NOT THE VOICE CHOSEN — {prov} spoke none of the {len(voiced)} scene(s); all are in macOS say.")
+    elif prov != "say" and fell_back:
+        print(f"[tts] ⚠️  MIXED-VOICE RUN — {len(voiced) - len(fell_back)} scene(s) used {prov}, "
               f"{len(fell_back)} fell back to say (indices {fell_back}). The narration voice is "
               f"INCONSISTENT across the deck. Fix {prov} (e.g. top up MiniMax balance / check the key / "
               f"network) and re-run `tts.py`, OR set meta.voice to 'edge:<id>' (free, consistent) or "
               f"'say:<voice>' so every scene uses ONE engine. Do NOT ship this as-is.")
-        data["meta"]["_tts_mixed_voice"] = {"provider": prov, "fell_back": fell_back}
-    elif data["meta"].pop("_tts_mixed_voice", None):
-        pass   # a clean re-run clears a prior mixed-voice flag
-
+    # A slide whose words could not be timed is not finished: captions and reveals would follow text positions. The clips
+    # are kept; main() exits 1 and validate refuses the board until the slide has its times (_common.untimed_slides).
     sb.save(data, path)
     return data
 
@@ -1587,9 +1564,16 @@ def main():
     ap.add_argument("out_dir")
     ap.add_argument("--only", type=int, default=None)
     a = ap.parse_args()
-    data = synthesize(a.out_dir, a.only)
+    try:
+        data = synthesize(a.out_dir, a.only)
+    except RuntimeError as e:
+        raise SystemExit("[tts] %s" % e)
     total = sum(s["duration"] or 0 for s in data["slides"])
     print(f"Synthesized {len(data['slides'])} clips, ~{total:.1f}s total.")
+    untimed = _common.untimed_slides(a.out_dir, data["slides"])
+    if untimed:
+        raise SystemExit("[tts] no word times for scene(s) %s: fix what is printed above, then voice each again "
+                         "with --only N" % ", ".join(map(str, untimed)))
 
 if __name__ == "__main__":
     main()

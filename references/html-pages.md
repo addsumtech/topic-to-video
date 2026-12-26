@@ -825,9 +825,9 @@ not spoken verbatim). Example:
 <div class="row reveal-up-sm" data-cue-index="0" data-cue="Dujiangyan"> … </div>
 <div class="row reveal-up-sm" data-cue-index="1" data-cue="Leshan"> … </div>
 ```
-When edge-tts word timings exist (`audio/NN.words.json`), `render_html` reveals each point exactly when
-its anchor is spoken (across the whole scene). With no word timings (macOS `say`, or a missing anchor)
-it falls back to the paced `anim_seconds` stagger. Heroes/title pages don't use `data-cue`. The anchor
+When word timings exist (`audio/NN.words.json`, any voice), `render_html` reveals each point exactly when
+its anchor is spoken (across the whole scene). A voiced page without word timings is a `validate.py` ERROR; a point
+with no anchor keeps the paced `anim_seconds` stagger. Heroes/title pages don't use `data-cue`. The anchor
 must be a phrase actually present in that scene's narration.
 
 > ⚠️ **Cued pages capture only the header window + cue bursts.** On a cued page, `render_html`

@@ -13,6 +13,15 @@ Set `meta.voice` in `storyboard.json` before running `tts.py`:
 Format: `"provider:name"`. Provider is `voxcpm` (local VoxCPM2, the default when installed), `edge` (free neural, the
 default otherwise), `say` (offline macOS fallback), `openai`, or `minimax` (cloud, paid).
 
+**Word times, for every voice.** Captions, cuts and reveals follow when each word is spoken. edge reports that with its
+audio. For every other voice `scripts/word_align.py` works it out from the finished clip and its words, on this machine:
+an online voice's text goes to the service the user picked and nowhere else, and `say` and VoxCPM2 need no network at
+all. It needs faster-whisper and its `small` model once (464 MB; `voxcpm_setup.py install` brings both on Apple Silicon):
+`python3 -m pip install faster-whisper && hf download Systran/faster-whisper-small`. Without them a voice other than
+edge is refused before it is made, so nothing is paid for a clip that cannot be used. A clip that does not say its words
+is an error with the reason (`tts.py` exits 1, `validate.py` refuses the board), never times guessed from the text. An
+existing recording: `python3 scripts/word_align.py clip.mp3 --text "the words it says"`.
+
 ---
 
 ## Local: macOS `say`
@@ -87,18 +96,17 @@ before committing to a full TTS pass.
 ## Local: VoxCPM2 (offline, Apple Silicon — the default voice when installed)
 
 VoxCPM2 (`mlx-community/VoxCPM2-8bit`, Apache-2.0, 3.2 GB, 48 kHz, 30 languages incl. zh/en) runs on the Mac through
-MLX: the text never leaves the machine — not for the voice, and not for its word timings, which the local recogniser
-hears back (`word_align.from_recogniser`, faster-whisper `small`) instead of the online edge reference.
+MLX: the text never leaves the machine, not for the voice and not for its word times (above).
 
 **It is the default when ready**: Apple Silicon, the skill's VoxCPM2 venv installed, the model on disk, and
-faster-whisper with its `small` model (the local recogniser). Otherwise the default is edge, and every voicing says why
+faster-whisper with its `small` model (the word times). Otherwise the default is edge, and every voicing says why
 in one line: `[tts] VoxCPM2 not ready (not installed (its venv …): python3 scripts/voxcpm_setup.py install), using edge`.
 An explicit `meta.voice` / `--voice` always wins. `python3 scripts/doctor.py` reports it.
 
 **Offered at the voice checkpoint (SKILL.md step 4).** `python3 scripts/voxcpm_setup.py status` prints one line:
 - `ready` — VoxCPM2 is the voice; nothing to ask.
 - `ask: …` — Apple Silicon, not installed, never declined. Ask (`AskUserQuestion`, recommended first): **download
-  VoxCPM2** (~3.5 GB: the model 3.0 GB + the recogniser 464 MB, plus mlx-audio; local and offline afterwards; can
+  VoxCPM2** (~3.5 GB: the model 3.0 GB + the word-timing model 464 MB, plus mlx-audio; local and offline afterwards; can
   clone a reference voice) · **edge-tts** (online, no download). Yes → `python3 scripts/voxcpm_setup.py install`.
   No → edge, remembered: `python3 scripts/user_profile.py set default voice_engine edge --said "<their words>"`.
 - `edge: …` — not Apple Silicon, or the user already chose edge: use edge, ask nothing.
@@ -296,12 +304,8 @@ The **auto catalog covers `en` and `zh`** (used by a bare `"minimax"`). For any 
 `"minimax"` outside en/zh falls back to a neutral English narrator, which won't pronounce that language
 well. Tip: list your account's exact voices with a POST to `/v1/get_voice` (`{"voice_type":"system"}`).
 
-**Tradeoff — no per-word timings.** Unlike edge-tts, MiniMax (like OpenAI/say) does not emit
-`audio/NN.words.json`. HTML reveals then use **text-position-estimated cues**: each point reveals at
-(its `data-cue` anchor's char position in the narration ÷ length) × scene duration — so reveals still
-track the narration's pacing (a good approximation), not a blind stagger. It assumes a ~uniform
-speaking rate, so it's close but not word-exact. Use **edge-tts** when you need word-exact
-`data-cue` sync; use **MiniMax** for the most natural voice with text-estimated reveals.
+**Word times** are worked out on this machine from the clip it returns ("Word times, for every voice", at the top), so
+captions and `data-cue` reveals follow its words as they do edge's.
 
 ### Fallback behavior
 

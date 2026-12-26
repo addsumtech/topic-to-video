@@ -1003,15 +1003,28 @@ VO_LEAD, VO_TAIL = 0.3, 0.45      # s: a line starts a breath into its shot and 
 
 
 def voice_pass(film_dir, spec):
-    """Voice every `say` (edge-tts), lengthen each shot to hold its line, and time the subtitles from the voice's own
-    word boundaries. Returns (resolved spec, [(start_s, mp3)]). Cached by text + voice."""
+    """Voice every `say` in the film's voice (any engine tts.py speaks with; an edge voice unless `voice` names another),
+    lengthen each shot to hold its line, and time the subtitles from the voice's own words. Returns (resolved spec,
+    [(start_s, mp3)]). Cached by text + voice. An edge line that cannot be had is spoken by macOS `say`, said aloud; a
+    voice the film names is never swapped for another."""
     import hashlib
     import math
     if not narrated(spec):
         return spec, []
     import tts
-    voice = spec.get("voice") or "en-US-AndrewNeural"
-    voice = voice.split(":", 1)[1] if voice.startswith("edge:") else voice
+    lines = [str(sh.get("say") or "").strip() for sh in spec["shots"]]
+    try:
+        prov, name, lang, _note = tts.film_voice({"voice": spec.get("voice") or "en-US-AndrewNeural",
+                                                  "language": spec.get("language")}, [{"narration": x} for x in lines])
+        if prov == "voxcpm":                     # one voice for the film: every line cloned from its one clip
+            _rec, name = tts.voxcpm_voice(name, {"language": lang}, film_dir, [x for x in lines if x])
+    except ValueError as e:
+        raise SystemExit("[promo_film] %s" % e)
+    if prov == "edge":
+        lang = spec.get("language") or name.split("-")[0]
+    elif tts.aligner_status()[1]:                # before a voice is made (and paid for)
+        raise SystemExit("[promo_film] " + tts.aligner_status()[1])
+    voice = name if prov == "edge" else "%s:%s" % (prov, name)
     rate = spec.get("voice_rate", "+0%")
     # the film's own voice path (tts.speak): its lexicon, acronym spelling and rate — `tts._edge` was called directly,
     # so a promo said what a narrated film would have spelled out (audit 2026-11-15, step 8)
@@ -1019,7 +1032,7 @@ def voice_pass(film_dir, spec):
         speed = 1.0 + float(str(rate).strip().rstrip("%")) / 100.0
     except ValueError:
         raise SystemExit("[promo_film] voice_rate must read like '+10%%' or '-5%%', got %r" % rate)
-    vmeta = {"language": spec.get("language"), "tts_speed": speed, "tts_lexicon": spec.get("tts_lexicon") or {}}
+    vmeta = {"language": lang, "tts_speed": speed, "tts_lexicon": spec.get("tts_lexicon") or {}}
     adir = os.path.join(film_dir, "audio")
     os.makedirs(adir, exist_ok=True)
     out = json.loads(json.dumps(spec))
@@ -1028,7 +1041,7 @@ def voice_pass(film_dir, spec):
         line = str(sh.get("say") or "").strip()
         d = int(round(sh["dur"]))
         if line:
-            said = tts.spoken_text(line, vmeta, "edge", voice)[0]
+            said = tts.spoken_text(line, vmeta, prov, name)[0]
             key = "%s|%s|%s" % (voice, rate, line) + ("|said:" + said if said != line else "")   # re-voiced only if it reads differently
             h = hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
             mp3 = os.path.join(adir, "say_%02d_%s.mp3" % (i, h))
@@ -1037,21 +1050,26 @@ def voice_pass(film_dir, spec):
                 mp3 = off
             elif not os.path.isfile(mp3):
                 try:
-                    tts.speak(line, mp3, vmeta, "edge", voice)
+                    tts.speak(line, mp3, vmeta, prov, name)
                     if not (os.path.isfile(mp3) and os.path.getsize(mp3) > 0):
-                        raise RuntimeError("edge-tts wrote nothing")
+                        raise RuntimeError("%s wrote nothing" % prov)
                 except (Exception, SystemExit) as e:  # noqa: BLE001 — offline / blocked: the OFFLINE voice, said aloud
                     if os.path.isfile(mp3):
                         os.remove(mp3)
-                    lang = (spec.get("language") or voice.split("-")[0] or "en").split("-")[0].lower()
-                    sv = tts._resolve_say_voice("Samantha", lang)[0]          # (voice, note)
+                    if prov != "edge":
+                        raise SystemExit("[promo_film] %s could not speak line %d: %s%s" % (prov, i, e, tts.failure_hint(prov, e)))
+                    sv = tts._resolve_say_voice("Samantha", (lang or "en").split("-")[0].lower())[0]          # (voice, note)
                     if not shutil.which("say"):
                         raise SystemExit("[promo_film] edge-tts failed (%s) and there is no offline `say` voice on this "
                                          "machine: the film cannot speak — set narrate: false, or run with network" % e)
-                    print("[promo_film] edge-tts failed (%s): line %d voiced OFFLINE with macOS say (%s) — no word "
-                          "timings, subtitles timed by length" % (str(e).splitlines()[0][:120] if str(e) else type(e).__name__, i, sv))
+                    print("[promo_film] edge-tts failed (%s): line %d voiced OFFLINE with macOS say (%s)" % (str(e).splitlines()[0][:120] if str(e) else type(e).__name__, i, sv))
                     tts._say(line, off, sv)
                     mp3 = off
+            if not os.path.isfile(tts.words_path(mp3)):                # only edge reports word times
+                try:
+                    tts.align_words(line, mp3, vmeta, *(("say", "") if mp3 == off else (prov, name)))
+                except RuntimeError as e:
+                    raise SystemExit("[promo_film] line %d has no word times for its subtitles: %s" % (i, e))
             secs = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp3],
                                         capture_output=True, text=True).stdout.strip() or 0)
             need = int(math.ceil((VO_LEAD + secs + VO_TAIL) * FPS))
@@ -1074,22 +1092,17 @@ def _subtitle_chunks(line, words_json, start_s, secs, max_chars=64):
     parts = [p.strip() for p in _re.split(SPLIT_RE, line) if p.strip()]
     if not parts:
         return []
-    try:
-        words = json.load(open(words_json, encoding="utf-8"))
-    except (OSError, ValueError):
-        words = []
+    words = json.load(open(words_json, encoding="utf-8"))
     out, wi = [], 0
     starts_ = []
-    total = float(sum(len(p) for p in parts)) or 1.0
     def ink(x):                                  # what a piece and a voiced word have in common: letters, digits, Han
         return len(_re.sub(r"[\W_]+", "", str(x or "")))
-    for k, p in enumerate(parts):
-        # no word times (a `say` voice): each piece starts at its share of the characters spoken before it
-        starts_.append(words[wi]["t"] if wi < len(words) else sum(len(q) for q in parts[:k]) / total * secs)
+    for p in parts:
+        starts_.append(words[wi]["t"] if wi < len(words) else secs)
         # the words this piece SPEAKS, counted by the characters they cover: `len(p.split())` counted a Chinese
         # sentence (no spaces) as one word, so the next one took the second word's time and showed 2.2 s early
         need, got = ink(p), 0
-        while words and wi < len(words) and got < need:
+        while wi < len(words) and got < need:
             got += ink(words[wi].get("w") or words[wi].get("word") or "")
             wi += 1
     for k, p in enumerate(parts):

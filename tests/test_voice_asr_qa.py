@@ -4,6 +4,8 @@ import json
 import os
 import sys
 
+import pytest
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import voice_asr_qa as v  # noqa: E402
@@ -19,45 +21,45 @@ def _heard(text, start=10.0, step=0.3):
 
 
 def test_numbers_and_plurals_compare_as_said():
-    t = lambda s: [x[0] for x in v.tokens(s, False)]  # noqa: E731
+    t = lambda s: [x[0] for x in v.tokens(s, "en")]  # noqa: E731
     assert t("up to a hundred and twenty decibels") == t("up to 120 decibels")
     assert t("about sixty-four million times") == t("about 64 million times")
     assert t("the maths") == t("the math") and t("up to sixty percent") == t("up to 60%")
-    z = lambda s: [x[0] for x in v.tokens(s, True)]  # noqa: E731
+    z = lambda s: [x[0] for x in v.tokens(s, "zh")]  # noqa: E731
     assert z("最多百分之六十是水") == z("最多60%是水")
 
 
 def test_a_line_said_as_written_is_clean():
     ln = _line("A proton acts like a tiny bar magnet.")
-    r = v.judge_line(ln, _heard("A proton acts like a tiny bar magnet."), False, {})
+    r = v.judge_line(ln, _heard("A proton acts like a tiny bar magnet."), "en", {})
     assert not r["dropped"] and not r["extra"] and not r["listen"] and r["drift"] == 0.0, r
 
 
 def test_a_dropped_clause_is_red_and_one_misheard_word_is_a_listen():
     ln = _line("The scanner builds a magnetic field tens of thousands of times stronger than the Earth's.")
-    r = v.judge_line(ln, _heard("The scanner builds a magnetic field stronger than the Earth's."), False, {})
+    r = v.judge_line(ln, _heard("The scanner builds a magnetic field stronger than the Earth's."), "en", {})
     assert r["dropped"] and "ten" in r["dropped"][0]["said"], r
-    r = v.judge_line(ln, _heard("The scanner builds a magnetic yield tens of thousands of times stronger than the Earth's."), False, {})
+    r = v.judge_line(ln, _heard("The scanner builds a magnetic yield tens of thousands of times stronger than the Earth's."), "en", {})
     assert not r["dropped"] and r["listen"] == [{"said": "field", "heard": "yield"}], r
 
 
 def test_a_doubled_phrase_is_red_but_the_neighbours_words_at_the_edges_are_not():
     ln = _line("It listens to the echo and turns it into a picture.")
     heard = _heard("It listens to the echo and turns it into turns it into a picture.", step=0.3 * 11 / 14)   # in the line's own time
-    assert v.judge_line(ln, heard, False, {})["extra"]
+    assert v.judge_line(ln, heard, "en", {})["extra"]
     heard = [("before", 9.5), ("this", 9.6)] + _heard("It listens to the echo and turns it into a picture.")
-    assert not v.judge_line(ln, heard, False, {})["extra"]
+    assert not v.judge_line(ln, heard, "en", {})["extra"]
 
 
 def test_captions_off_the_voice_are_measured():
     ln = _line("Every note goes back into its place in the slice.")
-    r = v.judge_line(ln, _heard("Every note goes back into its place in the slice.", start=10.5), False, {})
+    r = v.judge_line(ln, _heard("Every note goes back into its place in the slice.", start=10.5), "en", {})
     assert r["drift"] is not None and abs(r["drift"] - 0.5) < 1e-6, r
 
 
 def test_a_respelt_word_is_accepted_in_its_spoken_form():
     ln = _line("Run 51job and Slurm.")
-    r = v.judge_line(ln, _heard("Run 五一job and Slurm."), False, {"51job": "五一job"})
+    r = v.judge_line(ln, _heard("Run 五一job and Slurm."), "en", {"51job": "五一job"})
     assert not r["dropped"] and not r["listen"], r
 
 
@@ -77,7 +79,7 @@ def test_an_unchanged_voice_is_not_heard_twice(tmp_path, monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "faster_whisper", object())
     calls = []
     monkeypatch.setattr(v, "_judge_all", lambda *a: calls.append(1) or [v.judge_line(_line("hello there my friend"),
-                                                                                        _heard("hello there my friend"), False, {})])
+                                                                                        _heard("hello there my friend"), "en", {})])
     assert v.main([str(tmp_path)]) == 0 and v.main([str(tmp_path)]) == 0
     assert len(calls) == 1 and "unchanged since it was heard" in capsys.readouterr().out
     (tmp_path / "timeline.json").write_text(json.dumps({"lines": [_line("hello there my good friend")]}))
@@ -110,9 +112,9 @@ def test_chinese_is_compared_by_sound_and_english_inside_it_whole():
     pytest.importorskip("pypinyin")
     ln = _line("隔着一条深圳河 就是香港 用 Skill 和 Codex")
     heard = _heard("隔着一条深圳和 就是香港 用 Sk ill 河 C ode x", step=0.3 * 6 / 10)   # homophones, split English, in the line's time
-    r = v.judge_line(ln, heard, True, {})
+    r = v.judge_line(ln, heard, "zh", {})
     assert not r["dropped"] and not r["listen"], r
-    r = v.judge_line(ln, _heard("隔着一条深圳河 就是香港 用 Speal 和 Codex"), True, {})
+    r = v.judge_line(ln, _heard("隔着一条深圳河 就是香港 用 Speal 和 Codex"), "zh", {})
     assert r["listen"] and r["listen"][0]["heard"] == "speal", r      # a real misreading still heard
 
 
@@ -125,7 +127,7 @@ def test_a_chinese_line_has_its_caption_drift_measured():
     line = {"id": "l01", "text": "它发出一小段信号。", "start": 1.0, "end": 2.6, "words": words}
     # heard 0.4 s EARLIER than the captions say (the captions run late), one character per token as whisper writes it
     heard = [(c, t - 0.4) for w in words for c, t in [(ch, w["t"]) for ch in w["w"]]]
-    r = V.judge_line(line, heard, True, {})
+    r = V.judge_line(line, heard, "zh", {})
     assert not r.get("untimed") and r["drift"] is not None and abs(r["drift"] + 0.4) < 0.05, r
 
 
@@ -155,11 +157,32 @@ def test_chinese_numbers_are_compared_by_sound_and_a_misheard_word_still_listens
              ("一个开源小模型，给“霜”打出了百分之九十九点八。", "一个 开 源 小 模 型, 给 双 打 出 了 99. 8 %"),
              ("它在2025年发布，比旧的快2.42倍，两个版本。", "它 在 二零二五年 发 布, 比 旧 的 快 二点四二 倍, 2个 版 本。")]
     for text, heard in cases:
-        r = v.judge_line({"id": "l", "text": text, "start": 10.0, "end": 14.0}, _heard(heard, step=0.1), True, {})
+        r = v.judge_line({"id": "l", "text": text, "start": 10.0, "end": 14.0}, _heard(heard, step=0.1), "zh", {})
         assert not r["listen"] and not r["dropped"], r
     r = v.judge_line({"id": "l16", "text": "同一句话多跑几次：热腾腾的面条汤，泡椒凤爪，牛肉面。", "start": 10.0, "end": 14.0},
-                     _heard("同 一 句 话 多 跑 几 次, 热 腾 腾 的 面 条 汤, 泡 椒 缝 着, 牛 肉 面。", step=0.1), True, {})
+                     _heard("同 一 句 话 多 跑 几 次, 热 腾 腾 的 面 条 汤, 泡 椒 缝 着, 牛 肉 面。", step=0.1), "zh", {})
     assert r["listen"] and r["listen"][0]["heard"] == "zhe", r
     r = v.judge_line({"id": "l", "text": "大约百分之十五。", "start": 10.0, "end": 12.0}, _heard("大 约 16 %.", step=0.1),
-                     True, {})
+                     "zh", {})
     assert r["listen"], r                                               # a number heard as another is a different sound
+
+
+@pytest.mark.parametrize("lang, text, extra", [
+    ("de", "Der Flügel lenkt die Luft nach unten, und genau das trägt ihn.", "und deshalb fliegt es"),
+    ("ru", "Крыло отклоняет воздух вниз, и именно это его держит.", "поздно вечером дома"),
+    ("ja", "翼は空気を下に押し、その力で浮かびます。", "とても静かな夜に"),
+    ("ko", "날개는 공기를 아래로 밀고 그 힘으로 떠오릅니다.", "아주 조용한 밤에")])
+def test_every_language_is_judged_in_its_own_letters(lang, text, extra):
+    """Every film that was not Chinese was heard as English: a German one came back translated, all its lines "dropped"."""
+    heard = _heard(text, step=0.2)
+    ok = v.judge_line({"id": "l", "text": text, "start": 10.0, "end": 13.0}, heard, lang, {})
+    assert ok["ratio"] == 1.0 and not ok["dropped"] and not ok["listen"]
+    assert v.judge_line({"id": "l", "text": extra + " " + text, "start": 10.0, "end": 13.0}, heard, lang, {})["dropped"]
+
+
+def test_the_language_is_the_scripts_else_its_characters_else_heard(tmp_path):
+    assert v.film_language(str(tmp_path), "翼は空気を下に押す") == "ja"            # kanji-heavy Japanese was heard as Chinese
+    assert v.film_language(str(tmp_path), "机翼把空气往下推") == "zh"
+    assert v.film_language(str(tmp_path), "Der Flügel lenkt die Luft") is None       # Latin letters: the recogniser listens
+    (tmp_path / "script.json").write_text('{"language": "de-DE"}')
+    assert v.film_language(str(tmp_path), "Der Flügel lenkt die Luft") == "de"

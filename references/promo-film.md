@@ -260,7 +260,7 @@ Every `box` is a dict `{"x": .., "y": .., "w": .., "h": ..}` in the capture's CS
 | object | `world` (glow/paper/pastel), `items` [{`src`, `w`, `h`, `radius`, `bg`, `x`, `y` (centre, frame shares), `width` (share of the frame width), `rx`, `ry`, `rz`, `z`, `blur`, `at`, `from` (tilt/rise/fade/none), `acts`; or `video`, `vw`, `vh`, `crop`, `videoStart`, `vscale`}], `label` {`index`, `kicker`, `text` (`\n` between lines, `*accent*`), `sub`, `side` (left/right), `at`} | components as objects in the film's world, a feature label beside them |
 | wall | `world`, `tiles` [{`src`, `w`, `h`, `radius`, `bg`, `acts`; or `video`, `crop`, ...}], `cols` (4), `tile` (plane px, 560), `gap`, `plane` (floor/wall), `from`/`to` ({x, y} plane px), `label` {`text`, `sub`, `at`} | many components on a plane in perspective, the camera gliding across |
 | any shot | `say` (the voice's line), `throughAt` ({x, y} in frame shares, for a `through` cut), `morphFrom` ({x, y, w, h} in frame shares, for a `morph` cut) | |
-| film (voice) | `narrate`, `voice` (edge voice id), `voice_rate` | |
+| film (voice) | `narrate`, `voice` (an edge voice id, or `minimax:…` / `openai:…` / `voxcpm` / `say:…`), `voice_rate` | |
 | key | `f`, `cx`, `cy`, `zoom` (at a 1920-wide reference), `rx`, `ry`, `rz`, `persp`, `ease` | |
 | pop | `box, at, fill, radius, dur, from` (up/left/scale), `src, srcBox, srcW, srcH` (from another capture), `cover` | |
 | lift | `box, at, until, z, scale, radius, slot, sheen` | |
@@ -392,8 +392,9 @@ before.
      its editor: `morphFrom` is that thing's box on the frame; the next shot starts scaled into it and grows to the
      frame on an in-out curve, over the last 16 frames). Use `through` when one thing opens into the next, `carry` when travelling on,
      `hard` when the beat changes, `flash` rarely.
-3. **Voice is a per-film choice.** (edge-tts needs network. Offline, each line is voiced by macOS `say` in the
-   film's `language`, and the run says so: no word timings, so subtitles are timed by length.)
+3. **Voice is a per-film choice.** (`voice` takes any voice `tts.py` does; an edge one is the default. Edge needs network: offline, its
+   lines are voiced by macOS `say` in the film's `language`, and the run says so. Any other voice that fails stops the
+   run: it is never swapped.)
    - A film that explains how something works usually speaks: `say` on the shots, and the voice sets their length,
      the subtitles and the ducked bed. One line per shot, ≤ ~19 words (~9 s), the product's own claims only.
    - A mood, brand or one-gesture piece usually does not.

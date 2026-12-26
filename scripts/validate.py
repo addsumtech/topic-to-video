@@ -3110,7 +3110,7 @@ def _check_remotion(meta, slides, errors, warnings, out_dir=None, skips=None, ve
     if isinstance(_v, str) and _v.strip().lower() in ("edge", "openai", "minimax"):
         errors.append("meta.voice=%r is a bare ENGINE name, and tts.py reads everything before the first ':' as "
                       "the engine — with no colon the whole string is a macOS `say` VOICE name, so the film "
-                      "would be narrated by the offline robotic voice with no per-word timings. Write "
+                      "would be narrated by the offline robotic voice. Write "
                       "\"%s:<voice-name>\" (e.g. \"edge:zh-CN-XiaoxiaoNeural\") or \"auto\"." % (_v, _v.strip().lower()))
     _ew = meta.get("energy_waiver")
     if _ew is not None:
@@ -5404,10 +5404,20 @@ def evaluate(data, out_dir, pre_tts=False, vertical=False):
     # nothing; surface it so a half-say/half-cloud deck can't ship silently (SKILL.md's ⚠️ MIXED-VOICE guidance).
     _mv = meta.get("_tts_mixed_voice")
     if _mv:
-        _n = len(_mv) if isinstance(_mv, (list, dict)) else _mv
-        warnings.append(f"MIXED-VOICE run: {_n} scene(s) fell back to a different TTS engine (meta._tts_mixed_voice) — "
-                        f"the deck is split between two voices; fix the engine and re-run tts.py, or set meta.voice to "
-                        f"one engine (edge:*/say:*) so every scene matches. Do NOT ship a two-voice deck.")
+        if _mv.get("all"):
+            warnings.append("every scene is in macOS say, not the %s voice chosen (it failed): fix the engine and re-run "
+                            "tts.py, or set meta.voice to say:<voice> if this one is meant" % _mv.get("provider"))
+        else:
+            errors.append("MIXED-VOICE run: scene(s) %s fell back to macOS say while the rest speak in %s "
+                          "(meta._tts_mixed_voice) — the deck is split between two voices; fix the engine and re-run "
+                          "tts.py, or set meta.voice to one engine (edge:*/say:*) so every scene matches."
+                          % (", ".join(map(str, _mv.get("fell_back", []))), _mv.get("provider")))
+    # NOT TIMED (both tiers, every engine): captions and reveals would be guessed from text positions and look finished.
+    _ut = [] if pre_tts else _common.untimed_slides(out_dir, data.get("slides") or [])
+    if _ut:
+        errors.append("scene(s) %s are voiced and have no word times: captions and reveals would be guessed from the text. "
+                      "Voice each again (tts.py --only N; it says why it cannot), or time the clip as it is: word_align.py "
+                      "audio/NN.mp3 --text \"<its narration>\"" % ", ".join(map(str, _ut)))
     # TIER VS PURPOSE — a WARNING, once, never an error, and it runs BEFORE the tier split below. Written at
     # the end of this function first, it could never fire for a remotion board, because a remotion board
     # returns early a few lines down — so "picked the cinematic tier for a how-to", the mismatch with the
@@ -5615,7 +5625,7 @@ def evaluate(data, out_dir, pre_tts=False, vertical=False):
             if not _exists(out_dir, page):
                 errors.append(f"{tag}: html page '{page}' not found under {out_dir}")
             else:
-                _check_html_assets(out_dir, page, wants_edge, i, errors, warnings,
+                _check_html_assets(out_dir, page, i, errors, warnings,
                                    (s.get("props") or {}).get("anim_seconds"), s.get("duration"),
                                    s.get("narration"), families,
                                    captions_on=bool((data.get("meta") or {}).get("captions", True)),
@@ -6563,7 +6573,7 @@ def _narration_tell_warnings(tag, narration):
     return out
 
 
-def _check_html_assets(out_dir, page_rel, wants_edge, index, errors, warnings,
+def _check_html_assets(out_dir, page_rel, index, errors, warnings,
                        anim_seconds=None, duration=None, narration=None, families=None,
                        captions_on=True, ai_look=False, soft_textures=None, comps=None, vertical=False,
                        out_edge=0.0, route=None):
@@ -6858,8 +6868,6 @@ def _check_html_assets(out_dir, page_rel, wants_edge, index, errors, warnings,
                                             f"while the opening plays; anchor the FIRST reveal to an opening phrase "
                                             f"(or add an uncued .kicker/.title that shows immediately)")
         words = os.path.join(out_dir, "audio", f"{index:02d}.words.json")
-        if wants_edge and not os.path.exists(words):
-            warnings.append(f"{tag}: data-cue reveals present but audio/{index:02d}.words.json missing — reveals fall back to the paced stagger (run tts.py with edge-tts)")
         # per-point content↔voice alignment (leads/lags), for cued OR paced reveals
         _reveal_alignment(html, narration, duration, anim_seconds, words, tag, warnings)
         # a cued animation that cannot finish before the cut (keyframe_qa is structurally blind to it)

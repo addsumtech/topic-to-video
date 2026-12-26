@@ -11,6 +11,14 @@ def _board(out_dir, slides, meta=None):
     return data
 
 
+def _timed(tmp_path, s):
+    """The scene with its narration's word times beside the clip, spoken at an even pace."""
+    said = s["narration"] or ""
+    json.dump([{"w": m.group(), "t": round(m.start() / len(said) * s["duration"], 3)} for m in re.finditer(r"\S+", said)],
+              open(os.path.join(str(tmp_path), "audio", "%02d.words.json" % s["index"]), "w"))
+    return s
+
+
 def _slide_scene(tmp_path, index=0, **over):
     """A title scene with audio+duration already 'synthesised' (a real file on disk)."""
     aud = os.path.join("audio", f"{index:02d}.mp3")
@@ -20,7 +28,7 @@ def _slide_scene(tmp_path, index=0, **over):
     s["audio"] = aud
     s["duration"] = 4.0
     s.update(over)
-    return s
+    return _timed(tmp_path, s)
 
 
 def test_missing_audio_is_error(tmp_path):
@@ -320,12 +328,14 @@ def test_shared_cue_index_same_anchor_is_a_sanctioned_co_reveal_no_warn(tmp_path
                   for w in r["warnings"]), r["warnings"]
 
 
-def test_html_cued_without_wordsjson_warns(tmp_path):
+def test_a_voiced_slide_without_word_times_is_refused_whatever_the_voice(tmp_path):
     s = _html_scene(tmp_path, 0, "pages/s0.html",
                     '<div class="row" data-cue-index="0" data-cue="alpha">A</div><body></body>')
-    data = _board(str(tmp_path), [s])  # default voice "auto" wants edge -> words.json expected
-    r = validate.evaluate(data, str(tmp_path))
-    assert any("words.json" in w for w in r["warnings"])
+    for voice in ("auto", "minimax:Friendly_Person", "say:Samantha"):       # it was a warning, and for edge alone
+        data = _board(str(tmp_path), [s], {"voice": voice})
+        os.path.exists(tmp_path / "audio" / "00.words.json") and os.remove(tmp_path / "audio" / "00.words.json")
+        assert any("no word times" in e for e in validate.evaluate(data, str(tmp_path))["errors"])
+        assert not any("no word times" in e for e in validate.evaluate(data, str(tmp_path), pre_tts=True)["errors"])
 
 
 # --- one-by-one reveals + arrows-with-blocks + composition/background lints -------------------------
@@ -982,7 +992,7 @@ def test_hardcoded_hex_lint_flags_style_svg_and_styleblock(tmp_path):
     (pg / "scene_01.html").write_text(
         '<div style="color:#ff3366">x</div><rect fill="#0af"/><style>.y{background:#abcdef}</style>')
     errors, warnings = [], []
-    validate._check_html_assets(str(tmp_path), "pages/scene_01.html", False, 1, errors, warnings)
+    validate._check_html_assets(str(tmp_path), "pages/scene_01.html", 1, errors, warnings)
     assert any("raw hex" in w for w in warnings) and not errors
 
 def test_hex_lint_ignores_svg_ids_content_and_vars(tmp_path):
@@ -991,7 +1001,7 @@ def test_hex_lint_ignores_svg_ids_content_and_vars(tmp_path):
     (pg / "scene_01.html").write_text(
         '<rect fill="url(#dead)"/><div style="background:var(--accent)">brand is #ff3366 in text</div>')
     errors, warnings = [], []
-    validate._check_html_assets(str(tmp_path), "pages/scene_01.html", False, 1, errors, warnings)
+    validate._check_html_assets(str(tmp_path), "pages/scene_01.html", 1, errors, warnings)
     assert not any("raw hex" in w for w in warnings)
 
 
@@ -1035,11 +1045,11 @@ def test_chrome_with_captions_on_warns(tmp_path):
     pg = tmp_path / "pages"; pg.mkdir()
     (pg / "scene_01.html").write_text('<div class="chrome"><span>SECTION</span></div>')
     errors, warnings = [], []
-    validate._check_html_assets(str(tmp_path), "pages/scene_01.html", False, 1, errors, warnings,
+    validate._check_html_assets(str(tmp_path), "pages/scene_01.html", 1, errors, warnings,
                                 captions_on=True)
     assert any("chrome" in w and "caption" in w for w in warnings)
     warnings2 = []
-    validate._check_html_assets(str(tmp_path), "pages/scene_01.html", False, 1, [], warnings2,
+    validate._check_html_assets(str(tmp_path), "pages/scene_01.html", 1, [], warnings2,
                                 captions_on=False)
     assert not any("chrome" in w for w in warnings2)             # captions off: .chrome is fine
 
@@ -1424,7 +1434,7 @@ def test_css_anim_durations_match_the_stylesheets():
 def test_truncation_end_to_end_through_evaluate(tmp_path):
     s = _html_scene(tmp_path, 0, "pages/s0.html", _draw_page("payoff"))
     s["narration"] = _LATE; s["duration"] = 6.0
-    data = _board(str(tmp_path), [s])
+    data = _board(str(tmp_path), [_timed(tmp_path, s)])
     r = validate.evaluate(data, str(tmp_path))
     assert r["ok"] is False
     assert any("complete when the render cuts" in e for e in r["errors"])

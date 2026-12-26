@@ -626,7 +626,7 @@ def _caption_layer(text, W, H, dst, meta=None, hl_word=None, band=0, text_rgb=No
     layer.save(dst)
 
 def _load_words(out_dir, index):
-    """Per-word timings from edge-tts (audio/NN.words.json), or None."""
+    """The voice's word timings (audio/NN.words.json), or None."""
     try:
         return json.load(open(os.path.join(out_dir, "audio", f"{index:02d}.words.json")))
     except (OSError, ValueError, TypeError):
@@ -634,7 +634,7 @@ def _load_words(out_dir, index):
 
 def _callout_time(slide, meta, co, dur, out_dir):
     """C3 — absolute appearance time (seconds) for a TIMED callout: an explicit `at` fraction
-    (0..1) wins; else resolve its `cue` anchor phrase against the narration via edge word-timings
+    (0..1) wins; else resolve its `cue` anchor phrase against the narration via the voice's word timings
     (audio/NN.words.json) or, lacking those, the text-position estimate (same paths the HTML
     reveals use). Returns 0.0 for an untimed callout (shows for the whole slide, as before)."""
     if "at" in co:

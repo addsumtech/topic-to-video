@@ -350,8 +350,8 @@ every rule applies to every shot, the heroes and the shots between them alike.
 ## The voice, step by step
 Then voice every line with `scripts/say.py` (the skill's voice layer: word timings in the written words, a
 pronunciation lexicon for characters with more than one reading and for names, initialisms spelled for a Chinese
-voice; a paid or `say` voice, which reports no timings, gets them ALIGNED from the free voice saying the same words (VoxCPM2: heard back locally) —
-`scripts/word_align.py`, median error ~10-30 ms; voices and flags in the toolbox). Then hear it back:
+voice; every voice but edge reports no timings, and `scripts/word_align.py` works them out from its clip on this machine,
+median error ~20 ms; voices and flags in the toolbox). Then hear it back:
 `python3 scripts/voice_asr_qa.py <film_dir>` transcribes the voice (faster-whisper, ~30 s for 2 minutes) and holds
 every line against the script and its caption times — a dropped or doubled phrase or drifting captions are red, a
 single misheard word is a place to listen (a polyphone read wrong, e.g. 圈 as juàn, is rephrased or put in the lexicon). Fix a misreading in the lexicon, never in the caption. Trim silences, keep pauses inside a line short and give each sequence seam a breath (`scripts/voice_assemble.py` does it). Write

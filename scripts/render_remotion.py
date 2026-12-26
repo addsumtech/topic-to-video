@@ -661,7 +661,7 @@ def _prepared_device_props(slide, props, out_dir, dur, fps):
 def _caption_word_spans(out_dir, audio, caption):
     """[{t, a, b}] for this beat's caption, or [] when there is no word timing to be had.
 
-    Empty is a real answer and the caller must treat it as one: `say`/MiniMax emit no boundaries at all, and
+    Empty is a real answer and the caller must treat it as one: a draft is not voiced yet, and
     a beat whose caption was rewritten after the synth will not match. Both cases fall back to the estimated
     chunk timing that was there before, which is worse and still works — the failure this must never make is
     inventing times, because a caption confidently lit on the wrong word is harder to spot than one that

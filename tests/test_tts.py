@@ -1,5 +1,6 @@
 import json, os, pytest
 import tts, storyboard as sb, _common
+import word_align
 
 def test_words_from_boundaries():
     chunks = [{"type": "audio", "data": b"x"},
@@ -356,8 +357,8 @@ def test_minimax_failure_falls_back_to_say(tmp_path, monkeypatch):
     assert said, "minimax failure should fall back to say"
     assert all(s["audio"].endswith(".wav") for s in res["slides"])
 
-def test_minimax_removes_stale_words_json(tmp_path, monkeypatch):
-    # switching from edge to minimax must drop leftover per-word timings (they'd mis-cue reveals)
+def test_an_earlier_voices_word_times_never_stay_beside_a_new_clip(tmp_path, monkeypatch):
+    # switching from edge to minimax must replace the leftover per-word timings (they'd mis-cue reveals)
     out = _proj(tmp_path)
     data = sb.load(os.path.join(out, "storyboard.json"))
     data["meta"]["voice"] = "minimax:English_Graceful_Lady"; data["meta"]["language"] = "en"
@@ -368,7 +369,10 @@ def test_minimax_removes_stale_words_json(tmp_path, monkeypatch):
     monkeypatch.setattr(tts, "_minimax", lambda text, dest, voice, meta: open(dest, "wb").write(b"\x00"))
     monkeypatch.setattr(tts._common, "audio_duration", lambda p: 1.0)
     tts.synthesize(out)
-    assert not os.path.exists(stale), "stale words.json should be removed for the minimax provider"
+    assert [w["w"] for w in json.load(open(stale))] == [w for w, _a, _m in word_align.tokens(data["slides"][0]["narration"])]
+    monkeypatch.setattr(word_align, "align", lambda *a: (_ for _ in ()).throw(ValueError("the clip does not say it")))
+    tts.synthesize(out)
+    assert not os.path.exists(stale), "a clip that could not be timed kept the last voice's times"
 
 
 def test_empty_narration_uses_silence_not_say(tmp_path, monkeypatch):
@@ -985,26 +989,35 @@ def test_the_installed_voices_are_read_from_say():
     assert v["samantha"] == ("Samantha", "en_US") and v["tingting"] == ("Tingting", "zh_CN") and "albert" in v
 
 
-def test_a_voice_without_timings_gets_them_aligned_not_dropped(tmp_path, monkeypatch):
-    """Classic synthesis with an engine that reports no word timings (say / openai / minimax) aligns them from the
-    edge voice, as say.py does for the director path; it used to delete them, leaving reveals on text positions."""
-    out = tmp_path / "proj"; os.makedirs(out, exist_ok=True)
+def test_a_slide_voiced_again_settles_that_slide_and_no_other(tmp_path, monkeypatch):
+    """Two slides fell back to `say`; one is voiced again: the deck is still split, and validate refuses it."""
+    import storyboard as sb
+    import validate
+    down = {"a": True}
+
+    def minimax(text, dest, voice, meta):
+        if down["a"] and "one" not in text:
+            raise RuntimeError("minimax error 1008")
+        _tone(dest)
+
+    def _tone(dest):
+        import subprocess
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=220:d=1", dest], check=True)
+    monkeypatch.setattr(tts, "_minimax", minimax)
+    monkeypatch.setattr(tts, "_say", lambda text, dest, voice: _tone(dest))
     data = sb.new_storyboard()
-    data["meta"]["voice"] = "say:Samantha"
-    data["slides"] = [sb.new_slide(1, "frames/01.png", "Hello there.")]
-    sb.save(data, os.path.join(out, "storyboard.json"))
-    def fake_say(text, dest, voice, rate=175):
-        with open(dest, "wb") as f:
-            f.write(b"\x00")
-    aligned = []
-    def fake_align(text, dest, meta):
-        aligned.append((text, dest))
-        p = os.path.splitext(dest)[0] + ".words.json"
-        json.dump([{"w": "Hello", "t": 0.1}, {"w": "there.", "t": 0.4}], open(p, "w"))
-        return p
-    monkeypatch.setattr(tts, "_say", fake_say)
-    monkeypatch.setattr(tts, "align_words_from_edge", fake_align)
-    monkeypatch.setattr(tts._common, "audio_duration", lambda p: 1.0)
-    tts.synthesize(str(out))
-    assert aligned and aligned[0][0] == "Hello there."
-    assert os.path.exists(os.path.splitext(aligned[0][1])[0] + ".words.json")
+    data["meta"].update({"voice": "minimax:Friendly_Person", "language": "en"})
+    data["slides"] = [sb.new_slide(i, "frames/%02d.png" % i, "Slide %s." % w) for i, w in ((1, "one"), (2, "two"), (3, "three"))]
+    path = str(tmp_path / "storyboard.json")
+    sb.save(data, path)
+    split = lambda: [e for e in validate.check(str(tmp_path))["errors"] if "MIXED-VOICE" in e]  # noqa: E731
+    assert tts.synthesize(str(tmp_path))["meta"]["_tts_mixed_voice"] == {"provider": "minimax", "fell_back": [2, 3], "all": False}
+    assert "scene(s) 2, 3 " in split()[0]
+    down["a"] = False
+    assert tts.synthesize(str(tmp_path), 2)["meta"]["_tts_mixed_voice"]["fell_back"] == [3]
+    assert split()
+    assert "_tts_mixed_voice" not in tts.synthesize(str(tmp_path), 3)["meta"] and not split()
+    monkeypatch.setattr(tts, "_minimax", lambda *a: (_ for _ in ()).throw(RuntimeError("down")))
+    assert tts.synthesize(str(tmp_path))["meta"]["_tts_mixed_voice"]["all"] is True      # one voice, but not the one chosen
+    r = validate.check(str(tmp_path))
+    assert not split() and any("not the minimax voice chosen" in w for w in r["warnings"])

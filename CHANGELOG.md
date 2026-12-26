@@ -4,6 +4,18 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 
 ## Unreleased
 
+### Every voice is timed on your machine
+- **The words of a MiniMax, OpenAI or macOS `say` voice are no longer read out by the online edge voice** to find out when each is spoken (issue #3). Every voice but edge, which reports its own times, is timed from its own recording on this machine: an online voice's text goes only to the service you picked, and `say` and VoxCPM2 work with no network at all.
+- **Closer times, one way for all of them** (`scripts/word_align.py`): the known words are aligned to the sound instead of transcribed and matched, and a word after a pause starts where its sound does. Against edge's own times on 12 lines in 5 languages: median about 20 ms, 9 in 10 words within about 0.1 s. The former way of timing VoxCPM2 lost one of these lines and put a word of another 0.97 s out.
+- **A film in a macOS `say` voice can be made:** its clips were AIFF inside files named `.mp3`, which nothing after them could read.
+- **No guessed times:** a clip that does not say its words (a line long enough to tell) stops with the reason, in `say.py` and in `tts.py`, and `validate.py` refuses a deck with an untimed slide. It used to go on with times estimated from the text.
+- **Needs faster-whisper and its `small` model** (464 MB, once) for any voice but edge; checked before a voice is made, so a paid one is never paid for and then unusable.
+- **The voice is heard back in the language it speaks** (`voice_asr_qa.py`). Every film that was not Chinese was heard as English: a correct German one came back translated, with every line "dropped". German, French, Russian, Japanese and Korean are now judged in their own letters; checked on a clean and a faulty narration in each.
+- **A reveal finds its phrase in any alphabet, and the whole phrase** (`cues.py`). A Russian or Arabic anchor matched nothing and was quietly spread evenly; "wing turns" landed on the first "wing" of the line.
+- **A promo speaks in the voice it names.** `promo_film.py` sent every voice to edge, so `minimax:…` failed there and macOS `say` spoke the film; a named voice that fails now stops the run, and so does a line whose subtitles cannot be timed.
+- **A deck split between two voices is refused, not warned about,** and voicing one of its slides again (`--only`) no longer clears the mark of the others.
+- **An existing recording can be timed:** `word_align.py clip.mp3 --text "…"`. A Hindi or Thai word keeps its last vowel sign.
+
 ### A designed voice is the voice that was described
 - **The local voice is measured before it is used** (`scripts/voice_cast.py`). VoxCPM2 makes another speaker from the same description at every seed, and the first one was taken unheard: of six draws of "a young man", two were a man's voice, and the default English male voice was one that is not (176 Hz). It now draws until the clip and a line cloned from it are both in the range of the person described, and says so when none is. Pitch is all it judges; the rest is still the listener's.
 - **Every line stays the same person:** a line that comes out more than 2.5 semitones from the film's voice is spoken again. Nineteen lines cloned from one clip had run from 172 to 281 Hz.

@@ -76,6 +76,17 @@ def _own_gpu_line(tmp_path_factory, monkeypatch):
         monkeypatch.setenv("TTV_GPU_DIR", str(tmp_path_factory.mktemp("gpu")))
 
 
+@pytest.fixture(autouse=True)
+def _word_times_without_the_model(monkeypatch):
+    """Every voice but edge has its words timed by a local speech model (tts.aligner_status, word_align.align). The suite
+    runs the same with and without that model on the machine: the words are spread evenly over the clip. What times them
+    for real is tests/test_word_align.py's."""
+    import tts, word_align
+    monkeypatch.setattr(tts, "aligner_status", lambda: ("/no/model", None))
+    monkeypatch.setattr(word_align, "align", lambda said, target, language, model_dir: [
+        {"w": w, "t": round(0.1 * i, 3)} for i, (w, _at, _mark) in enumerate(word_align.tokens(said))])
+
+
 # THE DEFAULT VOICE IS VoxCPM2 WHEN IT IS INSTALLED (tts.voxcpm_status). The suite runs as if it were not, on every
 # machine, subprocesses included: a test that means VoxCPM2 builds its own (tests/test_voxcpm.py).
 @pytest.fixture(autouse=True)

@@ -81,6 +81,24 @@ def audio_duration(path):
 
 _ANIM_DUR_CACHE = {}
 
+def untimed_slides(out_dir, slides):
+    """Indices of the slides that are voiced and have no word times beside the clip. Read from the files, not from a mark
+    a run leaves: a board voiced before every engine was timed, or whose times were lost, is found too."""
+    out = []
+    for s in slides:
+        if not (s.get("narration") or "").strip() or not s.get("audio"):
+            continue
+        clip = os.path.join(out_dir, s["audio"])
+        try:
+            with open(os.path.splitext(clip)[0] + ".words.json", encoding="utf-8") as fh:
+                timed = bool(json.load(fh))
+        except (OSError, ValueError):
+            timed = False
+        if os.path.exists(clip) and not timed:
+            out.append(s.get("index"))
+    return out
+
+
 def css_anim_durations():
     """{class_name: seconds} for every animation class in base.css/motifs.css, parsed from the CSS so
     it can never drift from the stylesheets. `var(--dur)` resolves via :root's own --dur.

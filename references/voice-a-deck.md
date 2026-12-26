@@ -68,7 +68,7 @@ whether notes were found. Set `meta.language` from step 1.
 `python3 scripts/script_audition.py <out_dir>` speaks five slides (hook, climax, close and two consecutive middles)
 in the film's own voice into `audition.mp3`; `python3 scripts/voice_qa.py <out_dir>` marks what sounds written
 (advisory). Listen in order, fix what sounds written, then show the user the script and the audition and ask
-(`AskUserQuestion`): **keep this voice** (edge-tts, free, the only engine with word timings) · **MiniMax** (paid,
+(`AskUserQuestion`): **keep this voice** (edge-tts, free) · **MiniMax** (paid,
 the most natural, especially Chinese) · **OpenAI** (paid) · **macOS `say`** (offline, robotic). A paid pick: the key
 out of band (`export MINIMAX_API_KEY=…` / `~/.minimax_key`, `OPENAI_API_KEY` / `~/.openai_key`; never pasted into
 chat, never written to the storyboard or any file; a pasted key is to be rotated); MiniMax asks the gender, then
@@ -89,8 +89,11 @@ masters each clip to -14 LUFS, and REWRITES `storyboard.json`: run it before you
   and `meta.close_hold` (1.2 s) hold the first and last picture.
 - `meta.voice`: `auto` · `edge:<id>` · `say:<voice>` · `openai:<voice>` · `minimax:<id>` (region auto-detected;
   `meta.tts_model`, `meta.minimax_base`). Voices per language: `references/tts-voices.md`.
+- Word times: edge reports its own, every other voice's are worked out from its clip on this machine (faster-whisper;
+  `references/tts-voices.md`, "Word times"). A slide printed as **NOT TIMED** ends the run with exit 1: fix the reason
+  and voice it again (`--only N`).
 - A run that printed **MIXED-VOICE RUN** (a cloud or edge engine fell back to `say` on some slides) is never
-  shipped: fix the engine and re-run, or switch the whole film to one engine.
+  shipped (`validate.py` ERROR until every slide speaks in one voice): fix the engine and re-run, or switch the whole film to one engine.
 
 ## 6. Motion and captions
 
@@ -137,7 +140,7 @@ only what changed; `--preview` is a cheap 12 fps check). Never hand-edit the vid
 | No speaker notes | Narrate from the slide content + the brief's sources | Ask the user for each section's intent |
 | tts: cloud voice error / no key | It falls back to the language-matched `say` voice and says so — continue, or fix the key | Set an explicit `edge:` or `say:` voice |
 | tts: MiniMax error | `2054` voice not on the account, `1008` no balance, `2049` key invalid | Switch to `edge:*` for the whole film |
-| tts: edge-tts network error | Falls back to `say` (MIXED-VOICE warning if partial) | Re-run on a network, or `say:` for every slide |
+| tts: edge-tts network error | Falls back to `say` (MIXED-VOICE error if partial, a warning if every slide) | Re-run on a network, or `say:` for every slide |
 | Captions show boxes (CJK) | Set `meta.language` (zh → PingFang, ja → Hiragino, ko → AppleSDGothicNeo) | `meta.font` = a .ttc/.ttf covering the script |
 | Wrong-language voice / mispronounced | Set `meta.language`; `meta.tts_lexicon` for a word | An explicit voice for the language (`say -v '?'`) |
 | Narration overruns a slide | Tighten the wording (`narration-writing.md`) | Lower `tts_speed` a little, never pad a silent tail |

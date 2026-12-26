@@ -57,7 +57,7 @@ finding it prints that you do not understand.
 - `scripts/style_spike.py <work> [--spec path] [--only=A,B]`: the engine's determinism and type-stillness measurement
   on `tests/fixtures/style/corpus.json` (twice, out of order across tabs, census lines matched by text).
 - `scripts/ingest.py <input> <out_dir>` — pptx/pdf/image-folder → `frames/` + skeleton `storyboard.json` (pulls speaker notes from pptx).
-- `scripts/tts.py <out_dir> [--only N]` — narration → `audio/` + real durations. With edge-tts, also writes `audio/NN.words.json` (per-word start times), used for audio-synced HTML reveals; emits `.mp3`. With macOS `say`, emits `.wav` (rewrapped from say's AIFF, which the Remotion tier cannot read; no words.json). **A voice the engine does not have is refused, never substituted:** `say -v <name>` exits 0 and reads in the system voice, so tts.py checks the name against `say -v ?` and errors (listing that language's installed voices); a bare edge id (`zh-CN-XiaoxiaoNeural`) is read as `edge:` (it used to go to `say`, wrong voice and no word times, silently), and the language's default `say` voice falls to an installed voice of that language. **`tts.py` REWRITES `storyboard.json`** (to store each clip's measured duration) — so run it (and any duration-editing pass of your own, e.g. tail-padding) **BEFORE you hand-set per-scene fields like `transition`**, or a later re-synth/duration pass that loads-then-saves the board will silently clobber those edits. Order: finalize audio & durations → THEN set transitions/motion → validate → render (render only READS the board, so it's safe after).
+- `scripts/tts.py <out_dir> [--only N]` — narration → `audio/` + real durations + `audio/NN.words.json` (per-word start times: edge's own, any other voice's from `word_align.py`), used for audio-synced HTML reveals; emits `.mp3`. With macOS `say`, emits `.wav` (rewrapped from say's AIFF, which the Remotion tier cannot read). Exit 1, naming the scenes, when a clip's words cannot be timed. **A voice the engine does not have is refused, never substituted:** `say -v <name>` exits 0 and reads in the system voice, so tts.py checks the name against `say -v ?` and errors (listing that language's installed voices); a bare edge id (`zh-CN-XiaoxiaoNeural`) is read as `edge:` (it used to go to `say`, wrong voice and no word times, silently), and the language's default `say` voice falls to an installed voice of that language. **`tts.py` REWRITES `storyboard.json`** (to store each clip's measured duration) — so run it (and any duration-editing pass of your own, e.g. tail-padding) **BEFORE you hand-set per-scene fields like `transition`**, or a later re-synth/duration pass that loads-then-saves the board will silently clobber those edits. Order: finalize audio & durations → THEN set transitions/motion → validate → render (render only READS the board, so it's safe after).
   **Every speech clip is MASTERED in place before its duration is measured:** loudness-normalised
   (EBU R128, I=-14) + trailing dead-air trimmed (tail-only — leading/internal timing untouched, so
   `words.json` word times stay valid), so levels are consistent across providers and the pacing gates
@@ -277,11 +277,11 @@ finding it prints that you do not understand.
   (semantics + taste/rhythm rules + the doc-only match-cut/jump-cut/verbal-J-cut techniques:
   `references/motion-grammar.md` "Transition STYLE"). Each half is self-contained per clip so `-c copy`
   concat still holds; motion is eased and rides the audio-breath silence. Budget ~2-3 marked seams per
-  video; never random; no spins. **Karaoke captions:** when edge-tts `audio/NN.words.json`
+  video; never random; no spins. **Karaoke captions:** when `audio/NN.words.json`
   exists, the burned caption highlights the word being spoken, timed to the real word times — for
-  space-delimited languages by word index, and for **CJK by CHAR-SPAN** (each edge token is located as a
+  space-delimited languages by word index, and for **CJK by CHAR-SPAN** (each token is located as a
   substring of the caption, so 中文 gets the same word-level highlight as English); falls back to
-  line-level chunks for MiniMax/say (no word timings) or when token matching is too weak. `meta.captions_karaoke`
+  line-level chunks with no word timings or when token matching is too weak. `meta.captions_karaoke`
   (`auto` default | `off`). The highlight colour is **contrast-picked per scene** against the caption band's
   ground (prefers `--accent`, else `--accent2`/gold/high-contrast b/w) AND kept distinct from the
   neighbouring words — so the spoken word never vanishes into an accent-fill / same-colour band.
@@ -293,8 +293,8 @@ finding it prints that you do not understand.
   tier: the caption draws on the frame's ground (NO scrim rectangle), contrast-picked, shots reserve the
   band so nothing is occluded (see `references/captions.md`).
   **Timed callouts:** a callout carrying a `cue` anchor phrase (or an explicit `at` 0..1 fraction)
-  appears at the moment its region is spoken — resolved via `cues` (edge word-times, else text-position
-  estimate) — and holds to the clip end (a vanishing highlight reads as a glitch); untimed callouts
+  appears at the moment its region is spoken — resolved via `cues` (the voice's word times; a text-position
+  estimate only in a draft) — and holds to the clip end (a vanishing highlight reads as a glitch); untimed callouts
   show for the whole slide (unchanged). The Ken Burns camera is NOT re-aimed mid-clip. Off by default.
   **Motion intensity:** `meta.intensity` (`subtle`|`balanced` default|`bold`) + a per-scene
   `slide.intensity` (the design-director derives it from the beat's `energy`) scale the Ken Burns
@@ -726,7 +726,7 @@ finding it prints that you do not understand.
   --type` reports per-role (display/body/mono) reach across the library, the same tracked-metric discipline as
   `--depth`.
 - `scripts/render_remotion.py <out_dir>` — the render CLI for the **remotion bespoke-shot tier** (see the bullet above). The legacy generic-scene Remotion tier (atmospheres / cinematic templates / TRUE-3D archetypes / `type:"cinematic"` scenes) was REMOVED in the phase-3 cutover — its scripts, reference docs, and tests were deleted; `meta.renderer:"remotion-legacy"` errors with a re-author hint.
-- `scripts/cues.py` — pure anchor→cue-time resolver: reads per-scene `audio/NN.words.json` (edge-tts per-word timings) and resolves each `data-cue` anchor phrase to an absolute timestamp, used by `render_html` for audio-synced HTML reveals.
+- `scripts/cues.py` — pure anchor→cue-time resolver: reads per-scene `audio/NN.words.json` (per-word timings) and resolves each `data-cue` anchor phrase to an absolute timestamp, used by `render_html` for audio-synced HTML reveals.
 - **Before authoring or critiquing a remotion beat — and ALWAYS when a film measures as inert, when a gate blocks a full-bleed / cropped-type frame, or when you are about to argue about what "cinematic" means — read `references/launch-film-study.md`.** Four official launch films (Apple / OpenAI / Figma / Anthropic) downloaded and measured with one instrument against a film this skill delivered: which of them a DOM compositor can actually reach (Figma's — it is fully generative and tops the motion and light columns), the three moves to steal, why the old action-safe gate was inverted, and — the part that costs the most to relearn — the five ways a frame passes every energy floor and is still not finished.
 - `scripts/text_safe_qa.py <out_dir>` (or `--library`) — the **TEXT-SAFE gate** (remotion tier): asks the DOM, at each beat's settled frame, whether any TYPE is cut off by the canvas. It replaces `frame_safe_qa`'s EDGE-BLEED **error**, which was measurably INVERTED — the three registers whose type is genuinely cut read 1.00%/1.45%/4.40%, all UNDER its 4.5% error floor, while four deliberately full-bleed registers (9.6–35.2%) were all blocked, as would be 100% of the sampled frames of OpenAI's launch film, 57% of Figma's and 57% of Anthropic's. Coverage runs OPPOSITE to the defect, so no threshold fixes it. A **deliberate** frame-break needs no waiver: text clipped by an `overflow:hidden` ancestor SMALLER than the frame (a marquee, a mask, a crop window) is the author's intent, and a travelling world or a character texture marks its layer `data-bleed` with a written `data-bleed:` reason beside it (a test requires the reason). Full-bleed GRAPHICS are never a finding — only type can be destroyed by an edge. **This is what makes Figma-grade framing legal here**: full-bleed, floods, and type cropped by a container are now shippable.
 - `scripts/text_safe_qa.py <out_dir>` also measures **TYPE SIZE** (2026-10-16): the size a viewer sees — computed font-size × every CSS transform, or an SVG's screen transform (its viewBox) — against the frame's short side: under 2.2% (~24 px at 1080) is an ERROR on the film's OWN shots and a warning on a library register, under 2.75% (~30 px) a warning. Nothing measured size before: the first sweep found 53 of 194 registers under ~24 px and 70 more under ~30 px (`remotion/type_debt.json`, regenerated by `--library --type-size --write-debt`, may only shrink). Declared texture opts out with `data-small="why"`. It also reads each beat's TITLE (its largest type) and warns when most beats put it in the same ninth of the frame — the GPS design review's "every title top-left".
@@ -1157,7 +1157,7 @@ agent on the beats it points at.
   landing:** a `counter`/hero-stat scene flagged `props.climax:true` reaches its final value at ~68%
   then holds it static (no overshoot) so the key figure registers. **Word-synced chart builds:** a
   `chart` scene may carry a `props.cue` array (one anchor phrase per bar, in spoken order — the same
-  anchors the HTML tier uses); when it resolves (edge `audio/NN.words.json`, else a narration
+  anchors the HTML tier uses); when it resolves (`audio/NN.words.json`, else a narration
   text-position estimate via `cues.py`), each **bar grows** and its value label fades in exactly when
   the narrator speaks that figure, and a **counter counts up to land** on the spoken number — instead of
   the blind frame timer. No `cue` ⇒ the blind build (unchanged). Turns a narrated chart into a data video.
@@ -1169,11 +1169,11 @@ agent on the beats it points at.
   HTML pages (authored on `assets/html/base.css`, see `references/html-pages.md`) via headless
   **Google Chrome** — no new dependency. Each page's paused CSS reveals are captured frame-by-frame.
   **Audio-synced reveals:** tag each point's reveal element `data-cue-index="N"` (spoken order) and
-  `data-cue="<spoken anchor>"`. When edge-tts `audio/NN.words.json` exists, `render_html` resolves
+  `data-cue="<spoken anchor>"`. When `audio/NN.words.json` exists, `render_html` resolves
   each anchor's timestamp via `cues.py` and reveals each point exactly when its phrase is spoken.
-  With NO per-word timings (MiniMax/say/openai) it **estimates cues from the anchor's position in the
-  narration text** (`cues.estimate_cues_from_text`) — reveals still track the voice's pacing; only if
-  a scene has no anchors/narration does it fall back to the blind `anim_seconds` stagger.
+  Before the board is voiced it **estimates cues from the anchor's position in the narration text**
+  (`cues.estimate_cues_from_text`), for a draft; a voiced scene without word times is a `validate.py` ERROR. Only a
+  scene with no anchors/narration uses the blind `anim_seconds` stagger.
   **Fast capture (default):** frames are grabbed from ONE persistent Chrome over the DevTools
   Protocol as JPEG (`scripts/_cdp.py`) — one launch + many fast grabs instead of a cold Chrome per
   frame (~18× faster on a full render; ~5–7× per scene). If CDP can't run (no Chrome, old build,
@@ -1240,9 +1240,9 @@ agent on the beats it points at.
   film's prompt line running off the right edge (34.5-36.75 s) and nothing on four other films. Part of film_qc when a
   `film.html` exists.
 - `scripts/voice_asr_qa.py <film_dir> [--model small] [--json]` — the voice heard back: audio/voice.wav (else the
-  film's audio) transcribed once by faster-whisper with word times on the film's clock, each timeline line held
+  film's audio) transcribed once by faster-whisper, in the script's `language` (else the one heard), with word times on the film's clock, each timeline line held
   against what was heard in its span (numbers as numbers, plurals folded, a lexicon respelling accepted): 3+ script
-  words not heard = DROPPED, 3+ heard not in the line = EXTRA, median word offset over 0.35 s = DRIFT (all red); a
+  words (6+ characters in Japanese, Korean, Thai) not heard = DROPPED, 3+ heard not in the line = EXTRA, median word offset over 0.35 s = DRIFT (all red); a
   single word = WARN listen. Needs `pip install faster-whisper` (model downloads once; audio decoded by ffmpeg),
   else NOT MEASURED (exit 2). ~30 s for a 2-minute film. Part of film_qc ("voice") when timeline.json exists.
 - `scripts/geo.py place "<name>"` · `geo.py ne <film_dir> <layer> [--scale 10m|50m|110m] [--bbox W,S,E,N]` ·
@@ -1330,9 +1330,10 @@ agent on the beats it points at.
 - `scripts/film_deliver.py <film_dir> [--encode] [--grain 3] [--no-copy]` — the final encode (CRF 17, aq-mode 3, a
   fine temporal grain against banding: the Grok Bot night sky CAMBI 8.0 -> 4.1), `final.srt` = the captions the page's
   `data-caption` shows (else the classic chunker on the timeline's words), `out.cover.png` (the final film's hero shot, `data-caption` hidden), the Desktop copy.
-- `scripts/word_align.py --ref ref.mp3 --ref-words ref.words.json --target paid.mp3 --out paid.words.json` — word
-  starts carried from a timed edge recording onto an untimed one of the same words (DTW over log-mel; median 0-18 ms
-  on real voices); `say.py` calls it for minimax / openai / say voices; refuses silence and unrelated recordings.
+- `scripts/word_align.py <clip> --text "<the words it says>" [--lang en] [--out …]` — when each word of a clip is
+  spoken, offline: forced alignment of the known words (faster-whisper `small`), then each measured pause given to the
+  word it comes before (median ~20 ms against edge's own times, 5 languages). `say.py`, `tts.py` and `promo_film.py`
+  call it for every voice but edge; refuses a silent clip and one that does not say the words.
 - `scripts/script_audition.py` and `scripts/voice_qa.py` also read a director film's `script.json` (the audition picks
   hook, the payoff sequence's first line, the close sequence's first line and a middle pair; `--voice` auditions a
   candidate voice without changing the script).

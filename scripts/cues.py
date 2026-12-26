@@ -28,13 +28,15 @@ def _anchor_pos(narration, anchor, start=0):
     return m.start() if m else -1
 
 def _norm(s):
-    return re.sub(r"[^a-z0-9]+", " ", (s or "").casefold()).strip()
+    """The words of `s` in any alphabet, without case or punctuation. (Keeping a-z0-9 alone left a Russian or Arabic
+    anchor with nothing to match, and cut "für" into "f" and "r".)"""
+    return re.sub(r"[\W_]+", " ", _CJK.sub(" ", (s or "").casefold())).strip()
 
 _STOP = {"a","an","the","and","or","of","to","in","on","for","with","your","you","this","that","from","is","are","it","its"}
 
 def _find(words, phrase, start):
-    """First index >= start whose word/cue text matches the anchor; -1 if none. LATIN: whole-token match
-    on the first SIGNIFICANT token. CJK: substring-match the anchor against the JOINED word stream — CJK
+    """First index >= start whose word/cue text matches the anchor; -1 if none. SPACED SCRIPTS: the whole phrase in a
+    row, else (an engine that respelled part of it) its first SIGNIFICANT token. CJK: substring-match the anchor against the JOINED word stream — CJK
     text has no word gaps, so a multi-char anchor (扩散模型 = edge words 扩散+模型) never equals a single
     word; `_norm` would strip every CJK char to '' and match nothing (reveals silently fell back to an
     even spread). This mirrors `_anchor_pos` so the edge word-resolver agrees with the text estimator."""
@@ -56,6 +58,10 @@ def _find(words, phrase, start):
     toks = _norm(a).split()
     if not toks:
         return -1
+    said = [(t, i) for i in range(start, len(words)) for t in _norm(words[i].get("w", "")).split()]
+    for k in range(len(said) - len(toks) + 1):
+        if [t for t, _i in said[k:k + len(toks)]] == toks:
+            return said[k][1]
     key = next((t for t in toks if t not in _STOP), toks[0])
     for i in range(start, len(words)):
         wn = _norm(words[i].get("w", ""))

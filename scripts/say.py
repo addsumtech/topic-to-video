@@ -8,8 +8,8 @@
 The voice layer (scripts/tts.py `speak`): the engines (VoxCPM2, local and offline, the default when installed; edge
 neural, free; `minimax:` and `openai:` with the user's key; macOS `say`), the pronunciation lexicon ({written: spoken}, applied for the voice only and mapped back, so the
 caption keeps the written word), Chinese-voice initialisms spelled out ("AI" as A-I), and, for edge, per-word
-timings in <clip>.words.json under the WRITTEN words — the timeline captions and cuts are built from (for minimax /
-openai / say, which report none, they are ALIGNED from edge saying the same words: scripts/word_align.py). A transient
+timings in <clip>.words.json under the WRITTEN words — the timeline captions and cuts are built from. Edge reports them;
+every other voice's are worked out from its clip on this machine (scripts/word_align.py), nothing sent online. A transient
 edge failure is retried; any other failure stops with its reason (never a silent fallback to a different voice).
 
 THE VOICE is `tts.film_voice`, the one resolver `script_audition` plays: `--voice`, else the script's own `voice`, else
@@ -32,13 +32,14 @@ def voice_one(text, dest, voice, meta):
     import tts
     prov, name = tts._provider(voice)
     os.makedirs(os.path.dirname(os.path.abspath(dest)) or ".", exist_ok=True)
+    if prov != "edge" and tts.aligner_status()[1]:                 # before the voice is made (and paid for)
+        raise SystemExit("say: " + tts.aligner_status()[1])
     tts.speak_retrying(text, dest, meta, prov, name)
-    if prov != "edge":
-        # the timeline is built from per-word timings; this engine reports none, so they are aligned from the edge
-        # voice saying the same words, or for VoxCPM2 heard back by the local recogniser (scripts/word_align.py). No
-        # timings is an error here, never a guess.
+    if not os.path.exists(tts.words_path(dest)):
+        # the timeline is built from per-word timings and only edge reports its own; no timings is an error here,
+        # never a guess
         try:
-            tts.align_words(text, dest, meta, prov)
+            tts.align_words(text, dest, meta, prov, name)
         except RuntimeError as e:
             raise SystemExit("say: %s: %s" % (dest, e))
     return dest

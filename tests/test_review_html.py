@@ -510,13 +510,13 @@ def test_a_page_that_reads_another_films_theme_is_an_error(tmp_path):
             % (orig / "theme.css", orig / "photo.png"))
     (copy / "pages" / "scene_01.html").write_text(page)
     errs, warns = [], []
-    v._check_html_assets(str(copy), "pages/scene_01.html", False, 1, errs, warns)
+    v._check_html_assets(str(copy), "pages/scene_01.html", 1, errs, warns)
     assert any("ANOTHER film's theme.css" in e and str(orig) in e for e in errs), errs
     assert any("a file of another film" in w and "photo.png" in w for w in warns), warns
     # the original reading its own files is clean
     (orig / "pages" / "scene_01.html").write_text(page)
     errs, warns = [], []
-    v._check_html_assets(str(orig), "pages/scene_01.html", False, 1, errs, warns)
+    v._check_html_assets(str(orig), "pages/scene_01.html", 1, errs, warns)
     assert not any("another film" in x.lower() for x in errs + warns), (errs, warns)
 
 

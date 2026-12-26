@@ -1,5 +1,6 @@
 """promo_film: the shot-table check refuses what would render wrong, and the sound is pinned to the table's actions."""
 import os
+import subprocess
 import sys
 
 import pytest
@@ -210,6 +211,26 @@ def test_subtitles_follow_the_voice(tmp_path):
     subs = pf._subtitle_chunks("Open your image. Compare it.", str(words), 2.0, 2.0)
     assert [x[2] for x in subs] == ["Open your image.", "Compare it."]
     assert subs[0][0] == pytest.approx(2.0) and subs[1][0] == pytest.approx(3.1) and subs[1][1] > subs[1][0]
+
+
+def test_an_offline_line_has_its_subtitles_timed_from_its_own_voice(tmp_path, monkeypatch, capsys):
+    """No network: `say` speaks the line, and its words are timed from that clip, not by the length of the text."""
+    import tts
+    import word_align
+
+    def offline(*a, **k):
+        raise OSError("offline")
+    monkeypatch.setattr(tts, "speak", offline)
+    monkeypatch.setattr(pf.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(tts, "_resolve_say_voice", lambda *a: ("Samantha", None))
+    monkeypatch.setattr(tts, "_say", lambda text, dest, voice: subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=220:d=2", dest], check=True))
+    monkeypatch.setattr(word_align, "align", lambda *a: [
+        {"w": w, "t": t} for w, t in (("Open", 0.), ("it", .2), ("Compare", 1.4), ("it", 1.7))])
+    spec = {"shots": [{"kind": "page", "dur": 60, "say": "Open it. Compare it."}]}
+    subs = pf.voice_pass(str(tmp_path), spec)[0]["subtitles"]
+    assert subs[1]["from"] - subs[0]["from"] == round(1.4 * pf.FPS)
+    assert "timed by its LENGTH" not in capsys.readouterr().out
 
 
 def test_new_kinds_and_the_through_cut_are_checked(film):
@@ -794,3 +815,36 @@ def test_a_chinese_line_s_second_sentence_starts_on_its_own_first_word(tmp_path)
     wj.write_text(json.dumps([{"w": "It", "t": 0}, {"w": "researches", "t": 0.2}, {"w": "first.", "t": 0.8},
                               {"w": "Then", "t": 1.5}, {"w": "it", "t": 1.7}, {"w": "writes.", "t": 1.9}]))
     assert [a for a, _b, _t in pf._subtitle_chunks("It researches first. Then it writes.", str(wj), 0.0, 3.0)] == [0.0, 1.5]
+
+
+def test_a_promo_speaks_in_the_voice_it_names_and_is_never_given_another(tmp_path, monkeypatch):
+    """Every voice was sent to edge under its own name: `minimax:...` failed there and macOS `say` spoke the film."""
+    import tts
+    asked = []
+
+    def speak(text, dest, meta, prov, name):
+        asked.append((prov, name))
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=220:d=2", dest], check=True)
+    monkeypatch.setattr(tts, "speak", speak)
+    spec = {"voice": "minimax:Friendly_Person", "language": "en",
+            "shots": [{"kind": "page", "dur": 60, "say": "Open it. Compare it."}]}
+    assert len(pf.voice_pass(str(tmp_path / "a"), spec)[0]["subtitles"]) == 2 and asked == [("minimax", "Friendly_Person")]
+
+    def broke(*a, **k):
+        raise RuntimeError("minimax error 1008")
+    monkeypatch.setattr(tts, "speak", broke)
+    monkeypatch.setattr(tts, "_say", lambda *a: pytest.fail("another voice was put in its place"))
+    with pytest.raises(SystemExit, match="minimax could not speak line 0.*1008"):
+        pf.voice_pass(str(tmp_path / "b"), spec)
+
+
+def test_a_promo_line_without_word_times_stops_with_the_reason(tmp_path, monkeypatch):
+    import tts
+    monkeypatch.setattr(tts, "speak", lambda text, dest, meta, prov, name: subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=220:d=2", dest], check=True))
+
+    def untimed(*a):
+        raise RuntimeError("the clip does not say it")
+    monkeypatch.setattr(tts, "align_words", untimed)
+    with pytest.raises(SystemExit, match="no word times for its subtitles: the clip does not say it"):
+        pf.voice_pass(str(tmp_path), {"shots": [{"kind": "page", "dur": 60, "say": "Open it."}]})
