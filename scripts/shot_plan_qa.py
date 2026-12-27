@@ -12,6 +12,7 @@ The plan is the director's commitment to HOW each moment is made (references/pro
                                                                      # null, or {"id": null, "why": "<one line>"}
   "motion_voice": {"preset": "trusted|refined|bold|playful|calm|friendly|<own>", "main_frames": 21,
                    "easing": "cubic-bezier(0,0,0.2,1)", "overshoot": 1.0},
+  "type": {"display": "Bodoni Moda", "text": "Libre Caslon Text", "why": "the World's own front page, 1889"},
   "signature": {"idea": "the one visual idea only this subject could have", "shot": "s05"},
   "moments": [{"thing": "the #research tag", "from": "typed text", "to": "a pill in the post's tag slot",
                "why": "a tag IS what a typed word becomes", "shot": "s03"}, ...],   # 3-5 clever moments
@@ -48,7 +49,7 @@ ERRORS (the plan breaks the method):
     is only in one of them (the page draws its own times: the MRI page ran b07 0.3 s past the plan, 2026-12-18).
   --realism: a photoreal shot without design/realism/<shot>.json holding 1+ judged round and a result of "pass", or
     "accepted-loss" with its why (the realism loop ran before the clip was rendered).
-WARNINGS: two adjacent shots with the same job and technique (sameness; not when their framings differ); a straight
+WARNINGS: no `type` (the faces of the film's own words, and why: a default nobody chose); two adjacent shots with the same job and technique (sameness; not when their framings differ); a straight
 "cut" between two shots of the same framing (a jump cut); more than 3 "beat-cut"/whole-frame hits.
 Exit 0 clean (warnings allowed), 1 on any error, 2 on a usage error or a missing / unreadable plan.
 """
@@ -205,6 +206,10 @@ def evaluate(plan, film_dir=None):
         err.append("no signature idea: name the one visual idea only this subject could have, and the shot it owns")
     elif sig.get("shot") not in {s.get("id") for s in shots}:
         err.append("the signature idea is placed in shot %r, which the plan does not have" % sig.get("shot"))
+    ty = plan.get("type") if isinstance(plan.get("type"), dict) else {}
+    if not (str(ty.get("display", "")).strip() and str(ty.get("why", "")).strip()):
+        warn.append("no `type` (display, text, why): the film's own words are in a face nobody chose "
+                    "(references/type-faces.md)")
     ids = {s.get("id") for s in shots}
     moments = plan.get("moments") or []
     if len(moments) < 3:

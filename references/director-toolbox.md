@@ -437,6 +437,24 @@ budget — `--key "$(cat ~/.openai_key)" --budget <USD agreed>`, 2048x1152 (`--s
 `--quality high` image (estimated from its usage, kept in its record and `<film_dir>/.assets/imagegen_spend.jsonl`; an `--out` outside the film folder needs `--ledger <film>/.assets/imagegen_spend.jsonl` or the paid call is refused);
 past the budget it refuses: ask the user again. Google: later, not built.
 
+**A real photograph of a person** (or of any subject a camera caught) stays the photograph: whole, as a thing in a place,
+or cut out into a world made in its print, in that order (why: `agents/film-designer.md`). `scripts/photo_print.py`:
+- `ground <photo> img/x_wide.jpg --scale 0.52 --at 60,-170` puts the whole print on a 1920x1080 frame (`--size`) with its
+  own ground and grain carried on past its edges: room for a number or a caption beside a studio portrait. Refused where
+  an edge that shows holds picture (a street, a crowd): fill the frame with it instead, or show it as an object.
+- `tone <photo> --scale S` writes `<photo>.print.svg` and `<photo>.grain.png`. On the page the WORLD gets
+  `style="filter:url(img/x.print.svg#print)"` with the grain over it (`mix-blend-mode:overlay`), and the photograph sits above
+  both, untouched; rendered frames take `--world <folder> --out <folder>`. Single-tone photographs only.
+- `check <film_dir>` (run by `animatic.py --page` and `film_qc.py`) draws every cut-out with and without its photograph and
+  reds one whose colours were changed, whose world is another print, or whose shot does not say it is a reconstruction.
+  In `images_ok.json`: `{"img/x_cut.png": {"from": "img/x.jpg", "label": "Reconstruction"}}` (the words on the shot), or
+  `"object": "a paper figure on the desk"` for a thing lit by its scene, which is not judged.
+Look at the light's side, the scale and the cut edge yourself: the check sees colour only.
+
+**A page of an old book or magazine**: `asset_fetch.py <film_dir> archive <item id> 50-62` draws those pages small on one
+sheet, `... archive <item id> 58` fetches the one with the picture; crop it and declare the crop `from` the page. Commons
+has many of the same pictures; the Library of Congress refuses programs.
+
 **A real photograph that moves in 3D** (the documentary 2.5D look: history, place, people, a mission's own photos).
 `python3 scripts/photo_depth.py img/x.jpg` writes `img/x.depth.png` (16-bit, white = near; Depth Anything V2 Small,
 Apache-2.0, run locally with onnxruntime, 99 MB fetched once to `~/.topic-to-video/models/`; ~10 s a photo); declare

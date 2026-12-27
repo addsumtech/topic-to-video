@@ -14,6 +14,7 @@ GOOD = {
     "kind": "product",
     "motion_voice": {"preset": "trusted", "main_frames": 21, "easing": "cubic-bezier(0,0,0.2,1)", "overshoot": 1.0},
     "features": ["One sentence in", "Finished files out"],
+    "type": {"display": "Inter", "text": "Inter", "why": "the product's own interface face"},
     "signature": {"idea": "the prompt line deals out the finished files", "shot": "s02"},
     "moments": [
         {"thing": "the prompt line", "from": "a typed sentence", "to": "the task's title", "why": "the sentence IS the task", "shot": "s01"},
@@ -39,6 +40,13 @@ def _with(**changes):
 
 def test_a_sound_plan_passes():
     assert sq.evaluate(GOOD) == ([], [])
+
+
+def test_a_face_nobody_chose_is_said():
+    """The Nellie Bly trial (2026-12-27) set 1889 in a modern grotesque with no reason written, and nothing asked."""
+    for ty in (None, {"display": "Archivo"}, {"why": "it is neutral"}):
+        err, warn = sq.evaluate(_with(type=ty))
+        assert err == [] and [w for w in warn if "a face nobody chose" in w], ty
 
 
 def test_an_unmapped_feature_is_a_hole():

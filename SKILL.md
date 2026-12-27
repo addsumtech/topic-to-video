@@ -213,6 +213,7 @@ user approved.
   devices and the product's UI". An app's operating steps are RECORDED (`scripts/app_record.py`), a terminal is captured
   (`scripts/term_capture.py`), never redrawn. Drawn things: build-rules "Objects".
 - **Real material**: `imagefetch.py` (Commons, NASA), `asset_fetch.py`, `photo_depth.py` (a real photo moved by its own depth),
+  `photo_print.py` (a real person's photograph whole on its own ground, or a world made in its print; never pasted),
   `broll.py`, `geo.py`, page captures; generated atmosphere (`imagegen --prompt`), never a fact.
 - **Moves already tuned**, for small actions: `assets/html/moments.js`, `promo.js`, `explainer.js`, `motionkit.js`, `gsapseek.js`,
   `uikit.js`, `accents.js`, `math.js` (toolbox). **Accents** mark a moment the viewer should feel, sparingly
@@ -282,7 +283,7 @@ step.
 - **Ask before spending money** (cloud TTS, paid images: `imagegen --budget` = the USD the user agreed).
 - **Report honestly:** a red that cannot be fixed is reported with its output.
 
-Other references: `research-and-plan.md` (step 2), `taste-notes.md` and `ingenuity.md` (the eye, the idea), `video-looks.md`,
+Other references: `research-and-plan.md` (step 2), `taste-notes.md` and `ingenuity.md` (the eye, the idea), `type-faces.md`, `video-looks.md`,
 `visual-styles.md`, `promo-shotcraft.md`, `promo-moves.md`, `explainer-moves.md`, `icons.md`, `pipeline-scripts.md` (every
 script), `troubleshooting.md`, `engineering-case-law.md` (why the rules are what they are), `motion-grammar.md`,
 `launch-film-study.md`, `craft-standard.md`.

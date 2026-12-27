@@ -321,3 +321,31 @@ def test_a_permanent_api_error_is_not_told_to_wait_and_retry(monkeypatch):
     with pytest.raises(F.FetchError, match="not JSON") as got:
         F._http_json({"action": "query"})
     assert got.value.retryable and "wait a minute" in str(got.value)
+
+
+def test_a_rate_limit_is_said_aloud_and_another_process_waits_it_out_too(monkeypatch, capsys):
+    """2026-12-26: two designers fetched at once and each knocked through the other's wait; a silent two-minute wait looked
+    hung and was killed."""
+    waits, answers = [], [urllib.error.HTTPError("u", 429, "Too Many Requests", {"Retry-After": "20"}, None), b"ok"]
+
+    class R:
+        def __init__(self, b): self.b = b
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return self.b
+
+    def urlopen(req, timeout=0):
+        a = answers.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return R(a)
+    monkeypatch.setattr(F.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(F, "_sleep", waits.append)
+    assert F._get("https://upload.wikimedia.org/a.jpg", 5, "a") == b"ok"
+    assert waits == [20.0] and "waiting 20 s, then try 2 of 4" in capsys.readouterr().err
+    answers.append(b"b")                                    # a second program, the same host, inside the wait
+    F._get("https://upload.wikimedia.org/b.jpg", 5, "b")
+    assert len(waits) == 2 and 15 < waits[1] <= 20 and "rate-limiting this machine" in capsys.readouterr().err
+    answers.append(b"c")
+    F._get("https://archive.org/c.jpg", 5, "c")    # another host is not held up
+    assert len(waits) == 2

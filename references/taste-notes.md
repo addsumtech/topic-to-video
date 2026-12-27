@@ -27,8 +27,9 @@ clean void, and taken as a general rule it put planets, ships and price lists on
 - **Simple models, rich light.** A history film of 55 shots, seen 2026-12-22, whose people have no faces and whose armies
   are one soldier copied, still looks like cinema: low sun behind the subject, haze that separates near from far, one
   colour family per hour, long shadows, a lens that chooses. Light, air and framing carry more than polygons.
-- **Type has a voice.** A confident grotesk at large sizes, tight tracking; one word set in an italic serif (or the
-  accent colour) for the human beat ("That's a *wrap*."). Two families at most, used the same way all film.
+- **Type has a voice, and it is the subject's** (`type-faces.md`). For a present-day product: a confident grotesk at
+  large sizes, tight tracking; one word set in an italic serif (or the accent colour) for the human beat ("That's a
+  *wrap*."). Two families at most, used the same way all film.
 
 ## Depth and light
 - **Every frame has depth, even a flat one.** A soft radial glow behind the subject; blurred props in the foreground

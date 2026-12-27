@@ -13,6 +13,13 @@ def fixtures_dir():
     return os.path.join(HERE, "fixtures")
 
 
+@pytest.fixture(autouse=True)
+def _no_shared_cooldown(tmp_path_factory, monkeypatch):
+    """imagefetch writes a rate limit down for every process on the machine: a mocked 429 must not hold a real run up."""
+    import imagefetch
+    monkeypatch.setattr(imagefetch, "_COOL_DIR", str(tmp_path_factory.mktemp("cool")))
+
+
 # A RENDER A TEST STARTS CANNOT HANG THE SUITE. The 2026-11-05 full run sat 24 min on one `remotion still` at 0% CPU,
 # and an orphaned one burned 66% CPU for 50 min. Every real Remotion render a test runs (argv naming remotion and
 # still/render) goes through _common.watched_run — idle, fatal-line and wall-clock watch, the tree killed on a hang —

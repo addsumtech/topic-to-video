@@ -141,9 +141,8 @@ def evaluate(data, out_dir=None):
             # step 8 — the matcher used to drop the decimal point and let it through)
             anchors = [str(r).partition("#")[2] for r in refs if "#" in str(r)]
             if anchors:
-                na = [_src._norm(_src.spell_digits(x)) for x in anchors]
-                missing = [g for g in _src.number_groups(ev.get("claim") or "")
-                           if not any(_src.supports_number(x, g) for x in na)]
+                docs = [_src.text_of(out_dir, str(r).partition("#")[0].strip()) for r in refs]
+                missing = _src.unsupported_numbers(ev.get("claim") or "", anchors, docs)
                 if missing:
                     errors.append(f"evidence '{claim}…' states {', '.join(missing)}, which no passage it cites "
                                   f"contains — quote the passage that gives the figure, or fix the claim")

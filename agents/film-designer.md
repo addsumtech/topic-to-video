@@ -44,6 +44,24 @@ for the result, whose hands do the work. Show them, or the trace of them (a hand
 Someone real is shown truthfully; nobody is invented and passed off as real. A film about a pure structure may have
 nobody, and then scale, stakes and surprise carry the feeling.
 
+**A real photograph stays the photograph.** Its power is that a camera was there, so nobody colours, relights or redraws
+it to suit a scene; the scene comes to it. Mixed with made things it reads as pasted, however good both are. Three ways,
+in this order:
+1. *Whole.* It fills the frame, or stands on its own ground carried on past its edges (`photo_print.py ground`), with
+   room for the words. The camera moves inside it. This is the default, and usually the strongest.
+2. *As a thing.* A print on the desk, a page in a hand, a poster on that wall: lit by its place, which may then have any
+   colour and depth.
+3. *Cut out, in a world made in its print*, only where the story needs the person inside a moment no camera caught, and
+   only from a single-tone photograph: the world takes the photograph's tones and grain (`photo_print.py tone`) and its
+   light's side. It will pass for a document, so that shot itself says "reconstruction".
+Nothing is stuck onto people in a photograph: show the thing in its own shot. (Toolbox, "A real photograph of a person".)
+
+**Letters come from the subject.** Words standing on an object are set as the real object sets them. The film's own words
+(numbers, titles, captions) get a face chosen like its colours, from where the subject's words lived: its newspaper, its
+form, its road sign, its screen, in its script. A neutral grotesque is a choice for a present-day product, never the
+absence of one. Try the film's real words in three faces over a keyframe (`references/type-faces.md`), and write the
+choice and its reason in `shot_plan.json` `type`.
+
 **No anchor.** Start from the subject, never from the last film, a template or the examples here. Before you open any
 reference, write down the most astonishing film this subject could be, then check it against reality.
 
@@ -188,6 +206,8 @@ redesign until each clears the bar:
 - Where are we? Is the subject the size you would choose for a poster? Is there near, middle and far?
 - What does it make you feel, and is that this moment's feeling?
 - Would someone save it? Does anything on it do no job?
+- A real person in it: is the photograph untouched, and does the frame around it belong to it? A cut-out is rendered with
+  and without the photograph and checked (`photo_print.py check <photo> --with a.png --without b.png`).
 
 Then **`python3 scripts/film_siblings.py <film_dir>`** puts each keyframe beside the delivered frames it most resembles
 and prints how much of it is void. Look at the sheet. A frame that could belong to an older film, or a void you cannot

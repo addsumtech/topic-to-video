@@ -306,6 +306,46 @@ def supports_number(passage_norm, group):
     return len(ends) == 2 and all(e and _contains(passage_norm, e) for e in ends)
 
 
+# A figure crosses units with its language: a filing "in millions" prints 297,247, and a Chinese line says 2972.47亿.
+# The Costco brief (2026-12-26) was refused for an honest figure, and its author had to write "297,247 百万" to pass.
+# The unit after a claim's number, a unit after the passage's number, and the scale the document declares for its tables
+# are read; the two amounts must agree to the claim's last digit, and within 1 %.
+_UNIT = {"万亿": 1e12, "千亿": 1e11, "百亿": 1e10, "十亿": 1e9, "亿": 1e8, "千万": 1e7, "百万": 1e6, "十万": 1e5, "万": 1e4,
+         "億": 1e8, "萬": 1e4, "兆": 1e12, "thousand": 1e3, "million": 1e6, "billion": 1e9, "trillion": 1e12, "bn": 1e9, "tn": 1e12}
+_UNIT_RE = "|".join(sorted(_UNIT, key=len, reverse=True))
+_WITH_UNIT = re.compile(r"(\d+(?:[.,\-]\d+)*)(%s)?" % _UNIT_RE, re.I)
+_SCALE = re.compile(r"\b(?:in|\$)\s*(thousands|millions|billions)\b", re.I)
+
+
+def amounts(text, scales=()):
+    """[(the number as _norm keeps it, [the values it may stand for])] of a text; an unmarked number also stands for
+    itself times each scale its document declares."""
+    out = []
+    for g, u in _WITH_UNIT.findall(_norm(_without_names(text))):
+        ends = [float(e) for e in g.split("-") if re.fullmatch(r"\d+(?:\.\d+)?", e)]    # a version gives no amount
+        out.append((g, [e * k for e in ends for k in ([_UNIT[u.lower()]] if u else [1, *scales])]))
+    return out
+
+
+def unsupported_numbers(claim, passages, documents=()):
+    """The numbers `claim` states that none of the `passages` gives, in its own digits or as the same amount in another
+    unit. `documents` are the whole sources, read only for the scale they declare ("in millions")."""
+    scales = {_UNIT[m.lower()[:-1]] for d in documents for m in _SCALE.findall(d or "")}
+    texts = [spell_digits(p) for p in passages]
+    normed, given = [_norm(t) for t in texts], [v for t in texts for _g, vs in amounts(t, scales) for v in vs]
+    missing = []
+    for g, u in _WITH_UNIT.findall(_norm(_without_names(claim))):
+        if any(supports_number(p, g) for p in normed):
+            continue
+        ends = g.split("-")
+        k = _UNIT[u.lower()] if u else 0
+        if k and all(any(abs(float(e) * k - v) <= min(k * 10.0 ** -len(e.partition(".")[2]) / 2 + 1e-6 * k, .01 * v) for v in given)
+                     for e in ends if re.fullmatch(r"\d+(?:\.\d+)?", e)) and all(re.fullmatch(r"\d+(?:\.\d+)?", e) for e in ends):
+            continue
+        missing.append(g)
+    return missing
+
+
 def resolve(out_dir, ref):
     """(ok, detail) for one `source_ref`.
 

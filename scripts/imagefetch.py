@@ -120,11 +120,48 @@ def _failure(what, err, tries=1):
                       % (what, tries, "" if tries == 1 else "s", _describe(err), reason, _advice(kind)), kind)
 
 
+# A service that says "too many requests" says it to this whole address, not to one program: two designers fetching at
+# once each kept knocking through the other's wait, and a run that slept two minutes in silence looked hung and was
+# killed (2026-12-26). The wait is written down per host for every process on this machine, and said aloud.
+_COOL_DIR = os.path.join(os.path.expanduser("~"), ".topic-to-video", "cooldown")
+
+
+def _cool_file(url):
+    return os.path.join(_COOL_DIR, re.sub(r"[^\w.-]", "_", urllib.parse.urlparse(url).netloc or "host"))
+
+
+def _heed(url):
+    """Wait out a rate limit another process on this machine has met on the same host."""
+    try:
+        left = float(open(_cool_file(url), encoding="utf-8").read()) - time.time()
+    except (OSError, ValueError):
+        return
+    if 0 < left <= _RETRY_AFTER_CAP_S + 1:
+        print("[imagefetch] %s is rate-limiting this machine: waiting %.0f s" % (os.path.basename(_cool_file(url)), left),
+              file=sys.stderr, flush=True)
+        _sleep(left)
+
+
+def _wait_aloud(url, err, attempt):
+    s = _wait_for(err, attempt)
+    if _kind(err) == "rate-limit":
+        try:
+            os.makedirs(_COOL_DIR, exist_ok=True)
+            with open(_cool_file(url), "w", encoding="utf-8") as f:
+                f.write("%.1f" % (time.time() + s))
+        except OSError:
+            pass                                     # the note is a courtesy to other processes; the wait still happens
+    print("[imagefetch] %s: %s; waiting %.0f s, then try %d of %d" % (
+        urllib.parse.urlparse(url).netloc, _describe(err), s, attempt + 2, _RETRIES + 1), file=sys.stderr, flush=True)
+    _sleep(s)
+
+
 def _get(url, timeout, what):
     """GET `url` and return its bytes, retrying a transient failure (see the note above). A transient
     failure that outlasts the retries raises FetchError; any other error propagates as it is, so a caller can
     tell "this one file is gone" (a 404) from "the service is unreachable"."""
     last = None
+    _heed(url)
     for attempt in range(_RETRIES + 1):
         req = urllib.request.Request(url, headers={"User-Agent": _UA})
         try:
@@ -135,7 +172,7 @@ def _get(url, timeout, what):
                 raise
             last = e
             if attempt < _RETRIES:
-                _sleep(_wait_for(e, attempt))
+                _wait_aloud(url, e, attempt)
     raise _failure(what, last, _RETRIES + 1)
 
 
@@ -670,12 +707,18 @@ def candidate_sheet(keep, path):
         f = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 15)
     except OSError:
         f = ImageFont.load_default()
+    limited = False                                  # one refusal that outlasted the retries: the rest are not asked for
     for k, (c, _r) in enumerate(keep):
         x, y = (k % cols) * tw, (k // cols) * (th + 44)
         try:
+            if limited:
+                raise ValueError("rate-limited")
             t = Image.open(BytesIO(_get(c["url"], 20, "a preview"))).convert("RGB")
             t.thumbnail((tw - 8, th - 8))
             im.paste(t, (x + (tw - t.width) // 2, y + (th - t.height) // 2))
+        except FetchError as e:
+            limited = e.kind == "rate-limit"
+            dr.text((x + 10, y + th // 2), "(no preview: run it again)", fill="grey", font=f)
         except Exception:                           # noqa: BLE001 — a preview that will not load is said, not fatal
             dr.text((x + 10, y + th // 2), "(no preview)", fill="grey", font=f)
         size = "%sx%s" % (c["width"], c["height"]) if c.get("width") else "size on fetch"
@@ -689,7 +732,8 @@ def candidate_sheet(keep, path):
 # Every picture a film page names must say where it came from: its own sidecar (written by fetch()), or an entry in
 # <film_dir>/images_ok.json — {"<file>": {"from": "<a file with a sidecar>"}} for a crop or treatment of a sourced
 # picture (its credit carries over), {"own": "<why>"} for a picture the film made (a render, a computed image),
-# {"generated": "<why>"} for generated atmosphere (never a real subject). A key ending in "/" speaks for every picture in
+# {"generated": "<why>"} for generated atmosphere (never a real subject). A cut-out of a real photograph also says how it
+# is shown, "object" or "label" (photo_print.py). A key ending in "/" speaks for every picture in
 # that folder (a film's own rendered frames: {"final/": {"own": "..."}}). The user's material (input/) and the film's
 # own renders (clips/, work/, design/) need nothing.
 # WHY: the MRI film showed a chest X-ray, knee and spine scans and a brain slice cropped from licensed originals in

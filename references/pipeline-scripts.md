@@ -188,7 +188,9 @@ finding it prints that you do not understand.
   subject from Commons video only, a generic scene from Mixkit stock video (no key); the record
   is imagefetch's shape, and conform writes native-fps frames declared in images_ok.json (toolbox, "B-roll").
 - `scripts/asset_fetch.py <film_dir> polyhaven <id> [--res 2k] | svs <page> <file> [--rows R0-R1] | nasa-image <id> |
-  nasa-3d <folder> | khronos <Model>` — HDRIs, textures, models and rasters for 3D shots from sources whose licence is on
+  nasa-3d <folder> | khronos <Model> | ambientcg <id> | smithsonian <record> | archive <item> <page | A-B> | font "<Family>"` —
+  HDRIs, textures, models and rasters for 3D shots, a page of an old book or magazine (Internet Archive, out of US
+  copyright by its date) and free typefaces (Google Fonts), from sources whose licence is on
   record (Poly Haven CC0, NASA public domain, Khronos per-model `legal`), each file's licence and credit in imagefetch's
   sidecar shape under `<film_dir>/assets/` (film_deliver credits them as "Assets"); anything else is refused. `--rows`
   reads rows of a huge uncompressed TIFF by HTTP range only.
@@ -1252,6 +1254,10 @@ agent on the beats it points at.
   OpenStreetMap via Overpass (ODbL; three public servers with backoff; a failure is said, never "nothing there").
   Drawn by `assets/html/geo.js` (Geo.fit / Geo.svg / P.xy). Measured on Shenzhen (2026-11-20): place 1 s; admin_1 at
   10m 7 min on its first download (41 MB), then cached; the coast at OSM detail 1039 ways in ~60 s.
+- `scripts/photo_print.py ground <photo> <out.jpg> --scale S --at X,Y [--size WxH] [--crop x,y,w,h] | tone <photo> [--scale S]
+  [--world in --out out] | check <film_dir> [--page film.html] | check <photo> --with a.png --without b.png` — a real
+  photograph in a film: carried on past its edges on its own ground, a made world brought to its tones and grain, and a
+  red for a person cut out and pasted (colours at equal lightness: real prints 0-3.8 apart, three pasted frames 9-14).
 - `scripts/photo_depth.py <image> [--out <depth.png>]` — a depth map for one still photo, for the 2.5D move drawn by
   `assets/html/depthphoto.js` (toolbox "A real photograph that moves in 3D"): a 16-bit grayscale PNG, 65535 = nearest,
   at the model's working size (short side 518, the photo's aspect), default `<stem>.depth.png` beside the image.

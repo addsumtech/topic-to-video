@@ -60,3 +60,16 @@ def test_the_sources_folder_given_as_the_film_folder_resolves_to_the_film(tmp_pa
     s.add(str(tmp_path / "sources"), "x", "a passage", "https://example.test", "web")
     assert (tmp_path / "sources" / "index.json").is_file() and not (tmp_path / "sources" / "sources").exists()
     assert "x" in s.load(str(tmp_path))
+
+
+def test_a_figure_said_in_another_unit_is_the_same_figure():
+    """The Costco brief (2026-12-26): a filing in millions prints 297,247; its Chinese line says 2972.47亿 and was refused."""
+    import sources as s
+    doc = "CONSOLIDATED STATEMENTS OF INCOME (amounts in millions, except per share data)"
+    for claim, passage, documents, missing in (
+            ("净销售额 2972.47亿美元", "$ 297,247 $ 269,912", [doc], []), ("会员费 59亿", "increased 11% to $5,907", [doc], []),
+            ("5.9 billion in fees", "$5,907 million", [], []), ("14亿人", "1.4 billion people", [], []),
+            ("2-3亿", "200-300 million", [], []),
+            ("2972.47亿", "297,247", ["no scale is declared"], ["2972.47"]), ("2872亿", "297,247", [doc], ["2872"]),
+            ("约3万亿", "297,247", [doc], ["3"]), ("售价35元", "3.5", [doc], ["35"]), ("2-4亿", "200-300 million", [], ["2-4"])):
+        assert s.unsupported_numbers(claim, [passage], documents) == missing, (claim, passage)

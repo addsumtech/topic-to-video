@@ -595,6 +595,10 @@ def main(argv):
     ph_probs, ph = physics_list(plan, shots)
     import register_qa
     reg_probs, share, _per = register_qa.check(d, plan, shots, seen)
+    import photo_print
+    pasted = photo_print.check_page(d, vals["page"]) if vals["page"] else []     # a person cut out onto a made scene
+    if pasted:
+        found["photographs"] = "\n".join("%s %s: %s" % x for x in pasted)
     missing = [s["id"] for s in shots if not bd[s["id"]] and not steps.get(s["id"])]
     print("[animatic] %s  %.1f s, %d shots (%d with a board, %d BOARD MISSING%s)%s" % (
         os.path.relpath(out, d), total, len(shots), len(shots) - len(missing), len(missing),

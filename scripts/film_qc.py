@@ -28,7 +28,8 @@ controls colliding on the page over time, a readable line cut by the frame's edg
 the 32 px floor), film_copy_qa (every word shown
 comes from the sources or is declared), fact_qa (every spoken line and stated label passed agents/fact-checker.md as
 it reads now), picture_legibility_qa (a picture on screen that shows almost nothing), blur_qa (a real picture
-held out of focus), placeholder_qa (a screen showing empty bars or blocks where its content should be) and imagefetch --check (every picture the page names says where it came from, under a licence a film may carry);
+held out of focus), placeholder_qa (a screen showing empty bars or blocks where its content should be) and imagefetch --check (every picture the page names says where it came from, under a licence a film may carry); with a shot_plan.json,
+photo_print check (a person cut out of a real photograph belongs to the frame around them, and the shot says it is a reconstruction);
 with a stage3d page, stage_contacts_qa (nothing passes through anything); pan_speed_qa (no camera whip that strobes);
 repetition_qa (advisory: one staging repeated as the film's device); with a shot_plan.json or timeline.json, light_match_qa (advisory:
 a straight cut inside one sequence that flips the light warm <-> cool); banding_qa (dark gradients stepping after the
@@ -68,7 +69,7 @@ PAGE_CHECKS = ("overlaps", "copy", "facts", "pictures", "blur", "placeholders", 
 # stays red is what a viewer cannot forgive: a wrong or unreadable word, a cut-off or blurred picture, a flash, a jump
 # back in time, a dropped frame.
 LOOK = ("glide", "shake", "pan speed", "soft")
-FILM_WIDE = ("repetition", "light", "mix", "shot plan", "voice", "images", "facts", "realism")
+FILM_WIDE = ("repetition", "light", "mix", "shot plan", "voice", "images", "facts", "realism", "photographs")
 
 
 def _type_clock(d):
@@ -108,6 +109,8 @@ def checks(d, video, plan, span=None, page_dir=None):
                 ("blur", [py, os.path.join(HERE, "blur_qa.py"), page_dir] + pspan),
                 ("placeholders", [py, os.path.join(HERE, "placeholder_qa.py"), page_dir] + pspan),
                 ("images", [py, os.path.join(HERE, "imagefetch.py"), "--check", page_dir])]
+        if os.path.isfile(os.path.join(page_dir, "shot_plan.json")):
+            out.append(("photographs", [py, os.path.join(HERE, "photo_print.py"), "check", page_dir]))
     if _uses_stage3d(page_dir):
         out.append(("contacts", [py, os.path.join(HERE, "stage_contacts_qa.py"), page_dir] + pspan))
     out.append(("pan speed", [py, os.path.join(HERE, "pan_speed_qa.py"), d]))

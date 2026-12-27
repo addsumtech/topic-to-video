@@ -186,3 +186,49 @@ def test_a_smithsonian_model_is_fetched_only_when_cc0_with_its_units_in_the_reco
     assert (rec["license"], rec["units"], rec["source"], rec["artist"]) == (
         "CC0", "cm", "http://n2t.net/ark:/65665/nvX", "National Air and Space Museum")
     assert "CC0 · Smithsonian Open Access" in af.credit_lines(str(tmp_path))[0]
+
+
+def test_a_page_of_an_old_magazine_is_public_domain_by_its_date_and_a_newer_one_is_refused(tmp_path, monkeypatch):
+    import datetime
+    page = io.BytesIO()
+    Image.new("RGB", (60, 90), "white").save(page, "JPEG")
+    item = "sim_cosmopolitan_1890-04_8_6"
+    pages = {af.IA + "metadata/%s/metadata" % item: {"result": {"title": "The Cosmopolitan 1890-04", "date": "1890-04"}},
+             af.IA + "metadata/new/metadata": {"result": {"title": "New", "date": "1995"}},
+             af.IA + "metadata/none/metadata": {}}
+    for n in (57, 58):
+        pages[af.IA + "download/%s/page/n%d_small.jpg" % (item, n)] = page.getvalue()
+    pages[af.IA + "download/%s/page/n58.jpg" % item] = page.getvalue()
+    _web(monkeypatch, pages)
+    one = af.fetch(str(tmp_path), "archive", [item, "58"])
+    rec = json.load(open(one[0] + ".json"))
+    assert rec["license"] == "Public domain (published 1890)" and rec["source"].endswith("/page/n58")
+    sheet = af.fetch(str(tmp_path), "archive", [item, "57-58"])
+    assert Image.open(sheet[0]).size == (600, 444) and json.load(open(sheet[0] + ".json"))["pages"] == [57, 58]
+    with pytest.raises(af.Refused, match="dated 1995"):
+        af.fetch(str(tmp_path), "archive", ["new", "3"])
+    with pytest.raises(ValueError, match="no item"):
+        af.fetch(str(tmp_path), "archive", ["none", "3"])
+    # 95 full years: what was published in 1930 is free from 1 January 2026
+    pages[af.IA + "metadata/edge/metadata"] = {"result": {"title": "Edge", "date": "1930"}}
+    af.archive("edge", "1", datetime.date(2026, 1, 1))
+    with pytest.raises(af.Refused):
+        af.archive("edge", "1", datetime.date(2025, 12, 31))
+
+
+def test_a_typeface_comes_with_its_licence_text(tmp_path, monkeypatch):
+    import urllib.error
+    pb = b'name: "Old Standard TT"\ndesigner: "Alexey Kryukov"\nfonts {\n  filename: "OldStandard-Regular.ttf"\n}\n'
+    web = {af.GF + "ofl/oldstandardtt/METADATA.pb": pb, af.GF + "ofl/oldstandardtt/OldStandard-Regular.ttf": b"f" * 10,
+           af.GF + "ofl/oldstandardtt/OFL.txt": b"SIL OPEN FONT LICENSE"}
+
+    def get(url):
+        if url not in web:
+            raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+        return web[url]
+    monkeypatch.setattr(af, "_fetch", get)
+    got = af.fetch(str(tmp_path), "font", ["Old Standard TT"])
+    assert [os.path.basename(p) for p in got] == ["OldStandard-Regular.ttf", "OFL.txt"]
+    assert json.load(open(got[0] + ".json"))["license"] == "SIL Open Font License 1.1"
+    with pytest.raises(ValueError, match="no family"):
+        af.fetch(str(tmp_path), "font", ["Helvetica Neue"])

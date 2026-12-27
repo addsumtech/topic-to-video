@@ -4,6 +4,14 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 
 ## Unreleased
 
+### Real photographs, and letters that belong to the subject
+- **A real photograph of a person stays the photograph.** A trial film cut two women's own 1890 portraits out, coloured them and set them on modelled scenes; every frame read as pasted. The designer now shows a photograph whole, or as a thing in a place, or, last, in a world made in the photograph's own tones, with "reconstruction" on that shot.
+- **`scripts/photo_print.py`** does each: it carries a photograph's own ground past its edges to fill the frame, brings a page or rendered frames to a print's tones and grain, and is red on a person pasted into another picture (`animatic.py`, `film_qc.py`). Measured: real prints are 0 to 3.8 apart in colour at one brightness, the three pasted frames 9 to 14. A colour photograph cannot be judged this way, so its cut-out in a made scene is refused.
+- **The film's own words get a face chosen for the subject,** with the reason in the plan (`references/type-faces.md`: by period, trade and script, Chinese included). `asset_fetch.py <film> font "<Family>"` fetches any free Google Fonts family with its licence.
+- **A page of an old book or magazine:** `asset_fetch.py <film> archive <item> 50-62` shows the pages on one sheet, a single number fetches one (Internet Archive, only what is out of US copyright by its date).
+- **A rate limit is said aloud and shared:** a picture search that waits says for how long and why, and two programs fetching at once wait together (`imagefetch.py`).
+- **The number check crosses units** (`brief_qa.py`): a filing "in millions" that prints 297,247 supports a Chinese line's 2972.47亿. It refused honest figures.
+
 ### Your own clips, and vertical films
 - **Your own video can be used in a film:** `broll.py add <film_dir> <clip>...` copies it in, declares it yours (no credit line) and draws a sheet to look at. A clip held upright, an uneven phone frame rate and an iPhone's HDR colours are taken care of. Before, a single clip was an error, and clips in a folder were skipped without a word.
 - **Nothing in a material folder is skipped silently** (`ingest.py`): every file it does not read is named, `NOT READ`. WebP is read, and HEIC on macOS.

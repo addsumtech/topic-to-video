@@ -9,6 +9,8 @@ with that licence and credit written beside every file (imagefetch.py's record, 
     python3 scripts/asset_fetch.py <film_dir> khronos <Model>               # the glTF Sample Assets
     python3 scripts/asset_fetch.py <film_dir> ambientcg <id> [--res 2k]     # an ambientCG texture set (its maps)
     python3 scripts/asset_fetch.py <film_dir> smithsonian <record id> [<file.glb>]   # a Smithsonian Open Access 3D model
+    python3 scripts/asset_fetch.py <film_dir> archive <item id> <page | A-B>  # a page of an old book or magazine
+    python3 scripts/asset_fetch.py <film_dir> font "<Family>"               # a free typeface (Google Fonts)
     python3 scripts/asset_fetch.py <film_dir> --credits                     # the credit lines of every asset fetched
 
 Files land in <film_dir>/assets/<source>/<id>/, each with `<file>.json` (title, licence, artist, credit, source,
@@ -21,7 +23,9 @@ credited to someone else, or an SVS page naming a copyright, is REFUSED; Khronos
 `legal`, and every entry must be a free licence (CC0, CC BY, CC BY-SA; an NC/ND part or a licence such as SCEA
 refuses the model); ambientCG, CC0 for every asset (docs.ambientcg.com/license), its creation method (photo-
 approximated, photogrammetry or procedural) kept in the record; Smithsonian Open Access, CC0 only: the record's
-metadata_usage AND the 3D package's usage must both say "CC0" (si.edu/openaccess), anything else is REFUSED. No other
+metadata_usage AND the 3D package's usage must both say "CC0" (si.edu/openaccess), anything else is REFUSED. Internet Archive,
+only an item its catalogue dates to a year whose publications are out of US copyright (95 full years); Google Fonts, its
+METADATA.pb's OFL, Apache or UFL licence, the licence text saved beside the font. No other
 source has a licence on record here: fetch pictures with imagefetch.py.
 
 smithsonian  <record id> is the Open Access id (ld1-...) or edanmdm:<record_ID> (si.edu/object/<slug>:<record_ID>).
@@ -29,6 +33,11 @@ smithsonian  <record id> is the Open Access id (ld1-...) or edanmdm:<record_ID> 
          names them and wants one. The package's UNITS (m, cm, mm) go in the record: a model in cm is 100x too big in
          glTF metres (scripts/model_check.py --size shows it). The API key is $DATA_GOV_API_KEY, else api.data.gov's
          DEMO_KEY (works, but ~10 requests an hour per IP); a free key: https://api.data.gov/signup/.
+
+archive  <item id> is the last part of archive.org/details/<item id>; the page is the scan's number in the viewer's
+         address (/page/n58 is 58). A-B draws those pages small on one numbered sheet, to find the picture; one number
+         fetches the page at its full size (crop the picture out and declare it in images_ok.json `from`). The date is
+         the CATALOGUE's: a modern edition can carry the original's year, so look at the title page.
 
 --res    the resolution Poly Haven serves (1k, 2k, 4k, 8k ...): the one asked for, else the largest under it, else
          the smallest it has. A texture set is its Diffuse, Rough, nor_gl and Displacement maps; a model is its glTF
@@ -70,10 +79,13 @@ NASA_TERMS = ("NASA media: no NASA insignia or logo, and no endorsement implied 
 SI = "https://api.si.edu/openaccess/api/v1.0/content/"
 SI_KEY = "DATA_GOV_API_KEY"
 SI_SIGNUP = "get a free api.data.gov key at https://api.data.gov/signup/ and export %s=<key>" % SI_KEY
-SOURCES = ("polyhaven", "svs", "nasa-image", "nasa-3d", "khronos", "ambientcg", "smithsonian")
+IA = "https://archive.org/"
+GF = "https://raw.githubusercontent.com/google/fonts/main/"
+FONT_LICENCES = {"ofl": "SIL Open Font License 1.1", "apache": "Apache License 2.0", "ufl": "Ubuntu Font Licence 1.0"}
+SOURCES = ("polyhaven", "svs", "nasa-image", "nasa-3d", "khronos", "ambientcg", "smithsonian", "archive", "font")
 _USAGE = ("usage: asset_fetch.py <film_dir> polyhaven <id> [--res 2k] | svs <page id> <file> [--rows R0-R1] | "
           "nasa-image <nasa_id> | nasa-3d <folder> | khronos <Model> | ambientcg <id> [--res 2k] | "
-          "smithsonian <record id> [<file.glb>];  "
+          "smithsonian <record id> [<file.glb>] | archive <item id> <page | A-B> | font \"<Family>\";  "
           "asset_fetch.py <film_dir> --credits")
 
 
@@ -293,6 +305,71 @@ def smithsonian(record, name=None):
     return meta, [(f["filename"], f["url"])], None
 
 
+def archive(item, page, today=None):
+    """A page (or the pages A-B, small) of an Internet Archive book or magazine that is out of US copyright."""
+    import datetime
+    md = _json(IA + "metadata/%s/metadata" % urllib.parse.quote(item)).get("result")
+    if not md:
+        raise ValueError("no item %r on archive.org" % item)
+    m = re.match(r"(\d{4})", str(md.get("date") or md.get("year") or ""))
+    last = (today or datetime.date.today()).year - 96
+    if not m or int(m.group(1)) > last:
+        raise Refused("%s: dated %s; only publications of %d or earlier are out of US copyright by age" % (
+            item, m.group(1) if m else "nowhere in its record", last))
+    span = re.match(r"(\d+)-(\d+)$", page)
+    if not span and not page.isdigit():
+        raise ValueError("a page is a number (58) or a span (50-62), not %r" % page)
+    title = md.get("title") if isinstance(md.get("title"), str) else item
+    first, name = (int(span.group(1)), "pages_%s.jpg" % page) if span else (int(page), "page_%s.jpg" % page)
+    meta = {"title": "%s (%s)" % (title, m.group(1)), "license": "Public domain (published %s)" % m.group(1),
+            "artist": md.get("creator") if isinstance(md.get("creator"), str) else "", "provider": "Internet Archive",
+            "source": IA + "details/%s/page/n%d" % (item, first)}
+    if not span:
+        return meta, [(name, IA + "download/%s/page/n%s.jpg" % (urllib.parse.quote(item), page))], None
+    a, b = int(span.group(1)), int(span.group(2))
+    if not 0 <= b - a < 40:
+        raise ValueError("a sheet shows 1 to 40 pages, not %d-%d" % (a, b))
+    return meta, [(name, [(n, IA + "download/%s/page/n%d_small.jpg" % (urllib.parse.quote(item), n)) for n in range(a, b + 1)])], None
+
+
+def _sheet(pages):
+    """JPEG bytes of the pages [(number, url)] small on one numbered sheet."""
+    from PIL import Image, ImageDraw
+    tw, th, cols = 300, 420, min(6, len(pages))
+    im = Image.new("RGB", (cols * tw, -(-len(pages) // cols) * (th + 24)), "white")
+    d = ImageDraw.Draw(im)
+    for k, (n, url) in enumerate(pages):
+        t = Image.open(io.BytesIO(_fetch(url))).convert("RGB")
+        t.thumbnail((tw - 8, th))
+        x, y = (k % cols) * tw, (k // cols) * (th + 24)
+        im.paste(t, (x + (tw - t.width) // 2, y))
+        d.text((x + 8, y + th + 6), "page %d" % n, fill="black")
+    b = io.BytesIO()
+    im.save(b, "JPEG", quality=85)
+    return b.getvalue()
+
+
+def font(family):
+    """Every file of a Google Fonts family, with its licence text."""
+    slug = re.sub(r"[^a-z0-9]", "", family.lower())
+    for lic in FONT_LICENCES:
+        try:
+            md = _fetch(GF + "%s/%s/METADATA.pb" % (lic, slug)).decode("utf-8")
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+    else:
+        raise ValueError("no family %r on Google Fonts (fonts.google.com spells the name)" % family)
+    who = re.search(r'^designer: "([^"]*)"', md, re.M)
+    text = {"ofl": "OFL.txt", "apache": "LICENSE.txt", "ufl": "LICENCE.txt"}[lic]
+    base = GF + "%s/%s/" % (lic, slug)
+    files = re.findall(r'filename: "([^"]+\.ttf)"', md)
+    return ({"title": family, "license": FONT_LICENCES[lic], "artist": who.group(1) if who else "", "provider": "Google Fonts",
+             "source": "https://fonts.google.com/specimen/" + family.replace(" ", "+")},
+            [(f, base + urllib.parse.quote(f)) for f in dict.fromkeys(files)] + [(text, base + text)], None)
+
+
 def fetch(film_dir, source, args, res="2k", rows=None):
     """Fetch one asset into <film_dir>/assets/<source>/<id>/; returns the paths written. Raises Refused (no free
     licence on record: nothing written), ValueError (no such asset or file), imagefetch.FetchError (the service)."""
@@ -301,9 +378,11 @@ def fetch(film_dir, source, args, res="2k", rows=None):
     get = {"polyhaven": lambda: polyhaven(args[0], res), "svs": lambda: svs(args[0], args[1]),
            "nasa-image": lambda: nasa_image(args[0]), "nasa-3d": lambda: nasa_3d(args[0]),
            "khronos": lambda: khronos(args[0]), "ambientcg": lambda: ambientcg(args[0], res),
-           "smithsonian": lambda: smithsonian(args[0], args[1] if len(args) > 1 else None)}[source]
+           "smithsonian": lambda: smithsonian(args[0], args[1] if len(args) > 1 else None),
+           "archive": lambda: archive(args[0], args[1]), "font": lambda: font(args[0])}[source]
     meta, files, r = get()
-    if not (imagefetch._license_ok(meta.get("license")) and meta.get("source")):
+    ok = imagefetch._license_ok(meta.get("license")) or (source == "font" and meta.get("license") in FONT_LICENCES.values())
+    if not (ok and meta.get("source")):
         raise Refused("%s %s: no free licence on record (%r)" % (source, args[0], meta.get("license")))
     folder = os.path.join(film_dir, "assets", source, re.sub(r"[^\w.-]+", "_", args[0]))
     meta.update(fetched_by="asset_fetch", **({"resolution": r} if r else {}))
@@ -312,7 +391,11 @@ def fetch(film_dir, source, args, res="2k", rows=None):
         path = os.path.normpath(os.path.join(folder, rel))
         assert path.startswith(folder + os.sep), "an asset file outside its folder: %s" % rel
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        if rows:
+        if isinstance(url, list):                    # pages to look through, drawn on one sheet
+            with open(path, "wb") as fh:
+                fh.write(_sheet(url))
+            rec = dict(meta, pages=[n for n, _u in url])
+        elif rows:
             arr = tiff_rows(url, rows[0], rows[1])
             path = os.path.splitext(path)[0] + "_rows%d_%d.npy" % rows
             import numpy as np
@@ -370,7 +453,7 @@ def main(argv):
         print("\n".join(credit_lines(os.path.abspath(pos[0]))))
         return 0
     want = {"polyhaven": (3,), "svs": (4,), "nasa-image": (3,), "nasa-3d": (3,), "khronos": (3,), "ambientcg": (3,),
-            "smithsonian": (3, 4)}
+            "smithsonian": (3, 4), "archive": (4,), "font": (3,)}
     if len(pos) < 2 or a.credits or not os.path.isdir(pos[0]) or len(pos) not in want.get(pos[1], (len(pos),)):
         print(_USAGE, file=sys.stderr)
         return 2
