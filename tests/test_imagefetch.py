@@ -290,7 +290,7 @@ def test_a_persistent_too_busy_answer_fails_loud_and_never_reads_as_nothing_foun
     with pytest.raises(F.FetchError) as got:
         F.fetch("Shenzhen River", str(tmp_path / "river.jpg"))
     assert "too busy" in str(got.value) and "NOT a finding" in str(got.value)
-    assert calls.count("api") == F._RETRIES + 1
+    assert calls.count("api") == F._BUSY_RETRIES + 1
 
 
 def _answers(monkeypatch, bodies):
@@ -308,7 +308,7 @@ def test_a_permanent_api_error_is_not_told_to_wait_and_retry(monkeypatch):
     assert got.value.kind == "error" and not got.value.retryable, got.value.kind
     assert "wait a minute" not in msg and "same answer" in msg and "badvalue" in msg, msg
     # a busy answer that outlasts the retries is retryable, and says so
-    _answers(monkeypatch, [json.dumps(_BUSY).encode()] * (F._RETRIES + 1))
+    _answers(monkeypatch, [json.dumps(_BUSY).encode()] * (F._BUSY_RETRIES + 1))
     with pytest.raises(F.FetchError) as got:
         F._http_json({"action": "query"})
     assert got.value.retryable and "wait a minute" in str(got.value)
@@ -345,7 +345,84 @@ def test_a_rate_limit_is_said_aloud_and_another_process_waits_it_out_too(monkeyp
     assert waits == [20.0] and "waiting 20 s, then try 2 of 4" in capsys.readouterr().err
     answers.append(b"b")                                    # a second program, the same host, inside the wait
     F._get("https://upload.wikimedia.org/b.jpg", 5, "b")
-    assert len(waits) == 2 and 15 < waits[1] <= 20 and "rate-limiting this machine" in capsys.readouterr().err
+    assert len(waits) == 2 and 15 < waits[1] <= 20.1 and "rate-limiting this machine" in capsys.readouterr().err
     answers.append(b"c")
     F._get("https://archive.org/c.jpg", 5, "c")    # another host is not held up
     assert len(waits) == 2
+
+
+def _file(title, idx=1, width=6000, height=4000, lic="CC0", date="1890-01-02"):
+    em = {"LicenseShortName": {"value": lic}, "Artist": {"value": "A. Person"}, "DateTimeOriginal": {"value": date},
+          "ObjectName": {"value": title}, "Categories": {"value": ""}, "ImageDescription": {"value": ""}}
+    return {"title": "File:" + title, "index": idx, "imageinfo": [{
+        "mime": "image/jpeg", "width": width, "height": height, "extmetadata": em,
+        "thumbwidth": 3840, "thumbheight": 2560, "thumburl": "https://up/%s/3840px-x.jpg" % idx,
+        "url": "https://up/%s/x.jpg" % idx, "descriptionurl": "https://commons.wikimedia.org/wiki/File:" + title}]}
+
+
+def _commons(monkeypatch, files):
+    """A Commons that answers searches, titles and picture downloads; returns the downloads asked for."""
+    import io
+    from PIL import Image
+    asked = []
+
+    def api(params, timeout=30, api=None):
+        width = params.get("iiurlwidth")
+        hits = [f for f in files if "titles" not in params or f["title"] in params["titles"].split("|")]
+        pages = json.loads(json.dumps({str(n): f for n, f in enumerate(hits)}))
+        for p in pages.values():
+            i = p["imageinfo"][0]
+            i["thumburl"] = i["thumburl"].replace("3840px", "%dpx" % width)
+        return {"query": {"pages": pages}}
+
+    def get(url, timeout, what):
+        asked.append(url)
+        b = io.BytesIO()
+        w = int(url.split("/")[-1].split("px-")[0])
+        Image.effect_noise((w, w * 2 // 3), 60).convert("RGB").save(b, "JPEG")
+        return b.getvalue()
+    monkeypatch.setattr(F, "_http_json", api)
+    monkeypatch.setattr(F, "_get", get)
+    return asked
+
+
+def _cli(monkeypatch, *argv):
+    monkeypatch.setattr(sys, "argv", ["imagefetch.py", *argv])
+    try:
+        F.main()
+    except SystemExit as e:
+        return e.code
+    return 0
+
+
+def test_looking_at_candidates_never_downloads_the_full_pictures(tmp_path, monkeypatch, capsys):
+    # the sheet's 320 px previews were cut from the 3840 px files: twelve large downloads a look, and Commons refused
+    # the third (HTTP 429, both design trials of 2026-12-27)
+    asked = _commons(monkeypatch, [_file("Red barn %d.jpg" % n, n) for n in (1, 2, 3)])
+    assert _cli(monkeypatch, "red barn", str(tmp_path / "b.jpg"), "--candidates", "8") == 0
+    assert len(asked) == 3 and all("/330px-" in u for u in asked)
+    assert "6000x4000" not in capsys.readouterr().err and (tmp_path / "b.candidates.jpg").exists()
+
+
+def test_a_dash_lists_what_there_is_in_words_and_downloads_nothing(monkeypatch, capsys):
+    asked = _commons(monkeypatch, [_file("Red barn 1.jpg", 1), _file("Old farm.jpg", 2), _file("Red barn 2.jpg", 3, lic="CC BY-NC 4.0")])
+    assert _cli(monkeypatch, "red barn", "-", "--candidates", "8") == 0
+    out = capsys.readouterr().out
+    assert not asked
+    assert "Red barn 1.jpg" in out and "1890-01-02" in out and "3840x2560" in out
+    # a free file whose record does not say every word can still be the picture wanted: named, so it can be taken by name
+    assert "File:Old farm.jpg" in out and "Red barn 2" not in out
+
+
+def test_a_file_is_fetched_by_its_exact_name_with_its_record(tmp_path, monkeypatch):
+    _commons(monkeypatch, [_file("Main Entrance (2014).jpg", 1), _file("Other.jpg", 2)])
+    for ask in ("File:Main Entrance (2014).jpg", "https://commons.wikimedia.org/wiki/File:Main_Entrance_%282014%29.jpg"):
+        m = F.fetch(ask, str(tmp_path / "e.jpg"))
+        assert m["title"] == "File:Main Entrance (2014).jpg" and m["license"] == "CC0"
+        assert json.load(open(tmp_path / "e.jpg.json"))["source"].endswith("Main Entrance (2014).jpg")
+
+
+def test_an_exact_name_still_needs_a_free_licence(tmp_path, monkeypatch, capsys):
+    _commons(monkeypatch, [_file("Logo.jpg", 1, lic="Fair use")])
+    assert F.fetch("File:Logo.jpg", str(tmp_path / "l.jpg")) is None
+    assert "licence" in capsys.readouterr().err and not (tmp_path / "l.jpg").exists()

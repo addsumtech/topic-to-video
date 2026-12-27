@@ -37,7 +37,9 @@ vocabulary SKILL.md's "Design is judgement" refers to. The classic version's oth
 - **A real, licensed image of a named subject:** `python3 scripts/imagefetch.py "<query>" img/<name>.jpg` (Wikimedia
   Commons, or `--source nasa`; the record beside it, `<file>.json`, carries the credit). For a real person, place or
   event, look first: `--candidates 12` lists the relevant ones and draws them on `img/<name>.candidates.jpg`; then
-  `--pick K`. Nothing relevant and licence-clean found prints the refused candidates and why (rephrase the query the
+  `--pick K`. To go through many searches quickly, write `-` for the file: `imagefetch.py "<query>" - --candidates 12` prints
+  licence, size, date and name and downloads nothing. A picture you know by name is `imagefetch.py "File:<its name>" <out>`.
+  A small script of your own has no licence record, so the film cannot credit what it fetched. Nothing relevant and licence-clean found prints the refused candidates and why (rephrase the query the
   way Commons names the subject, or `--require` the terms that ARE the subject); a `FetchError` (the CLI's exit 2) is
   not that case: Commons did not answer (a rate limit, a server error, the network), so run it again after a minute when the error says so (a refused request such as
   `badvalue` says to fix the query instead), never give up the picture on it. A crop or treatment of a fetched picture is declared in `<film_dir>/images_ok.json`
@@ -451,9 +453,11 @@ or cut out into a world made in its print, in that order (why: `agents/film-desi
   `"object": "a paper figure on the desk"` for a thing lit by its scene, which is not judged.
 Look at the light's side, the scale and the cut edge yourself: the check sees colour only.
 
-**A page of an old book or magazine**: `asset_fetch.py <film_dir> archive <item id> 50-62` draws those pages small on one
-sheet, `... archive <item id> 58` fetches the one with the picture; crop it and declare the crop `from` the page. Commons
-has many of the same pictures; the Library of Congress refuses programs.
+**A page of an old book or magazine** (the engravings, the advertisements, the catalogue of the very object):
+`asset_fetch.py <film_dir> archive "<words>"` finds the books and magazines (`"title:(catalogue lamps) AND year:[1880 TO
+1895]"`), `... archive <item id> "<words>"` the pages that say something, `... archive <item id> 50-62` draws those pages small
+on one sheet, `... archive <item id> 58` fetches the one with the picture; crop it and declare the crop `from` the page.
+Commons has many of the same pictures; the Library of Congress refuses programs.
 
 **A real photograph that moves in 3D** (the documentary 2.5D look: history, place, people, a mission's own photos).
 `python3 scripts/photo_depth.py img/x.jpg` writes `img/x.depth.png` (16-bit, white = near; Depth Anything V2 Small,

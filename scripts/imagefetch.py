@@ -362,12 +362,15 @@ def _film_license_ok(meta):
 # The API also refuses with HTTP 200 and an `error` object — "Search is currently too busy" (cirrussearch-too-busy-error,
 # measured 2026-12-18 on "MRI head coil" in one of every two searches): read as an answer it has no pages, so a busy
 # search looked like no picture existing. A busy code is waited out like a 429; any API error raises, never returns.
+# Busy is a coin toss, not a queue: the same search answered on the next try 1-2 s later (2026-12-27: 6 of 20 refused, a
+# refused one mostly answered at once), and four tries lost a search in six. So more tries, and short ones.
 _BUSY_CODES = ("cirrussearch-too-busy-error", "maxlag", "ratelimited")
+_BUSY_RETRIES = 7
 
 
 def _http_json(params, timeout=30, api=None):
     url = (api or _API) + "?" + urllib.parse.urlencode(params)
-    for attempt in range(_RETRIES + 1):
+    for attempt in range(_BUSY_RETRIES + 1):
         raw = _get(url, timeout, "the Commons API request")
         try:
             d = json.loads(raw)
@@ -380,9 +383,9 @@ def _http_json(params, timeout=30, api=None):
             if not isinstance(err, dict):
                 err = {"code": "error", "info": str(err)}
         retry = err.get("code") in _BUSY_CODES + ("not-json",)
-        if not retry or attempt == _RETRIES:
+        if not retry or attempt == (_BUSY_RETRIES if err.get("code") in _BUSY_CODES else _RETRIES):
             break
-        _sleep(_BACKOFF_S * (2 ** attempt))
+        _sleep(min(4.0, _BACKOFF_S * (2 ** attempt)))
     kind = "server" if retry else "error"
     raise FetchError("the API request failed after %d attempt%s: %s (%s). This is a failed request, NOT a finding that "
                      "no license-clean image exists; %s"
@@ -428,15 +431,31 @@ def search(query, limit=10, width=None, depicts=None):
     (`haswbstatement:P180=<qid>`), which is a statement about the picture rather than about the words on its
     file page — the difference between a photograph of the subject and a document that mentions it.
     """
-    width = width or DEFAULT_WIDTH
     term = ("haswbstatement:P180=%s " % depicts + query) if depicts else query
-    d = _http_json({
-        "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6,
-        "gsrsearch": term, "gsrlimit": limit, "prop": "imageinfo",
-        "iiprop": "url|extmetadata|mime|size", "iiurlwidth": width,
+    return _files({"generator": "search", "gsrnamespace": 6, "gsrsearch": term, "gsrlimit": limit}, width)
+
+
+# A file asked for by its own name, `File:Costco entrance 2014.jpg` or its page's address. WHY: a search finds pictures
+# and a sheet or a source names the one wanted; with no way to say that name, two designers each wrote a downloader of
+# their own (2026-12-27), which kept no licence record beside the picture.
+_EXACT = re.compile(r"(?i)^(https?://commons\.wikimedia\.org/wiki/)?(file:.+)$")
+
+
+def exact_title(query):
+    m = _EXACT.match(query.strip())
+    if not m:
+        return None
+    name = urllib.parse.unquote(re.split(r"[?#]", m.group(2))[0]) if m.group(1) else m.group(2)
+    return "File:" + name[5:].replace("_", " ").strip()
+
+
+def _files(which, width=None):
+    """The Commons files `which` selects (a search, or titles), as candidate dicts."""
+    d = _http_json(dict({
+        "action": "query", "format": "json", "prop": "imageinfo",
+        "iiprop": "url|extmetadata|mime|size", "iiurlwidth": width or DEFAULT_WIDTH,
         # every language of the description, so a German or Chinese query can be attested by its own words
-        "iiextmetadatamultilang": 1,
-    })
+        "iiextmetadatamultilang": 1}, **which))
     out = []
     # `pages` is a dict keyed by PAGE ID — the order of upload, not of relevance. The search rank is `index`.
     # Walking .values() put Commons' 8th hit for "lever escapement" (a piano action) first.
@@ -468,6 +487,7 @@ def search(query, limit=10, width=None, depicts=None):
             "object_name": _strip_html(_em(em, "ObjectName", every=True)),
             "description": _strip_html(_em(em, "ImageDescription", every=True)),
             "categories": _strip_html(_em(em, "Categories")),
+            "date": _strip_html(_em(em, "DateTimeOriginal"))[:24],
             "rank": p.get("index"),
             "source": ii.get("descriptionurl"),
             # a raster's thumb is never larger than its original: Commons reports thumbwidth = the REQUESTED
@@ -546,12 +566,14 @@ def _pixel_width(path):
 def ranked(query, width=None, prefer=None, min_width=800, require_license=True, require=None, source="commons"):
     """(required terms, [(candidate, relevance)] in the order fetch() tries them, [(candidate, why refused)], near
     misses) — the licence, width and relevance filters shared by fetch() and the candidate list."""
-    q_req, fmt = key_terms(query)
+    title = exact_title(query)
+    q_req, fmt = ([title], ()) if title else key_terms(query)
     req = [t for t in _TOKEN.findall(_fold(" ".join(require))) if t not in _STOPWORDS] if require else q_req
     if not req:
         raise ValueError("require=%r names no term" % (require,))
     try:
-        cands = search_nasa(query, limit=12) if source == "nasa" else search(query, limit=12, width=width)
+        cands = (_files({"titles": title}, width) if title else search_nasa(query, limit=12) if source == "nasa"
+                 else search(query, limit=12, width=width))
     except FetchError:
         raise
     except Exception as e:                           # noqa: BLE001 — a refusal or an unreadable answer
@@ -565,7 +587,8 @@ def ranked(query, width=None, prefer=None, min_width=800, require_license=True, 
         if c.get("width") is not None and c["width"] < min_width:
             refused.append((c, "%s px wide at most, under min_width %d" % (c.get("width"), min_width)))
             continue
-        r = relevance(c, req, fmt)
+        r = ({"ok": True, "tier": 0, "where": {title: "its name"}, "missing": [], "format_hits": 0, "why": "asked for by name"}
+             if title else relevance(c, req, fmt))
         if not r["ok"]:
             refused.append((c, "off-subject: " + r["why"]))
             near.append((len(r["missing"]), c.get("rank") or 0, r))
@@ -694,6 +717,10 @@ def _hex_rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
+def _px(c):
+    return "%sx%s" % (c["width"], c["height"]) if c.get("width") else "?"
+
+
 def candidate_sheet(keep, path):
     """The relevant candidates numbered on one sheet, each with its licence, provider and size, to LOOK at before
     picking (`--pick K`): for a real person, place or event the first hit is not always the right picture."""
@@ -707,13 +734,23 @@ def candidate_sheet(keep, path):
         f = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 15)
     except OSError:
         f = ImageFont.load_default()
+    # Commons is asked for previews of the sheet's own size. The candidates' urls are the pictures as they would be
+    # fetched, up to 3840 px: twelve of those a look had this address refused by the third look (2026-12-27).
+    names = [c["title"] for c, _r in keep if not c.get("collection") and c.get("title")]
+    try:
+        small = {c["title"]: c["url"] for c in _files({"titles": "|".join(names)}, 330)} if names else {}
+    except (FetchError, OSError, ValueError):
+        small = {}
     limited = False                                  # one refusal that outlasted the retries: the rest are not asked for
     for k, (c, _r) in enumerate(keep):
         x, y = (k % cols) * tw, (k // cols) * (th + 44)
         try:
             if limited:
                 raise ValueError("rate-limited")
-            t = Image.open(BytesIO(_get(c["url"], 20, "a preview"))).convert("RGB")
+            url = c["url"] if c.get("collection") else small.get(c["title"])
+            if not url:
+                raise ValueError("no preview address")
+            t = Image.open(BytesIO(_get(url, 20, "a preview"))).convert("RGB")
             t.thumbnail((tw - 8, th - 8))
             im.paste(t, (x + (tw - t.width) // 2, y + (th - t.height) // 2))
         except FetchError as e:
@@ -882,8 +919,8 @@ def main():
         raise SystemExit(1 if bad else 0)
     import argparse
     ap = argparse.ArgumentParser(description="Fetch a real license-clean Commons image (documentary tier).")
-    ap.add_argument("query")
-    ap.add_argument("out")
+    ap.add_argument("query", help="what the picture shows; or one exact file, \"File:<its name on Commons>\"")
+    ap.add_argument("out", help="the file to write; with --candidates, - lists them in words and downloads nothing")
     ap.add_argument("--width", type=int, default=None, help="the width to ask Commons for (default %d)" % DEFAULT_WIDTH)
     ap.add_argument("--prefer", default=None, help="rank candidates whose title contains this first (e.g. map)")
     ap.add_argument("--min-width", type=int, default=800,
@@ -900,6 +937,8 @@ def main():
     ap.add_argument("--pick", type=int, default=None, metavar="K",
                     help="fetch the K-th relevant candidate of that list instead of the first")
     a = ap.parse_args()
+    if a.out == "-" and not a.candidates:
+        ap.error("- goes with --candidates N")
     if a.candidates:
         try:
             _req, keep, refused, _near = ranked(a.query, a.width, a.prefer, a.min_width, True, a.require, a.source)
@@ -908,8 +947,19 @@ def main():
             raise SystemExit(2)
         keep = keep[:a.candidates]
         for k, (c, r) in enumerate(keep):
+            if a.out == "-":                         # whole names: one of them is what `File:<name>` fetches
+                print("%3d  %-16s %-10s %-12s %s" % (k, (c.get("license") or "")[:16], _px(c), (c.get("date") or "")[:12], c["title"]))
+                continue
             print("%3d  %-24s %s — %s  [%s]" % (k, (c.get("license") or "")[:24], re.sub(r"(?i)^file:", "", c["title"] or "")[:60],
                                                 (c.get("artist") or "")[:30], r["why"][:60]))
+        if a.out == "-":
+            other = [c for c, why in refused if why.startswith("off-subject")]
+            for c in other:
+                print("  ?  %-16s %-10s %-12s %s" % ((c.get("license") or "")[:16], _px(c), (c.get("date") or "")[:12], c["title"]))
+            print("[imagefetch] %d whose record names the subject%s, %d refused (licence, size); fetch one by name: imagefetch.py "
+                  "\"File:...\" <out>" % (len(keep), ", %d (?) whose record does not say all of it" % len(other) if other else "",
+                                         len(refused) - len(other)))
+            raise SystemExit(0 if keep or other else 1)
         if keep:
             sheet = os.path.splitext(a.out)[0] + ".candidates.jpg"
             candidate_sheet(keep, sheet)

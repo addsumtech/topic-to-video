@@ -9,7 +9,9 @@ with that licence and credit written beside every file (imagefetch.py's record, 
     python3 scripts/asset_fetch.py <film_dir> khronos <Model>               # the glTF Sample Assets
     python3 scripts/asset_fetch.py <film_dir> ambientcg <id> [--res 2k]     # an ambientCG texture set (its maps)
     python3 scripts/asset_fetch.py <film_dir> smithsonian <record id> [<file.glb>]   # a Smithsonian Open Access 3D model
-    python3 scripts/asset_fetch.py <film_dir> archive <item id> <page | A-B>  # a page of an old book or magazine
+    python3 scripts/asset_fetch.py <film_dir> archive "<words>"             # old books and magazines about it: their ids
+    python3 scripts/asset_fetch.py <film_dir> archive <item id> "<words>"   # the pages of one that say those words
+    python3 scripts/asset_fetch.py <film_dir> archive <item id> <page | A-B>  # a page of it, or pages on one sheet
     python3 scripts/asset_fetch.py <film_dir> font "<Family>"               # a free typeface (Google Fonts)
     python3 scripts/asset_fetch.py <film_dir> --credits                     # the credit lines of every asset fetched
 
@@ -34,8 +36,10 @@ smithsonian  <record id> is the Open Access id (ld1-...) or edanmdm:<record_ID> 
          glTF metres (scripts/model_check.py --size shows it). The API key is $DATA_GOV_API_KEY, else api.data.gov's
          DEMO_KEY (works, but ~10 requests an hour per IP); a free key: https://api.data.gov/signup/.
 
-archive  <item id> is the last part of archive.org/details/<item id>; the page is the scan's number in the viewer's
-         address (/page/n58 is 58). A-B draws those pages small on one numbered sheet, to find the picture; one number
+archive  Words alone search the texts whose catalogue year is out of US copyright (the archive's own syntax works:
+         'title:(catalogue lamps) AND year:[1880 TO 1895]'); an item and words list its pages whose scanned text has
+         them, most first; both write nothing. <item id> is the last part of archive.org/details/<item id>; the page is
+         the scan's number in the viewer's address (/page/n58 is 58). A-B draws those pages small on one numbered sheet, to find the picture; one number
          fetches the page at its full size (crop the picture out and declare it in images_ok.json `from`). The date is
          the CATALOGUE's: a modern edition can carry the original's year, so look at the title page.
 
@@ -85,7 +89,7 @@ FONT_LICENCES = {"ofl": "SIL Open Font License 1.1", "apache": "Apache License 2
 SOURCES = ("polyhaven", "svs", "nasa-image", "nasa-3d", "khronos", "ambientcg", "smithsonian", "archive", "font")
 _USAGE = ("usage: asset_fetch.py <film_dir> polyhaven <id> [--res 2k] | svs <page id> <file> [--rows R0-R1] | "
           "nasa-image <nasa_id> | nasa-3d <folder> | khronos <Model> | ambientcg <id> [--res 2k] | "
-          "smithsonian <record id> [<file.glb>] | archive <item id> <page | A-B> | font \"<Family>\";  "
+          "smithsonian <record id> [<file.glb>] | archive \"<words>\" | archive <item id> <\"words\" | page | A-B> | font \"<Family>\";  "
           "asset_fetch.py <film_dir> --credits")
 
 
@@ -305,20 +309,52 @@ def smithsonian(record, name=None):
     return meta, [(f["filename"], f["url"])], None
 
 
+def _last_free_year(today=None):
+    import datetime
+    return (today or datetime.date.today()).year - 96
+
+
+def archive_find(words):
+    """Lines naming the Internet Archive's texts about `words` that are old enough to use: year, pages, id, title."""
+    q = urllib.parse.urlencode({"q": "(%s) AND mediatype:texts AND year:[1000 TO %d]" % (words, _last_free_year()),
+                                "rows": 20, "output": "json"})
+    q += "".join("&fl[]=" + k for k in ("identifier", "title", "year", "imagecount"))
+    r = _json(IA + "advancedsearch.php?" + q).get("response")
+    if r is None:
+        raise ValueError("archive.org did not understand %r" % words)
+    return ["%s  %4s pages  %s  %s" % (d.get("year"), d.get("imagecount") or "?", d["identifier"], str(d.get("title"))[:80])
+            for d in r["docs"]] + ["%d in all" % r["numFound"]]
+
+
+def archive_pages(item, words):
+    """[(page, times)] of the pages whose scanned text says `words`, most first. The text and its page index are the
+    item's own small files (the page's OCR with positions is 80 MB for a catalogue)."""
+    import gzip
+    names = [f["name"] for f in _json(IA + "metadata/%s/files" % urllib.parse.quote(item)).get("result") or []]
+    text = next((n for n in names if n.endswith("_hocr_searchtext.txt.gz")), None)
+    index = text and text.replace("_searchtext.txt.gz", "_pageindex.json.gz")
+    if index not in names:
+        raise ValueError("%s has no searchable text; look through its pages (archive %s 0-39)" % (item, item))
+    get = lambda n: gzip.decompress(_fetch(IA + "download/%s/%s" % (urllib.parse.quote(item), urllib.parse.quote(n))))  # noqa: E731
+    t, want = get(text).decode("utf-8", "replace"), re.sub(r"\s+", " ", words.lower()).strip()
+    hits = [(n, re.sub(r"\s+", " ", t[p[0]:p[1]].lower()).count(want)) for n, p in enumerate(json.loads(get(index)))]
+    return sorted([h for h in hits if h[1]], key=lambda h: (-h[1], h[0]))
+
+
 def archive(item, page, today=None):
     """A page (or the pages A-B, small) of an Internet Archive book or magazine that is out of US copyright."""
-    import datetime
     md = _json(IA + "metadata/%s/metadata" % urllib.parse.quote(item)).get("result")
     if not md:
         raise ValueError("no item %r on archive.org" % item)
-    m = re.match(r"(\d{4})", str(md.get("date") or md.get("year") or ""))
-    last = (today or datetime.date.today()).year - 96
+    # catalogues write "c.1885", "[1890?]" and "1885-1890": the latest year said is the one that has to be old enough
+    m = re.search(r"(\d{4})(?!.*\d{4})", str(md.get("date") or md.get("year") or ""), re.S)
+    last = _last_free_year(today)
     if not m or int(m.group(1)) > last:
         raise Refused("%s: dated %s; only publications of %d or earlier are out of US copyright by age" % (
             item, m.group(1) if m else "nowhere in its record", last))
     span = re.match(r"(\d+)-(\d+)$", page)
     if not span and not page.isdigit():
-        raise ValueError("a page is a number (58) or a span (50-62), not %r" % page)
+        raise ValueError("a page is a number (58) or a span (50-62), not %r" % page)   # words are answered in main()
     title = md.get("title") if isinstance(md.get("title"), str) else item
     first, name = (int(span.group(1)), "pages_%s.jpg" % page) if span else (int(page), "page_%s.jpg" % page)
     meta = {"title": "%s (%s)" % (title, m.group(1)), "license": "Public domain (published %s)" % m.group(1),
@@ -334,12 +370,15 @@ def archive(item, page, today=None):
 
 def _sheet(pages):
     """JPEG bytes of the pages [(number, url)] small on one numbered sheet."""
+    from concurrent.futures import ThreadPoolExecutor
     from PIL import Image, ImageDraw
     tw, th, cols = 300, 420, min(6, len(pages))
     im = Image.new("RGB", (cols * tw, -(-len(pages) // cols) * (th + 24)), "white")
     d = ImageDraw.Draw(im)
-    for k, (n, url) in enumerate(pages):
-        t = Image.open(io.BytesIO(_fetch(url))).convert("RGB")
+    with ThreadPoolExecutor(4) as ex:                # one at a time took 2.5 s a page
+        raw = list(ex.map(_fetch, [u for _n, u in pages]))
+    for k, (n, _url) in enumerate(pages):
+        t = Image.open(io.BytesIO(raw[k])).convert("RGB")
         t.thumbnail((tw - 8, th))
         x, y = (k % cols) * tw, (k // cols) * (th + 24)
         im.paste(t, (x + (tw - t.width) // 2, y))
@@ -453,7 +492,7 @@ def main(argv):
         print("\n".join(credit_lines(os.path.abspath(pos[0]))))
         return 0
     want = {"polyhaven": (3,), "svs": (4,), "nasa-image": (3,), "nasa-3d": (3,), "khronos": (3,), "ambientcg": (3,),
-            "smithsonian": (3, 4), "archive": (4,), "font": (3,)}
+            "smithsonian": (3, 4), "archive": (3, 4), "font": (3,)}
     if len(pos) < 2 or a.credits or not os.path.isdir(pos[0]) or len(pos) not in want.get(pos[1], (len(pos),)):
         print(_USAGE, file=sys.stderr)
         return 2
@@ -465,6 +504,13 @@ def main(argv):
             return 2
         rows = (int(m.group(1)), int(m.group(2)))
     try:
+        if pos[1] == "archive" and len(pos) == 3:
+            print("\n".join(archive_find(pos[2])))
+            return 0
+        if pos[1] == "archive" and not re.match(r"\d+(-\d+)?$", pos[3]):
+            hits = archive_pages(pos[2], pos[3])
+            print("%s: %d page(s) say %r%s" % (pos[2], len(hits), pos[3], "".join("\n  page %d  x%d" % h for h in hits[:30])))
+            return 0
         paths = fetch(os.path.abspath(pos[0]), pos[1], pos[2:], a.res, rows)
     except Refused as e:
         print("asset_fetch: REFUSED %s" % e, file=sys.stderr)

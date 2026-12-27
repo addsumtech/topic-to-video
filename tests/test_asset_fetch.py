@@ -209,11 +209,40 @@ def test_a_page_of_an_old_magazine_is_public_domain_by_its_date_and_a_newer_one_
         af.fetch(str(tmp_path), "archive", ["new", "3"])
     with pytest.raises(ValueError, match="no item"):
         af.fetch(str(tmp_path), "archive", ["none", "3"])
+    for date, year in (("c.1885", "1885"), ("[1890?]", "1890"), ("1885-1890", "1890")):     # as catalogues write them
+        pages[af.IA + "metadata/%s/metadata" % year] = {"result": {"title": "T", "date": date}}
+        assert af.archive(year, "1")[0]["license"] == "Public domain (published %s)" % year
     # 95 full years: what was published in 1930 is free from 1 January 2026
     pages[af.IA + "metadata/edge/metadata"] = {"result": {"title": "Edge", "date": "1930"}}
     af.archive("edge", "1", datetime.date(2026, 1, 1))
     with pytest.raises(af.Refused):
         af.archive("edge", "1", datetime.date(2025, 12, 31))
+
+
+def test_the_archive_is_searched_for_old_texts_and_a_text_for_its_pages(tmp_path, monkeypatch, capsys):
+    import gzip
+    item, text = "cat_1884", ["", "Pencils, red and blue", "Lamps", "red\nand  blue, Red and Blue"]
+    index, at = [], 0
+    for p in text:
+        index.append([at, at + len(p), 0, 0])
+        at += len(p)
+    d = af.IA + "download/%s/" % item
+    _web(monkeypatch, {
+        af.IA + "metadata/%s/files" % item: {"result": [{"name": "A cat_hocr_searchtext.txt.gz"}, {"name": "A cat_hocr_pageindex.json.gz"}]},
+        d + "A%20cat_hocr_searchtext.txt.gz": gzip.compress("".join(text).encode()),
+        d + "A%20cat_hocr_pageindex.json.gz": gzip.compress(json.dumps(index).encode()),
+        af.IA + "metadata/scan/files": {"result": [{"name": "scan.pdf"}]}})
+    assert af.archive_pages(item, "Red and blue") == [(3, 2), (1, 1)]
+    with pytest.raises(ValueError, match="no searchable text"):
+        af.archive_pages("scan", "lamp")
+    assert af.main([str(tmp_path), "archive", item, "red and blue"]) == 0
+    assert "page 3  x2" in capsys.readouterr().out and not (tmp_path / "assets").exists()
+    asked = []
+    monkeypatch.setattr(af, "_json", lambda u: asked.append(u) or {"response": {"numFound": 1, "docs": [
+        {"year": 1884, "imagecount": 120, "identifier": item, "title": "Catalogue of Pencils"}]}})
+    assert af.main([str(tmp_path), "archive", "catalogue pencils"]) == 0
+    assert "%s  Catalogue of Pencils" % item in capsys.readouterr().out
+    assert "TO+%d" % af._last_free_year() in asked[0]
 
 
 def test_a_typeface_comes_with_its_licence_text(tmp_path, monkeypatch):

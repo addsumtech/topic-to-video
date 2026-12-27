@@ -188,9 +188,10 @@ finding it prints that you do not understand.
   subject from Commons video only, a generic scene from Mixkit stock video (no key); the record
   is imagefetch's shape, and conform writes native-fps frames declared in images_ok.json (toolbox, "B-roll").
 - `scripts/asset_fetch.py <film_dir> polyhaven <id> [--res 2k] | svs <page> <file> [--rows R0-R1] | nasa-image <id> |
-  nasa-3d <folder> | khronos <Model> | ambientcg <id> | smithsonian <record> | archive <item> <page | A-B> | font "<Family>"` —
+  nasa-3d <folder> | khronos <Model> | ambientcg <id> | smithsonian <record> | archive "<words>" | archive <item> <"words" |
+  page | A-B> | font "<Family>"` —
   HDRIs, textures, models and rasters for 3D shots, a page of an old book or magazine (Internet Archive, out of US
-  copyright by its date) and free typefaces (Google Fonts), from sources whose licence is on
+  copyright by its date: words find the book, then its pages) and free typefaces (Google Fonts), from sources whose licence is on
   record (Poly Haven CC0, NASA public domain, Khronos per-model `legal`), each file's licence and credit in imagefetch's
   sidecar shape under `<film_dir>/assets/` (film_deliver credits them as "Assets"); anything else is refused. `--rows`
   reads rows of a huge uncompressed TIFF by HTTP range only.
@@ -204,7 +205,8 @@ finding it prints that you do not understand.
   `search(query)`, `fetch(query,out,prefer=)` → attribution dict (or None if nothing license-clean),
   `attribution_line(meta)` for the on-screen `.credit`, and `duotone(in,out,shadow,highlight,mid=)`.
   `--source nasa` searches the NASA Image and Video Library (public domain, credit NASA). `--candidates N` lists the
-  relevant candidates and draws them numbered on `<out>.candidates.jpg` (look, then `--pick K`). `--check` holds every
+  relevant candidates and draws them numbered on `<out>.candidates.jpg` (look, then `--pick K`); with `-` as `<out>` it only
+  prints them, whole names, size and date. A query `File:<name>` (or its Commons page) fetches that very file. `--check` holds every
   picture a film page names (film.html, shots/, lib/) to a record — its sidecar, or `images_ok.json` (`from` a sourced
   file, `own`, `generated`); input/, clips/, work/ and design/ need none, nor does a brand mark `brand_mark.py` has read
   (its sidecar's `identity`; that check governs it) — under a licence a film may carry (film_qc
