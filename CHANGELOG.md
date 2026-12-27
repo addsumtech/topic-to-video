@@ -16,6 +16,9 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 - **Words laid in perspective are measured where they stand** (`page_overlap_qa.py`): letters painted on a floor came back at a third of their size.
 - **Pictures that wait for the GPU are drawn in the order they came** (`gpu_turn.py`): a small check picture stood behind a
   whole batch of final stills for 15 minutes.
+- **A line drawn in pieces is not a placeholder** (`placeholder_qa.py`): a strip of tape on a floor was red as 90 empty lines
+  of text.
+- **Two suns** (`references/3d-engines.md`): an outdoor HDRI beside a sun lamp gives every object a second shadow; how to cut it.
 - **The number check crosses units** (`brief_qa.py`): a filing "in millions" that prints 297,247 supports a Chinese line's 2972.47亿. It refused honest figures.
 
 ### Your own clips, and vertical films

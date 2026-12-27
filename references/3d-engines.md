@@ -87,6 +87,10 @@ and prints the `st.hdri(...)` line. ONE AZIMUTH for both engines: `hdri.rotation
 HDRI's measured key at world azimuth A (Blender (cos A, sin A, 0); three.js (cos A, 0, -sin A)). Measured by rendering:
 both engines read the file alike, but Blender's world rotation turns it the opposite way to Stage3D's `rotation`, so
 the same number never matches the two.
+**An outdoor HDRI holds its own sun.** Beside a SUN lamp of yours there are two, and every object throws a second, faint
+shadow another way (a ghost behind each shopping cart, found only in the finished film, 2026-12-27). Turn the HDRI to the
+lamp, or cut its sun: a `Vector Math: Minimum` of about 3 between the environment texture and the Background. On a daylight
+shot's still, count the shadows of one object: one.
 
 **Named light rigs and camera moves** (`blender/kit/rigs.json`, one definition for both engines; Blender
 `studio.rig(name, objs, cam, **overrides)`, the page `await st.rig(name, subject, {cam, url, room, mirrors})`): lights placed

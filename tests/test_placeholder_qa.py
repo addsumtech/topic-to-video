@@ -86,6 +86,16 @@ def test_one_size_repeated_many_times_is_a_pattern_not_a_placeholder():
     assert pq.judge(W, H, [PAGE] + qr, []) == ([], [])
 
 
+def test_bars_that_touch_end_to_end_are_one_drawn_line_words_with_spaces_are_not():
+    """A strip of tape laid along a floor in 90 pieces (the Costco film's measure, 2026-12-27)."""
+    tape = [[100 + 33 * k, 692 - 1.5 * k, 31, 7, "#fafaee"] for k in range(40)]
+    assert pq.judge(1920, 1080, tape, []) == ([], [])
+    words = [[100 + 75 * k, 692, 60, 12, "#cccccc"] for k in range(4)]
+    assert len(pq.judge(1920, 1080, words, [])[0]) == 4
+    lines = [[100, 300 + 13 * k, 400, 12, "#cccccc"] for k in range(4)]              # stacked close: still lines of text
+    assert len(pq.judge(1920, 1080, lines, [])[0]) == 4
+
+
 def test_bands_across_the_whole_screen_are_highlights_not_lines_of_text():
     bands = [[0, 100 + 60 * i, W, 30, "rgba(255,54,163,0.3)"] for i in range(5)]
     assert pq.judge(W, H, [PAGE] + bands, []) == ([], [])
