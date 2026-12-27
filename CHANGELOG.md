@@ -13,6 +13,7 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 - **A rate limit is said aloud and shared:** a picture search that waits says for how long and why, and two programs fetching at once wait together (`imagefetch.py`).
 - **Fetching a source says what it is:** `sources.py fetch` called itself Mozilla; it now gives the skill's own name.
 - **A demo value declared in `copy_ok.json`** is no longer called UNCHECKED by `fact_qa.py` once the page has been read.
+- **Words laid in perspective are measured where they stand** (`page_overlap_qa.py`): letters painted on a floor came back at a third of their size.
 - **The number check crosses units** (`brief_qa.py`): a filing "in millions" that prints 297,247 supports a Chinese line's 2972.47亿. It refused honest figures.
 
 ### Your own clips, and vertical films

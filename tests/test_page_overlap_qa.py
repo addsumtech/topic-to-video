@@ -118,3 +118,23 @@ def test_labels_at_the_floor_dimmed_texture_and_captions_are_not_small(tmp_path,
 
 def test_the_floor_follows_the_short_side():
     assert po.label_floor(1920, 1080) == 32 and po.label_floor(1080, 1920) == 32 and po.label_floor(3840, 2160) == 64
+
+
+@needs_chrome
+def test_words_laid_in_perspective_are_measured_where_they_stand(tmp_path, capsys):
+    """The Costco film (2026-12-27): "26" painted on the floor stood ~64 px tall and was called 19 px, because a
+    `matrix3d`'s perspective was left out of the scale. The same letters far away are still small."""
+    # a 1000x400 box laid by its four corners: at its middle the near one is 0.83 of its size (0.33 without the
+    # perspective), the far one 0.07
+    lay = ("function lay(e,p){const w=e.offsetWidth,h=e.offsetHeight,[a,b,c,d]=p,x1=b[0]-c[0],x2=d[0]-c[0],x3=a[0]-b[0]+c[0]-d[0],"
+           "y1=b[1]-c[1],y2=d[1]-c[1],y3=a[1]-b[1]+c[1]-d[1],D=x1*y2-x2*y1,g=(x3*y2-x2*y3)/D,k=(x1*y3-x3*y1)/D;"
+           "e.style.transform='matrix3d('+[(b[0]-a[0]+g*b[0])/w,(b[1]-a[1]+g*b[1])/w,0,g/w,(d[0]-a[0]+k*d[0])/h,"
+           "(d[1]-a[1]+k*d[1])/h,0,k/h,0,0,1,0,a[0],a[1],0,1].join(',')+')';}")
+    box = ("<div id='%s' style='position:absolute;left:0;top:0;transform-origin:0 0;width:1000px;height:400px;"
+           "font:%dpx/400px sans-serif;text-align:center;white-space:pre'><b>%s</b></div>")
+    seek = lay + ("window.seek=function(t){lay(document.getElementById('near'),[[300,400],[900,250],[1500,500],[200,800]]);"
+                  "lay(document.getElementById('far'),[[1500,100],[1570,95],[1590,120],[1500,130]]);};")
+    _film(tmp_path, box % ("near", 60, "NEAR WORDS") + box % ("far", 200, "FAR WORDS"), seek)
+    po.main([str(tmp_path)])
+    out = capsys.readouterr().out
+    assert "FAR WORDS" in out and "NEAR WORDS" not in out, out

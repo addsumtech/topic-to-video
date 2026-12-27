@@ -73,10 +73,18 @@ _JS = r"""
     if (other) h = Math.min(h, ink(font, other));
     return h === Infinity ? null : h; };
   const up = (e) => e.parentElement || (e.parentNode && e.parentNode.host) || null;
-  const det = (tf) => { if (!tf || tf === 'none') return 1; const m = tf.match(/matrix(3d)?\(([^)]+)\)/); if (!m) return 1;
-    const v = m[2].split(',').map(parseFloat); return m[1] ? Math.sqrt(Math.abs(v[0] * v[5] - v[1] * v[4])) : Math.sqrt(Math.abs(v[0] * v[3] - v[1] * v[2])); };
+  // el's middle in a's own box, from a's transform origin (a perspective's scale differs from place to place)
+  const middle = (el, a, o) => { const [ox, oy] = o.split(' ').map(parseFloat); let x = el.offsetWidth / 2, y = el.offsetHeight / 2, e = el;
+    while (e && e !== a) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+    if (e !== a) { x = a.offsetWidth / 2; y = a.offsetHeight / 2; } return isFinite(x) && isFinite(y) ? [x - ox, y - oy] : [0, 0]; };
+  const det = (cs, el, a) => { const tf = cs.transform; if (!tf || tf === 'none') return 1; const m = tf.match(/matrix(3d)?\(([^)]+)\)/); if (!m) return 1;
+    const v = m[2].split(',').map(parseFloat); if (!m[1]) return Math.sqrt(Math.abs(v[0] * v[3] - v[1] * v[2]));
+    // the plane's homography H = [v0 v4 v12; v1 v5 v13; v3 v7 v15]: its area scale at (x, y) is det H / w^3
+    const [x, y] = middle(el, a, cs.transformOrigin), w = v[3] * x + v[7] * y + v[15];
+    const H = v[0] * (v[5] * v[15] - v[13] * v[7]) - v[4] * (v[1] * v[15] - v[13] * v[3]) + v[12] * (v[1] * v[7] - v[5] * v[3]);
+    return Math.sqrt(Math.abs(H / (w * w * w))); };
   const scaleOf = (el) => { if (typeof el.getScreenCTM === 'function') { const M = el.getScreenCTM(); if (M) return Math.sqrt(Math.abs(M.a * M.d - M.b * M.c)); }
-    let s = 1; for (let a = el; a; a = up(a)) { const c = getComputedStyle(a); s *= det(c.transform); const z = parseFloat(c.zoom || '1'); if (z > 0 && isFinite(z)) s *= z; }
+    let s = 1; for (let a = el; a; a = up(a)) { const c = getComputedStyle(a); s *= det(c, el, a); const z = parseFloat(c.zoom || '1'); if (z > 0 && isFinite(z)) s *= z; }
     return s; };
   const strength = (el) => { let o = 1; for (let e = el; e && e.nodeType === 1; e = up(e)) { const cs = getComputedStyle(e);
       if (cs.display === 'none' || cs.visibility === 'hidden') return 0; o *= parseFloat(cs.opacity); } return o; };
