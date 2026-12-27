@@ -282,6 +282,8 @@ def test_a_caption_is_judged_only_on_the_pictures_it_is_shown_over(tmp_path):
     assert judged((6.0, 10.0, "Late.")) == [("s01", 85, "Late.")]
     assert judged((3.0, 4.0, "Between two, near the quiet one.")) == []
     assert judged((7.0, 8.0, "Between two, near the busy one.")) == [("s01", 85, "Between two, near the busy one.")]
+    # a tail of a few hundredths over the cut belongs to the shot it was spoken in (the Costco film, 2026-12-27)
+    assert judged((9.95, 14.0, "The next shot's line.")) == [] and judged((9.7, 14.0, "Seen.")) == [("s01", 85, "Seen.")]
 
 
 @pytest.mark.skipif(not CHROME, reason="Chrome not installed")

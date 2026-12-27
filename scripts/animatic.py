@@ -302,7 +302,7 @@ def home_blocked(steps, shots, chunks):
     import caption_spots as cs
     out = []
     for s in shots:
-        caps = [c for c in chunks if c[0] < float(s["end"]) and c[1] > float(s["start"])]
+        caps = [c for c in chunks if min(c[1], float(s["end"])) - max(c[0], float(s["start"])) > 0.1]   # less: a cue's own rounding
         if not steps.get(s["id"]) or not caps:
             continue
         s0, span = float(s["start"]), float(s["end"]) - float(s["start"])
