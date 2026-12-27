@@ -28,8 +28,8 @@ check    does a person cut out of a photograph belong to the frame around them? 
          {"from": ..., "object": "<what it is>"}, and is not judged.
 
 WHY (2026-12-27). A trial film on Nellie Bly led with the two women's real photographs, cut out, hand-tinted and set
-on a modelled sea, deck and platform. Every idea was right and every frame read as pasted; the user: "确实会有一种拼接感"
-(there really is a pasted look). Its designer had written the cure down (one print, one grain) and then coloured the
+on a modelled sea, deck and platform. Every idea was right and every frame read as pasted; the user: "there
+really is a pasted look". Its designer had written the cure down (one print, one grain) and then coloured the
 photographs to match the world. The same moment on the whole, untouched photograph was better in minutes.
 MEASURED. The colour difference (CIELAB a*b*) between the person and the rest at the same lightness, weighted by how
 much of both there is: 11 real single-tone photographs, split by depth, 0.0-3.8; the three composites 9.1, 11.5 and
