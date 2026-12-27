@@ -4,6 +4,10 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 
 ## Unreleased
 
+### From making a film about Costco's two dollars
+- **On the site:** [Costco's two dollars](https://video.addsumtech.com/#costco-hundred-dollars); the README gallery shows it first, in place of the Meta
+  Muse promo.
+
 ### Real photographs, and letters that belong to the subject
 - **A real photograph of a person stays the photograph.** A trial film cut two women's own 1890 portraits out, coloured them and set them on modelled scenes; every frame read as pasted. The designer now shows a photograph whole, or as a thing in a place, or, last, in a world made in the photograph's own tones, with "reconstruction" on that shot.
 - **`scripts/photo_print.py`** does each: it carries a photograph's own ground past its edges to fill the frame, brings a page or rendered frames to a print's tones and grain, and is red on a person pasted into another picture (`animatic.py`, `film_qc.py`). Measured: real prints are 0 to 3.8 apart in colour at one brightness, the three pasted frames 9 to 14. A colour photograph cannot be judged this way, so its cut-out in a made scene is refused.
