@@ -185,7 +185,7 @@ def judge(W, H, shapes, content):
             and s[2] < 0.9 * W]
     # ... and words have spaces between them: bars that touch end to end are one line drawn in pieces (a tape, a ruler)
     def next_to(a, b):
-        return abs(b[0] - a[0] - a[2]) <= 0.5 * a[3] and abs(b[1] - a[1]) <= a[3]
+        return -0.5 * a[2] <= b[0] - a[0] - a[2] <= 0.5 * a[3] and abs(b[1] - a[1]) <= a[3]    # slanted: boxes overlap
     bars = [s for s in bars if not any(next_to(s, o) or next_to(o, s) for o in bars if o is not s)]
     bars = bars if len(bars) >= MIN_GROUP else []
     blocks, bysize = [], {}

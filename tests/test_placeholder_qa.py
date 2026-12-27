@@ -90,6 +90,8 @@ def test_bars_that_touch_end_to_end_are_one_drawn_line_words_with_spaces_are_not
     """A strip of tape laid along a floor in 90 pieces (the Costco film's measure, 2026-12-27)."""
     tape = [[100 + 33 * k, 692 - 1.5 * k, 31, 7, "#fafaee"] for k in range(40)]
     assert pq.judge(1920, 1080, tape, []) == ([], [])
+    slanted = [[-132 + 27.2 * k, 692 - 1.7 * k, 32.7, 7, "#fafaee"] for k in range(40)]          # their boxes overlap
+    assert pq.judge(1920, 1080, slanted, []) == ([], [])
     words = [[100 + 75 * k, 692, 60, 12, "#cccccc"] for k in range(4)]
     assert len(pq.judge(1920, 1080, words, [])[0]) == 4
     lines = [[100, 300 + 13 * k, 400, 12, "#cccccc"] for k in range(4)]              # stacked close: still lines of text
