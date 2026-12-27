@@ -75,13 +75,13 @@ def _key(s):
     return re.sub(r"[\s\u2019'\u2018\u201c\u201d\"]+", " ", str(s or "").lower()).strip(" .,:;!?")
 
 
-def shown_labels(film_dir, spoken, labels):
+def shown_labels(film_dir, spoken, labels, copy_ok=None):
     """The page's own on-screen strings that film_copy_qa recorded (`_copy_seen.json`), less the captions (an excerpt
-    of a spoken line: checked as that line), the copy_ok labels (checked as such) and strings of fewer than two
-    letters. A label that merely occurs in a source is still a claim: "Thinking harder costs time and money"."""
+    of a spoken line: checked as that line), the copy_ok labels (checked as such; the ones declared demo are
+    film_copy_qa's) and strings of fewer than two letters. A label that merely occurs in a source is still a claim: "Thinking harder costs time and money"."""
     seen = _load(os.path.join(film_dir, "_copy_seen.json")) or {}
     lines = [_key(t) for _, t in spoken]
-    known = {_key(t) for _, t in labels}
+    known = {_key(t) for _, t in labels} | {_key(k) for k in copy_ok or {}}
     out, done = [], set()
     for strings in seen.values():
         for s in strings:
@@ -98,7 +98,7 @@ def evaluate(film_dir, texts=None):
     script = _load(os.path.join(film_dir, "script.json"))
     copy_ok = _load(os.path.join(film_dir, "copy_ok.json"))
     spoken, labels = (spoken_lines(script) if script else []), screen_labels(copy_ok)
-    want = spoken + labels + shown_labels(film_dir, spoken, labels)
+    want = spoken + labels + shown_labels(film_dir, spoken, labels, copy_ok)
     want += [("text", _norm(t)) for t in texts or [] if _norm(t)]
     if not want:
         return None, ["NOTHING TO JUDGE: no script.json lines, no copy_ok.json labels, no --texts"]

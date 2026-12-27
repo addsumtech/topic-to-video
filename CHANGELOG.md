@@ -11,6 +11,8 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 - **A page of an old book or magazine:** `asset_fetch.py <film> archive "<words>"` finds the book, `archive <item> "<words>"` the pages that say them, `archive <item> 50-62` shows pages on one sheet, a single number fetches one (Internet Archive, only what is out of US copyright by its date).
 - **Looking through pictures no longer gets this machine refused:** the sheet of candidates was drawn from the full 3840 px files. `imagefetch.py "<query>" - --candidates 12` only lists what there is, and `"File:<name>"` fetches one picture by its name. A search the service calls busy is asked again sooner and more often.
 - **A rate limit is said aloud and shared:** a picture search that waits says for how long and why, and two programs fetching at once wait together (`imagefetch.py`).
+- **Fetching a source says what it is:** `sources.py fetch` called itself Mozilla; it now gives the skill's own name.
+- **A demo value declared in `copy_ok.json`** is no longer called UNCHECKED by `fact_qa.py` once the page has been read.
 - **The number check crosses units** (`brief_qa.py`): a filing "in millions" that prints 297,247 supports a Chinese line's 2972.47亿. It refused honest figures.
 
 ### Your own clips, and vertical films

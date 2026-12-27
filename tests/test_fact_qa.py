@@ -168,3 +168,13 @@ def test_every_label_the_page_shows_is_checked_not_only_declared_ones(tmp_path):
     _check(tmp_path, [_ok("Neon sits between Hydrogen and Carbon."),
                       _ok("Thinking harder costs time and money", ref="neon-docs-page#cap at high")])
     assert _run(tmp_path).returncode == 0
+
+
+def test_a_declared_demo_value_the_page_shows_is_not_called_unchecked(tmp_path):
+    """The Costco film (2026-12-27): "US$100.00" on the till, declared `demo` in copy_ok.json, came back UNCHECKED once
+    film_copy_qa had read the page. The page showing it is no new claim; what is not declared still is."""
+    _film(tmp_path, copy_ok={"US$100.00": "demo: the basket's total on the till"})
+    _check(tmp_path, [_ok("Neon sits between Hydrogen and Carbon.")])
+    json.dump({"film.html": ["US$100.00", "Net sales doubled"]}, open(tmp_path / "_copy_seen.json", "w"))
+    r = _run(tmp_path)
+    assert r.returncode == 1 and "US$100.00" not in r.stdout and "Net sales doubled" in r.stdout

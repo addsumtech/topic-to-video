@@ -144,6 +144,9 @@ def page_text(html):
     return "\n".join(l for l in lines if l)
 
 
+_UA = "topic-to-video-skill/1.0 (github.com/addsumtech/topic-to-video; sources)"   # what it is, never a browser
+
+
 class PdfText(str):
     """A fetched PDF's extracted text (what _get returns for a PDF instead of a page's HTML)."""
 
@@ -151,7 +154,7 @@ class PdfText(str):
 def _get(url, timeout=30):
     """The page's HTML, or for a PDF its extracted text as a PdfText."""
     import urllib.request
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Macintosh) topic-to-video sources"})
+    req = urllib.request.Request(url, headers={"User-Agent": _UA})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         body, ctype = r.read(), (r.headers.get_content_type() or "")
         if body[:5] == b"%PDF-" or ctype == "application/pdf":

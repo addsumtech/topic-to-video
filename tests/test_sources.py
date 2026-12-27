@@ -73,3 +73,20 @@ def test_a_figure_said_in_another_unit_is_the_same_figure():
             ("2972.47亿", "297,247", ["no scale is declared"], ["2972.47"]), ("2872亿", "297,247", [doc], ["2872"]),
             ("约3万亿", "297,247", [doc], ["3"]), ("售价35元", "3.5", [doc], ["35"]), ("2-4亿", "200-300 million", [], ["2-4"])):
         assert s.unsupported_numbers(claim, [passage], documents) == missing, (claim, passage)
+
+
+def test_a_fetch_says_what_it_is_and_never_poses_as_a_browser(monkeypatch):
+    """It called itself "Mozilla/5.0 (Macintosh) topic-to-video sources" (found 2026-12-27)."""
+    import urllib.request
+    import sources
+    seen = []
+
+    class R:
+        headers = type("H", (), {"get_content_type": staticmethod(lambda: "text/html"),
+                                 "get_content_charset": staticmethod(lambda: "utf-8")})
+        def read(self): return b"<p>ok</p>"
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: seen.append(req.get_header("User-agent")) or R())
+    sources._get("https://example.org/")
+    assert seen[0].startswith("topic-to-video-skill/") and "Mozilla" not in seen[0]
