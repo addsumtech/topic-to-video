@@ -140,6 +140,21 @@ def test_a_run_that_is_stopped_takes_its_render_with_it_and_goes_on_later(film):
     assert go(film, "run", "all") == 0 and len(frames(film, "s1")) == 20
 
 
+def test_looks_are_served_in_the_order_they_came(film):
+    """A batch of looks (`stills`) lets go of the GPU for an instant between two of its shots: it must not take the turn
+    of a look that came before its next one. On 2026-12-27 one small picture stood behind 25 shots for 15 minutes."""
+    env = {k: v for k, v in os.environ.items() if k != gpu_turn.HELD}
+    batch = "import gpu_turn, time\nfor k in range(12):\n    with gpu_turn.turn(what='shot %d' % k):\n        print('shot', time.time(), flush=True)\n        time.sleep(.6)"
+    b = subprocess.Popen([sys.executable, "-c", batch], cwd=os.path.join(ROOT, "scripts"), env=env, stdout=subprocess.PIPE, text=True)
+    first = b.stdout.readline()
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "gpu_turn.py"), "--", sys.executable, "-c",
+                        "import time; print('look', time.time())"], capture_output=True, text=True, env=env)
+    shots = [float(x.split()[1]) for x in [first] + b.stdout.read().splitlines()]
+    b.wait()
+    seen = float(r.stdout.split()[-1])
+    assert len(shots) == 12 and sum(s < seen for s in shots) <= 3, (seen - shots[0], [s - shots[0] for s in shots])
+
+
 def test_a_look_of_a_dead_process_holds_nobody_up_and_a_turn_inside_a_turn_is_one(film):
     p = subprocess.Popen([sys.executable, "-c", ""])
     p.wait()

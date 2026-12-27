@@ -60,6 +60,20 @@ def looks():
     return n
 
 
+def _came_first(mine):
+    """No other look has stood in line longer than this one. The lock alone has no order: a batch of looks that lets go
+    of it for an instant takes it again before the others have looked."""
+    def since(f):
+        return os.stat(f).st_mtime_ns, f
+    looks()                                                      # forgets the dead
+    me = since(mine)
+    for f in os.listdir(os.path.dirname(mine)):
+        with contextlib.suppress(OSError):                       # had its turn just now
+            if since(os.path.join(os.path.dirname(mine), f)) < me:
+                return False
+    return True
+
+
 def end_with_me():
     """Told to stop (SIGTERM), this process ends the render it started too: left alone it would go on for hours, with
     the GPU's lock already free for the next one."""
@@ -77,7 +91,7 @@ def _holder():
 
 @contextlib.contextmanager
 def turn(long=False, what="", every=0.5):
-    """Hold the GPU. A `long` render lets every look in line go first."""
+    """Hold the GPU. A `long` render lets every look in line go first; looks go in the order they came."""
     if fcntl is None or os.environ.get(HELD):
         yield
         return
@@ -92,7 +106,7 @@ def turn(long=False, what="", every=0.5):
             while True:
                 try:
                     fcntl.flock(lk, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    if not long or not looks():
+                    if (not looks()) if long else _came_first(mine):
                         break
                     fcntl.flock(lk, fcntl.LOCK_UN)
                 except BlockingIOError:

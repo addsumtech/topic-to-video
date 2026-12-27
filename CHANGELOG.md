@@ -14,6 +14,8 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 - **Fetching a source says what it is:** `sources.py fetch` called itself Mozilla; it now gives the skill's own name.
 - **A demo value declared in `copy_ok.json`** is no longer called UNCHECKED by `fact_qa.py` once the page has been read.
 - **Words laid in perspective are measured where they stand** (`page_overlap_qa.py`): letters painted on a floor came back at a third of their size.
+- **Pictures that wait for the GPU are drawn in the order they came** (`gpu_turn.py`): a small check picture stood behind a
+  whole batch of final stills for 15 minutes.
 - **The number check crosses units** (`brief_qa.py`): a filing "in millions" that prints 297,247 supports a Chinese line's 2972.47亿. It refused honest figures.
 
 ### Your own clips, and vertical films
