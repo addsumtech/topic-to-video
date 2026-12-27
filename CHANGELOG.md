@@ -5,6 +5,8 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 ## Unreleased
 
 ### From making a film about Costco's two dollars
+- **A photograph shown inside a 3D scene is checked for its licence and credited** (`imagefetch.py --check`, `--credits`). Only the pictures
+  the page itself named were, so two real photographs shown as prints in a Blender scene were missing from the credits.
 - **On the site:** [Costco's two dollars](https://video.addsumtech.com/#costco-hundred-dollars); the README gallery shows it first, in place of the Meta
   Muse promo.
 

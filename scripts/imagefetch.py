@@ -11,7 +11,7 @@ free/attributable licenses and record the attribution alongside each file, so th
 AND license-clean. Optional `duotone()` maps an image to the deck's ink→paper palette so a real photo
 blends with a styled deck ("treated to match").
 """
-import os, re, sys, json, time, socket, hashlib, http.client, email.utils
+import os, re, sys, glob, json, time, socket, hashlib, http.client, email.utils
 import urllib.error, urllib.request, urllib.parse
 
 _API = "https://commons.wikimedia.org/w/api.php"
@@ -806,11 +806,33 @@ def _page_sources(film_dir):
     return sorted(f for f in files if os.path.isfile(f))
 
 
+def _scene_pictures(film_dir):
+    """The pictures the film's 3D scenes load, read in the code its renders/<id>.json are drawn with. Scene code joins a
+    folder, a name and '.jpg', so a picture counts when the code quotes its folder and its name (with or without the
+    extension). The Costco film's two photographs were prints in a Blender scene: no page named them, the check was
+    green, and the credits left them out."""
+    code = set()
+    for p in glob.glob(os.path.join(film_dir, "renders", "*.json")):
+        try:
+            d = json.load(open(p, encoding="utf-8"))
+        except ValueError:
+            continue                                  # render_queue names a renders file it cannot read
+        script = re.search(r"(?:-P|--python)\s+(\S+)", d.get("command") or "")
+        globs = d.get("code") or ([os.path.join(d.get("cwd", ""), os.path.dirname(script.group(1)), "*.py")] if script else [])
+        code.update(q for g in globs for q in glob.glob(os.path.join(film_dir, g)) if q.endswith(".py"))
+    quoted = {q.strip("/") for f in code for q in re.findall(r"""['"]([\w./-]+)['"]""", open(f, encoding="utf-8", errors="replace").read())}
+    folders = {q for w in quoted for q in (w, os.path.dirname(w)) if q.strip(".") and ".." not in q and os.path.isdir(os.path.join(film_dir, q))}
+    names = {os.path.basename(q) for q in quoted}
+    return {os.path.normpath(os.path.join(q, n)) for q in folders for n in os.listdir(os.path.join(film_dir, q))
+            if n.lower().endswith(_PIC_EXT) and (n in names or os.path.splitext(n)[0] in names)}
+
+
 def film_pictures(film_dir):
-    """The picture files a film page names by path (in the code _page_sources finds), as paths relative to the film;
-    a folder of sourced pictures it names ('geo/years/') counts with every picture in it — sourced meaning one of them
-    has a record or an images_ok.json entry (a clip's frames, each declared {"from": <clip>} by broll.py conform)."""
-    found, decl = set(), _declared(film_dir)
+    """The picture files a film page names by path (in the code _page_sources finds) and its 3D scenes load, as paths
+    relative to the film; a folder of sourced pictures the page names ('geo/years/') counts with every picture in it —
+    sourced meaning one of them has a record or an images_ok.json entry (a clip's frames, each declared {"from": <clip>}
+    by broll.py conform)."""
+    found, decl = _scene_pictures(film_dir), _declared(film_dir)
     for f in _page_sources(film_dir):
         if not f.endswith((".html", ".js", ".css", ".json")) or os.path.basename(f) in ("stage3d.js", "geo.js"):
             continue
@@ -878,7 +900,7 @@ def _declared(film_dir):
 
 
 def check_film(film_dir):
-    """[problem] for every picture the film page names."""
+    """[problem] for every picture the film page names or a 3D scene loads."""
     decl = _declared(film_dir)
     return [prob for rel in film_pictures(film_dir) for _k, _m, prob in [provenance(film_dir, rel, decl)] if prob]
 
@@ -915,7 +937,7 @@ def main():
         bad, n = check_film(d), len(film_pictures(d))
         for b in bad:
             print("PICTURE  " + b)
-        print("[imagefetch] %s  %d picture(s) the page names, %d without a usable record" % ("OK" if not bad else "RED", n, len(bad)))
+        print("[imagefetch] %s  %d picture(s) the film names, %d without a usable record" % ("OK" if not bad else "RED", n, len(bad)))
         raise SystemExit(1 if bad else 0)
     import argparse
     ap = argparse.ArgumentParser(description="Fetch a real license-clean Commons image (documentary tier).")

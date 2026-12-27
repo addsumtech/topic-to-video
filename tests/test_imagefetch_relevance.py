@@ -271,3 +271,24 @@ def test_a_folder_of_the_films_own_rendered_frames_is_declared_once(tmp_path):
     (tmp_path / "images_ok.json").write_text(json.dumps({"final/": {"own": "rendered for this film"}}))
     prob = F.check_film(str(tmp_path))
     assert len(prob) == 1 and prob[0].startswith("finale/x.jpg"), prob
+
+
+def test_a_photograph_a_3d_scene_loads_is_held_to_its_record_and_credited(tmp_path):
+    """The Costco film showed two real photographs as prints in a Blender scene: the page never named them, so the check
+    was green and the credits left them out (2026-12-27). The scene joins the folder, the name and '.jpg' in code."""
+    d = tmp_path
+    for sub in ("film", "renders", "work", "assets"):
+        (d / sub).mkdir()
+    (d / "film.html").write_text("<canvas></canvas>")
+    (d / "film" / "doors2014.jpg").write_bytes(b"x")
+    (d / "film" / "unused.jpg").write_bytes(b"x")
+    (d / "work" / "scene.py").write_text("n.image = img(R + '/film/' + png + '.jpg')\ndef s19(): printed('doors2014', 1.5)\n")
+    (d / "renders" / "s19.json").write_text(json.dumps({"command": "blender -b -P work/scene.py -- {out} {frames}", "frames": [0, 1]}))
+    assert F.film_pictures(str(d)) == ["film/doors2014.jpg"]
+    assert "film/doors2014.jpg has no record" in F.check_film(str(d))[0]
+    (d / "assets" / "doors.jpg").write_bytes(b"x")
+    (d / "assets" / "doors.jpg.json").write_text(json.dumps({"title": "Doors", "license": "CC BY 4.0", "artist": "A. Person",
+                                                              "source": "https://commons.wikimedia.org/wiki/File:Doors.jpg"}))
+    (d / "images_ok.json").write_text(json.dumps({"film/doors2014.jpg": {"from": "assets/doors.jpg"}}))
+    assert F.check_film(str(d)) == []
+    assert len(F.credit_lines(str(d))) == 1 and "A. Person" in F.credit_lines(str(d))[0]
