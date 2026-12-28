@@ -233,9 +233,12 @@ def test_a_script_that_draws_another_size_is_said(film, capsys):
 def test_a_plate_scene_goes_through_in_blender(film):
     (film / "scene.py").write_text(open(os.path.join(ROOT, "tests", "fixtures", "blender", "cube_scene.py")).read())
     (film / "renders" / "s1.json").write_text(json.dumps({"scene": "scene.py", "seconds": 0.25, "size": "160x90", "samples": 4}))
+    assert go(film, "drafts") == 0
+    c = rq.shots(str(film))["s1"]
+    from PIL import Image
+    assert Image.open(c.frame(6, "draft")).size == (80, 44) and not frames(film, "s1")
     assert go(film, "stills") == 0 and go(film, "run", "all") == 0
     assert len(frames(film, "s1")) == 6
-    c = rq.shots(str(film))["s1"]
     assert (bc.blocks(c.frame(4)) == bc.blocks(c.frame(4, "look"))).all()        # the still is the clip's own frame
 
 
@@ -539,3 +542,25 @@ def test_only_a_shots_own_entry_is_its_own(film, line, theirs):
     (film / "work" / "draw.py").write_text(text.replace("%d", "5"))
     b = {n: c.key for n, c in rq.shots(str(film)).items()}
     assert a["s2"] != b["s2"] and (a["s1"] == b["s1"]) == theirs
+
+
+def test_a_soft_still_is_outlined_where_it_is_soft(film, capsys):
+    import numpy as np
+    from PIL import Image
+    from scipy import ndimage as ndi
+    rng = np.random.default_rng(1)
+    a = np.full((1080, 1920), 6.0)
+    a[:, 960:] = np.clip(110 + 30 * (lambda b: b / b.std())(ndi.gaussian_filter(rng.normal(size=(1080, 960)), 4)), 0, 255)   # soft, on the right
+    Image.fromarray(np.stack([a] * 3, 2).astype("uint8")).save(film / "work" / "soft.png")
+    (film / "work" / "draw.py").write_text('''
+import shutil, sys
+A = dict(x.split("=", 1) for x in sys.argv[1:])
+for f in eval(A["frames"]): shutil.copy("work/soft.png", "%s/%04d.png" % (A["dir"], f))
+''')
+    shot(film, "s1", size="1920x1080")
+    assert go(film, "stills") == 0
+    said = capsys.readouterr().out
+    assert "s1 SOFT" in said and "outlined" in said and "within x 5" in said
+    sheet = np.asarray(Image.open(film / "design" / "final_stills_1.jpg").convert("RGB")).astype(int)
+    red = (sheet[..., 0] > 180) & (sheet[..., 1] < 110) & (sheet[..., 2] < 110)
+    assert red[40:, 480:958].any() and not red[40:, :470].any()
