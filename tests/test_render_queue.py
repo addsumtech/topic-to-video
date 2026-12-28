@@ -237,3 +237,19 @@ def test_a_plate_scene_goes_through_in_blender(film):
     assert len(frames(film, "s1")) == 6
     c = rq.shots(str(film))["s1"]
     assert (bc.blocks(c.frame(4)) == bc.blocks(c.frame(4, "look"))).all()        # the still is the clip's own frame
+
+
+def test_a_computer_that_slept_is_said_and_not_taken_for_a_slow_render(film, capsys, monkeypatch):
+    """The Bly film, 2026-12-28: the lid was shut at midnight, 52 frames took 28 minutes and looked like a slow GPU."""
+    shot(film, "s1")
+    real, jump = time.time, [0.0]
+
+    def clock():                                                          # the wall clock runs on through every nap
+        jump[0] += 400
+        return real() + jump[0]
+    monkeypatch.setattr(time, "time", clock)
+    assert go(film, "stills") == 0 and go(film, "run", "s1") == 0
+    said = capsys.readouterr().out
+    assert "lid open" in said and "asleep" in said                          # before the yes, and what the nap cost after it
+    c = rq.shots(str(film))["s1"]
+    assert c.rec("look.json")["s"] < 5 and c.rec()["s"] < 5               # the pace is that of the hours awake

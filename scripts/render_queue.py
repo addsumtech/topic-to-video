@@ -35,6 +35,8 @@ import glob
 import json
 import os
 import shlex
+import shutil
+import subprocess
 import sys
 import time
 
@@ -148,6 +150,23 @@ def span(s):
     return "%.1f h" % (s / 3600) if s >= 5400 else "%.0f min" % max(1, s / 60)
 
 
+class Awake:
+    """Asks this computer not to doze off while frames are drawn (no setting is changed; it ends with this process), and
+    says how long it slept all the same: a shut lid or an empty battery sleeps a laptop whatever is asked."""
+
+    def __init__(self):
+        self.t, self.told = (time.time(), time.monotonic()), 60
+        if sys.platform == "darwin" and shutil.which("caffeinate"):
+            subprocess.Popen(["caffeinate", "-is", "-w", str(os.getpid())])
+
+    def say(self):
+        s = (time.time() - self.t[0]) - (time.monotonic() - self.t[1])          # the second clock stands still in a sleep
+        if s > self.told + 60:
+            self.told = s
+            print("[render_queue] this computer was asleep for %s since the start, and drew nothing then: keep its lid open "
+                  "and its charger in" % span(s), flush=True)
+
+
 SAY = {"done": "done", "earlier": "drawn before its code was edited: `same %s`", "approved": "approved, to be drawn",
        "seen?": "still to show the user: then `run %s`", "none": "no still of what it is now: `stills %s`"}
 
@@ -236,7 +255,7 @@ def stills(film, cs, asked_all):
             failed.append(c.name)
             continue
         t = [os.path.getmtime(c.frame(f, "look")) for f in two]
-        s = t[-1] - t[0] if len(two) > 1 else c.gpu
+        s = min(t[-1] - t[0], c.gpu) if len(two) > 1 else c.gpu       # more than the whole draw: the computer slept between them
         bc.ledger(c, len(two), "still of %s (%s)" % (c.name, c.say))
         c.rec("look.json", key=c.key, frame=c.look, s=round(s, 2), ok=False)
     have = [c for c in shots(film).values() if c.rec("look.json").get("key") == c.key]
@@ -245,7 +264,8 @@ def stills(film, cs, asked_all):
             print("[render_queue] SHOW THE USER %s (each shot whole, and its richest part at 100 %%)" % p)
         t = [left(c) for c in have]
         print("[render_queue] these %d shots take about %s to draw whole, as fast as this machine drew just now. After the user's "
-              "yes: render_queue.py %s run <ids>|all" % (len(have), span(sum(x or 0 for x in t)), film))
+              "yes: render_queue.py %s run <ids>|all. A laptop keeps its lid open and its charger in for all of that: shut, it "
+              "sleeps and draws nothing" % (len(have), span(sum(x or 0 for x in t)), film))
     if failed:
         print("render_queue: no still of %s" % ", ".join(failed), file=sys.stderr)
     return 1 if failed else 0
@@ -278,7 +298,7 @@ def run(film, cs):
         if not mine:
             print("[render_queue] a run of this film is going on: it takes the approved shots next")
             return 3 if waits else 0
-        tries, t0, drawn = {}, time.time(), 0
+        tries, t0, drawn, awake = {}, time.time(), 0, Awake()
         while True:
             now = shots(film)                                   # read again: shots are added while this runs
             todo = [c for c in now.values() if state(c)[0] == "approved" and tries.get(c.name, 0) < TRIES]
@@ -295,6 +315,7 @@ def run(film, cs):
             c.rec(key=c.key, stands=False, s=None)
             ok, n = bc.draw_clip(c)
             drawn += n
+            awake.say()
             if n:
                 bc.ledger(c, n, "clip %s (%s)" % (c.name, c.say))
             if ok:

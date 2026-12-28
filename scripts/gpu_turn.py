@@ -141,7 +141,7 @@ def long_render(cmd, count, log, what="", cwd=None, every=1.0):
             now = cmd()
             if now is None:
                 return 0, held
-            t0, n, gave_way = time.time(), count(), False
+            t0, n, gave_way = time.monotonic(), count(), False      # monotonic: a sleeping computer draws nothing
             p = subprocess.Popen(now, stdout=log, stderr=subprocess.STDOUT, cwd=cwd)
             try:
                 while p.poll() is None:
@@ -155,7 +155,7 @@ def long_render(cmd, count, log, what="", cwd=None, every=1.0):
                 if p.poll() is None:
                     p.terminate()
                 p.wait()
-                held += time.time() - t0
+                held += time.monotonic() - t0
         if not gave_way:
             return p.returncode, held
 

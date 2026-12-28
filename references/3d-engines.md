@@ -278,7 +278,8 @@ Any film with more than a shot or two of Blender, whichever way a shot is writte
    low-resolution animatic cannot show softness, and one film's five soft shots cost 5.8 h drawn again (2026-12-23).
 3. **`run <ids>`** draws the shots they said yes to, one at a time, in the background, resumed where it stopped and checked
    against a second process. Start it with the first shots that are approved, not after the last one is built: it gives
-   the GPU to every look between two frames, so building goes on beside it.
+   the GPU to every look between two frames, so building goes on beside it. Tell the user to leave a laptop's lid open and
+   its charger in: shut, it sleeps and draws nothing (52 frames took 28 minutes instead of 2, 2026-12-28); the queue says how long it slept.
 4. **`same all`** after an edit to code that shots share: six frames of each finished shot are drawn again, and shots whose
    picture did not change keep their frames.
 

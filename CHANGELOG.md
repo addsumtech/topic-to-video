@@ -4,6 +4,11 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 
 ## Unreleased
 
+### From making a film about Nellie Bly
+- **A long render says when the computer slept** (`render_queue.py`). A laptop whose lid is shut draws nothing, and nothing said so: 52 frames
+  took 28 minutes instead of 2 and looked like a slow GPU. The queue now asks the computer to stay awake, tells the user to leave the lid open
+  and the charger in, prints the time lost to sleep, and measures its pace on the hours awake.
+
 ### From making a film about Costco's two dollars
 - **A photograph shown inside a 3D scene is checked for its licence and credited** (`imagefetch.py --check`, `--credits`). Only the pictures
   the page itself named were, so two real photographs shown as prints in a Blender scene were missing from the credits.

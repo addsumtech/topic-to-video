@@ -214,9 +214,9 @@ def draw(c, kind, frames):
                     os.remove(c.frame(f, kind))
             with gpu_turn.turn(long=kind == "probe", what="%s %s" % (c.name, kind)):
                 wait_for_room()
-                t0 = time.time()
+                t0 = time.monotonic()                         # stands still while the computer sleeps
                 code = subprocess.run(c.cmd(kind, frames), stdout=log, stderr=subprocess.STDOUT, cwd=c.cwd).returncode
-                s = time.time() - t0
+                s = time.monotonic() - t0
         else:
             def left():
                 for f in c.have():
@@ -391,10 +391,10 @@ def main(argv):
         still = os.path.join(c.out, "still_%04d.png" % a.still)
         with gpu_turn.turn(what=name + " still"):
             wait_for_room()
-            t0 = time.time()
+            t0 = time.monotonic()
             with open(os.path.join(c.out, "still.log"), "w", encoding="utf-8") as log:
                 code = subprocess.run(c.full(c.out, a.still), stdout=log, stderr=subprocess.STDOUT).returncode
-                c.gpu += time.time() - t0
+                c.gpu += time.monotonic() - t0
                 if code != 0 or not os.path.isfile(still):
                     _failed(log, code)
                     return 1

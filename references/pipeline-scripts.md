@@ -1216,7 +1216,8 @@ agent on the beats it points at.
   each (`renders/<id>.json`: a plate scene, or the film's own Blender command with `{out}` and `{frames}`). `stills`: one
   final-quality frame per shot, `design/final_stills_*.jpg` with a crop at 100 %, SOFT / CLAY, the measured time of each whole
   shot; shown to the user. `run`: draws the approved shots one by one, resumes, probes, tries a failed one twice, picks up
-  shots added meanwhile; exit 3 names shots whose present still nobody saw. `same`: after an edit to shared code, six
+  shots added meanwhile, keeps the computer from dozing off (a shut lid still puts it to sleep; the time lost is printed);
+  exit 3 names shots whose present still nobody saw. `same`: after an edit to shared code, six
   frames compared, so that finished shots whose picture did not change keep their frames. Without a verb: the state and the
   hours left.
 - `scripts/gpu_turn.py [--what TEXT] -- <command>` — one heavy render on the GPU at a time on this machine, short looks first
