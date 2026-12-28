@@ -248,10 +248,14 @@ the order to rule them out:
    lens is. Give the shot's own size to `detail.grain(m, 3 * detail.pixel_m(distance, lens), stretch=...)`: fibres or
    grain in the COLOUR. In the bump alone the denoiser smooths them away again. On a mesh that deforms, place it by the
    rest position (`rest=`), else it swims.
+4. **A scan or a photograph past its own pixels.** On a sheet or a print in a 3D scene nothing else says so. Count it: the
+   frame shows `distance * 36 / lens` units across its width, so the picture needs `frame width / that` pixels a unit. The Bly
+   film's newspaper sheet had 850 and a close shot asked for 2,100: move back, or find a larger scan. An
+   ink traced or thresholded larger looks crisp at its edges and is still enlarged.
 
 **Measured**: `python3 scripts/surface_qa.py --stills <keyframes or frames>` prints SOFT under 0.35 of `sharp`; `film_qc`
 lists the soft shots of the finished film (LOOK `soft`). It also names softness that is meant (a shadow on a curtain, an
-old press photograph): look at 100 % and decide.
+old press photograph): look at 100 % and decide, with cause 4 ruled out by its numbers.
 
 **A final frame of every shot is looked at before the shots are drawn** (`render_queue.py stills`, below), at 100 %, beside
 a sharp one. In that film a row of saw teeth and two black slits stood in the first finals for hours, and were found
@@ -272,16 +276,34 @@ each repaired shot adds its own.
 ### The render queue (scripts/render_queue.py)
 Any film with more than a shot or two of Blender, whichever way a shot is written:
 1. **One file per shot**, `<film_dir>/renders/<id>.json`: a scene in the plate API, or the film's own Blender script with its
-   command (`{out}`, `{frames}`). The builder of a shot writes it the moment the shot is right.
-2. **`stills`** draws one final-quality frame of each new shot, sets it beside its richest part at 100 % on
-   `design/final_stills_*.jpg`, names SOFT and CLAY, and says how long each whole shot takes. The user sees these: a
+   command: `{out}`, `{frames}`, and `{width}` and `{samples}` where the script takes them, so that the queue can draw it small
+   and with fewer samples (`blender -b -P work/film.py -- shot=s10 res={width} spp={samples} dir={out} frames=[{frames}]`, with
+   `"samples": 24`). The builder of a shot writes it the moment the shot is blocked.
+   **Many shots in one script**: one top-level function per shot, NAMED as its id, and what differs from shot to shot in a dict
+   under the id. An edit there is an edit to that shot alone, and the others keep their stills, their frames and the user's yes;
+   an edit to code they share asks for all of them again.
+2. **`drafts`** draws every shot for the rough cut: half the width, 6 samples, every third frame (`--every N`), into
+   `clips/<id>/draft/probe/`, and only what changed. The page places them while it blocks (frame `f - f % 3`) and `clips/<id>/rgba/` in the
+   build. `design/drafts_*.jpg` shows each shot at its start, middle and end with the captions of those moments at their real size; one that would
+   lie on print or a thing is red (CAPTION HOME). A shot that failed is NOT DRAWN and its older draft is gone, so that no old
+   picture stands in for it: one film's rough cut showed old frames of two shots for that reason (2026-12-28).
+3. **`stills`** draws one final-quality frame of each new shot, sets it beside its richest part at 100 % on
+   `design/final_stills_*.jpg`, names SOFT (outlined in red where) and CLAY, and says how long each whole shot takes. The user sees these: a
    low-resolution animatic cannot show softness, and one film's five soft shots cost 5.8 h drawn again (2026-12-23).
-3. **`run <ids>`** draws the shots they said yes to, one at a time, in the background, resumed where it stopped and checked
+   A shot of two seconds or more is then tried with half its samples, and a quarter (never under 6), and keeps the fewest that draw the same picture:
+   at least 90 % of the finest texture left where it is weakest, and no boiling on plain ground. On nine shots of two films it
+   agreed with the eye: paper, cloth and dark rooms went from 24 samples to 12 or 6, a shop's concrete floor needed its 24.
+   The still that is shown is the one of the samples kept. When an edit asks for a new still of a shot the user approved, one
+   frame is drawn first: the same picture keeps the yes.
+4. **`run <ids>`** draws the shots they said yes to, one at a time, in the background, resumed where it stopped and checked
    against a second process. Start it with the first shots that are approved, not after the last one is built: it gives
    the GPU to every look between two frames, so building goes on beside it. Tell the user to leave a laptop's lid open and
    its charger in: shut, it sleeps and draws nothing (52 frames took 28 minutes instead of 2, 2026-12-28); the queue says how long it slept.
-4. **`same all`** after an edit to code that shots share: six frames of each finished shot are drawn again, and shots whose
+5. **`same all`** after an edit to code that shots share: six frames of each finished shot are drawn again, and shots whose
    picture did not change keep their frames.
+
+Blender 5.2 on a Mac now and then crashes while it compiles its shaders, before the first frame; `blender_clip.py` and the queue
+start it once more and say so. A script with an error is not started twice.
 
 One heavy job at a time on the GPU: two at once took more than twice as long each, and one scene took 13 of the machine's
 24 GB. `blender_clip.py` and the queue take turns by themselves; a film's own script drawing a look goes behind

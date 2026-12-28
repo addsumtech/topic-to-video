@@ -40,9 +40,12 @@ page has no storyboard. This is the same runner and kit through a door that need
 Exit 0 on success, 1 when Blender fails (its log tail is printed), 2 on a usage error.
 """
 import argparse
+import functools
 import glob
+import hashlib
 import json
 import os
+import signal
 import subprocess
 import shutil
 import sys
@@ -59,6 +62,7 @@ STEP = 8.0         # a 1/16 x 1/9 block whose light changes this much more in on
 DIFFERS = 14.0     # a block this far (0-255) from the second process's render is another picture (a lost object: 132-189)
 ROOM = 0.4         # share of the memory that must be free to start beside another Blender render
 WAIT_MAX = 3600    # s
+DRAFT_SAMPLES = 6  # of a draft frame, which is half the clip's width and height
 
 
 def blocks(path):
@@ -101,12 +105,106 @@ def stretch(f, off, js, good, n):
     return range(lo, hi + 1)
 
 
-def clip_key(scene, screen, *settings):
-    """What the clip's frames were drawn with: the scene folder's code, the kit's, the settings."""
-    import hashlib
+@functools.lru_cache(maxsize=None)
+def _parts(p, _changed, ids):
+    """(parts, names) of a .py file: [(shot id or None, its table or None, sha, the words in it)] for its top-level
+    statements, those of one shot marked with it: a function or class named after it, its entry in a dict, a line that sets
+    something under its id (`TIMES["s2"] = 4`). names: what is used otherwise than by one key at a time. None: no Python."""
+    import ast
     import blender_plate as bp
-    code = sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(scene)), "*.py")))
-    parts = [[os.path.basename(p), bp._code_sha(p)] for p in code]
+    try:
+        tree = ast.parse(open(p, encoding="utf-8").read())
+    except (SyntaxError, UnicodeDecodeError, ValueError):
+        return None                                               # it fails in Blender, loudly
+    bp._tree_sha(tree)                                            # takes the docstrings out
+
+    def part(owner, table, node):
+        words = {v for x in ast.walk(node) if id(x) not in asked for _k, v in ast.iter_fields(x) if isinstance(v, str)}
+        words |= {w for x in ast.walk(node) if isinstance(x, ast.alias) for w in x.name.split(".")}
+        out.append((owner, table, hashlib.sha256(ast.dump(node).encode()).hexdigest(), frozenset(words)))
+    by_key, used, asked, out = set(), set(), set(), []            # asked: strings only compared with (`name == "s13"`)
+    for x in ast.walk(tree):
+        if isinstance(x, ast.Subscript) or isinstance(x, ast.Attribute) and x.attr in ("get", "setdefault"):
+            by_key.add(id(x.value))
+        elif isinstance(x, ast.Compare):
+            by_key.update(id(c) for c in x.comparators)
+            asked.update(id(c) for s in (x.left, *x.comparators) for c in (s, *getattr(s, "elts", ())) if isinstance(c, ast.Constant))
+    for x in ast.walk(tree):
+        if isinstance(x, (ast.Name, ast.Attribute)) and isinstance(x.ctx, ast.Load) and id(x) not in by_key:
+            used.add(getattr(x, "id", None) or x.attr)
+        elif isinstance(x, ast.alias) and x.asname:
+            used.add(x.name)
+    for n in tree.body:
+        d = getattr(n, "value", None)
+        ats = getattr(n, "targets", None) or [getattr(n, "target", None)]
+        at = ats[0] if len(ats) == 1 else None
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            part(n.name if n.name in ids else None, None, n)
+        elif isinstance(at, ast.Name) and isinstance(d, ast.Dict):
+            its = [getattr(k, "value", None) in ids for k in d.keys]
+            entries = [(k.value, v) for k, v, i in zip(d.keys, d.values, its) if i]
+            d.keys, d.values = ([x for x, i in zip(xs, its) if not i] for xs in (d.keys, d.values))
+            part(None, None, n)
+            for o, v in entries:
+                part(o, at.id, v)
+        elif isinstance(at, ast.Name) and isinstance(d, ast.Call) and getattr(d.func, "id", "") == "dict":
+            entries = [(k.arg, k.value) for k in d.keywords if k.arg in ids]
+            d.keywords = [k for k in d.keywords if k.arg not in ids]
+            part(None, None, n)
+            for o, v in entries:
+                part(o, at.id, v)
+        else:
+            x, under = at if at is not None else d if isinstance(n, ast.Expr) else None, None
+            while isinstance(x, (ast.Subscript, ast.Attribute, ast.Call)):       # down to the name it starts from
+                x, under = x.func if isinstance(x, ast.Call) else x.value, x
+            key = getattr(getattr(under, "slice", None), "value", None)            # TIMES["s2"]..., not bpy.data.objects["s2"]
+            part(key if key in ids else None, getattr(x, "id", None), n)
+    return out, used
+
+
+def code_of(files, root, name=None, scripts=None):
+    """[[file, sha]] of the code the shot `name` is drawn with. `scripts` ({id: script} of all the film's shots): what
+    belongs to another shot is left out, so that an edit to one is not an edit to all: a file that is only their script or
+    is named after them, and in the shared files the parts of _parts(). Such a part counts again when what is kept names its
+    shot (a call, an import, the id as a word), and so does an entry of a table that is read whole. WHY: the 25 shots of the
+    Bly film were one script, and one line in one of them voided every still and the user's yes to it (2026-12-28). Not
+    seen: a name put together while the script runs ("s%d" % n)."""
+    import blender_plate as bp
+    scripts, kept, cut, read = scripts or {}, [], [], []
+    real, ids = os.path.realpath, frozenset(scripts)
+    for p in files:
+        rel, st = os.path.relpath(p, root), os.stat(p)
+        got = _parts(p, (st.st_mtime_ns, st.st_size), ids) if p.endswith(".py") else None
+        if got is None or not scripts:
+            kept.append((rel, bp._code_sha(p) if p.endswith(".py") else [st.st_size, st.st_mtime], frozenset()))
+        else:
+            read.append((p, rel, *got))
+    whole_tables = {n for _p, _r, _parts_, used in read for n in used}
+    for p, rel, parts, _used in read:
+        stem = os.path.splitext(os.path.basename(p))[0]
+        users = {n for n, s in scripts.items() if s and real(s) == real(p)}
+        theirs = name not in users | {stem} and (users | {stem}) & ids
+        for owner, table, sha, words in parts:
+            if theirs:
+                cut.append((users | {stem}, rel, sha, words))
+            elif owner in (None, name) or table in whole_tables:
+                kept.append((rel, sha, words))
+            else:
+                cut.append(({owner}, rel, sha, words))
+    named = {w for _r, _s, words in kept for w in words}
+    while any(o & named for o, *_ in cut):
+        back = [x for x in cut if x[0] & named]
+        cut = [x for x in cut if not x[0] & named]
+        kept += [x[1:] for x in back]
+        named |= {w for x in back for w in x[3]}
+    return sorted(([r, s] for r, s, _w in kept), key=lambda x: x[0])      # within a file, in the file's order
+
+
+def clip_key(scene, screen, *settings, name=None, scripts=None):
+    """What the clip's frames were drawn with: the scene folder's code, the kit's, the settings."""
+    import blender_plate as bp
+    folder = os.path.dirname(os.path.abspath(scene))
+    parts = code_of(sorted(glob.glob(os.path.join(folder, "*.py"))), folder, name, scripts)
     parts += [[r, bp._code_sha(os.path.join(HERE, "..", r))] for r in bp.kit_files() if r.endswith(".py")]
     parts += [[os.path.basename(p), os.path.getsize(p), os.path.getmtime(p)]
               for p in sorted(glob.glob(os.path.join(screen, "*")))] if screen else []
@@ -154,27 +252,47 @@ def whole(path):
 
 class Clip:
     """One clip: where its frames are and the command that draws some of them. Here a scene in the plate API;
-    render_queue.Own is a film's own script. `nums` are the frames' numbers, `key` what they are drawn with."""
+    render_queue.Own is a film's own script. `nums` are the frames' numbers, `key` what they are drawn with. A frame's
+    `kind`: of the "clip", its "probe" (a second process), its "look" (the final-quality still), a "trial" of that still at
+    fewer samples (`trial`), a "draft" (small and rough)."""
     ext, cwd = "png", None
     gpu = 0.0          # s this process has spent drawing it, waiting left out
+    last = 0.0         # s of that in the last draw()
+    trial = None
+    small = True       # it can be drawn small, as a draft
 
-    def __init__(self, film, name, scene, frames, fps, w, h, engine, samples, env, params, screen=None, blender="blender"):
+    def __init__(self, film, name, scene, frames, fps, w, h, engine, samples, env, params, screen=None, blender="blender",
+                 scripts=None):
         self.film, self.name, self.fps, self.w, self.h = os.path.abspath(film), name, fps, w, h
         self.out = os.path.join(self.film, "clips", name)
         self.nums = list(range(1, frames + 1))
+        self.samples, self.path_traced = samples, engine == "cycles"
         self.say = "%s, %d samples" % (engine, samples)
-        self.key = clip_key(scene, screen, frames, fps, w, h, engine, samples, env, json.loads(params))
-        self.full = lambda out, still=None: command(blender, scene, out, frames, fps, w, h, engine, samples, env, params, still, screen)
+        self.key = clip_key(scene, screen, frames, fps, w, h, engine, samples, env, json.loads(params), name=name, scripts=scripts)
+
+        def full(kind, out, still=None):
+            a, b, n = self.quality(kind)
+            return command(blender, scene, out, frames, fps, a, b, engine, n, env, params, still, screen)
+        self.full = full
+
+    def quality(self, kind):
+        """(width, height, samples) of a kind of frame."""
+        if kind == "draft":
+            return self.w // 4 * 2, self.h // 4 * 2, min(DRAFT_SAMPLES, self.samples or DRAFT_SAMPLES)
+        look = self.rec("look.json")
+        fewer = {"trial": self.trial, "probe": self.rec().get("samples"),          # a probe is compared with frames that exist
+                 "clip": look.get("samples") if look.get("key") == self.key else None}.get(kind)
+        return self.w, self.h, fewer or self.samples
 
     def frame(self, f, kind="clip"):
-        """The file of frame f: of the clip, of the "probe", or of the "look" (its final-quality still)."""
-        return os.path.join(self.out, {"clip": "rgba", "probe": "probe", "look": os.path.join("look", "probe")}[kind],
+        """The file of frame f of that kind."""
+        return os.path.join(self.out, {"clip": "rgba", "probe": "probe"}.get(kind, os.path.join(kind, "probe")),
                             "%04d.%s" % (f, self.ext))
 
     def cmd(self, kind, frames):
         if kind == "clip":
-            return self.full(self.out)                       # the runner keeps the frames that exist
-        return self.full(os.path.join(self.out, "look") if kind == "look" else self.out) + ["--probe", ",".join(map(str, frames))]
+            return self.full(kind, self.out)                 # the runner keeps the frames that exist
+        return self.full(kind, os.path.dirname(os.path.dirname(self.frame(0, kind)))) + ["--probe", ",".join(map(str, frames))]
 
     def have(self):
         try:
@@ -204,19 +322,35 @@ def _failed(log, code):
           % (code, log.name, "\n".join(open(log.name, encoding="utf-8", errors="replace").read().splitlines()[-30:])), file=sys.stderr)
 
 
+def crashed(code, drew):
+    """True when Blender itself broke down (abort, segmentation fault) before it had drawn anything: worth one more start.
+    WHY: Blender 5.2.4 on a Mac dies now and then while it compiles its shaders (an uncaught NSException in Cycles' Metal
+    kernel cache; the Bly film, 2026-12-28), and the next process draws the same frames. A script with an error ends with
+    1 and would only fail again; a render that was stopped (terminated, killed) is left stopped."""
+    broke = [getattr(signal, s) for s in ("SIGABRT", "SIGSEGV", "SIGBUS", "SIGILL", "SIGTRAP", "SIGFPE") if hasattr(signal, s)]
+    if drew or (code - 128 if code > 128 else -code) not in broke:
+        return False
+    print("[blender_clip] Blender crashed as it started (exit %d): started once more" % code, flush=True)
+    return True
+
+
 def draw(c, kind, frames):
     """Draw these frames of the clip: True when every one of them is there at the end."""
     os.makedirs(os.path.dirname(c.frame(0, kind)), exist_ok=True)
+    before = len(c.have())
     with open(os.path.join(c.out, "render.log" if kind == "clip" else kind + ".log"), "w", encoding="utf-8") as log:
         if kind != "clip":
             for f in frames:
                 if os.path.isfile(c.frame(f, kind)):
                     os.remove(c.frame(f, kind))
-            with gpu_turn.turn(long=kind == "probe", what="%s %s" % (c.name, kind)):
+            with gpu_turn.turn(long=kind in ("probe", "draft"), what="%s %s" % (c.name, kind)):
                 wait_for_room()
-                t0 = time.monotonic()                         # stands still while the computer sleeps
-                code = subprocess.run(c.cmd(kind, frames), stdout=log, stderr=subprocess.STDOUT, cwd=c.cwd).returncode
-                s = time.monotonic() - t0
+                for go in (1, 2):
+                    t0 = time.monotonic()                     # stands still while the computer sleeps
+                    code = subprocess.run(c.cmd(kind, frames), stdout=log, stderr=subprocess.STDOUT, cwd=c.cwd).returncode
+                    s = time.monotonic() - t0
+                    if go == 2 or not crashed(code, any(os.path.isfile(c.frame(f, kind)) for f in frames)):
+                        break
         else:
             def left():
                 for f in c.have():
@@ -227,11 +361,14 @@ def draw(c, kind, frames):
                 if miss:
                     wait_for_room()
                 return c.cmd(kind, miss) if miss else None
-            code, s = gpu_turn.long_render(left, lambda: len(c.have()), log, "%s (%d frames)" % (c.name, len(frames)), cwd=c.cwd)
+            long = lambda: gpu_turn.long_render(left, lambda: len(c.have()), log, "%s (%d frames)" % (c.name, len(frames)), cwd=c.cwd)  # noqa: E731
+            code, s = long()
+            if crashed(code, len(c.have()) > before):
+                code, s = long()
         if code != 0 or not all(os.path.isfile(c.frame(f, kind)) for f in frames):
             _failed(log, code)
             return False
-    c.gpu += s
+    c.gpu, c.last = c.gpu + s, s
     return True
 
 
@@ -391,10 +528,15 @@ def main(argv):
         still = os.path.join(c.out, "still_%04d.png" % a.still)
         with gpu_turn.turn(what=name + " still"):
             wait_for_room()
-            t0 = time.monotonic()
             with open(os.path.join(c.out, "still.log"), "w", encoding="utf-8") as log:
-                code = subprocess.run(c.full(c.out, a.still), stdout=log, stderr=subprocess.STDOUT).returncode
-                c.gpu += time.monotonic() - t0
+                if os.path.isfile(still):
+                    os.remove(still)                          # an older one never stands for this one
+                for go in (1, 2):
+                    t0 = time.monotonic()
+                    code = subprocess.run(c.full("still", c.out, a.still), stdout=log, stderr=subprocess.STDOUT).returncode
+                    c.gpu += time.monotonic() - t0
+                    if go == 2 or not crashed(code, os.path.isfile(still)):
+                        break
                 if code != 0 or not os.path.isfile(still):
                     _failed(log, code)
                     return 1

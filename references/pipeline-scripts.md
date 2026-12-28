@@ -1212,10 +1212,13 @@ agent on the beats it points at.
   same code, params and settings (`clip.json`). Takes its turn on the GPU (`gpu_turn.py`: a still goes ahead of a clip, a clip
   gives way after its next frame). Waits beside another background Blender while under 40 % of memory is free.
   Each still or clip is counted in the render ledger (`_renders.jsonl`).
-- `scripts/render_queue.py <film_dir> [stills [ids|all] | run <ids>|all | same <ids>|all]` — a film's Blender shots, one file
-  each (`renders/<id>.json`: a plate scene, or the film's own Blender command with `{out}` and `{frames}`). `stills`: one
+- `scripts/render_queue.py <film_dir> [drafts [ids|all] [--every 3] | stills [ids|all] | run <ids>|all | same <ids>|all]` — a film's Blender shots, one file
+  each (`renders/<id>.json`: a plate scene, or the film's own Blender command with `{out}`, `{frames}`, `{width}`, `{samples}`). `drafts`:
+  every shot small and rough for the rough cut, `design/drafts_*.jpg` with its captions at their real size; exit 1 on a shot not drawn or a
+  caption without quiet ground. `stills`: one
   final-quality frame per shot, `design/final_stills_*.jpg` with a crop at 100 %, SOFT / CLAY, the measured time of each whole
-  shot; shown to the user. `run`: draws the approved shots one by one, resumes, probes, tries a failed one twice, picks up
+  shot, and for a long one the fewest samples that draw the same picture; shown to the user. An edit to one shot's own function or
+  entry in a shared script leaves the others as they are. `run`: draws the approved shots one by one, resumes, probes, tries a failed one twice, picks up
   shots added meanwhile, keeps the computer from dozing off (a shut lid still puts it to sleep; the time lost is printed);
   exit 3 names shots whose present still nobody saw. `same`: after an edit to shared code, six
   frames compared, so that finished shots whose picture did not change keep their frames. Without a verb: the state and the
@@ -1321,7 +1324,8 @@ agent on the beats it points at.
   BOARD MISSING card from the treatment otherwise; each caption drawn at the film's caption home (bottom centre), the
   shot id and line in a strip under the picture. `--page` also runs the fast layout checks on the blocking (caption
   home clear, page_overlap_qa). Exit 1 when one is red. Why: Apollo 2026-11-26 re-framed every shot for
-  the captions after the animatic was approved. Each run goes into the render ledger: its page captures as rendered
+  the captions after the animatic was approved. A picture the page asks for that does not exist is red (MISSING PICTURES).
+  `--keyframes`: the script's captions onto `design/keyframes/clean/*.png`. Each run goes into the render ledger: its page captures as rendered
   frames, its pasted frames as `composited` (the sky bench counted 2,460 "animatic frames" that were 102 captures).
 - `scripts/register_qa.py <film_dir> [--page film.html]` — the register against the subject: `content_plan.json`
   `subject` and `shot_plan.json` `register` + `register_why` written; a `real` subject's real, sourced pictures measured

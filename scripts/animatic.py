@@ -84,7 +84,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
 
 _USAGE = ("usage: animatic.py <film_dir> [--out design/animatic.mp4] [--fps 12] [--width N] [--page film.html]\n"
-          "       animatic.py <film_dir> --objects      (design/objects.jpg alone, at the keyframes)")
+          "       animatic.py <film_dir> --objects      (design/objects.jpg alone, at the keyframes)\n"
+          "       animatic.py <film_dir> --keyframes    (the script's own captions onto design/keyframes/clean/*.png)")
 STEPS = (0.2, 0.5, 0.85)
 
 
@@ -120,7 +121,7 @@ def page_caption_layers(p, total, td):
 def page_boards(d, page, shots, have, td, total=None):
     """({shot id: [3 capture paths]} for shots not in `have`, drawn by the film's own page at 20/50/85 % of each,
     page_caption_layers when `total` is given, [(shot id, step %, contact)] the 3D stage's contacts at each capture,
-    {shot id: [{picture url: share of the frame}]} what register_qa reads at each capture)."""
+    {shot id: [{picture url: share of the frame}]} what register_qa reads at each capture, [pictures that are not there])."""
     import _filmpage as _fp
     import register_qa
     from stage_contacts_qa import _PROBE
@@ -152,7 +153,7 @@ def page_boards(d, page, shots, have, td, total=None):
             p.close()
     finally:
         srv.shutdown()
-    return out, caps, touch, seen
+    return out, caps, touch, seen, srv.missing
 
 
 def treatment_lines(path):
@@ -279,18 +280,78 @@ def caption_chunks(lines):
     return out
 
 
-def caption_box(text, w, h):
+def caption_box(text, w, h, face=None):
     """(lines, font, box) of a caption at the home in a w x h frame: 56 px of the short side's 1080, wrapped to 70 % of
     the width (to the feed's safe area on a 9:16 film), the last line on the home, earlier lines stacked above it; box
-    (x0, y0, x1, y1) with caption_spots' margin."""
+    (x0, y0, x1, y1) with caption_spots' margin. face: the film's own font file."""
     import caption_spots as cs
     size = round(56 * min(w, h) / 1080)
-    font = _font(size, True)
+    from PIL import ImageFont
+    font = ImageFont.truetype(face, size) if face else _font(size, True)
     (cx, cy), safe, lh = cs.home(w, h), cs.feed_safe(w, h), size * 1.25
     lines = wrap(text, font, min(0.7 * w, 2 * (min(cx - safe[0], safe[2] - cx) - cs.MARGIN)) if safe else 0.7 * w)
     half = max(font.getlength(ln) for ln in lines) / 2 + cs.MARGIN
     box = (int(cx - half), int(cy - (len(lines) - 1) * lh - size * 0.8), int(cx + half), int(cy + size * 0.8))
     return lines, font, box
+
+
+def draw_caption(im, text, ink="white", edge="black", face=None):
+    """Draw a caption at the film's home on im, at the size the film has it; edge None: no outline."""
+    from PIL import ImageDraw
+    lines, font, (x0, _y0, x1, y1) = caption_box(text, *im.size, face)
+    g, thick = ImageDraw.Draw(im), max(1, round(min(im.size) / 360)) if edge else 0
+    for i, ln in enumerate(lines):
+        g.text(((x0 + x1) / 2, y1 - font.size * 0.8 - (len(lines) - 1 - i) * font.size * 1.25), ln, fill=ink, font=font,
+               anchor="mm", stroke_width=thick, stroke_fill=edge)
+
+
+def keyframes(d):
+    """--keyframes: put the script's captions on the hero moments, where and as big as the film will have them.
+
+    The designer renders each moment WITHOUT a caption into design/keyframes/clean/<name>.png and names the line it is
+    under in design/keyframes/captions.json, {"<name>": "<line id of timeline.json>", or null when nothing is said there}
+    (and "font": a .ttf/.otf/.ttc of the film, when it has its own). The line's widest caption is drawn onto the moment,
+    in the ink its ground asks for, and design/keyframes/<name>.png and design/keyframes.jpg are the result. Exit 1 when a caption
+    would not stand on quiet ground, or a moment has no line. WHY: the Bly film's designer set the captions itself, at 41 px where the film has 56:
+    every shot was composed around a caption smaller than the real one, and 11 of 28 had to be framed again when the rough
+    cut showed it (2026-12-28). A caption the designer cannot size cannot be the wrong size."""
+    import numpy as np
+    from PIL import Image
+    import caption_spots as cs
+    kf = os.path.join(d, "design", "keyframes")
+    names = {os.path.splitext(os.path.basename(p))[0]: p for p in sorted(glob.glob(os.path.join(kf, "clean", "*.png")))}
+    cj, tp = os.path.join(kf, "captions.json"), os.path.join(d, "timeline.json")
+    if not (names and os.path.isfile(cj) and os.path.isfile(tp)):
+        print("animatic --keyframes: needs timeline.json, each hero moment without its caption in design/keyframes/clean/<name>.png, and "
+              'design/keyframes/captions.json {"<name>": "<line id>" or null}', file=sys.stderr)
+        return 2
+    under = json.load(open(cj, encoding="utf-8"))
+    lines = {ln["id"]: ln for ln in json.load(open(tp, encoding="utf-8")).get("lines") or []}
+    face = under.pop("font", None)
+    face = os.path.join(d, face) if face else None
+    reds = ["%s: in captions.json, but there is no clean/%s.png" % (n, n) for n in under if n not in names]
+    for n, p in names.items():
+        im = Image.open(p).convert("RGB")
+        if n not in under or under[n] and under[n] not in lines:
+            reds.append("%s: %s" % (n, "no line in timeline.json is called %s" % under[n] if n in under else
+                                    "name its line in captions.json (null: nothing is said there)"))
+        elif not under[n]:
+            print("[animatic] %s: no caption, nothing is said there" % n)
+        else:
+            boxes = {c[2]: caption_box(c[2], *im.size, face)[2] for c in caption_chunks([lines[under[n]]])}
+            text = max(boxes, key=lambda c: (boxes[c][2] - boxes[c][0]) * (boxes[c][3] - boxes[c][1]))
+            x0, y0, x1, y1 = boxes[text]
+            tone = cs.ground([np.asarray(im)[max(0, y0):y1, max(0, x0):x1]])
+            draw_caption(im, text, "#141414" if tone == "light" else "white", None if tone else "black", face)
+            if not tone:
+                reds.append('%s: its caption ("%s") does not stand on quiet ground: move the camera, the light or the thing, never '
+                            "the caption, nor its size" % (n, text))
+        im.save(os.path.join(kf, n + ".png"))
+    import contact_sheet
+    contact_sheet.tile([os.path.join(kf, n + ".png") for n in names], os.path.join(d, "design", "keyframes.jpg"))
+    for r in reds:
+        print("KEYFRAME  " + r)
+    return 1 if reds else 0
 
 
 def home_blocked(steps, shots, chunks):
@@ -465,12 +526,14 @@ def objects_only(d):
 
 
 def main(argv):
-    if "--objects" in argv:
-        args = [a for a in argv if a != "--objects"]
+    alone = {"--objects": objects_only, "--keyframes": keyframes}
+    verb = next((a for a in argv if a in alone), None)
+    if verb:
+        args = [a for a in argv if a != verb]
         if len(args) != 1 or not os.path.isdir(args[0]):
             print(_USAGE, file=sys.stderr)
             return 2
-        return objects_only(os.path.abspath(args[0]))
+        return alone[verb](os.path.abspath(args[0]))
     _c.refuse_unknown(argv, valued=("out", "fps", "width", "page"), usage=_USAGE)
     vals = {k: _c.argflag(argv, k, None) for k in ("out", "fps", "width", "page")}
     args = [a for a in argv if not a.startswith("--") and a not in vals.values()]
@@ -508,11 +571,11 @@ def main(argv):
     from PIL import ImageDraw
     cache = {}
     with tempfile.TemporaryDirectory(prefix="animatic_") as td:
-        steps, touch, seen, cap_share = {}, [], None, None
+        steps, touch, seen, cap_share, gone = {}, [], None, None, []
         if vals["page"]:
             import _filmpage as _fp
             try:
-                steps, layers, touch, seen = page_boards(d, vals["page"], shots, bd, td, total)
+                steps, layers, touch, seen, gone = page_boards(d, vals["page"], shots, bd, td, total)
                 chunks = layers or chunks          # the page's own captions, as the film draws them
                 cap_share = caption_share(layers) if layers else None
             except _fp.PageError as e:
@@ -546,10 +609,9 @@ def main(argv):
                     cache[ch[3]] = _fit(ch[3], W, H, "RGBA")
                 im.paste(cache[ch[3]], (0, 0), cache[ch[3]])
             elif ch:                        # no page caption: the burned caption, at the film's home
-                cl, cf, (bx0, by0, bx1, by1) = caption_box(ch[2], W, H)
-                for i, c in enumerate(cl):
-                    g.text(((bx0 + bx1) / 2, by1 - cf.size * 0.8 - (len(cl) - 1 - i) * cf.size * 1.25), c, fill=(255, 255, 255),
-                           font=cf, anchor="mm", stroke_width=max(1, round(S / 360)), stroke_fill=(0, 0, 0))
+                pic = cache[key].copy()
+                draw_caption(pic, ch[2])
+                im.paste(pic, (0, 0))
             tag = "%s  %05.2fs  %s" % (shot["id"], t, "HERO" if shot.get("hero") else "")
             g.text((int(W * 0.012), H + int(S * 0.014)), tag, fill=(255, 220, 120), font=_font(int(S * 0.03), True))
             ln = next((l for l in lines if float(l["start"]) <= t <= float(l["end"])), None)
@@ -586,6 +648,8 @@ def main(argv):
                          "x %d-%d, y %d-%d of %dx%d: keep words inside x %d-%d, y %d-%d (caption_spots.FEED_SAFE)"
                          % ((len(under), len(chunks), text, bb[0], bb[2], bb[1], bb[3], fw, fh)
                             + tuple(cs.feed_safe(fw, fh)[i] for i in (0, 2, 1, 3))))
+    if gone:
+        found["missing pictures"] = "\n".join("%s: the page shows it and there is no such file" % p for p in gone)
     if touch:
         what = {"crosses": "cuts through", "inside": "is inside", "covers": "stands in front of the words of", "label-on": "sits on", "click-miss": "lands on bare ground of", "pointer-unchecked": "is drawn without", "penetrates": "is sunk into",
                 "stacked": "is stacked on", "corners": "shows its square backing behind"}

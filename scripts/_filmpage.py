@@ -19,6 +19,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
@@ -83,10 +84,15 @@ def ensure_mac_assets(root):
     return written
 
 
+PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".svg", ".mp4", ".mov", ".webm")
+
+
 def serve(root):
     """Serve `root` on a free local port in a daemon thread. Returns (port, server). This Mac's real icons, wallpaper
-    and pointers are extracted first for any page that loads them (ensure_mac_assets)."""
+    and pointers are extracted first for any page that loads them (ensure_mac_assets). A picture or a clip the page asks for that
+    is not there is said at once and kept in server.missing: Chrome draws nothing in its place, and the capture looks done."""
     ensure_mac_assets(root)
+    missing = []
 
     class H(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *a, **k):
@@ -94,6 +100,14 @@ def serve(root):
 
         def log_message(self, *a):
             pass
+
+        def send_error(self, code, *a, **k):
+            p = urllib.parse.unquote(self.path.split("?")[0]).lstrip("/")
+            if code == 404 and p.lower().endswith(PICTURES) and p not in missing:
+                missing.append(p)
+                if len(missing) <= 10:
+                    print("[page] MISSING %s: the page shows it and there is no such file" % p, file=sys.stderr, flush=True)
+            super().send_error(code, *a, **k)
 
     class TS(socketserver.ThreadingMixIn, socketserver.TCPServer):
         daemon_threads = True
@@ -103,6 +117,7 @@ def serve(root):
         request_queue_size = 256
 
     s = TS(("127.0.0.1", 0), H)
+    s.missing = missing
     threading.Thread(target=s.serve_forever, daemon=True).start()
     # port -> the folder it serves, so FilmPage can read the page's declared size; in the environment, because render
     # workers are spawned processes that inherit it (a module dict was empty there)

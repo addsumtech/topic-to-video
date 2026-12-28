@@ -134,6 +134,8 @@ Editing the clips: trim leading/trailing silence, cap pauses inside a line (~0.2
 each sequence seam; no clipping, even loudness across lines.
 
 ## Look (step 5) and the animatic (step 5b)
+- `python3 scripts/animatic.py <film_dir> --keyframes` puts the script's own captions, at the film's size and home, on the hero moments the
+  designer saved without one (`design/keyframes/clean/*.png`, their lines in `captions.json`); red where one has no quiet ground.
 - The designer's brief includes the user's taught taste, every stage: `python3 scripts/taste_ledger.py brief --stage all`.
 - `python3 scripts/animatic.py <film_dir> [--page film.html] [--width 1280]` -> `design/animatic.mp4`: each shot's
   board (`design/boards/<shot>.png`, else the hero keyframes in hero order, else — with `--page` — the page itself at
@@ -388,7 +390,7 @@ API"), using the kit: `studio.world` (the HDRI), `studio.softboxes(<position>)`,
     python3 scripts/blender_clip.py <film_dir> scene.py --seconds S --size 960x540 --samples 8 --name N_draft --probe 0   # the move, fast
     python3 scripts/blender_clip.py <film_dir> scene.py --seconds S --engine cycles      # alpha PNGs + preview mp4, once
 
-More than a shot or two: `scripts/render_queue.py <film_dir>` (a final still of each for the user first, then the hours;
+More than a shot or two: `scripts/render_queue.py <film_dir>` (drafts of all for the rough cut, a final still of each for the user, then the hours;
 `references/3d-engines.md`, "The render queue"). Output: `<film_dir>/clips/<name>/rgba/NNNN.png` (alpha, or opaque with `--env`) and `<name>.mp4`. A stopped render goes on
 where it was; an edited scene is drawn anew (delete the clip's folder after changing only a model or a picture it loads).
 The finished clip is checked against a second Blender process (`--probe`, 4 frames), and wrong stretches are drawn again. Glass, gems, water

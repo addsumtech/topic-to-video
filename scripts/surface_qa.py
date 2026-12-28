@@ -41,7 +41,13 @@ in 90 px tiles that carry a texture (4-8 px octave, std over TEXTURED), the fine
 picture in focus keeps detail at every size; a soft one runs out of it. `sharp` is the lower quartile over those tiles;
 under SOFT the still is reported. Calibrated on that film's frames, the soft shots against the same shots made
 again (the user: "新版还可以"), and on eleven delivered films (numbers beside SOFT). It cannot tell a softness that is
-MEANT (a shadow on a curtain, haze, a glow) from a mistake: look at the still at 100 % and decide.
+MEANT (a shadow on a curtain, haze) from a mistake: look at the still at 100 % and decide.
+So it says WHERE (`at`: the soft tiles; render_queue outlines them on its sheet). The Bly film, 2026-12-28, had two SOFT
+stills: in one the tiles were the glowing inside of a lamp above a sharp photograph (fine), in the other the whole newspaper
+sheet, a scan enlarged 2.5 times (right, and waved off as "coarse ink" because nothing said where, or named that cause).
+A tile whose "texture" is an edge in the tile next door, reaching in through the wide blur (more of it than the tile's own
+luma varies), is not counted. Leaving burnt-out tiles out as well was tried on ten films and is wrong: on a white page they
+are the sharp ones.
 
     python scripts/surface_qa.py --film <film_dir>     # film_qc "soft": each shot of _plan.json in the film as delivered
 """
@@ -160,8 +166,8 @@ SOFT_TILES = 20              # fewer textured tiles than this: nothing to judge 
 
 
 def soft_stats(a):
-    """{sharp, tiles} of one frame (RGB or luma): SOFT in the docstring; sharp is None when too little of it is
-    textured."""
+    """{sharp, tiles, at} of one frame (RGB or luma): SOFT in the docstring; sharp is None when too little of it is
+    textured; at: the tiles under SOFT, (x0, y0, x1, y1) as shares of the frame."""
     import numpy as np
     from PIL import Image
     from scipy.ndimage import gaussian_filter as blur
@@ -175,9 +181,18 @@ def soft_stats(a):
     h, w = L.shape[0] // T, L.shape[1] // T
     std = lambda b: b[:h * T, :w * T].reshape(h, T, w, T).std(axis=(1, 3))   # noqa: E731
     fine, coarse = std(L - blur(L, 1)), std(blur(L, 4) - blur(L, 8))
-    tex = coarse > TEXTURED
+    tex = (coarse > TEXTURED) & (coarse < std(L))
     n = int(tex.sum())
-    return {"sharp": round(float(np.percentile(fine[tex] / coarse[tex], 25)), 3) if n >= SOFT_TILES else None, "tiles": n}
+    H, W = L.shape[0] / (1 - CAPTION), L.shape[1]
+    at = [tuple(round(float(v), 3) for v in (x * T / W, y * T / H, (x + 1) * T / W, (y + 1) * T / H))
+          for y, x in zip(*np.nonzero(tex & (fine < SOFT * coarse)))]
+    return {"sharp": round(float(np.percentile(fine[tex] / coarse[tex], 25)), 3) if n >= SOFT_TILES else None, "tiles": n, "at": at}
+
+
+def soft_where(r):
+    """The soft part of a frame in words, for its soft_stats."""
+    x0, y0, x1, y1 = (f(v) * 100 for f, v in zip((min, min, max, max), zip(*r["at"])))
+    return "%d of its %d textured tiles, within x %.0f-%.0f %%, y %.0f-%.0f %%" % (len(r["at"]), r["tiles"], x0, x1, y0, y1)
 
 
 def stills(paths):
@@ -310,7 +325,8 @@ def main(argv):
             print("SOFT   shot %d (frames %d-%d): fine detail %.2f of the coarse (in focus: %.2f and up)" % (i, a, b, v, SOFT_FILM))
         print("[surface] %s  %d of %d shot(s) soft%s" % ("OK" if not bad else "SOFT", len(bad), len(rows), "" if not bad else
               ": open one frame of each at 100 % beside a sharp shot; a CG shot loses its detail to depth of field, a fast "
-              "denoiser or a material with none at this size (references/3d-engines.md, \"Soft or sharp\")"))
+              "denoiser, a material with none at this size, or a scan or photograph drawn past its own pixels "
+              "(references/3d-engines.md, \"Soft or sharp\")"))
         return 1 if bad else 0
     if not argv or (argv[0].startswith("-") and argv[0] != "--stills"):
         print(__doc__.strip().splitlines()[0])
@@ -325,13 +341,15 @@ def main(argv):
             flag = " ".join([w for w, on in (("CLAY", r["clay"] >= CLAY_SHARE), ("SOFT", soft)) if on]) or "ok  "
             print("[surface] %s %s clay share %.3f (report at %.2f; regions share/texture %s), sharp %s (soft under %.2f)"
                   % (flag, os.path.basename(f), r["clay"], CLAY_SHARE, r["regions"][:5], r["sharp"], SOFT))
+            if soft:
+                print("          soft: " + soft_where(r))
         if any(r["clay"] >= CLAY_SHARE for _f, r in rows):
             print("  CLAY: a lit surface with no texture at its size (a flat material, no detail): give it its material "
                   "(Stage3D.surface / a scan / a real model: references/object-authoring.md), not a flatter light")
         if any(r["sharp"] is not None and r["sharp"] < SOFT for _f, r in rows):
             print("  SOFT: no detail at the finest size: look at it at 100 %; unless the softness is meant, take out the depth "
-                  "of field, keep the denoiser from smoothing, give the material detail at this size (references/3d-engines.md, "
-                  "\"Soft or sharp\")")
+                  "of field, keep the denoiser from smoothing, give the material detail at this size, move back from a scan or "
+                  "photograph drawn past its own pixels (references/3d-engines.md, \"Soft or sharp\")")
         return 0
     every = float(argv[argv.index("--every") + 1]) if "--every" in argv else 2.0
     r = measure(os.path.abspath(argv[0]), every)

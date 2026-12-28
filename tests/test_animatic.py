@@ -398,3 +398,79 @@ width:700px;top:%dpx;font:700 60px Helvetica;color:#fff">A line.</div><script>wi
         assert ("FEED" in r.stdout) == red, r.stdout + r.stderr
     w, h = _frame(d / "design" / "animatic.mp4", 0.6).size
     assert w == 270 and h > 480, "the cut has the film's own shape, not a sliver in a 16:9 frame"
+
+
+# ---- --keyframes: the caption of each hero moment, at its real size, from the script (the Bly film, 2026-12-28) --------
+
+def _keys(d, lines, **frames):
+    """design/keyframes/clean/<name>.png per keyword, and captions.json with the line each moment is under."""
+    c = d / "design" / "keyframes" / "clean"
+    c.mkdir(parents=True, exist_ok=True)
+    for n, im in frames.items():
+        im.save(c / (n + ".png"))
+    (d / "design" / "keyframes" / "captions.json").write_text(json.dumps(lines))
+    return subprocess.run([sys.executable, SCRIPT, str(d), "--keyframes"], capture_output=True, text=True)
+
+
+def _print(w=1920, h=1080):
+    im = Image.new("RGB", (w, h), (28, 34, 30))
+    from PIL import ImageDraw
+    for x in range(0, w, 26):
+        ImageDraw.Draw(im).rectangle((x, int(h * .8), x + 11, h), fill=(225, 215, 190))
+    return im
+
+
+def test_a_keyframe_gets_the_films_own_caption_at_the_size_it_will_have(tmp_path):
+    import numpy as np
+    d = _film(tmp_path)
+    dark, pale = Image.new("RGB", (1920, 1080), (28, 34, 30)), Image.new("RGB", (1920, 1080), (236, 230, 218))
+    r = _keys(d, {"k1": "l01", "k2": "l02", "k3": None}, k1=dark, k2=pale, k3=dark)
+    assert r.returncode == 0, r.stdout + r.stderr
+    out = {n: np.asarray(Image.open(d / "design" / "keyframes" / (n + ".png")).convert("L")).astype(int) for n in ("k1", "k2", "k3")}
+    rows = np.where((np.abs(out["k1"] - 32) > 60).sum(1) > 0)[0]
+    assert 40 <= rows[-1] - rows[0] + 1 <= 60 and 960 < rows[0] and rows[-1] < 1060       # one line of 56 px type, at the home
+    assert out["k1"].max() > 240 and out["k2"].min() < 40                                   # the ink its ground asks for
+    assert (out["k3"] == out["k3"][0, 0]).all() and "k3" in r.stdout                         # said to be silent: left alone
+    assert (d / "design" / "keyframes.jpg").is_file()
+
+
+def test_a_keyframe_whose_caption_would_lie_on_print_is_red(tmp_path):
+    r = _keys(_film(tmp_path), {"k1": "l01"}, k1=_print())
+    assert r.returncode == 1 and "k1" in r.stdout and "The first line." in r.stdout
+    assert (tmp_path / "design" / "keyframes" / "k1.png").is_file()                          # still drawn, to be looked at
+
+
+def test_a_keyframe_nobody_named_a_line_for_is_red_not_silent(tmp_path):
+    im = Image.new("RGB", (1920, 1080), (28, 34, 30))
+    r = _keys(_film(tmp_path), {"k1": "l01", "k9": "l01"}, k1=im, k2=im)
+    assert r.returncode == 1 and "k2" in r.stdout and "k9" in r.stdout
+    r = _keys(tmp_path, {"k1": "l07", "k2": None}, k1=im, k2=im)
+    assert r.returncode == 1 and "l07" in r.stdout
+
+
+def test_a_vertical_keyframe_has_its_caption_above_the_feeds_own_words(tmp_path):
+    import numpy as np
+    r = _keys(_film(tmp_path), {"k1": "l01"}, k1=Image.new("RGB", (1080, 1920), (28, 34, 30)))
+    assert r.returncode == 0, r.stdout
+    a = np.asarray(Image.open(tmp_path / "design" / "keyframes" / "k1.png").convert("L"))
+    rows = np.where((a > 120).sum(1) > 0)[0]
+    assert rows[0] > 240 and rows[-1] < 1260
+
+
+def test_keyframes_without_a_clean_copy_are_told_what_to_save(tmp_path):
+    r = subprocess.run([sys.executable, SCRIPT, str(_film(tmp_path)), "--keyframes"], capture_output=True, text=True)
+    assert r.returncode == 2 and "design/keyframes/clean" in r.stderr and "captions.json" in r.stderr
+
+
+@pytest.mark.skipif(not CHROME, reason="no headless Chrome")
+def test_a_picture_the_page_asks_for_that_is_not_there_is_red_and_named(tmp_path):
+    """The Bly film: frames that were never drawn, and nothing in the rough cut said a picture was missing."""
+    d = _film(tmp_path)
+    (d / "film.html").write_text('<!doctype html><meta name="film-size" content="1280x720"><body style="margin:0;background:#234">'
+                                 '<img id="p"><script>window.seek = t => { document.getElementById("p").src = "clips/s3/draft/probe/0007.png" }</script>')
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--page", "film.html", "--width", "320"], capture_output=True, text=True)
+    assert r.returncode == 1 and "clips/s3/draft/probe/0007.png" in r.stdout, r.stdout + r.stderr
+    assert "MISSING PICTURES" in r.stdout and "favicon" not in r.stdout
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "film_frames.py"), str(d), "--at", "0.5", "--out", "work/look"],
+                       capture_output=True, text=True)
+    assert "clips/s3/draft/probe/0007.png" in r.stderr

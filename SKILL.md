@@ -183,6 +183,8 @@ seams}`). **This timeline is the film's clock: every picture is built to it.**
 Block the WHOLE film in `film.html` before the full build: every shot on the timeline with its subject, place, framing,
 light and camera move; the heroes from the keyframes, the rest rough in polish, but every recurring object already its real
 model. A page slow to seek (over ~1 s) blocks in draft (`const DRAFT = true`: `passes: 1, pixelRatio: 1`, no lens).
+- **Shots drawn in Blender**: `python3 scripts/render_queue.py <film_dir> drafts` draws them all small and rough for the page, each with
+  its real captions on `design/drafts_*.jpg`; what it calls NOT DRAWN or CAPTION HOME is fixed first.
 - `python3 scripts/animatic.py <film_dir> --page film.html` cuts it to the real voice (`design/animatic.mp4`) and stops on a
   caption home that cannot be read on, words colliding or cut, a plan without `objects` or `physics`, a real subject shown
   through too few of its real pictures. Fix these before anyone watches.

@@ -321,6 +321,11 @@ def _code_sha(p):
         tree = ast.parse(open(p, encoding="utf-8").read())
     except (SyntaxError, UnicodeDecodeError, ValueError):
         return _file_sha(p)
+    return _tree_sha(tree)
+
+
+def _tree_sha(tree):
+    import ast
     for node in ast.walk(tree):
         body = getattr(node, "body", None)
         if isinstance(body, list) and body and isinstance(body[0], ast.Expr) \

@@ -5,6 +5,20 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 ## Unreleased
 
 ### From making a film about Nellie Bly
+- **Captions are judged at their real size from the first pictures on.** The designer saves its hero moments without a caption and names the
+  line; `animatic.py --keyframes` puts the script's own caption on them, as big and where the film has it, and is red where it would lie on print or
+  a thing. Before, the designer set captions itself, a quarter too small, and 11 of 28 shots had to be framed again.
+- **Rough 3D for the rough cut has a tool** (`render_queue.py drafts`): every Blender shot small, only what changed, on one sheet with its real
+  captions. A shot that failed is named and its older draft removed; a page that shows a picture that does not exist is red
+  (`animatic.py --page`) and says so in every tool that opens a page.
+- **An edit to one shot no longer voids the others** (`render_queue.py`). In a script that shots share, a shot's own function, its entry in a
+  table and its own lines count for that shot alone. On two real films of 25 shots each, every such edit now touches one shot; it used to be all.
+  When a new still shows the picture the user approved, the approval stays. A film begun with an earlier version: run `same all` once.
+- **Long shots are drawn with as few samples as they need** (`render_queue.py stills`): half, then a quarter, are tried on three frames, and kept when no
+  fine texture is lost and plain ground does not boil. One shot went from 24 to 6 samples and from 55 to 28 minutes; a shop interior kept its 24.
+- **A sharp photograph beside a bright lamp is no longer called SOFT** (`surface_qa.py`); a soft still says where it is soft, outlined in red, and a scan
+  drawn past its own pixels is named as a cause.
+- **Blender crashing as it starts is started once more,** and said (`blender_clip.py`). Blender 5.2 on a Mac does so now and then.
 - **A long render says when the computer slept** (`render_queue.py`). A laptop whose lid is shut draws nothing, and nothing said so: 52 frames
   took 28 minutes instead of 2 and looked like a slow GPU. The queue now asks the computer to stay awake, tells the user to leave the lid open
   and the charger in, prints the time lost to sleep, and measures its pace on the hours awake.

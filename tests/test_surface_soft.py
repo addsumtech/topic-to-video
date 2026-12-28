@@ -48,6 +48,46 @@ def test_type_on_a_flat_ground_has_nothing_to_judge():
     assert surface_qa.soft_stats(a)["sharp"] is None
 
 
+def _night(figure, lamp):
+    """A black frame: one figure on the right, and at the top a bright lamp whose hard rim runs along tile borders."""
+    a = np.full((1080, 1920), 6.0)
+    y, x = np.mgrid[:180, :1730]
+    a[:180, 180:1910] = 236 + lamp * np.sin(x / 9.0) * np.sin(y / 9.0)
+    a[270:810, 1440:1800] = figure[270:810, 1440:1800]
+    return np.clip(a, 0, 255)
+
+
+def test_black_beside_a_bright_edge_is_not_a_soft_texture():
+    """The Bly film, s14 (2026-12-28): the black tiles beside a lamp's rim were counted for the edge next door."""
+    r = surface_qa.soft_stats(_rgb(_night(_texture(), 0)))
+    assert r["tiles"] < 48 and not [b for b in r["at"] if b[1] > 0.17 and b[2] < 0.75], r           # none of the black
+    assert r["sharp"] > surface_qa.SOFT + 0.1
+
+
+def test_a_soft_still_says_which_part_is_soft(tmp_path, capsys):
+    """A lamp that glows is smooth and fine, a figure out of focus is not: only the place tells them apart."""
+    lamp, blurred = _night(_texture(), 18), _night(ndi.gaussian_filter(_texture(), 3), 0)
+    for name, a in (("lamp", lamp), ("figure", blurred)):
+        Image.fromarray(a.astype("uint8")).save(tmp_path / (name + ".png"))
+    r = surface_qa.soft_stats(_rgb(lamp))
+    assert r["sharp"] < surface_qa.SOFT and all(b[3] < 0.18 for b in r["at"]), r["at"]
+    r = surface_qa.soft_stats(_rgb(blurred))
+    assert r["sharp"] < surface_qa.SOFT and all(b[0] > 0.7 and b[1] > 0.2 for b in r["at"]), r["at"]
+    surface_qa.main(["--stills", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert out.count("textured tiles, within") == 2 and "y 0-8 %" in out
+
+
+def test_what_makes_a_picture_soft_names_a_scan_past_its_own_pixels(tmp_path, capsys):
+    """The Bly film, s24: a newspaper scan enlarged 2.5 times. SOFT was right, and was waved off because the text named
+    only the lens, the denoiser and the material."""
+    scan = Image.fromarray(_texture(360, 640).astype("uint8")).resize((1920, 1080), Image.BICUBIC)
+    scan.save(tmp_path / "scan.png")
+    surface_qa.main(["--stills", str(tmp_path / "scan.png")])
+    out = capsys.readouterr().out
+    assert "SOFT" in out and "own pixels" in out
+
+
 def test_the_film_names_its_soft_shot_only(tmp_path, capsys):
     a = _texture(720, 1280)
     for name, pic in (("sharp", a), ("soft", ndi.gaussian_filter(a, 3))):

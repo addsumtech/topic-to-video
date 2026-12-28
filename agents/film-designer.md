@@ -195,12 +195,18 @@ scenery they read on (sky, water, a wall, a hillside, fog, a dim floor), not emp
 words, or the thing the line names (`caption_spots.py` judges it, and picks light or dark ink). Compose the subject
 above and around the home; do not clear the bottom of every frame for it. A vertical feed film keeps captions and
 anything to be read out of the app's own buttons and text (the platform's safe area: toolbox "A second aspect").
+Their size is not yours to choose: 56 px type on a 1080 px short side. In a 1920x1080 frame one line stands at y 967-1057 and
+two lines at y 897-1057, up to 70 % of the width: compose every shot for two lines there.
 
 ## 4. Hero keyframes — `design/keyframes/*.png` + `design/keyframes.jpg`
 
-Render the three hero moments FINISHED: the film's own size, engine, assets, type and light, the caption at its home.
-Judge every round on one tiled sheet (`contact_sheet.py --images design/keyframes --out design/keyframes.jpg`), and
-redesign until each clears the bar:
+Render the three hero moments FINISHED: the film's own size, engine, assets, type and light, but **without a caption**, into
+`design/keyframes/clean/<name>.png`, and write `design/keyframes/captions.json`: `{"<name>": "<line id in timeline.json>"}`, `null`
+where nothing is said, and `"font": "<file>"` when the captions have the film's own face. Then `python3 scripts/animatic.py
+<film_dir> --keyframes` puts the script's own caption on each at its real size and place, writes `design/keyframes/<name>.png` and the
+sheet `design/keyframes.jpg`, and is red where a caption would lie on print, a face or a thing. (A designer who set the captions
+itself made them a quarter too small; 11 of that film's 28 shots had to be framed again, 2026-12-28.) Judge every round on that
+sheet, and redesign until each clears the bar:
 - Cold, for one second: what does it say? Is that the line?
 - What does it add that the line does not?
 - Where are we? Is the subject the size you would choose for a poster? Is there near, middle and far?
