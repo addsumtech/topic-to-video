@@ -127,6 +127,13 @@ def build(out_dir, video=None, rows=ROWS):
             rows_.append(("beat %d  %s   ·   30 / 60 / 90 %%" % (k + 1, shot), [int(a + (b - a) * q) for q in POINTS]))
     d = os.path.join(out_dir, "_review")
     os.makedirs(d, exist_ok=True)
+    try:              # what the last run wrote is of an earlier cut: a deleted shot's picture stayed among the new ones
+        was = json.load(open(os.path.join(d, "index.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        was = {}
+    for p in (was.get("sheets") or []) + (was.get("full") or []):
+        if os.path.dirname(os.path.abspath(p)) in (os.path.abspath(d), os.path.abspath(os.path.join(d, "full"))) and os.path.isfile(p):
+            os.remove(p)
     index = {"video": video, "sheets": [], "rows": []}
     cells = []
     for k, (label, fs) in enumerate(rows_):

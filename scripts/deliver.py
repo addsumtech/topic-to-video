@@ -50,8 +50,9 @@ def _not_for_the_user(folder, home):
     return False
 
 
-def destination(to=None, home=None):
-    """The folder the video goes to: `to` when given, else ~/Desktop, else ~/Downloads."""
+def destination(to=None, home=None, flag="--to"):
+    """The folder the video goes to: `to` when given, else ~/Desktop, else ~/Downloads. `flag`: how the caller's command
+    names a folder (film_deliver's --to is a frame number)."""
     home = home or os.path.expanduser("~")
     if to:
         folder = os.path.abspath(os.path.expanduser(to))
@@ -68,7 +69,7 @@ def destination(to=None, home=None):
             return folder
         tried.append(folder)
     raise SystemExit("deliver: neither %s can be written (macOS may have withdrawn this process's access) — "
-                     "ask the user for a folder and pass --to <folder>" % " nor ".join(tried))
+                     "ask the user for a folder and pass %s <folder>" % (" nor ".join(tried), flag))
 
 
 def film_name(out_dir):
@@ -118,7 +119,7 @@ def _target(path, owned, out_dir):
 WHAT = ("out", "sample", "preview")
 
 
-def deliver(out_dir, to=None, home=None, what="out", tag=""):
+def deliver(out_dir, to=None, home=None, what="out", tag="", flag="--to"):
     """Copy <what>.mp4 (and its .srt) to the user's folder; return the delivered paths, the video first. `tag` is added
     to the name (" (unchecked)" for a film handed over past a failing delivery check)."""
     if what not in WHAT:
@@ -130,7 +131,7 @@ def deliver(out_dir, to=None, home=None, what="out", tag=""):
     if not os.path.isfile(src):
         hint = "render the film first" if what == "out" else "render the %s first" % what
         raise SystemExit("deliver: %s has no %s.mp4 — %s" % (out_dir, what, hint))
-    folder = destination(to, home)
+    folder = destination(to, home, flag)
     name = film_name(out_dir) + ("" if what == "out" else " - " + what) + tag
     record = os.path.join(out_dir, ".delivered.json")      # what this film put where, last time: {path: sha1}
     try:

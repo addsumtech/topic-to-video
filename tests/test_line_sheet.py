@@ -84,3 +84,28 @@ def test_the_sheet_and_ledger_from_a_video(tmp_path):
     r = subprocess.run([sys.executable, SCRIPT, str(d)], capture_output=True, text=True, timeout=120)   # a rerun keeps them
     r = subprocess.run([sys.executable, SCRIPT, str(d), "--check"], capture_output=True, text=True)
     assert r.returncode == 0 and "[line_sheet] OK" in r.stdout, r.stdout
+
+
+def test_a_line_whose_picture_changed_loses_its_verdict_and_a_changed_film_is_red(tmp_path):
+    """The words stayed and the shot was drawn anew: SHOWS stood over a picture nobody had judged (audit, 2026-12-29)."""
+    d = tmp_path
+
+    def cut(second):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=320x180:d=1:r=10", "-f", "lavfi",
+                        "-i", "color=c=%s:s=320x180:d=2:r=10" % second, "-filter_complex", "[0][1]concat=n=2:v=1",
+                        "-pix_fmt", "yuv420p", str(d / "final.mp4")], check=True)
+    run = lambda *a: subprocess.run([sys.executable, SCRIPT, str(d), *a], capture_output=True, text=True, timeout=120)  # noqa: E731
+    (d / "timeline.json").write_text(json.dumps({"duration": 3.0, "lines": LINES}, ensure_ascii=False))
+    cut("blue")
+    assert run().returncode == 0
+    p = d / "design" / "line_ledger.json"
+    led = json.loads(p.read_text())
+    for e in led["lines"]:
+        e["verdict"] = "SHOWS"
+    p.write_text(json.dumps(led, ensure_ascii=False))
+    assert run("--check").returncode == 0
+    cut("yellow")
+    r = run("--check")
+    assert r.returncode == 1 and "final.mp4 changed since these pictures were taken" in r.stdout, r.stdout
+    assert run().returncode == 0
+    assert [e["verdict"] for e in json.loads(p.read_text())["lines"]] == ["SHOWS", ""]

@@ -3,7 +3,7 @@
 a cover image, and the copy to the user's Desktop.
 
     python3 scripts/film_deliver.py <film_dir> [--encode] [--frames work/frames] [--audio audio/mix.wav]
-                                    [--grain 3] [--stale-ok REASON] [--no-copy]
+                                    [--grain 3] [--stale-ok REASON] [--no-copy | --copy-to FOLDER]
 
 --encode   <frames>/f_%05d.jpg + the mix -> the plan's video (final.mp4): H.264 High, preset medium (2.5x faster
            than slow and no worse: SSIM 0.992 vs 0.991 on the QR film, 2026-11-18), CRF 17, `aq-mode=3` (bits where a
@@ -11,13 +11,17 @@ a cover image, and the copy to the user's Desktop.
            Then the DELIVERED true peak is measured: over the mix's ceiling (its .mix.json `tp`, else -2 dBTP; the AAC
            encode overshoots on bright transients), the mix is limited again by the overshoot and the audio alone
            re-encoded, once (`hold_true_peak`); a film already under it is left as encoded.
-           Frames older than the page (film_status.PAGE_SRC: film.html, shots/, lib/, media/ ...) are VERIFIED: one
-           in ten of them (and each range's last) is drawn again from the current page and compared (verify_stale).
-           All alike: the edit reached none of them, they are encoded and logged. Any different: refused, with the
-           frames that changed, their ranges and the re-render command; `--stale-ok "<reason>"` encodes them anyway,
-           the reason written to NOTES.md and _renders.jsonl.
+           What is encoded is what is on disk NOW (scripts/made_from.py, by content). Every frame of the film must be
+           there. Frames whose page, or any file the page loaded for them, changed since are drawn again first, all of
+           them, and the ones that changed are named; on a page so slow that it would take over REDRAW_MAX_S, and for
+           frames nobody recorded, one in ten is drawn and compared instead (verify_stale): any different is refused, with
+           the frames and the command; `--stale-ok "<reason>"` encodes them anyway, the reason written to NOTES.md and
+           _renders.jsonl. A mix made of an earlier voice, music or effects is refused.
            WHY THE GRAIN: an 8-bit dark gradient encodes as visible steps; the Grok Bot night sky measured CAMBI 8.0
            (visible past 5) on 9 of 26 shots; with grain 3 the worst was 4.1 and the median 0.13, UI text unchanged.
+--encode --out F: only that file is written (a second aspect of the film), nothing is delivered.
+Always:    the film is handed over only when it IS the film on disk: a voiced film with no sound, or a page, frames, mix or
+           script changed after the encode, is refused (`--no-copy` says it and goes on).
 Always:    `<video stem>.share.mp4`, the film small enough to send or host (CRF 19, under 95 MB; `share()`), delivered
            beside the master as "<name> - share.mp4"; `<video stem>.credits.txt`, the credit every sourced picture the
            page shows, its map data and the assets its 3D shots fetched are owed (imagefetch.credit_lines,
@@ -40,7 +44,6 @@ rendered --env so they are opaque) as well as film_frames.py's f_NNNNN.jpg.
 Exit 0 done, 1 a step failed (named), 2 usage error / missing inputs.
 """
 import functools
-import glob
 import json
 import os
 import subprocess
@@ -51,7 +54,7 @@ import _common as _c  # noqa: E402
 import user_profile  # noqa: E402
 
 _USAGE = ("usage: film_deliver.py <film_dir> [--encode] [--frames work/frames] [--audio audio/mix.wav] [--grain 3]"
-          " [--stale-ok REASON] [--no-copy] | <film_dir> --encode --from A --to B [--out work/range_A-B.mp4]")
+          " [--stale-ok REASON] [--no-copy | --copy-to FOLDER] [--out F] | <film_dir> --encode --from A --to B [--out work/range_A-B.mp4]")
 
 
 def _ts(t):
@@ -121,70 +124,116 @@ def page_captions(d, page, duration):
         srv.shutdown()
 
 
-def stale_frames(d, frames):
-    """(the newest file the page draws from, [(first, last)] ranges of frame numbers older than it), by film_status's
-    rule (PAGE_SRC, 1 s of slack); (None, []) when none is stale. WHY: twice in the slide-maker intro (2026-12-02)
-    film.html was edited, only the shots believed changed were re-rendered, and the film was encoded; a full
-    re-render then showed a fix (s21's list) missing from final.mp4."""
-    import re
-    import film_status
-    src = [(os.path.getmtime(p), os.path.relpath(p, d)) for r in film_status.PAGE_SRC
-           for p in glob.glob(os.path.join(d, r)) if os.path.isfile(p)]
-    if not src:
-        return None, []
-    t, newest = max(src)
-    old = sorted(int(m.group(1)) for f in glob.glob(os.path.join(frames, "f_*.jpg"))
-                 for m in [re.search(r"f_(\d+)\.jpg$", f)] if m and os.path.getmtime(f) + 1 < t)
-    ranges = []
-    for n in old:
-        if ranges and n == ranges[-1][1] + 1:
-            ranges[-1][1] = n
-        else:
-            ranges.append([n, n])
-    return (newest if ranges else None), [tuple(r) for r in ranges]
-
-
-VERIFY_EVERY = 10   # one stale frame in ten (three a second), plus each range's last, is drawn again and compared
+REDRAW_MAX_S = 900  # stale frames are all drawn again when that takes under this; past it one in VERIFY_EVERY is
+VERIFY_EVERY = 10   # one frame in ten (three a second), plus each range's last, is drawn again and compared
 VERIFY_BLOCK = 16   # px; a 16 x 16 block whose mean differs by more than VERIFY_TOL grey levels is a changed picture
 VERIFY_TOL = 3.0    # above the 1-px raster noise of two renders of one page, below any moved, recoloured or new word
 
 
-def verify_stale(d, frames, ranges, page="film.html"):
-    """Draw a sample of the stale frames from the CURRENT page and compare each with the frame on disk:
-    ([sampled frame numbers], [(frame, worst block difference)] where they differ). WHY: in the Claude intro
-    (2026-12-04) the page was edited eight times and the frames each edit touched were re-rendered by hand; every
-    encode then needed a human --stale-ok "the rest cannot differ". Measured instead of believed: an edit that reaches
-    a stale frame shows in its sample, and one that reaches none lets the old frames through as they are."""
-    import tempfile
+def picture_moved(old, new):
+    """The worst block difference (grey levels) between two pictures when it passes VERIFY_TOL, else 0.0."""
     import numpy as np
     from PIL import Image
+    a = np.asarray(Image.open(new).convert("L"), np.float32)
+    b = np.asarray(Image.open(old).convert("L"), np.float32)
+    if a.shape != b.shape:
+        return 255.0
+    h, w = (a.shape[0] // VERIFY_BLOCK) * VERIFY_BLOCK, (a.shape[1] // VERIFY_BLOCK) * VERIFY_BLOCK
+    dm = np.abs(a[:h, :w] - b[:h, :w]).reshape(h // VERIFY_BLOCK, VERIFY_BLOCK, w // VERIFY_BLOCK, VERIFY_BLOCK).mean((1, 3))
+    return float(dm.max()) if dm.max() > VERIFY_TOL else 0.0
+
+
+def verify_stale(d, frames, ranges, page="film.html", loaded=None):
+    """Draw a sample of these frames from the CURRENT page and compare each with the frame on disk:
+    ([sampled frame numbers], [(frame, worst block difference)] where they differ). A sample: an edit shorter than
+    VERIFY_EVERY frames can hide between two of them, so what it passes is said, and recorded, as sampled. `loaded`: a dict
+    filled with the files the page loaded for it."""
+    import tempfile
     import _filmpage as _fp
-    fps = _c.plan_fps(d)
+    import film_frames
     picks = sorted({f for a, b in ranges for f in list(range(a, b + 1, VERIFY_EVERY)) + [b]})
-    changed = []
     port, srv = _fp.serve(d)
     try:
-        p = _fp.FilmPage(port, page)
-        try:
-            with tempfile.TemporaryDirectory(prefix="verify_") as td:
-                for f in picks:
-                    tmp = os.path.join(td, "v.jpg")
-                    p.seek(f / fps)
-                    p.shot(tmp, "jpeg", 95)
-                    a = np.asarray(Image.open(tmp).convert("L"), np.float32)
-                    b = np.asarray(Image.open(os.path.join(frames, "f_%05d.jpg" % f)).convert("L"), np.float32)
-                    if a.shape != b.shape:
-                        changed.append((f, 255.0))
-                        continue
-                    h, w = (a.shape[0] // VERIFY_BLOCK) * VERIFY_BLOCK, (a.shape[1] // VERIFY_BLOCK) * VERIFY_BLOCK
-                    dm = np.abs(a[:h, :w] - b[:h, :w]).reshape(h // VERIFY_BLOCK, VERIFY_BLOCK, w // VERIFY_BLOCK, VERIFY_BLOCK).mean((1, 3))
-                    if dm.max() > VERIFY_TOL:
-                        changed.append((f, float(dm.max())))
-        finally:
-            p.close()
+        with tempfile.TemporaryDirectory(prefix="verify_") as td:
+            film_frames.draw(d, port, page, picks, _c.plan_fps(d), td)
+            worst = [(f, picture_moved(os.path.join(frames, "f_%05d.jpg" % f), os.path.join(td, "f_%05d.jpg" % f)))
+                     for f in picks]
+        if loaded is not None:
+            loaded.update(srv.sources())
     finally:
         srv.shutdown()
-    return picks, changed
+    return picks, [(f, w) for f, w in worst if w]
+
+
+def _count(ranges):
+    return sum(b - a + 1 for a, b in ranges)
+
+
+def _say(ranges, n=8):
+    return ", ".join("f_%05d-%05d" % r if r[0] != r[1] else "f_%05d" % r[0] for r in ranges[:n]) + (", …" if len(ranges) > n else "")
+
+
+def _pace(d):
+    """Wall seconds a page frame took in this film's last render of 60 frames or more (0.05 when none is on record)."""
+    import render_ledger
+    t = [e["seconds"] / e["frames"] for e in render_ledger.read(d)
+         if e.get("tool") == render_ledger.PAGE_TOOL and e.get("seconds") and e["frames"] >= 60]
+    return t[-1] if t else 0.05
+
+
+def bring_up_to_date(d, folder, total, stale_ok=None):
+    """Make work/frames the picture the page draws NOW, before it is encoded. Frames whose sources changed after they were
+    drawn (made_from.frames_state) are all drawn again, and what that changed is said; a page so slow that it would take
+    over REDRAW_MAX_S, and frames nobody recorded, are sampled against the page instead and refused when a sample differs.
+    Returns None, or the reason the encode must not go on.
+    WHY: the encode trusted a list of folders and a sample of one frame in ten, then marked the rest current: an edit of
+    under ten frames, or in film/film.js, shipped the old picture (audit, 2026-12-29)."""
+    import datetime
+    import made_from
+    import render_ledger
+    st = made_from.frames_state(d, folder, total, _c.plan_fps(d))
+    page = st["page"] or "film.html"
+    if not os.path.isfile(os.path.join(d, page)):
+        return None                                  # a Blender shot, or frames of a film with no page
+    old, n, pace = st["stale"], _count(st["stale"]), _pace(d)
+    if old and not stale_ok and n * pace <= REDRAW_MAX_S:
+        import film_frames
+        nums = [f for a, b in old for f in range(a, b + 1)]
+        print("[film_deliver] %d frame(s) were drawn before %s last changed: drawing them again (about %d s)"
+              % (n, made_from._some(st["why"]), max(5, round(n * pace))), flush=True)
+        moved = film_frames.redraw(d, page, nums, _c.plan_fps(d), folder)
+        print("[film_deliver] %d of them changed%s" % (len(moved), ": " + _say(made_from._runs(moved)) if moved else ""))
+        old = []
+    doubt = sorted(old + st["unknown"])
+    if not doubt:
+        return None
+    nums = [f for a, b in doubt for f in range(a, b + 1)]
+    what = "%d frame(s) %s" % (_count(doubt), "drawn before %s last changed" % made_from._some(st["why"]) if old else
+                               "with no record of what they were drawn from")
+    if stale_ok:
+        why = "encoded %s (%s): %s" % (what, _say(doubt), stale_ok)
+        with open(os.path.join(d, "NOTES.md"), "a", encoding="utf-8") as fh:
+            fh.write("\n- %s film_deliver: %s\n" % (datetime.date.today().isoformat(), why))
+        render_ledger.log(d, "film_deliver.py", 0, "-", why, stale=doubt)
+        print("[film_deliver] WARN %s (NOTES.md, _renders.jsonl)" % why)
+        verify_stale(d, os.path.join(d, folder), doubt[-1:], page, loaded := {})      # what the page loads now
+        made_from.frames_done(d, folder, nums, page, _c.plan_fps(d), loaded, how="taken as they were: %s" % stale_ok)
+        return None
+    picks, changed = verify_stale(d, os.path.join(d, folder), doubt, page, loaded := {})
+    if not changed:
+        made_from.frames_done(d, folder, nums, page, _c.plan_fps(d), loaded, how="sampled, one in %d" % VERIFY_EVERY)
+        why = "%s: %d of them sampled against the page, all alike" % (what, len(picks))
+        render_ledger.log(d, "film_deliver.py", len(picks), "-", why, stale=doubt)
+        print("[film_deliver] %s. A sample of one frame in %d: an edit shorter than that could hide between two (all of them "
+              "drawn again: film_frames.py, about %d min)" % (why, VERIFY_EVERY, max(1, round(_count(doubt) * pace / 60))))
+        return None
+    fps = _c.plan_fps(d)
+    return ("%s (%s), and the page now draws these differently: %s%s. Encoding them would ship the old picture. Draw the "
+            "whole film again, or the shots around the frames named, then encode:\n  python3 %s %s\nEncode them anyway only "
+            "with --stale-ok \"<why they cannot differ>\" (written to NOTES.md and _renders.jsonl)" % (
+                what, _say(doubt), ", ".join("f_%05d (%.2f s)" % (f, f / fps) for f, _w in changed[:10]),
+                " …" if len(changed) > 10 else "",
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), "film_frames.py"), d))
 
 
 FRAME_PATTERNS = (("f_%05d.jpg", 0), ("%04d.png", 1))   # film_frames.py's (from 0); blender_clip.py's rgba/ (from 1)
@@ -196,6 +245,14 @@ def frame_pattern(frames):
         if os.path.isfile(os.path.join(frames, pat % first)):
             return pat, first
     return None
+
+
+def frame_numbers(frames, pattern):
+    """The film's frame numbers (from 0) a folder holds in one pattern of FRAME_PATTERNS."""
+    import re
+    pat, first = pattern
+    rx = re.compile(re.escape(pat).replace("%05d", r"(\d{5,})").replace("%04d", r"(\d{4,})") + "$")
+    return {int(m.group(1)) - first for n in os.listdir(frames) for m in [rx.match(n)] if m}
 
 
 AAC_KBPS = 320      # the most the sound of a delivered film takes
@@ -219,12 +276,14 @@ def encode(d, frames, audio, video, grain, start=0, count=None):
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", "%g" % fps, "-start_number", str(first + start), "-i", os.path.join(frames, pat)]
     if audio:   # a stretch's sound is the film's sound at that time
         cmd += (["-ss", "%.4f" % (start / fps)] if start else []) + ["-i", audio]
-    if count:   # an output option: before an input it was read as the audio's, and ffmpeg refused (2026-12-18)
+    if count:   # output options: before an input they were read as the audio's, and ffmpeg refused (2026-12-18)
         cmd += ["-frames:v", str(count)]
+        if audio:   # the picture sets the length: with -shortest a mix that ended early cut the film with it
+            cmd += ["-af", "apad=whole_dur=%.4f" % (count / fps), "-t", "%.4f" % (count / fps)]
     cmd += ["-vf", _c.BT709_VF + (",noise=c0s=%d:c0f=t+u" % grain if grain > 0 else "")]
     cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", "17", "-x264-params", "aq-mode=3", "-pix_fmt", "yuv420p"]
     if audio:
-        cmd += [*aac_args(), "-shortest"]
+        cmd += [*aac_args(), *([] if count else ["-shortest"])]
     # written beside the video and moved into place when complete: a check reading the video while it was being
     # re-encoded read a truncated file ("the video could not be read", 2026-11-18)
     tmp = os.path.join(os.path.dirname(video), ".encoding." + os.path.basename(video))
@@ -248,6 +307,13 @@ def mix_tp(audio):
         return DELIVERY_TP
 
 
+def seconds(path, stream=None):
+    """The length of a file (or of one of its streams, "v:0") in seconds."""
+    r = subprocess.run(["ffprobe", "-v", "error", *(["-select_streams", stream] if stream else []), "-show_entries",
+                        "stream=duration" if stream else "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True)
+    return float(r.stdout.strip().splitlines()[0].strip(","))
+
+
 def hold_true_peak(video, audio, target):
     """The AAC encode can put a true peak back over the mix's ceiling: a bright transient overshoots (a recorded
     Kenney click, -2.2 dBTP in the mix, came out at -1.9, 2026-12-02). Measured on the DELIVERED file; when it is over,
@@ -263,12 +329,12 @@ def hold_true_peak(video, audio, target):
     tmp = os.path.join(os.path.dirname(video), ".encoding." + os.path.basename(video))
     try:
         ceil = 10 ** ((target - (tp - target) - 0.2) / 20.0)      # the mix's own limiter sits 0.2 dB under its tp
+        dur = seconds(video, "v:0")                               # the picture's length stays the film's
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", audio, "-af",
-                        "aresample=192000,alimiter=limit=%.5f:level=false:attack=1:release=50,aresample=48000" % ceil,
-                        "-ar", "48000", lim], check=True)
+                        "aresample=192000,alimiter=limit=%.5f:level=false:attack=1:release=50,aresample=48000,"
+                        "apad=whole_dur=%.4f" % (ceil, dur), "-t", "%.4f" % dur, "-ar", "48000", lim], check=True)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-i", lim, "-map", "0:v", "-map", "1:a",
-                        "-c:v", "copy", *aac_args(), "-shortest", "-movflags", "+faststart", tmp],
-                       check=True)
+                        "-c:v", "copy", *aac_args(), "-movflags", "+faststart", tmp], check=True)
         os.replace(tmp, video)
     finally:
         for f in (lim, tmp):
@@ -331,11 +397,14 @@ SHARE_CAP_MB = 95      # under GitHub's 100 MB file limit and most chat apps' vi
 
 def share(video, cap_mb=SHARE_CAP_MB):
     """`<video stem>.share.mp4`: the same film small enough to send or host (CRF 19, the master's own sound, faststart), re-encoded
-    to a bitrate under `cap_mb` when that is still larger. Kept while it is newer than the film. Returns its path.
+    to a bitrate under `cap_mb` when that is still larger. Kept while it was made of this very film. Returns its path.
     WHY: the MRI film's master (CRF 17 + grain) was 145 MB, over GitHub's 100 MB limit, and was re-encoded by hand for
     the showcase site (23 MB at CRF 23); every delivered film needs that copy."""
+    import made_from
     out = os.path.splitext(video)[0] + ".share.mp4"
-    if os.path.isfile(out) and os.path.getmtime(out) >= os.path.getmtime(video):
+    d, vname = os.path.split(video)
+    e = made_from.entry(d, os.path.basename(out))
+    if e and e.get("cap_mb") == cap_mb and not made_from.changed(d, e["files"]):
         return out
     tmp = os.path.join(os.path.dirname(out), ".encoding." + os.path.basename(out))
     base = ["ffmpeg", "-v", "error", "-y", "-i", video, "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p",
@@ -350,6 +419,7 @@ def share(video, cap_mb=SHARE_CAP_MB):
             subprocess.run(base[:8] + ["-b:v", "%dk" % kbps, "-maxrate", "%dk" % kbps, "-bufsize", "%dk" % (2 * kbps)] + base[8:] + [tmp],
                            check=True)
         os.replace(tmp, out)
+        made_from.note(d, os.path.basename(out), {vname: made_from.stamp(video)}, cap_mb=cap_mb)
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
@@ -410,10 +480,83 @@ def encode_range(d, vals):
     return 0
 
 
+def make_film(d, vals, video, timeline):
+    """--encode: the frames brought up to date and complete, the mix made of the sound on disk, then `video`. Returns an
+    exit code, 0 encoded."""
+    import made_from
+    folder = os.path.normpath(vals["frames"] or os.path.join("work", "frames"))
+    frames = os.path.join(d, folder)
+    audio = os.path.join(d, vals["audio"] or os.path.join("audio", "mix.wav"))
+    pat = frame_pattern(frames)
+    if not pat:
+        print("film_deliver: no frames in %s (render them with scripts/film_frames.py)" % frames, file=sys.stderr)
+        return 2
+    have = frame_numbers(frames, pat)
+    fps = _c.plan_fps(d)
+    import _filmpage
+    total = _filmpage.film_frames_count(d, fps) or max(have) + 1
+    missing = made_from._runs(set(range(total)) - have)
+    if missing:              # ffmpeg stops at the first gap and says nothing: a 4 s film came out 1.3 s, exit 0
+        print("film_deliver: %d of the film's %d frames are not in %s (%s): render them (film_frames.py %s --from %d --to %d)"
+              % (_count(missing), total, frames, _say(missing), d, missing[0][0], missing[0][1] + 1), file=sys.stderr)
+        return 2
+    if len(have) > total:
+        print("[film_deliver] %d frame(s) past the film's %d are left out (an earlier, longer cut)" % (len(have) - total, total))
+    if pat[0] == FRAME_PATTERNS[0][0]:
+        no = bring_up_to_date(d, folder, total, vals["stale-ok"])
+        if no:
+            print("film_deliver: " + no, file=sys.stderr)
+            return 1
+    sound = os.path.isfile(audio)
+    late = made_from.mix_stale(d, os.path.relpath(audio, d)) if sound else None
+    if late:
+        print("film_deliver: %s. Encoding would ship the old sound." % late, file=sys.stderr)
+        return 1
+    if sound and seconds(audio) < total / fps - 0.5:
+        said = max([float(ln["end"]) for ln in (timeline or {}).get("lines") or []] or [0]) if made_from.voiced(timeline) else 0
+        print("film_deliver: %s%s ends at %.1f s and the film at %.1f s" % ("" if seconds(audio) < said else "WARN ",
+              os.path.relpath(audio, d), seconds(audio), total / fps)
+              + (", before the last line: mix the whole voice" if seconds(audio) < said else ": silent after it"), file=sys.stderr)
+        if seconds(audio) < said:
+            return 1
+    grain = int(vals["grain"] or 3)
+    encode(d, frames, audio if sound else None, video, grain, count=total)
+    print("[film_deliver] encoded %s (%d frames, grain %s)%s" % (os.path.relpath(video, d), total, grain,
+                                                                  "" if sound else "  — NO SOUND: there is no %s"
+                                                                  % os.path.relpath(audio, d)))
+    if sound:
+        target = mix_tp(audio)
+        tp0, tp1 = hold_true_peak(video, audio, target)
+        if tp1 is None:
+            print("[film_deliver] delivered true peak %.1f dBTP (ceiling %.1f)" % (tp0, target))
+        else:
+            print("[film_deliver] delivered true peak %.1f dBTP after the AAC encode, over %.1f: the mix limited "
+                  "%.1f dB lower and the audio re-encoded -> %.1f dBTP%s" % (
+                      tp0, target, tp0 - target, tp1,
+                      "" if tp1 <= target else "  STILL OVER: re-mix with a lower mix.py --tp"))
+    made_from.note(d, os.path.relpath(video, d), {os.path.relpath(audio, d): made_from.stamp(audio)} if sound else {},
+                   sound=sound, folder=folder, pattern=pat[0], first=pat[1], frames=total,
+                   frames_key=made_from.frames_key(d, folder, total, *pat))
+    return 0
+
+
+def not_ready(d, video, timeline):
+    """Why the film on disk is not the one to hand over: a voiced film with no sound, or a link of its chain that has
+    changed since (made_from.chain). None when it is."""
+    import made_from
+    rel = os.path.relpath(video, d)
+    streams = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", video],
+                             capture_output=True, text=True).stdout.split()
+    if made_from.voiced(timeline) and not any(x.startswith("audio") for x in streams):
+        return "%s is SILENT and this film has a voice (timeline.json): mix it (scripts/mix.py), then encode" % rel
+    late = [w for w in made_from.chain(d, rel, fps=_c.plan_fps(d)).values() if w]
+    return "%s is not the film on disk: %s" % (rel, "; ".join(late)) if late else None
+
+
 def main(argv):
-    _c.refuse_unknown(argv, valued=("frames", "audio", "grain", "stale-ok", "from", "to", "out"),
+    _c.refuse_unknown(argv, valued=("frames", "audio", "grain", "stale-ok", "from", "to", "out", "copy-to"),
                       switches=("encode", "no-copy"), usage=_USAGE)
-    vals = {k: _c.argflag(argv, k, None) for k in ("frames", "audio", "grain", "stale-ok", "from", "to", "out")}
+    vals = {k: _c.argflag(argv, k, None) for k in ("frames", "audio", "grain", "stale-ok", "from", "to", "out", "copy-to")}
     args = [a for a in argv if not a.startswith("--") and a not in vals.values()]
     if len(args) != 1 or not os.path.isdir(args[0]):
         print(_USAGE, file=sys.stderr)
@@ -421,73 +564,41 @@ def main(argv):
     d = os.path.abspath(args[0])
     if vals["from"] is not None or vals["to"] is not None:
         return encode_range(d, vals)
-    pp, tp = os.path.join(d, "_plan.json"), os.path.join(d, "timeline.json")
+    tp = os.path.join(d, "timeline.json")
     audio = os.path.join(d, vals["audio"] or os.path.join("audio", "mix.wav"))
     if os.path.isfile(audio) and not os.path.isfile(tp):
         print("film_deliver: a film with a mix needs its timeline.json in %s (its subtitles)" % d, file=sys.stderr)
         return 2
-    plan = json.load(open(pp, encoding="utf-8")) if os.path.isfile(pp) else {}
+    import film_plan
+    try:
+        plan = film_plan.load(d) or {}
+    except film_plan.PlanError as e:
+        print("film_deliver: %s" % e, file=sys.stderr)
+        return 2
+    timeline = json.load(open(tp, encoding="utf-8")) if os.path.isfile(tp) else None
     video = os.path.join(d, plan.get("video", "final.mp4"))
     try:
-        if "--encode" in argv:
-            frames = os.path.join(d, vals["frames"] or os.path.join("work", "frames"))
-            if not frame_pattern(frames):
-                print("film_deliver: no frames in %s (render them with scripts/film_frames.py)" % frames, file=sys.stderr)
+        if vals["out"]:                             # another cut of the film (a second aspect): that file, nothing else
+            if "--encode" not in argv:
+                print("film_deliver: --out names the file an --encode writes", file=sys.stderr)
                 return 2
-            newest, old = stale_frames(d, frames)
-            changed = []
-            if old and os.path.isfile(os.path.join(d, "film.html")):
-                picks, changed = verify_stale(d, frames, old)
-                if not changed:
-                    # the edit reached none of them: they are the current picture, and say so on disk
-                    import render_ledger
-                    for a, b in old:
-                        for f in range(a, b + 1):
-                            os.utime(os.path.join(frames, "f_%05d.jpg" % f))
-                    why = ("verified %d stale frame range(s) (older than %s): %d sampled frames drawn again from the "
-                           "page match the frames on disk" % (len(old), newest, len(picks)))
-                    render_ledger.log(d, "film_deliver.py", len(picks), "-", why, stale=old)
-                    print("[film_deliver] %s" % why)
-                    old = []
-            if old and not vals["stale-ok"]:
-                n = len(glob.glob(os.path.join(frames, "f_*.jpg")))
-                fps = _c.plan_fps(d)
-                where = (" The page now draws these differently: %s." % ", ".join(
-                    "f_%05d (%.2f s)" % (f, f / fps) for f, _ in changed[:10]) + (" …" if len(changed) > 10 else "")) if changed else ""
-                print("film_deliver: %d of %d frames are older than %s (edited after they were rendered): %s.%s Encoding "
-                      "them would ship the old picture. Re-render the whole film (about %d s), or the shots around the "
-                      "frames named, then encode again:\n"
-                      "  python3 %s %s --workers 4\nEncode them anyway only with --stale-ok \"<why they cannot "
-                      "differ>\" (written to NOTES.md and _renders.jsonl)." % (
-                          sum(b - a + 1 for a, b in old), n, newest,
-                          ", ".join("f_%05d-%05d" % r if r[0] != r[1] else "f_%05d" % r[0] for r in old[:8])
-                          + (", …" if len(old) > 8 else ""), where, max(10, round(n * 0.024)),
-                          os.path.join(os.path.dirname(os.path.abspath(__file__)), "film_frames.py"), d), file=sys.stderr)
-                return 1
-            if old:
-                import datetime
-                import render_ledger
-                why = "encoded %d stale frame range(s) (older than %s): %s" % (len(old), newest, vals["stale-ok"])
-                render_ledger.log(d, "film_deliver.py", 0, "-", why, stale=old)
-                with open(os.path.join(d, "NOTES.md"), "a", encoding="utf-8") as fh:
-                    fh.write("\n- %s film_deliver: %s\n" % (datetime.date.today().isoformat(), why))
-                print("[film_deliver] WARN %s (NOTES.md, _renders.jsonl)" % why)
-            encode(d, frames, audio if os.path.isfile(audio) else None, video, int(vals["grain"] or 3))
-            print("[film_deliver] encoded %s (grain %s)%s" % (os.path.relpath(video, d), vals["grain"] or 3,
-                                                               "" if os.path.isfile(audio) else "  — NO AUDIO found"))
-            if os.path.isfile(audio):
-                target = mix_tp(audio)
-                tp0, tp1 = hold_true_peak(video, audio, target)
-                if tp1 is None:
-                    print("[film_deliver] delivered true peak %.1f dBTP (ceiling %.1f)" % (tp0, target))
-                else:
-                    print("[film_deliver] delivered true peak %.1f dBTP after the AAC encode, over %.1f: the mix limited "
-                          "%.1f dB lower and the audio re-encoded -> %.1f dBTP%s" % (
-                              tp0, target, tp0 - target, tp1,
-                              "" if tp1 <= target else "  STILL OVER: re-mix with a lower mix.py --tp"))
+            code = make_film(d, vals, os.path.join(d, vals["out"]), timeline)
+            if not code:
+                print("[film_deliver] %s is encoded, not delivered: no share copy, subtitles, cover or Desktop copy" % vals["out"])
+            return code
+        if "--encode" in argv:
+            code = make_film(d, vals, video, timeline)
+            if code:
+                return code
         if not os.path.isfile(video):
             print("film_deliver: no video at %s (pass --encode)" % video, file=sys.stderr)
             return 2
+        no = not_ready(d, video, timeline)
+        if no and "--no-copy" not in argv:
+            print("film_deliver: NOT delivered: %s" % no, file=sys.stderr)
+            return 1
+        if no:
+            print("[film_deliver] WARN %s" % no)
         sh = share(video)
         print("[film_deliver] %s  %.1f MB (to send or host; the master is %.1f MB)"
               % (os.path.relpath(sh, d), os.path.getsize(sh) / 1e6, os.path.getsize(video) / 1e6))
@@ -503,7 +614,7 @@ def main(argv):
             print("[film_deliver] %s  %d picture, %d map-data and %d asset credit(s)" % (
                 os.path.relpath(cp, d), len(pics), len(maps), len(assets)))
         if os.path.isfile(tp):
-            tl = json.load(open(tp, encoding="utf-8"))
+            tl = timeline
             cues = page_captions(d, "film.html", float(tl.get("duration") or max(
                 [float(ln["end"]) for ln in tl.get("lines") or []] or [0])))
             s = srt_text(cues) if cues else srt(tl)
@@ -517,7 +628,7 @@ def main(argv):
         print("[film_deliver] out.cover.png  (%s)" % how)
         if "--no-copy" not in argv:
             import deliver
-            for p in deliver.deliver(d):
+            for p in deliver.deliver(d, vals["copy-to"], flag="--copy-to"):
                 print("[film_deliver] delivered %s" % p)
             print("[film_deliver] remembered %s (the next designer designs away from it)" % remember(d, video))
             print("[film_deliver] profile: recorded %s" % user_profile.record(d, video)["film"])

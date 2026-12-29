@@ -42,9 +42,8 @@ realism loop ended in design/realism/<shot>.json: a judged round and a pass, or 
 Prints one line per check — OK, or the check's own findings — and exits 1 if any check is red, so "clean" is a
 fact the caller can test, not a reading of the log.
 
-_plan.json (written by the film's own renderer):
-  {"video": "final.mp4", "fps": 30, "frames": <total>, "cuts": [<frame of every cut>],
-   "segments": [{"start": <frame>, "end": <frame, exclusive>, "kind": "shot" | "loop"}, ...]}
+_plan.json is written by film_frames.py from the shots the page draws (scripts/film_plan.py, its format there); one that
+cannot be true (seconds for frames, another cut's length) is refused before any check reads it.
 """
 import json
 import os
@@ -118,7 +117,7 @@ def checks(d, video, plan, span=None, page_dir=None):
     if any(os.path.isfile(os.path.join(d, f)) for f in ("shot_plan.json", "timeline.json")):
         out.append(("light", [py, os.path.join(HERE, "light_match_qa.py"), d, "--video=" + video]))   # advisory
     out.append(("banding", [py, os.path.join(HERE, "banding_qa.py"), d, "--video", video]))
-    out.append(("mix", [py, os.path.join(HERE, "mix.py"), "--check", d]))
+    out.append(("mix", [py, os.path.join(HERE, "mix.py"), "--check", d, video]))
     if os.path.isfile(os.path.join(page_dir, "timeline.json")) and not _type_clock(page_dir):
         out.append(("voice", [py, os.path.join(HERE, "voice_asr_qa.py"), page_dir]))
     if os.path.isfile(os.path.join(d, "shot_plan.json")):
@@ -129,23 +128,10 @@ def checks(d, video, plan, span=None, page_dir=None):
 
 
 def plan_of(d):
-    """The film's cut plan: its _plan.json, else (a sequence checked before the film is assembled) one made from
-    shot_plan.json's shots and timeline.json's duration: a cut at the first frame with t >= each shot's start, the
-    page's rule. None when the folder has neither a _plan.json nor a shot_plan.json with a timeline.json."""
-    pp = os.path.join(d, "_plan.json")
-    if os.path.isfile(pp):
-        return json.load(open(pp, encoding="utf-8"))
-    sp, tp = os.path.join(d, "shot_plan.json"), os.path.join(d, "timeline.json")
-    if not (os.path.isfile(sp) and os.path.isfile(tp)):
-        return None
-    import math
-    shots = json.load(open(sp, encoding="utf-8")).get("shots") or []
-    tl = json.load(open(tp, encoding="utf-8"))
-    fps = float(tl.get("fps") or 30)
-    n = int(round(max([float(tl.get("duration") or 0)] + [float(x["end"]) for x in shots]) * fps))
-    starts = sorted({min(n, math.ceil(float(x["start"]) * fps - 1e-6)) for x in shots} | {0})
-    return {"video": "final.mp4", "fps": fps, "frames": n, "cuts": [c for c in starts if 0 < c < n],
-            "segments": [{"start": a, "end": b, "kind": "shot"} for a, b in zip(starts, starts[1:] + [n]) if b > a]}
+    """The film's cut plan: its _plan.json (film_plan.PlanError when it cannot be true), else (a sequence checked before the
+    film is assembled) one made from shot_plan.json's shots. None when the folder has neither."""
+    import film_plan
+    return film_plan.load(d) or (film_plan.make(d) if os.path.isfile(os.path.join(d, "timeline.json")) else None)
 
 
 def stretch(d, span):
@@ -159,6 +145,12 @@ def stretch(d, span):
         print("film_qc: --frames %d-%d: %d frame(s) not rendered in %s (first %d): render them with film_frames.py --from %d --to %d"
               % (a, b, len(missing), src, missing[0], a, b), file=sys.stderr)
         raise SystemExit(2)
+    import made_from
+    late = made_from.frames_state(d, fps=_c.plan_fps(d))
+    old = [f for x, y in late["stale"] for f in range(max(a, x), min(b, y + 1))]
+    if old:
+        print("[film_qc] NOTE %d of these frames were drawn before %s last changed: what is found may be fixed on the page "
+              "already" % (len(old), made_from._some(late["why"])))
     plan = plan_of(d)
     fps = float(plan.get("fps", 30))
     out = os.path.join(d, "work", "qc_%d-%d" % span)
@@ -197,24 +189,28 @@ def _findings(out, cap=80):
     return shown
 
 
-def record(d, video, red, only):
-    """<film_dir>/_qc.json: the last whole-film result, against the video's mtime (scripts/film_status.py reads it to
-    tell whether the film was checked after its last encode). An --only run re-judges just its checks on top of the
-    last full record: reds it ran drop out or stay by their new result, the others' results carry over."""
+def record(d, video, results, whole):
+    """<film_dir>/_qc.json: for every check, its last result and WHICH encode it judged (the video's SHA-1). `results`:
+    {check: red?}; `whole`: every check ran. An --only run writes just its own checks: the others keep the encode they
+    really judged, so a film re-encoded after its fixes is not called checked by a run of two checks (a fix can break what
+    was green: scripts/made_from.py qc_state, which film_status reads)."""
+    import made_from
     p = os.path.join(d, "_qc.json")
-    old = {}
-    if only is not None and os.path.isfile(p):
-        try:
-            old = json.load(open(p, encoding="utf-8"))
-        except ValueError:
-            old = {}
-    full = only is None or (old and not old.get("only"))
-    reds = sorted(set(red) | (set(old.get("red", [])) - set(only or [])) if only is not None else set(red))
-    rec = {"video": os.path.relpath(video, d), "video_mtime": os.path.getmtime(video), "red": reds,
-           "only": None if full else only}
+    old = made_from._json(p) or {}
+    st = made_from.stamp(video, old.get("stamp"))
+    checks_ = {} if whole else dict(old.get("checks") or {})
+    checks_.update({n: {"red": bool(r), "video": st["sha1"]} for n, r in results.items()})
+    rec = {"video": os.path.relpath(video, d), "stamp": st, "checks": checks_,
+           "red": sorted(n for n, c in checks_.items() if c["red"]), "partial": not whole and (not old.get("checks") or bool(old.get("partial")))}
     with open(p + ".tmp", "w", encoding="utf-8") as f:
         json.dump(rec, f, indent=1)
     os.replace(p + ".tmp", p)
+
+
+def _frame_count(video):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=nb_frames", "-of",
+                        "csv=p=0", video], capture_output=True, text=True).stdout.strip().strip(",")
+    return int(r) if r.isdigit() else None
 
 
 def _uses_stage3d(d):
@@ -240,36 +236,45 @@ def main(argv):
         return 2
     d = os.path.abspath(argv[0])
     plan = os.path.join(d, "_plan.json")
+    import film_plan
+    try:                                              # the checks read the plan's frames: one that cannot be true blinds them
+        the_plan = plan_of(d)
+    except film_plan.PlanError as e:
+        print("film_qc: %s" % e, file=sys.stderr)
+        return 2
     if before:
         if span or not os.path.isfile(os.path.join(d, "film.html")):
             print("film_qc: --page checks a film.html before its render, the whole page (no --frames)", file=sys.stderr)
             return 2
         todo = [(n, c) for n, c in checks(d, os.path.join(d, "final.mp4"), plan) if n in PAGE_CHECKS]
-        if only is not None:
-            todo = [(n, c) for n, c in todo if n in only]
-    elif span and plan_of(d) is None:
+    elif span and the_plan is None:
         print("film_qc: --frames needs the film's cut plan: %s has no _plan.json, and no shot_plan.json (its shots' "
               "start/end) with a timeline.json (its duration, fps) to make one from" % d, file=sys.stderr)
         return 2
     elif not span and not os.path.isfile(plan):
-        print("film_qc: %s has no _plan.json — the renderer must write it (see this script's doc)" % d, file=sys.stderr)
+        print("film_qc: %s has no _plan.json: film_plan.py %s writes it from the page's window.filmShots" % (d, d), file=sys.stderr)
         return 2
     if before:
         pass
     elif span:
-        n = int(plan_of(d).get("frames") or 0)
+        n = int(the_plan.get("frames") or 0)
         if n and span[1] > n:
             print("film_qc: --frames %d-%d runs past the film's %d frames" % (span[0], span[1], n), file=sys.stderr)
             return 2
         q = stretch(d, span)
         todo = checks(q, os.path.join(q, "final.mp4"), os.path.join(q, "_plan.json"), span, page_dir=d)
     else:
-        video = os.path.join(d, json.load(open(plan, encoding="utf-8")).get("video", "final.mp4"))
+        video = os.path.join(d, the_plan.get("video", "final.mp4"))
         if not os.path.isfile(video):
             print("film_qc: no video at %s" % video, file=sys.stderr)
             return 2
+        long = _frame_count(video)
+        if the_plan.get("frames") and long and abs(long - the_plan["frames"]) > 2:
+            print("film_qc: %s has %d frames and the film %d: encode it again (film_deliver.py %s --encode)"
+                  % (os.path.basename(video), long, the_plan["frames"], d), file=sys.stderr)
+            return 2
         todo = checks(d, video, plan)
-    if only is not None and not before:
+    if only is not None:
         unknown = only - {n for n, _ in todo}
         if unknown:
             print("film_qc: no check named %s (checks: %s)" % (", ".join(sorted(unknown)), ", ".join(n for n, _ in todo)),
@@ -279,8 +284,15 @@ def main(argv):
     env = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1")
     from concurrent.futures import ThreadPoolExecutor
     run = lambda cmd: subprocess.run(cmd, capture_output=True, text=True, env=env)   # noqa: E731
+    # `facts` judges the words `copy` has read off the page (_copy_seen.json): side by side it read last time's, or none, and
+    # said OK. It waits for copy, and an --only facts reads the page first.
+    names = [n for n, _ in todo]
+    if "facts" in names and "copy" not in names:
+        run([sys.executable, os.path.join(HERE, "film_copy_qa.py"), d])
+    first, last = [x for x in todo if x[0] != "facts"], [x for x in todo if x[0] == "facts"]
     with ThreadPoolExecutor(max(2, (os.cpu_count() or 4) // 2)) as ex:
-        results = list(ex.map(lambda nc: (nc[0], run(nc[1])), todo))
+        got = {n: r for part in (first, last) for n, r in ex.map(lambda nc: (nc[0], run(nc[1])), part)}
+    results = [(n, got[n]) for n in names]
     red = []
     for name, r in results:
         out = (r.stdout + r.stderr).strip()
@@ -301,7 +313,7 @@ def main(argv):
             red.append(name)
             print("RED  %s (exit %d)\n%s" % (name, r.returncode, "\n".join("     " + l for l in _findings(out))))
     if not span and not before:
-        record(d, video, red, None if only is None else [n for n, _ in todo])
+        record(d, video, {n: n in red for n, _ in todo}, only is None)
     if before:
         print("film_qc: page %s  (before the render: %s; the frames are checked once rendered)"
               % ("CLEAN" if not red else "RED — " + ", ".join(red), ", ".join(n for n, _ in todo)))

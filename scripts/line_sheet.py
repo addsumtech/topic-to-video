@@ -11,12 +11,12 @@ mid-move — with the
 page's own captions hidden (the caption says the line by construction; only the picture can show it), set beside the
 line's words: `design/lines/sheet_NN.jpg` (ROWS lines a sheet) and each frame at full size `design/lines/<id>.jpg`.
 It writes `design/line_ledger.json`, one entry per line ({id, t, text, verdict, why}); a rerun keeps the verdict of a
-line whose words did not change and empties the rest. The reviewer (agents/keyframe-review.md, animatic mode) fills
+line whose words AND picture did not change and empties the rest. The reviewer (agents/keyframe-review.md, animatic mode) fills
 each verdict: SHOWS (the picture shows what the line says), PARTLY, NOT-SHOWN (the picture says nothing about it),
 CONTRADICTS (the picture shows something the line says is not so: a wrong count, a wrong direction, a wrong order,
 a thing in the wrong place), with one line of why for every verdict but SHOWS.
 
---check: RED (exit 1) on a line with no verdict, an unknown verdict, a verdict without its why, a ledger line the
+--check: RED (exit 1) on a page or video changed since the pictures were taken, a line with no verdict, an unknown verdict, a verdict without its why, a ledger line the
 timeline no longer has, or any CONTRADICTS: the user does not see the cut until it is fixed and re-reviewed.
 PARTLY and NOT-SHOWN are listed (a bridge line may show nothing new; a line about a thing the film draws may not).
 
@@ -85,13 +85,14 @@ def line_times(lines):
     return out
 
 
-def merge(old, items):
-    """The new ledger entries: an old verdict and why kept for a line whose id and words are unchanged."""
+def merge(old, items, moved=()):
+    """The new ledger entries: an old verdict and why kept for a line whose id and words are unchanged and whose picture
+    is (`moved`: the ids whose picture is not the one judged: a SHOWS used to stand over a redrawn shot)."""
     prev = {e.get("id"): e for e in (old or {}).get("lines") or []}
     out = []
     for lid, t, text in items:
         e = prev.get(lid) or {}
-        keep = e.get("text") == text
+        keep = e.get("text") == text and lid not in moved
         out.append({"id": lid, "t": round(t, 2), "text": text, "verdict": e.get("verdict", "") if keep else "",
                     "why": e.get("why", "") if keep else ""})
     return out
@@ -136,6 +137,7 @@ def _page_frames(d, page, items, out_dir):
                 p.shot(os.path.join(out_dir, "%s.jpg" % lid), "jpeg", 92)
         finally:
             p.close()
+        return srv.sources()
     finally:
         srv.shutdown()
 
@@ -186,6 +188,11 @@ def main(argv):
             print("[line_sheet] RED  no design/line_ledger.json: run line_sheet.py, then the reviewer fills it")
             return 1
         probs, notes = check(old, lines)
+        import made_from
+        late = made_from.changed(d, old.get("from"))
+        if late:
+            probs.insert(0, "%s changed since these pictures were taken: run line_sheet.py again (the verdict of a line whose "
+                         "picture is the same is kept)" % made_from._some(late))
         for n in notes:
             print("NOTE   " + n)
         for p in probs:
@@ -203,14 +210,27 @@ def main(argv):
     items = line_times(lines)
     out_dir = os.path.join(d, "design", "lines")
     os.makedirs(out_dir, exist_ok=True)
-    if page:
-        _page_frames(d, page, items, out_dir)
-    else:
-        _video_frames(video, items, out_dir)
+    import shutil
+    import tempfile
+    import made_from
+    from film_deliver import picture_moved
+    with tempfile.TemporaryDirectory(prefix="lines_") as new:
+        if page:
+            src = _page_frames(d, page, items, new)
+        else:
+            _video_frames(video, items, new)
+            src = {os.path.relpath(video, d): made_from.stamp(video)}
+        judged = {e.get("id") for e in (old or {}).get("lines") or []}
+        moved = set()
+        for lid, _t, _x in items:
+            a, b = os.path.join(out_dir, lid + ".jpg"), os.path.join(new, lid + ".jpg")
+            if lid in judged and (not os.path.isfile(a) or picture_moved(a, b)):
+                moved.add(lid)
+            shutil.copyfile(b, a)
     paths = sheets(items, out_dir)
-    entries = merge(old, items)
+    entries = merge(old, items, moved)
     with open(lp, "w", encoding="utf-8") as f:
-        json.dump({"source": page or os.path.relpath(video, d), "verdicts": list(VERDICTS), "lines": entries}, f,
+        json.dump({"source": page or os.path.relpath(video, d), "from": src, "verdicts": list(VERDICTS), "lines": entries}, f,
                   ensure_ascii=False, indent=1)
     todo = sum(1 for e in entries if not e["verdict"])
     print("[line_sheet] %d line(s) on %d sheet(s): %s" % (len(items), len(paths), ", ".join(os.path.relpath(p, d) for p in paths)))

@@ -664,6 +664,8 @@ def main(argv):
     if pasted:
         found["photographs"] = "\n".join("%s %s: %s" % x for x in pasted)
     missing = [s["id"] for s in shots if not bd[s["id"]] and not steps.get(s["id"])]
+    import made_from                     # the clock it was cut to: film_status says so when the voice has moved since
+    made_from.note(d, os.path.relpath(out, d), {"timeline.json": made_from.stamp(tp)})
     print("[animatic] %s  %.1f s, %d shots (%d with a board, %d BOARD MISSING%s)%s" % (
         os.path.relpath(out, d), total, len(shots), len(shots) - len(missing), len(missing),
         (": " + ", ".join(missing)) if missing else "", "" if voice else "  — NO VOICE found (audio/voice.wav or line clips)"))

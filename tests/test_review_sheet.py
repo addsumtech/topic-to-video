@@ -68,3 +68,16 @@ def test_a_director_film_gets_every_shot_at_full_size(tmp_path):
     idx = rs.build(str(tmp_path))
     assert [os.path.basename(p) for p in idx["full"]] == ["s01.jpg", "s02.jpg"]
     assert all(Image.open(p).size == (1280, 720) for p in idx["full"]), "the film's own size, not a sheet cell"
+
+
+def test_a_deleted_shots_picture_does_not_stay_among_the_new_ones(tmp_path):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=30:duration=4",
+                    "-pix_fmt", "yuv420p", str(tmp_path / "final.mp4")], check=True)
+    plan = lambda *ids: (tmp_path / "shot_plan.json").write_text(json.dumps({"shots": [                # noqa: E731
+        {"id": s, "start": 4.0 * i / len(ids), "end": 4.0 * (i + 1) / len(ids)} for i, s in enumerate(ids)]}))
+    plan("s01", "s02", "s03")
+    rs.build(str(tmp_path))
+    (tmp_path / "_review" / "full" / "mine.jpg").write_bytes(b"x")                  # not this tool's: left alone
+    plan("s01", "s03")
+    rs.build(str(tmp_path))
+    assert sorted(os.listdir(tmp_path / "_review" / "full")) == ["mine.jpg", "s01.jpg", "s03.jpg"]

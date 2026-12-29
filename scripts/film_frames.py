@@ -26,6 +26,10 @@ frame finds missing (probe_creative B, 2026-12-03: a helper read world matrices 
 worker's first frame put the camera elsewhere, and two fresh pages starting on the same t agreed on the error).
 `--probe 0` skips it (a draft render).
 
+WHAT IT LEAVES BESIDE THE FRAMES: what they were drawn from, by content (every file the page loaded: scripts/made_from.py,
+<film_dir>/_made.json), so a later edit to any of them is known; and, for work/frames, the film's cut plan `_plan.json`
+from the page's own `window.filmShots` (scripts/film_plan.py).
+
 Every run is counted in <film_dir>/_renders.jsonl (scripts/render_ledger.py) and the running total is printed against
 the film's frames: film_status.py shows it by stage.
 
@@ -51,6 +55,8 @@ from multiprocessing import Process, Queue
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
 import _filmpage as _fp  # noqa: E402
+import film_plan as _plan  # noqa: E402
+import made_from as _mf  # noqa: E402
 import render_ledger as _rl  # noqa: E402
 
 _USAGE = ("usage: film_frames.py <film_dir> [--page film.html] [--fps N, default the plan's] [--from A] [--to B] [--workers 4]"
@@ -67,7 +73,7 @@ def _worker(port, page, frames, fps, out, quality, q):
             for f in frames:
                 p.seek(f / fps)
                 p.shot(os.path.join(out, "f_%05d.jpg" % f), "jpeg", quality)
-            shots = p.film_shots()
+            shots = p.film_shots(), p.film_cuts()
         finally:
             p.close()
         q.put(("ok", shots))
@@ -152,6 +158,55 @@ def sheet(film_dir, out, frames, fps, page_shots=None, cell=640, cols=3):
     return path, src
 
 
+def draw(d, srv_port, page, frames, fps, out, workers=4, quality=95):
+    """Draw these frames of the page into the folder `out` with `workers` pages side by side. Returns the page's
+    (filmShots, filmCuts); PageError when a page fails."""
+    nw = max(1, min(workers, len(frames)))
+    size = -(-len(frames) // nw)
+    blocks = [frames[i:i + size] for i in range(0, len(frames), size)]
+    q = Queue()
+    ps = [Process(target=_worker, args=(srv_port, page, blk, fps, out, quality, q)) for blk in blocks]
+    for p in ps:
+        p.start()
+    results = [q.get() for _ in ps]
+    for p in ps:
+        p.join()
+    errs = [m for s, m in results if s == "err"]
+    if errs:
+        raise _fp.PageError("a render page failed: %s" % errs[0])
+    return results[0][1]
+
+
+def redraw(d, page, frames, fps, folder, workers=4):
+    """Draw these frames of <d>/<folder> again from the page as it is now and put them in place, recorded. Returns the
+    numbers whose picture changed (a 16 px block by more than film_deliver.VERIFY_TOL grey levels)."""
+    import shutil
+    from film_deliver import picture_moved
+    out = os.path.join(d, folder)
+    tmp = os.path.join(out, "_redraw")
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    known = _mf.known_stamps(d, folder)
+    port, srv = _fp.serve(d)
+    t0 = time.time()
+    try:
+        draw(d, port, page, frames, fps, tmp, workers)
+        moved = []
+        _mf.frames_begin(d, folder, frames)
+        for f in frames:
+            new, old = os.path.join(tmp, "f_%05d.jpg" % f), os.path.join(out, "f_%05d.jpg" % f)
+            if not os.path.isfile(old) or picture_moved(old, new):
+                moved.append(f)
+            os.replace(new, old)
+        _mf.frames_done(d, folder, frames, page, fps, srv.sources(known))
+    finally:
+        srv.shutdown()
+        shutil.rmtree(tmp, ignore_errors=True)
+    _rl.log(d, _rl.PAGE_TOOL, len(frames), _fp.page_size(os.path.join(d, page)), "stale frames drawn again -> %s" % folder,
+            seconds=round(time.time() - t0, 1))
+    return moved
+
+
 def main(argv):
     _c.refuse_unknown(argv, valued=("page", "fps", "from", "to", "workers", "out", "probe", "quality", "at"), usage=_USAGE)
     vals = {k: _c.argflag(argv, k, None) for k in ("page", "fps", "from", "to", "workers", "out", "probe", "quality", "at")}
@@ -165,6 +220,12 @@ def main(argv):
         print("film_frames: no page at %s" % os.path.join(d, page), file=sys.stderr)
         return 2
     fps = float(vals["fps"] or _c.plan_fps(d))
+    try:
+        _plan.load(d)
+    except _plan.PlanError as e:                    # one this tool wrote is written again below; a hand's is not guessed at
+        if not _plan.ours(d):
+            print("film_frames: %s" % e, file=sys.stderr)
+            return 2
     total = _fp.film_frames_count(d, fps)
     a, b = 0, total
     for k in ("from", "to"):
@@ -207,27 +268,31 @@ def main(argv):
     out = os.path.join(d, vals["out"] or os.path.join("work", "frames"))
     os.makedirs(out, exist_ok=True)
     nw = max(1, min(int(vals["workers"] or 4), len(frames)))
-    quality = int(vals["quality"] or 95)
+    folder = os.path.relpath(out, d)
+    known = _mf.known_stamps(d, folder)
     port, srv = _fp.serve(d)
     t0 = time.time()
     try:
-        size = -(-len(frames) // nw)
-        blocks = [frames[i:i + size] for i in range(0, len(frames), size)]
-        q = Queue()
-        ps = [Process(target=_worker, args=(port, page, blk, fps, out, quality, q)) for blk in blocks]
-        for p in ps:
-            p.start()
-        results = [q.get() for _ in ps]
-        for p in ps:
-            p.join()
-        errs = [m for s, m in results if s == "err"]
-        if errs:
-            print("film_frames: a render page failed: %s" % errs[0], file=sys.stderr)
-            return 2
+        if not vals["at"]:
+            _mf.frames_begin(d, folder, frames)
+        shots, cuts = draw(d, port, page, frames, fps, out, nw, int(vals["quality"] or 95))
         print("[film_frames] rendered frames %d-%d (%d) in %.0f s with %d page(s) -> %s"
-              % (a, b - 1, len(frames), time.time() - t0, len(ps), os.path.relpath(out, d)))
+              % (a, b - 1, len(frames), time.time() - t0, nw, folder))
+        if not vals["at"]:
+            _mf.frames_done(d, folder, frames, page, fps, srv.sources(known))      # what these frames were drawn from
+            if folder == os.path.join("work", "frames"):
+                plan, how = _plan.write(d, shots, cuts, fps)
+                if plan and how == "written":
+                    print("[film_frames] %s written from the page's shots: %d frames, %d cut(s)"
+                          % (_plan.NAME, plan["frames"], len(plan["cuts"])))
+                if shots and total and abs(shots[-1]["end"] * fps - total) > 2:
+                    print("[film_frames] WARN the page's shots end at %.2f s and the film at %.2f s (timeline.json): the page is "
+                          "on another clock" % (shots[-1]["end"], total / fps))
+                for sid, f in _plan.not_in_plan(plan, shots, fps) if plan and how == "kept" and shots else []:
+                    print("[film_frames] WARN %s (written by hand) has no cut where the page cuts to %s (frame %d): delete it "
+                          "and it is written from the page" % (_plan.NAME, sid, f))
         if vals["at"]:
-            path, src = sheet(d, out, frames, fps, next((m for s, m in results if m), None))
+            path, src = sheet(d, out, frames, fps, shots)
             print("[film_frames] sheet -> %s (look at it once; open a full frame only for a cell that needs it)%s"
                   % (os.path.relpath(path, d), "; shots from " + src if src else ""))
         full = bool(total) and len(frames) >= _rl.FULL_SHARE * total

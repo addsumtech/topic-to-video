@@ -24,7 +24,8 @@ gone and named, so that no older picture stands for it.
 `stills` draws one frame per shot at the clip's own size and samples (and the frame after it, which times it), names what
 surface_qa finds (SOFT, CLAY), and says how long each whole shot takes. SHOW THE SHEETS TO THE USER; `run` is their yes. A shot of
 TRIAL_FRAMES or more is tried with fewer samples and keeps the fewest that draw the same picture (fewer_samples).
-A shot's still, frames and yes belong to the code it is drawn with; in a script that shots share, what is named after another shot is not
+A shot's still, frames and yes belong to the code it is drawn with (its "code": by default the .py files beside its script; a
+texture or model you replace under the same name is seen only when "code" names it); in a script that shots share, what is named after another shot is not
 part of it (blender_clip.code_of).
 `run` draws one shot at a time, gives the GPU to any look between two frames (scripts/gpu_turn.py), goes on where it was
 stopped, checks each clip against a second Blender process (blender_clip.py) and tries a failed shot twice. It reads

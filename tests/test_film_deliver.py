@@ -47,7 +47,15 @@ def _film(d, page=True):
         (d / "film.html").write_text("""<!doctype html><html><body style="margin:0;background:#103050">
 <div data-caption style="position:absolute;left:0;right:0;top:900px;height:120px;background:#ff0000"></div>
 <script>window.seek = (t) => {};</script></body></html>""")
+        recorded(d)
     return d
+
+
+def recorded(d):
+    """The frames as film_frames.py leaves them: drawn from the page as it is now."""
+    import made_from
+    made_from.frames_done(str(d), os.path.join("work", "frames"), range(120), "film.html", 30,
+                          {"film.html": made_from.stamp(str(d / "film.html"))})
 
 
 @pytest.mark.skipif(not CHROME, reason="Chrome not installed")
@@ -84,19 +92,21 @@ def test_the_srt_is_the_captions_the_page_shows(tmp_path):
 
 
 @pytest.mark.skipif(not CHROME, reason="Chrome not installed")
-def test_frames_older_than_the_page_are_not_encoded_without_a_written_reason(tmp_path):
+def test_frames_nobody_recorded_are_not_encoded_against_another_page_without_a_written_reason(tmp_path):
     # the slide-maker intro (2026-12-02): film.html edited, only some shots re-rendered, the film encoded; a full
     # re-render showed the s21 fix missing from final.mp4
-    d = _film(tmp_path, page=False)
-    (d / "film.html").write_text("<!doctype html><html><body><script>window.seek = () => {};</script></body></html>")
-    old = os.path.getmtime(d / "film.html") - 60
-    for i in list(range(10, 20)) + [40]:
-        os.utime(d / "work" / "frames" / ("f_%05d.jpg" % i), (old, old))
+    import made_from
+    d = _film(tmp_path)
+    doc = json.loads((d / "_made.json").read_text())
+    k = doc["frames"]["work/frames"]["ranges"][0][2]
+    doc["frames"]["work/frames"]["ranges"] = [[0, 10, k], [20, 40, k], [41, 120, k]]      # 10-19 and 40: from somewhere else
+    (d / "_made.json").write_text(json.dumps(doc))
+    assert made_from.frames_state(str(d), total=120)["unknown"] == [(10, 19), (40, 40)]
     r = subprocess.run([sys.executable, SCRIPT, str(d), "--encode", "--audio", "mix.wav", "--no-copy"],
                        capture_output=True, text=True, timeout=300)
     assert r.returncode == 1 and not (d / "final.mp4").exists(), r.stdout + r.stderr
-    assert "11 of 120 frames are older than film.html" in r.stderr and "f_00010-00019, f_00040" in r.stderr, r.stderr
-    assert "film_frames.py %s --workers 4" % d in r.stderr and "--stale-ok" in r.stderr, r.stderr
+    assert "11 frame(s) with no record" in r.stderr and "f_00010-00019, f_00040" in r.stderr, r.stderr
+    assert "film_frames.py %s" % d in r.stderr and "--stale-ok" in r.stderr, r.stderr
     r = subprocess.run([sys.executable, SCRIPT, str(d), "--encode", "--audio", "mix.wav", "--no-copy",
                         "--stale-ok", "only the colour of s09's title changed"], capture_output=True, text=True, timeout=300)
     assert r.returncode == 0 and (d / "final.mp4").exists(), r.stdout + r.stderr
@@ -171,29 +181,26 @@ window.seek = (t) => { g.fillStyle = '#204060'; g.fillRect(0, 0, 640, 360); g.fi
 
 
 @pytest.mark.skipif(not CHROME, reason="Chrome not installed")
-def test_stale_frames_are_verified_against_the_page_not_taken_on_trust(tmp_path):
-    """The Claude intro (2026-12-04): eight page edits, each encode needed a human --stale-ok. Now the stale frames are
-    sampled and drawn again: a page saved with no change to them passes; a change that reaches them is named."""
+def test_frames_too_slow_to_draw_again_are_sampled_against_the_page_not_taken_on_trust(tmp_path, monkeypatch, capsys):
+    """The Claude intro (2026-12-04): eight page edits, each encode needed a human --stale-ok. On a page too slow to draw
+    all its stale frames again (test_made_from.py has the ones that are), a sample is drawn: an edit that reaches none of
+    them passes, and is said and recorded as sampled; a change that reaches them is named."""
+    monkeypatch.setattr(fd, "REDRAW_MAX_S", 0)
+    import made_from
     d = _film(tmp_path, page=False)
     (d / "film.html").write_text(PAGE_T % "")
     frames = os.path.join(ROOT, "scripts", "film_frames.py")
     subprocess.run([sys.executable, frames, str(d), "--probe", "0"], check=True, capture_output=True, timeout=300)
-    old = os.path.getmtime(d / "film.html") - 60
-    for i in range(120):
-        os.utime(d / "work" / "frames" / ("f_%05d.jpg" % i), (old, old))
-    # saved again, nothing it draws changed: verified, encoded, no reason asked
-    r = subprocess.run([sys.executable, SCRIPT, str(d), "--encode", "--audio", "mix.wav", "--no-copy"],
-                       capture_output=True, text=True, timeout=300)
-    assert r.returncode == 0 and "verified 1 stale frame range(s)" in r.stdout, r.stdout + r.stderr
+    # a comment added, nothing it draws changed: sampled, no reason asked
+    (d / "film.html").write_text(PAGE_T % "" + "<!-- checked -->")
+    assert fd.bring_up_to_date(str(d), os.path.join("work", "frames"), 120) is None
+    assert "13 of them sampled against the page, all alike" in capsys.readouterr().out
+    st = made_from.frames_state(str(d), total=120, fps=30)
+    assert (st["stale"], st["unknown"], st["sampled"]) == ([], [], 120), st
     # a word added from 1.5 s to 2.0 s: those frames now differ, and the encode is refused naming them
     (d / "film.html").write_text(PAGE_T % "if (t >= 1.5 && t < 2.0) { g.fillStyle = '#ffcc00'; g.fillRect(400, 40, 180, 40); }")
-    for i in range(120):
-        os.utime(d / "work" / "frames" / ("f_%05d.jpg" % i), (old, old))
-    (d / "final.mp4").unlink()
-    r = subprocess.run([sys.executable, SCRIPT, str(d), "--encode", "--audio", "mix.wav", "--no-copy"],
-                       capture_output=True, text=True, timeout=300)
-    assert r.returncode == 1 and not (d / "final.mp4").exists(), r.stdout + r.stderr
-    assert "f_00050 (1.67 s)" in r.stderr and "f_00040" not in r.stderr.split("differently")[1], r.stderr
+    why = fd.bring_up_to_date(str(d), os.path.join("work", "frames"), 120)
+    assert "f_00050 (1.67 s)" in why and "f_00040" not in why.split("differently")[1], why
 
 
 def test_a_silent_stand_alone_shot_is_delivered_without_a_plan_a_timeline_or_a_mix(tmp_path):

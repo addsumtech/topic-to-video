@@ -4,7 +4,7 @@
     python3 scripts/mix.py --voice audio/voice.wav [--music audio/score.wav] [--sfx audio/sfx.wav] --out audio/mix.wav
         [--under 20] [--lift 8] [--sfx-gain 0.8] [--lufs -14] [--tp -2] [--band-deep 9]
     python3 scripts/mix.py --music audio/score.wav [--sfx audio/sfx.wav] --out audio/mix.wav   # a film with NO voice
-    python3 scripts/mix.py --check <film_dir>        # film_qc "mix": the shipped mix is this script's, as measured
+    python3 scripts/mix.py --check <film_dir> [film.mp4]  # film_qc "mix": the film carries this sound, whole and on time
 
 While the voice speaks, the music sits `--under` dB below it (measured RMS over the speech, 20 by default: WCAG 1.4.7
 asks background sound to be at least 20 dB under speech, and mixers use 18-24); between lines (a pause of 0.6 s or
@@ -216,7 +216,10 @@ def mix(voice_p, music_p, sfx_p, out_p, under=20.0, lift=8.0, sfx_gain=0.8, lufs
         total = voice.copy()
         report = {"under": under}
     if music_p:
-        music = load(music_p, n)
+        music = load(music_p)
+        if len(music) < n - 2 * SR:             # it was padded with silence and nothing said so
+            report["music_ends"] = [round(len(music) / SR, 1), round(n / SR, 1)]
+        music = np.pad(music, ((0, max(0, n - len(music))), (0, 0)))[:n]
         mdb = _rms_db(music, 2400)
         k = min(len(mask), len(mdb))
         g = gains(mask[:k], vdb[:k], mdb[:k], under, lift)
@@ -259,9 +262,96 @@ def report_path(out):
 MUSIC_STEMS = ("score", "music", "bgm", "bed")
 
 
-def check(film_dir):
-    """film_qc's "mix": a film with a music stem (audio/<score|music|bgm|bed>*) ships audio/mix.wav made by this
-    script, unchanged since it was measured, with the music held under the voice. 0 OK or no music, 1 not."""
+STEP = 0.5             # s: the windows the film's sound is compared over
+HEARD = -50.0          # dBFS: a window of the mix quieter than this is a silence, not compared
+ALIKE = 0.6            # correlation of a window of the film's sound with the mix's (an encode, a second limiter: 0.97+)
+LATE = 0.08            # s: a line this far from its place on the timeline is off its captions and its cuts
+REACH = 2.0            # s: how far a line or a window is looked for
+
+
+def _mono(path, sr=8000):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+                         capture_output=True).stdout
+    return np.frombuffer(raw, np.float32).astype(np.float64)
+
+
+def _lag(piece, x, at, sr=8000, reach=REACH):
+    """(seconds late, correlation) of `piece` where it is found best in x around sample `at` (within `reach` s)."""
+    from scipy.signal import correlate
+    r = int(reach * sr)
+    lo = max(0, at - r)
+    win = x[lo:at + len(piece) + r]
+    if len(win) <= len(piece) or not np.any(piece):
+        return 0.0, 0.0
+    c = correlate(win, piece, "valid", "fft")
+    e = np.sqrt(np.maximum(np.convolve(win ** 2, np.ones(len(piece)), "valid") if len(piece) < 256 else
+                           np.diff(np.r_[0.0, np.cumsum(win ** 2)][np.r_[0:len(c), len(piece):len(piece) + len(c)]].reshape(2, -1), axis=0)[0], 1e-9))
+    c = c / (e * np.sqrt(np.sum(piece ** 2)))
+    k = int(np.argmax(c))
+    return (lo + k - at) / sr, float(c[k])
+
+
+def carried(film_dir, video):
+    """What the FILM's own sound gets wrong, by listening to the file that ships: [text]. It is held against audio/mix.wav
+    window by window (a hole, a stretch from another cut), and each line of the voice against its place on the timeline.
+    WHY (2026-12-29): every sound check read audio/voice.wav or the mix, none the film: a film with a 0.8 s hole in its
+    sound and its voice 0.5 s late from the middle on passed every check."""
+    sr, out = 8000, []
+    film = _mono(video)
+    tp = os.path.join(film_dir, "timeline.json")
+    tl = json.load(open(tp, encoding="utf-8")) if os.path.isfile(tp) else {}
+    lines = [ln for ln in tl.get("lines") or [] if str(ln.get("text") or "").strip()] if tl.get("clock") != "type" else []
+    mixp, voicep = (os.path.join(film_dir, "audio", n) for n in ("mix.wav", "voice.wav"))
+    if not len(film):
+        return ["the film is SILENT and there is %s" % ("a mix" if os.path.isfile(mixp) else "a voice")] \
+            if os.path.isfile(mixp) or lines else []
+    if os.path.isfile(mixp):
+        ref, w = _mono(mixp), int(STEP * sr)
+        n = min(len(ref), len(film)) // w
+        runs = []
+        for i in range(n):
+            a, b = ref[i * w:(i + 1) * w], film[i * w:(i + 1) * w]
+            ra, rb = (10 * np.log10(np.mean(x ** 2) + 1e-12) for x in (a, b))
+            # up to 20 ms of shift is the encode's (a second limiter's look-ahead moves the sound 1 ms)
+            if ra < HEARD or _lag(a, film, i * w, reach=0.02)[1] >= ALIKE:
+                continue
+            if rb < ra - 15:
+                what = "silent"
+            else:
+                lag, c = _lag(a, film, i * w)
+                what = "%.2f s %s" % (abs(lag), "late" if lag > 0 else "early") if c > ALIKE and abs(lag) > 0.02 else "another sound"
+            if runs and runs[-1][2] == what and i * STEP - runs[-1][1] <= STEP:
+                runs[-1][1] = (i + 1) * STEP
+            else:
+                runs.append([i * STEP, (i + 1) * STEP, what])
+        out += ["%.1f-%.1f s: the film's sound is %s against audio/mix.wav" % (a, b, w_) for a, b, w_ in runs]
+    if lines and os.path.isfile(voicep):
+        voice = _mono(voicep)
+        for ln in lines:
+            a, b = int(float(ln["start"]) * sr), int(float(ln["end"]) * sr)
+            lag, c = _lag(voice[a:b], film, a)
+            if c < 0.3:
+                out.append("%s (%.1f s) is not heard in the film where the timeline has it" % (ln.get("id"), a / sr))
+            elif abs(lag) > LATE:
+                out.append("%s is heard %.2f s %s in the film: its captions and cuts are off it" % (
+                    ln.get("id"), abs(lag), "late" if lag > 0 else "early"))
+    return out
+
+
+def check(film_dir, video=None):
+    """film_qc's "mix": the film carries the sound on disk (`carried`), the mix is made of the voice, music and effects
+    that are there now, and with a music stem (audio/<score|music|bgm|bed>*) it is this script's, unchanged since it was
+    measured, the music held under the voice. 0 OK, 1 not."""
+    import made_from
+    video = video or os.path.join(film_dir, "final.mp4")
+    wrong = [w for w in [made_from.mix_stale(film_dir)] if w] + (carried(film_dir, video) if os.path.isfile(video) else [])
+    if wrong:
+        print("\n".join("[mix] RED  " + w for w in wrong[:12]) + ("\n[mix] RED  … %d more" % (len(wrong) - 12) if len(wrong) > 12 else ""))
+    return max(1 if wrong else 0, _stems(film_dir))
+
+
+def _stems(film_dir):
+    """The music's half of `check`."""
     a = os.path.join(film_dir, "audio")
     stems = [f for f in (os.listdir(a) if os.path.isdir(a) else []) if f.lower().startswith(MUSIC_STEMS) and f.lower().endswith((".wav", ".mp3", ".m4a", ".flac"))]
     if not stems:
@@ -286,10 +376,17 @@ def check(film_dir):
         print("[mix] RED  the music competes with the consonants: 1-4 kHz separation p10 %s dB (needs >= %s)"
               % (rep["band_separation_p10"], rep.get("under", 20) - 5))
         return 1
+    if rep.get("music_ends"):
+        print("[mix] WARN " + _music_ends(rep))
     print("[mix] OK  music %s dB under the voice (median), %s dB at the tenth percentile%s"
           % (rep["separation_median"], rep["separation_p10"], ", %s dB in 1-4 kHz" % rep["band_separation_p10"]
              if rep.get("band_separation_p10") is not None else ""))
     return 0
+
+
+def _music_ends(rep):
+    return "the music ends at %.1f s and the voice at %.1f s: silence after it, unless that is meant (a longer cut of the " \
+           "track, or its loop)" % tuple(rep["music_ends"])
 
 
 def _hp(f):
@@ -304,10 +401,10 @@ def _write(path, x):
 
 def main(argv):
     if argv[:1] == ["--check"]:
-        if len(argv) != 2 or not os.path.isdir(argv[1]):
-            print("usage: mix.py --check <film_dir>", file=sys.stderr)
+        if len(argv) not in (2, 3) or not os.path.isdir(argv[1]):
+            print("usage: mix.py --check <film_dir> [film.mp4]", file=sys.stderr)
             return 2
-        return check(argv[1])
+        return check(*argv[1:])
     _c.refuse_unknown(argv, valued=("voice", "music", "sfx", "out", "under", "lift", "sfx-gain", "lufs", "tp", "band-deep"),
                       usage=_USAGE)
     v, out = _c.argflag(argv, "voice"), _c.argflag(argv, "out")
@@ -322,7 +419,11 @@ def main(argv):
     rep = mix(v, _c.argflag(argv, "music"), _c.argflag(argv, "sfx"), out, under, float(_c.argflag(argv, "lift", 8)),
               float(_c.argflag(argv, "sfx-gain", 0.8)), float(_c.argflag(argv, "lufs", -14)), float(_c.argflag(argv, "tp", -2)),
               float(_c.argflag(argv, "band-deep", 9)))
-    rep.update(music=_c.argflag(argv, "music"), sha1=_sha1(out), tp=float(_c.argflag(argv, "tp", -2)))
+    import made_from
+    here = os.path.dirname(os.path.abspath(out))      # what it was mixed from, by content, named from its own folder
+    rep.update(music=_c.argflag(argv, "music"), sha1=_sha1(out), tp=float(_c.argflag(argv, "tp", -2)),
+               **{"from": {os.path.relpath(os.path.abspath(p), here): made_from.stamp(p)
+                           for p in (v, _c.argflag(argv, "music"), _c.argflag(argv, "sfx")) if p}})
     with open(report_path(out), "w") as f:      # what film_qc's "mix" check reads: this exact file, measured
         json.dump(rep, f, indent=1)
     print(json.dumps(rep))
@@ -332,6 +433,8 @@ def main(argv):
     if loud:      # EBU R128 s1 (short-form): max short-term loudness within programme + 5 LU
         print("[mix] NOTE max short-term %s LUFS is more than 5 LU over the programme: a hit or riser jumps out"
               % rep["max_short_term"])
+    if rep.get("music_ends"):
+        print("[mix] NOTE " + _music_ends(rep))
     for t, loss in rep.get("low_only") or []:
         print("[mix] NOTE the effect at %.1f s loses %.0f dB on a phone or laptop speaker (nothing above %d Hz): give it "
               "overtones (soft-clip a copy, high-pass it, add it on top)" % (t, loss, SMALL))
