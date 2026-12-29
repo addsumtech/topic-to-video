@@ -51,7 +51,9 @@ crawls) and x264's B-frames add to it. Tried and dropped: a sub-frame shutter (a
 reading from 15.2 % to 14.6 % at 11x the render time; `bframes=0` lowers the encoded reading (to 2.4-3.1 %) but the
 Apollo s02 push still reads 3.9 % on lossless frames; no single picture_glide_qa threshold separates a real
 bilinear creep (5.9 %) from that shot (5.9 %). Until a fix is measured, hold pictures still or push faster than a
-creep (SKILL.md's push guidance stands). Evidence: `film_work/bench/mb/` (compare.jpg, enc/table.txt).
+creep (SKILL.md's push guidance stands). Since 2026-12-29 the sharpness is read after a 1 px Gaussian, which takes the
+grain and the B-frames out of the reading, not the creep: three slow pushes on stills of the Costco film read 3.4-6.4 % on
+their own frames, 6.3 % and 3.7 % with the grain added, 5.5 % and 4.3 % encoded. Evidence: `film_work/bench/mb/` (compare.jpg, enc/table.txt).
 
 ## Backlog (from the retired HyperFrames notes, 2026-11-16; classic D5)
 - 3-4 vetted design presets beyond theme.py's sampled palette, each palette + type scale + spacing + composition +

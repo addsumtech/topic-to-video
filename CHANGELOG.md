@@ -19,7 +19,8 @@ A delivered film was copied, nine faults were put into it, and five were named; 
 - **A sound cue past the end of the film is refused** (`sfx.py`), a web page that answered with an error is no longer kept as a source (`sources.py`), and every
   picture the page really loads needs its record, whatever its name (`imagefetch.py --check`).
 - **A word in the pronunciation list replaces that word only:** with "AI" in it, "MAIN" was read letter by letter.
-- **Film grain is no longer called a shimmer** (`picture_glide_qa.py`): 14 of 27 shots of an accepted film had been.
+- **Film grain is no longer called a shimmer** (`picture_glide_qa.py`): 14 of 27 shots of an accepted film had been, now 5, and
+  those are in the pictures themselves (a still pushed in slowly by the page), before any grain or encode.
 - **Checks that have nothing to judge say so** instead of passing (`surface_qa.py`, `brief_qa.py`, `pedagogy_qa.py`), and `pace.py` counts the pauses the script asks for.
 - **One line can be voiced again on its own** in the film's own voice (`say.py --only`), and a film can be handed over to any folder (`film_deliver.py --copy-to`).
 - **The instructions agree with each other and with the tools.** The film is encoded after its sound; an explainer turns on one question, not on equal steps; a clean cut
