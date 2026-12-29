@@ -106,7 +106,7 @@ git clone --depth 1 https://github.com/addsumtech/topic-to-video.git ~/.claude/s
 # Codex
 git clone --depth 1 https://github.com/addsumtech/topic-to-video.git ~/.agents/skills/topic-to-video
 
-python3 -m pip install pillow pymupdf python-pptx edge-tts pyte faster-whisper pypinyin
+python3 -m pip install numpy scipy pillow pymupdf python-pptx edge-tts pyte faster-whisper pypinyin
 cd ~/.claude/skills/topic-to-video/remotion && npm install   # Remotion 运行时，只需一次
 ```
 

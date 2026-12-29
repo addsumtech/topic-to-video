@@ -90,9 +90,11 @@ PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".svg", ".mp4", "
 def serve(root):
     """Serve `root` on a free local port in a daemon thread. Returns (port, server). This Mac's real icons, wallpaper
     and pointers are extracted first for any page that loads them (ensure_mac_assets). A picture or a clip the page asks for that
-    is not there is said at once and kept in server.missing: Chrome draws nothing in its place, and the capture looks done."""
+    is not there is said at once and kept in server.missing: Chrome draws nothing in its place, and the capture looks done.
+    `server.sources(known)` is every file the pages asked for so far, by content ({path: made_from.stamp}, None for one that
+    is not there): what a frame was drawn from is what was loaded, not a list of folders somebody keeps."""
     ensure_mac_assets(root)
-    missing = []
+    missing, asked = [], {}
 
     class H(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *a, **k):
@@ -100,6 +102,17 @@ def serve(root):
 
         def log_message(self, *a):
             pass
+
+        def send_head(self):
+            p = self.translate_path(self.path)
+            rel = os.path.relpath(p, root)
+            if rel not in asked and not os.path.isdir(p):
+                try:
+                    st = os.stat(p)
+                    asked[rel] = (st.st_size, st.st_mtime_ns)
+                except OSError:
+                    asked[rel] = None
+            return super().send_head()
 
         def send_error(self, code, *a, **k):
             p = urllib.parse.unquote(self.path.split("?")[0]).lstrip("/")
@@ -118,6 +131,17 @@ def serve(root):
 
     s = TS(("127.0.0.1", 0), H)
     s.missing = missing
+
+    def sources(known=None):
+        import made_from
+        out = {}
+        for rel, was in sorted(dict(asked).items()):
+            now = made_from.stamp(os.path.join(root, rel), (known or {}).get(rel))
+            if was != (now and (now["size"], now["mtime_ns"])):      # written again after a page had read it
+                now = dict(now or {}, torn=True)
+            out[rel] = now
+        return out
+    s.sources = sources
     threading.Thread(target=s.serve_forever, daemon=True).start()
     # port -> the folder it serves, so FilmPage can read the page's declared size; in the environment, because render
     # workers are spawned processes that inherit it (a module dict was empty there)
@@ -161,6 +185,17 @@ EARLY_TEXT_HOOK = r"""
 """
 
 
+def gl_flags():
+    """Chrome's drawing backend for this machine. WHY: Metal was written in, and it exists on a Mac only; the same choice
+    as remotion_segments.default_gl (REMOTION_GL overrides both): the GPU on macOS and Windows, else the software one."""
+    gl = os.environ.get("REMOTION_GL") or {"darwin": "metal", "win32": "d3d11"}.get(sys.platform, "swiftshader")
+    if gl == "angle":
+        gl = {"darwin": "metal", "win32": "d3d11"}.get(sys.platform, "gl")
+    if gl in ("swangle", "swiftshader"):
+        return ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+    return ["--use-angle=" + gl]
+
+
 class FilmPage:
     """One headless Chrome page on the film. `init_script` runs before any of the page's own scripts."""
 
@@ -171,7 +206,7 @@ class FilmPage:
         self.prof = tempfile.mkdtemp(prefix="filmpage_")
         self.n = 0
         self.proc = subprocess.Popen(
-            [_c.find_chrome(), "--headless=new", "--hide-scrollbars", "--no-sandbox", "--use-angle=metal",
+            [_c.find_chrome(), "--headless=new", "--hide-scrollbars", "--no-sandbox", *gl_flags(),
              "--ignore-gpu-blocklist", "--force-color-profile=srgb", "--remote-debugging-port=0", "--user-data-dir=" + self.prof,
              "--window-size=%d,%d" % (W, H), "--force-device-scale-factor=1", "about:blank"],
             stderr=subprocess.PIPE, stdout=subprocess.DEVNULL)
@@ -268,6 +303,16 @@ class FilmPage:
                             % json.dumps(v)[:300])
         return [{"id": s["id"], "start": float(s["start"]), "end": float(s["end"])} for s in v]
 
+    def film_cuts(self):
+        """`window.filmCuts = [seconds, ...]`: the cuts INSIDE its shots, when the page makes any (a shot of three quick
+        framings), so the film's cut plan has them; None when it sets none."""
+        v = self.ev("window.filmCuts === undefined ? null : window.filmCuts")
+        if v is None:
+            return None
+        if not (isinstance(v, list) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v)):
+            raise PageError("window.filmCuts must be [seconds, ...], the cuts inside the page's shots; got %s" % json.dumps(v)[:200])
+        return [float(x) for x in v]
+
     def shot(self, path, fmt="jpeg", quality=95):
         p = {"format": fmt}
         if fmt == "jpeg":
@@ -289,15 +334,16 @@ class FilmPage:
 
 
 def film_frames_count(film_dir, fps):
-    """Frames in the film: _plan.json "frames", else timeline.json "duration" x fps. None when neither exists."""
-    plan = os.path.join(film_dir, "_plan.json")
-    if os.path.isfile(plan):
-        n = json.load(open(plan, encoding="utf-8")).get("frames")
-        if n:
-            return int(n)
-    tl = os.path.join(film_dir, "timeline.json")
-    if os.path.isfile(tl):
-        d = json.load(open(tl, encoding="utf-8")).get("duration")
-        if d:
-            return int(round(float(d) * fps))
-    return None
+    """Frames in the film: _plan.json "frames", else timeline.json "duration" x fps. None when neither exists. A plan
+    that film_plan.py wrote for another length of the timeline gives way to the timeline (the voice was joined again)."""
+    import film_plan
+    try:
+        with open(os.path.join(film_dir, film_plan.NAME), encoding="utf-8") as fh:
+            plan = json.load(fh)
+    except (OSError, ValueError):
+        plan = {}
+    n = plan.get("frames") and int(round(plan["frames"] * fps / float(plan.get("fps") or fps)))     # a 15 fps preview
+    clock = film_plan.clock_frames(film_dir, fps)
+    if n and clock and abs(n - clock) > 1 and plan.get("by") == "film_plan":
+        return clock
+    return n or clock

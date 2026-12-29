@@ -1,4 +1,4 @@
-import json, subprocess, sys
+import json, os, subprocess, sys
 import doctor
 
 
@@ -31,3 +31,21 @@ def test_main_json_exit_contract():
     parsed = json.loads(out.stdout)
     # exit code must agree with the payload's ok flag (gate contract)
     assert (out.returncode == 0) == parsed["ok"]
+
+
+def test_what_every_film_imports_is_required():
+    """doctor said OK with numpy or scipy blocked, and Chrome, which draws every designed film, was optional (audit, 2026-12-29)."""
+    required = {c[0] for c in doctor.CHECKS if c[1]}
+    assert {"ffmpeg", "ffprobe", "PIL", "numpy", "scipy", "Google Chrome"} <= required
+    readme = open(os.path.join(os.path.dirname(doctor.__file__), "..", "README.md"), encoding="utf-8").read()
+    assert "pip install numpy scipy pillow" in readme
+
+
+def test_chrome_draws_with_what_the_machine_has(monkeypatch):
+    """Metal was written into the film page's launch: Chrome has it on a Mac only."""
+    import _filmpage as fp
+    for platform, asked, want in (("darwin", None, "metal"), ("win32", None, "d3d11"), ("linux", None, "swiftshader"),
+                                  ("linux", "angle", "gl"), ("darwin", "swangle", "swiftshader"), ("linux", "egl", "egl")):
+        monkeypatch.setattr(fp.sys, "platform", platform)
+        monkeypatch.setenv("REMOTION_GL", asked) if asked else monkeypatch.delenv("REMOTION_GL", raising=False)
+        assert fp.gl_flags()[0] == "--use-angle=" + want, (platform, asked)

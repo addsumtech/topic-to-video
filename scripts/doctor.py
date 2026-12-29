@@ -31,6 +31,24 @@ def _has_soffice():
 def _has_chrome():
     return _common.find_chrome() is not None
 
+def _has_webgl():
+    # a 3D page needs a WebGL2 context: a machine without a GPU (a server, a container) may give Chrome none
+    chrome = _common.find_chrome()
+    if chrome is None:
+        return False
+    import shutil, subprocess, tempfile
+    from _filmpage import gl_flags
+    prof = tempfile.mkdtemp(prefix="doctor_gl_")
+    page = "data:text/html,<body><script>document.body.textContent = document.createElement('canvas').getContext('webgl2') ? 'GL-YES' : 'GL-NO'</script>"
+    try:
+        out = subprocess.run([chrome, "--headless=new", "--no-sandbox", *gl_flags(), "--ignore-gpu-blocklist",
+                              "--user-data-dir=" + prof, "--dump-dom", page], capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    finally:
+        shutil.rmtree(prof, ignore_errors=True)
+    return "<body>GL-YES" in out
+
 def _has_bundled_font():
     return os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                        "..", "assets", "fonts", "DejaVuSans.ttf"))
@@ -66,6 +84,10 @@ CHECKS = [
     ("ffmpeg",      True,  _has_tool("ffmpeg"),   "rendering clips + concat",        "brew install ffmpeg"),
     ("ffprobe",     True,  _has_tool("ffprobe"),  "audio duration (slide timing)",   "comes with ffmpeg (brew install ffmpeg)"),
     ("PIL",         True,  _has_module("PIL"),    "captions + image fitting",        "pip install pillow"),
+    ("numpy",       True,  _has_module("numpy"),  "the sound mix and every check of the picture", "pip install numpy"),
+    ("scipy",       True,  _has_module("scipy"),  "sound, and the checks of motion and light", "pip install scipy"),
+    ("Google Chrome", True, _has_chrome,          "every film the skill designs: its page is drawn and captured in Chrome (voicing a finished deck as-is works without it)", "install Google Chrome"),
+    ("WebGL in Chrome", False, _has_webgl,        "3D drawn in the film page (three.js); 2D pages work without it", "a machine with a GPU, or REMOTION_GL=swangle for software drawing (slow)"),
     ("PyMuPDF",     False, _has_module("fitz"),   "pdf/pptx -> frames (ingest)",     "pip install pymupdf"),
     ("python-pptx", False, _has_module("pptx"),   "pptx speaker notes (ingest)",     "pip install python-pptx"),
     ("edge-tts",    False, _has_module("edge_tts"), "neural voice + per-word timings", "pip install edge-tts (else falls back to macOS 'say')"),
@@ -75,7 +97,6 @@ CHECKS = [
     ("onnxruntime", False, _has_module("onnxruntime"), "photos that move in 3D: a depth map from one photo (scripts/photo_depth.py)", "pip install onnxruntime (the depth model, ~99 MB, downloads once)"),
     ("pypinyin", False, _has_module("pypinyin"), "a Chinese voice checked by its sound, not its characters (voice_asr_qa)", "pip install pypinyin (else homophones a recogniser writes differently read as misheard)"),
     ("soffice",     False, _has_soffice,          "pptx -> pdf (ingest)",            "install LibreOffice (or export the deck to PDF yourself)"),
-    ("Google Chrome", False, _has_chrome,         "the director path's film page (film_frames, animatic, film_qc page checks)", "install Google Chrome"),
     ("bundled font", False, _has_bundled_font,    "default Latin captions",          "restore assets/fonts/DejaVuSans.ttf"),
     ("OCR (tesseract)", False, _has_ocr,       "text out of SCANNED / image-only PDFs (research: grounding material)", "brew install tesseract && pip install pytesseract (without it a scan can only be READ AS IMAGES — fine for a few pages, not for a long document)"),
     ("transcription", False, _has_transcribe,   "audio/video source material (research: a recorded talk, podcast, screen capture)", "pip install openai-whisper (or faster-whisper / mlx-whisper). WITHOUT IT SPEECH IS UNREACHABLE — say so in the interview rather than discovering it mid-pipeline"),
