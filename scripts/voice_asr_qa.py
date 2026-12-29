@@ -40,7 +40,7 @@ import _common as _c  # noqa: E402
 DRIFT = 0.35        # s; a caption this far off its word is seen (a recogniser's word times are good to ~0.1-0.2 s)
 RUN = 3             # words in a row: a dropped or extra phrase, not a misheard word
 RUN_CHARS = 6       # the same in a script read character by character other than Chinese: two or three words
-HEARD_V = 9         # what a cached result was heard AND judged with: a change to either invalidates it (9: every language)
+HEARD_V = 10        # what a cached result was heard AND judged with: a change to either invalidates it (10: numbers)
 _BY_CHAR = ("zh", "ja", "ko", "th", "lo", "my", "km")        # words not spaced, or spaced as the writer likes (Korean)
 _USAGE = "usage: voice_asr_qa.py <film_dir> [--model small] [--json]"
 _CJK = re.compile(r"[㐀-鿿豈-﫿]")
@@ -86,28 +86,114 @@ def _zh_number(m):
     return _zh_int(int(whole)) + ("点" + "".join(_ZH_DIGIT[int(c)] for c in frac) if frac else "")
 
 
-def _tokens_any(text, lang):
+_ONES = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+                                    "fifteen sixteen seventeen eighteen nineteen".split())}
+_TENS = {w: 20 + 10 * i for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split())}
+_SCALE = {"thousand": 10 ** 3, "million": 10 ** 6, "billion": 10 ** 9, "trillion": 10 ** 12}
+
+
+def number_value(parts):
+    """The value of one spoken or written number (["sixty", "four", "million"], ["64,000"], ["nineteen", "twenty", "six"]
+    -> 1926), or None when these pieces do not make one number. WHY: every number was one '#' to the comparison, so sixty
+    read as sixteen, or 40 as 4,000, was the same word (audit, 2026-12-29)."""
+    total, group, small, frac, seen = 0, None, [], None, False      # small: the 1-99 values since the last scale word
+    for p in parts:
+        p = p.replace(",", "").rstrip(".")
+        if p in ("a", "and"):
+            continue
+        if frac is not None:
+            if p in _ONES and _ONES[p] < 10 or p.isdigit():
+                frac += str(_ONES.get(p, p))
+                continue
+            if p not in _SCALE:
+                return None
+        if re.fullmatch(r"\d+(?:\.\d+)?", p):
+            if group is not None or small:
+                return None
+            group = float(p)
+        elif p in _ONES:
+            if small and small[-1][1] == "ten" and 0 < _ONES[p] < 10:
+                small[-1] = (small[-1][0] + _ONES[p], "done")
+            else:
+                small.append((_ONES[p], "done"))
+        elif p in _TENS:
+            small.append((_TENS[p], "ten"))
+        elif p == "hundred":
+            head = _pairs(small) if small else group if group is not None else 1
+            if head is None:
+                return None
+            group, small = head * 100, []
+        elif p == "point":
+            frac = ""
+        elif p in _SCALE:
+            head = _whole(group, small)
+            if head is None and (group is not None or small):
+                return None
+            head = 1 if head is None else head
+            if frac:
+                head, frac = head + float("0." + frac), None
+            total, group, small = total + head * _SCALE[p], None, []
+        else:
+            return None
+        seen = True
+    head = _whole(group, small)
+    if not seen or (head is None and (group is not None or small)):
+        return None
+    return round(total + (head or 0) + (float("0." + frac) if frac else 0), 6)
+
+
+def _pairs(small):
+    """[19, 26] said as a year or in pairs -> 1926; one value is itself; more than two groups are read digit by digit."""
+    v = [x for x, _k in small]
+    if len(v) == 1:
+        return v[0]
+    if len(v) == 2 and v[0] >= 10 and v[1] >= 10:
+        return v[0] * 100 + v[1]
+    if len(v) == 3 and v[0] >= 10 and v[1] == 0 and v[2] < 10:          # nineteen oh eight
+        return v[0] * 100 + v[2]
+    if all(x < 10 for x in v):
+        return int("".join(map(str, v)))
+    return None
+
+
+def _whole(group, small):
+    rest = _pairs(small) if small else None
+    if small and rest is None:
+        return None
+    if group is None:
+        return rest
+    return group if rest is None else group + rest if rest < 100 and group % 100 == 0 else None
+
+
+def _tokens_any(text, lang, said=None):
     """`tokens` for a language other than English and Chinese: its words in its own letters (characters where words are
-    not spaced), numbers as '#'."""
+    not spaced), numbers as '#' (`said` collects each one's digits)."""
     pat = r"\d[\d.,]*|[^\W\d_]" + ("" if lang in _BY_CHAR else "+")
     out = []
     for wi, w in enumerate(unicodedata.normalize("NFKC", text).casefold().split()):
         for p in re.findall(pat, w):
             tok = "#" if p[0].isdigit() else p
-            if not (tok == "#" and out and out[-1][0] == "#"):
+            joins = tok == "#" and out and out[-1][0] == "#"
+            if said is not None and tok == "#":
+                digits = re.sub(r"\D", "", p)
+                said[-1:] = [[said[-1][0] + digits]] if joins else said[-1:] + [[digits]]
+            if not joins:
                 out.append((tok, wi))
     return out
 
 
-def tokens(text, lang):
-    """[(token, index of the source word)] — words in English, characters in Chinese; every English number one '#'.
+def tokens(text, lang, said=None):
+    """`said`: a list to fill with the pieces of each '#', in order (number_value reads them).
+    [(token, index of the source word)] — words in English, characters in Chinese; every English number one '#'.
     Chinese numbers are compared by SOUND like every other character: digits are first written as they are said
     (30 三十), so 零 heard as 灵, 一 as 移 or 30 as 三十 is the same sound, while a number heard as another (三 as 四) is
     a different one. A range's dash between numbers is said 到 / "to"."""
     if lang not in ("zh", "en"):
-        return _tokens_any(text, lang)
+        return _tokens_any(text, lang, said)
     out, zh = [], lang == "zh"
     text = _RANGE.sub("到" if zh else " to ", text)
+    if not zh:                                   # nineteen oh eight: a nought inside a year, one number
+        text = re.sub(r"(?i)\b(\w+(?:teen|ty|hundred)[\s-]+)oh(?=[\s-]+(?:one|two|three|four|five|six|seven|eight|nine)\b)", r"\1zero", text)
     text = text.replace("百分之", " ").replace("%", " " if zh else " percent ")   # 百分之六十 = 60% = sixty percent
     if zh:
         text = re.sub(r"\d[\d,]*(?:\.\d+)?", _zh_number, text)
@@ -120,6 +206,11 @@ def tokens(text, lang):
         for p, snd in zip(parts, sound):
             num = not zh and (p[0].isdigit() or p in _EN_NUM)
             tok = "#" if num else (p[:-1] if not zh and len(p) > 3 and p.endswith("s") and not p.endswith("ss") else snd)
+            if tok == "#" and said is not None:
+                if out and (out[-1][0] == "#" or (out[-1][0] == "and" and len(out) > 1 and out[-2][0] == "#")):
+                    said[-1].append(p)
+                else:
+                    said.append([p])
             if tok == "#" and out and out[-1][0] == "#":
                 continue                                    # "sixty four million" / 六十四 / 64,000: one number
             # "a hundred and twenty" = 120: the article before a number word and the "and" inside one belong to it
@@ -279,12 +370,11 @@ def judge_line(line, heard, lang, lexicon):
     near = [(w, t) for w, t in heard if a - 0.6 <= t <= b + 0.2]
     script_words = line.get("words") or [{"w": w, "t": a} for w in line["text"].split()]
     variants = [line["text"]]
-    spoken = line["text"]
-    for k, v in (lexicon or {}).items():
-        spoken = spoken.replace(k, v)
+    lex = {str(k): str(v) for k, v in (lexicon or {}).items()}
+    spoken = _c.lexicon_words(lex).sub(lambda m: lex[m.group(0)], line["text"])
     if spoken != line["text"]:
         variants.append(spoken)
-    htoks, htimes = [], []
+    htoks, htimes, hsaid = [], [], []
     joined = []
     for w, t in near:                   # a decimal heard in two words ("99." "8"): one number, as it was said
         if joined and re.search(r"\d\.$", joined[-1][0]) and re.match(r"\d", w):
@@ -292,21 +382,27 @@ def judge_line(line, heard, lang, lexicon):
         else:
             joined.append((w, t))
     for w, t in joined:
-        for tok, _ in tokens(w, lang):
-            if not (tok == "#" and htoks and htoks[-1] == "#"):
-                htoks.append(tok)
-                htimes.append(t)
+        said_here = []
+        for tok, _ in tokens(w, lang, said_here):
+            if tok == "#" and htoks and htoks[-1] == "#":
+                hsaid[-1] += said_here.pop(0)
+                continue
+            if tok == "#":
+                hsaid.append(said_here.pop(0))
+            htoks.append(tok)
+            htimes.append(t)
     if zh:
         htoks, htimes = _join_latin(htoks, htimes)
     best = None
     for vi, text in enumerate(variants):
-        st = tokens(text, lang)
+        ssaid = []
+        st = tokens(text, lang, ssaid)
         if zh:
             st = _join_latin_tokens(st)
         sm = difflib.SequenceMatcher(None, [x[0] for x in st], htoks, autojunk=False)
         if best is None or sm.ratio() > best[1].ratio():
-            best = (st, sm, vi)
-    st, sm, vi = best
+            best = (st, sm, vi, ssaid)
+    st, sm, vi, ssaid = best
     wtime = [w["t"] for w in script_words]
     # word times line up with the written words only (a respelling changes the count)
     timed = vi == 0 and line.get("words") is not None and len(line["text"].split()) == len(wtime)
@@ -321,6 +417,12 @@ def judge_line(line, heard, lang, lexicon):
             timed = True
     res = {"line": line.get("id", ""), "text": line["text"], "ratio": round(sm.ratio(), 3), "dropped": [], "extra": [],
            "listen": [], "drift": None}
+    heard_here = [t for t in htimes if a - 0.1 <= t <= b + 0.1]
+    if st and not heard_here:                    # three words in a row are a dropped phrase; a line of one or two never was
+        res["dropped"].append({"said": " ".join(x[0] for x in st), "heard": ""})
+        return res
+    numbers = lambda toks, said: dict(zip([i for i, t in enumerate(toks) if t == "#"], said))      # noqa: E731
+    snum, hnum = numbers([x[0] for x in st], ssaid), numbers(htoks, hsaid)
     if line.get("words") and vi == 0 and not timed:
         res["untimed"] = True                    # said, never a silent pass: this line's drift could not be measured
     ops = sm.get_opcodes()
@@ -330,6 +432,10 @@ def judge_line(line, heard, lang, lexicon):
         got = " ".join(htoks[j1:j2])
         if op == "equal":
             for i, j in zip(range(i1, i2), range(j1, j2)):
+                if i in snum and j in hnum:
+                    va, vb = (number_value(v) if lang == "en" else v[0] for v in (snum[i], hnum[j]))
+                    if None not in (va, vb) and va != vb:
+                        res["listen"].append({"said": " ".join(snum[i]), "heard": " ".join(hnum[j]), "number": True})
                 if timed:
                     offs.append(htimes[j] - wtime[st[i][1]])
             continue
@@ -467,6 +573,10 @@ def _report(rows, argv, cached):
         if r.get("untimed"):
             print("NOTE     %-5s caption drift NOT measured: its timed words do not line up with its text" % r["line"])
         for x in r["listen"]:
+            if x.get("number"):
+                print("WARN number %-5s the script says %r, heard %r: listen to that figure (a wrong one is fixed in the lexicon "
+                      "and the line voiced again)" % (r["line"], x["said"], x["heard"]))
+                continue
             print("WARN listen %-5s said %r, heard %r (a recogniser mishears single words: listen before changing)"
                   % (r["line"], x["said"], x["heard"] or "nothing"))
     drifts = [r["drift"] for r in rows if r["drift"] is not None]

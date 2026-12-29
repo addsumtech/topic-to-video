@@ -131,3 +131,12 @@ def test_the_script_that_ships_is_held_to_the_plan(tmp_path):
         {"id": "l1", "text": "每个码字八个模块。"}, {"id": "l2", "text": "三个定位图形先被找到。"}]}]}, ensure_ascii=False))
     (tmp_path / "timeline.json").write_text(json.dumps({"duration": 64.0}))
     assert not pq.check(str(tmp_path))["warnings"]
+
+
+def test_a_mistyped_folder_is_refused_not_passed():
+    import os
+    import subprocess
+    import sys
+    script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "pedagogy_qa.py")
+    r = subprocess.run([sys.executable, script, "/no/such/film"], capture_output=True, text=True)
+    assert r.returncode == 2 and "no folder" in r.stderr, r.stdout + r.stderr

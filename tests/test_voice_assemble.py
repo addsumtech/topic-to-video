@@ -135,3 +135,25 @@ def test_a_respelled_word_the_voice_layer_already_wrote_back_is_taken_as_written
                           [{"w": "Laennec", "t": 0.5}, {"w": "heard", "t": 0.9}, {"w": "it", "t": 1.2}])],
               lexicon={"Laennec": "Lah-eh-neck"})
     assert [w["w"] for w in va.assemble(str(d))["lines"][0]["words"]] == ["Laennec", "heard", "it"]
+
+
+def test_a_sign_standing_alone_takes_the_time_of_the_word_after_it():
+    # "Two dollars — for a year" stopped the join: the voice says no "—" (audit, 2026-12-29)
+    line = {"id": "l1", "text": "Two dollars — for 50 % of them & more."}
+    spoken = _w(("Two", 0.1), ("dollars", 0.3), ("for", 0.8), ("50", 1.0), ("of", 1.4), ("them", 1.6), ("more", 2.0))
+    out = va.written_words(line, spoken, {})
+    assert [w for w, _t in out] == ["Two", "dollars", "—", "for", "50", "%", "of", "them", "&", "more"]
+    assert [t for _w_, t in out] == [0.1, 0.3, 0.8, 0.8, 1.0, 1.4, 1.4, 1.6, 2.0, 2.0]
+    with pytest.raises(va.AssembleError, match="l1"):
+        va.written_words({"id": "l1", "text": "— — —"}, [], {})
+
+
+def test_a_lexicon_entry_of_two_words_is_one_reading():
+    lex = {"Claude Code": "Clawed Code"}
+    line = {"id": "l1", "text": "Open Claude Code, then wait."}
+    for said in (("Clawed", "Code"), ("Claude", "Code"), ("Claude Code",)):          # its reading, or written back already
+        spoken = _w(("Open", 0.1), *((w, 0.4 + 0.2 * i) for i, w in enumerate(said)), ("then", 1.0), ("wait", 1.2))
+        out = va.written_words(line, spoken, lex)
+        assert [w for w, _t in out] == ["Open", "Claude", "Code", "then", "wait"] and out[1][1] == 0.4, (said, out)
+    with pytest.raises(va.AssembleError, match="Claude Code"):
+        va.written_words(line, _w(("Open", 0.1), ("Cloud", 0.4), ("Coat", 0.6), ("then", 1.0), ("wait", 1.2)), lex)

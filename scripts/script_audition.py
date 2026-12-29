@@ -123,6 +123,8 @@ def load(out_dir):
         for k, ln in enumerate(lines):
             n += 1
             s = {"index": n, "id": ln.get("id") or "l%02d" % n, "narration": ln["text"]}
+            if ln.get("pause") is not None:                  # pace.py counts the silence the script asks for
+                s["pause"] = float(ln["pause"])
             if k == 0:
                 first = s
                 if CLIMAX_WORDS.search(str(seq.get("name", ""))) and not any(x.get("climax") for x in slides):

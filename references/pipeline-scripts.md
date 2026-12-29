@@ -394,11 +394,12 @@ finding it prints that you do not understand.
     - After the raster camera (laid out once, `will-change` pins the raster across parallel render tabs, soft
       containment, no clock warp, a smooth timeline stretch) it reads 0.02-0.08.
   - **Shimmer.** On frames where the whole picture CREEPS (median tile > 0.03 px a frame, p75 < 0.9), it also measures
-    the frame-to-frame change of each tile's sharpness (Laplacian variance), sustained over at least 12 frames. Over
-    3 %, the beat shimmers.
-    - A creeping sharp page breathes at speed × 30 Hz whatever the resampling filter. Bilinear, bicubic and Lanczos
-      all measured 6.5–7.3 %, and a still page 0.0 %.
-    - Calibrated: a 0.17 px/frame creep reads 64 %.
+    the frame-to-frame change of each tile's sharpness (Laplacian variance after a 1 px Gaussian, so the grain and the
+    codec are not read as detail), sustained over at least 12 frames. Over 4 %, the beat shimmers.
+    - A sharp page creeping under a pixel a frame breathes at speed × 30 Hz: a compositor resamples bilinearly, crisp on
+      a whole pixel and soft half-way.
+    - Calibrated: text pages and pictures creeping bilinearly at 0.17 px/frame read 4.2–16 %, a held page 0, the grain
+      and the codec on a good creep 1–2.4 %.
   - **Where it runs.**
     - promo_film.py runs it after every render.
     - A failing page shot is re-judged on a camera-only render (its acts removed). A sparse page whose texture is its

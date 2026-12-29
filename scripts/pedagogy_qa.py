@@ -153,6 +153,9 @@ def main():
     ap.add_argument("out_dir")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
+    if not os.path.isdir(a.out_dir):              # a mistyped folder is not a film with nothing to check
+        print("pedagogy_qa: no folder %s" % a.out_dir, file=sys.stderr)
+        sys.exit(2)
     r = check(a.out_dir)
     if a.json:
         print(json.dumps(r, indent=2))

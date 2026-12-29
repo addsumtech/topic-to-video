@@ -777,33 +777,49 @@ def candidate_sheet(keep, path):
 # design/refs/; the crops in img/ carried no record, so the film's credits could not be written and nothing could say
 # whether each picture was free to use (2026-11-20).
 _OWN_DIRS = ("input/", "clips/", "work/", "design/")
-_PIC_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".tif", ".tiff")
-_PIC_REF = re.compile(r"""['"`]([A-Za-z0-9_./-]+\.(?:png|jpe?g|webp|gif|tiff?))['"`]""", re.I)
+_PIC_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".tif", ".tiff")
+# any name a file can have between quotes or in a css url(): a picture named in Chinese, or with a space, was no picture to a pattern
+# of ASCII letters, so its licence was never asked for (2026-12-29)
+_PIC_REF = re.compile(r"""(?:['"`]|\burl\(\s*)([^'"`<>()\r\n|*?$={}]+\.(?:png|jpe?g|webp|gif|avif|tiff?))(?=['"`)\s])""", re.I)
 # a folder of sourced pictures the code builds names in ('geo/years/' + y + '.png'): every picture in it counts (the
 # Shenzhen film showed six Landsat years this way and its credits named one). Only a folder holding at least one
 # picture's record: a film's own rendered frame sequences (media/<shot>/0001.jpg ...) are not sourced pictures.
 # A template literal names it too (`broll/city/${pad(n)}.jpg`): the folder ends where the `${` starts.
-_DIR_REF = re.compile(r"""['"`]([A-Za-z0-9_.-][A-Za-z0-9_./-]*/)(?:['"`]|\$\{)""")
+_DIR_REF = re.compile(r"""['"`]([^'"`<>()\r\n|*?$={}/:][^'"`<>()\r\n|*?$={}:]*/)(?:['"`]|\$\{)""")
+_CODE_REF = re.compile(r"""(?:\b(?:src|href)\s*=\s*|\bfrom\s*|\bimport\s*\(?\s*|\bfetch\s*\(\s*|@import\s+)["']([^"':]+\.(?:m?js|css|json))["']""")
 
 
 def _page_sources(film_dir):
-    """Every file the page's code lives in: film.html, the local scripts and styles it loads (a film may keep all its
-    code in one film.js beside the page: the Shenzhen film did, and a check that read only shots/ and lib/ passed it
-    without reading a line), every .js / .css at the film's top, and shots/ and lib/."""
-    files = set()
-    page = os.path.join(film_dir, "film.html")
-    if os.path.isfile(page):
-        files.add(page)
-        for ref in re.findall(r"""(?:src|href)=["']([^"':]+\.(?:js|css))["']""", open(page, encoding="utf-8", errors="replace").read()):
-            files.add(os.path.normpath(os.path.join(film_dir, ref)))
-    for f in os.listdir(film_dir):
-        if f.endswith((".js", ".css")):
-            files.add(os.path.join(film_dir, f))
+    """Every file the page's code lives in: film.html and, from there on, each local script, module, style and json that one
+    of them loads, wherever it is (three films keep all their code in film/film.js, one in film.js beside the page: a list
+    of folders missed them in turn); with every .js / .css at the film's top, and shots/ and lib/."""
+    todo = [os.path.join(film_dir, f) for f in os.listdir(film_dir) if f == "film.html" or f.endswith((".js", ".css"))]
     for top in ("shots", "lib"):
-        p = os.path.join(film_dir, top)
-        if os.path.isdir(p):
-            files.update(os.path.join(r, f) for r, _d, fs in os.walk(p) for f in fs)
-    return sorted(f for f in files if os.path.isfile(f))
+        todo += [os.path.join(r, f) for r, _d, fs in os.walk(os.path.join(film_dir, top)) for f in fs]
+    seen = set()
+    while todo:
+        f = os.path.normpath(todo.pop())
+        if f in seen or not os.path.isfile(f) or not (f + os.sep).startswith(os.path.normpath(film_dir) + os.sep):
+            continue
+        seen.add(f)
+        if f.endswith((".html", ".js", ".mjs", ".css")) and "node_modules" not in f:
+            for ref in _CODE_REF.findall(open(f, encoding="utf-8", errors="replace").read()):
+                # a module names its imports from its own folder, a fetch from the page's: whichever is there
+                todo += [os.path.join(base, ref.lstrip("/")) for base in (os.path.dirname(f), film_dir)]
+    return sorted(seen)
+
+
+def _loaded_pictures(film_dir):
+    """The pictures the page really asked for when its frames were drawn (made_from: film_frames.py's record), without a
+    clip's frames (media/s07/0001.jpg, 0002.jpg ...): the code names their folder, and a sourced one counts by its record."""
+    import made_from
+    sets = [s for rec in (made_from.read(film_dir).get("frames") or {}).values() for s in rec.get("sets", {}).values()]
+    pics = {os.path.normpath(r) for s in sets for r, st in s["files"].items() if st and r.lower().endswith(_PIC_EXT)}
+    row = lambda r: re.sub(r"\d{3,}(?=\.\w+$)", "#", r)                       # noqa: E731
+    many = {}
+    for r in pics:
+        many[row(r)] = many.get(row(r), 0) + 1
+    return {r for r in pics if row(r) == r or many[row(r)] < 6}
 
 
 def _scene_pictures(film_dir):
@@ -833,8 +849,9 @@ def film_pictures(film_dir):
     sourced meaning one of them has a record or an images_ok.json entry (a clip's frames, each declared {"from": <clip>}
     by broll.py conform)."""
     found, decl = _scene_pictures(film_dir), _declared(film_dir)
+    found |= {r for r in _loaded_pictures(film_dir) if os.path.isfile(os.path.join(film_dir, r))}
     for f in _page_sources(film_dir):
-        if not f.endswith((".html", ".js", ".css", ".json")) or os.path.basename(f) in ("stage3d.js", "geo.js"):
+        if not f.endswith((".html", ".js", ".mjs", ".css", ".json")) or os.path.basename(f) in ("stage3d.js", "geo.js"):
             continue
         text = open(f, encoding="utf-8", errors="replace").read()
         for m in _PIC_REF.finditer(text):

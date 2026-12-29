@@ -531,11 +531,12 @@ def spoken_text(text, meta=None, prov="edge", name="zh-CN-XiaoxiaoNeural"):
     lex = meta.get("tts_lexicon") or {}
     if not isinstance(lex, dict):
         raise ValueError("meta.tts_lexicon must be an object {written: spoken}, got %r" % type(lex).__name__)
-    for written, said in sorted(lex.items(), key=lambda kv: -len(str(kv[0]))):
-        written, said = str(written), str(said)
-        if written and said and written in t:
-            t = t.replace(written, said)
-            back[said] = written
+    lex = {str(w): str(s) for w, s in lex.items() if str(w) and str(s)}
+
+    def _say(m):
+        back[lex[m.group(0)]] = m.group(0)
+        return lex[m.group(0)]
+    t = _common.lexicon_words(lex).sub(_say, t)
     # an author's old spelled-out form ("T T S") is rejoined first, so it gets the one reading below
     t = _SPACED_CAPS.sub(lambda m: m.group(0).replace(" ", ""), t)
     if _spell_initialisms_on(meta, prov, name):

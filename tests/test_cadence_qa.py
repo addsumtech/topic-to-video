@@ -96,3 +96,43 @@ def test_a_readout_that_slides_at_12_fps_is_still_a_stutter(tmp_path):
     v = _readout(tmp_path / "r.mp4", slide=6.0)
     r = subprocess.run([sys.executable, SCRIPT, v], capture_output=True, text=True, timeout=300)
     assert r.returncode == 1 and "STUTTER" in r.stdout, r.stdout + r.stderr
+
+
+def _pan(path, xs, cut_at=None, fps=30, w=960, h=540):
+    """A street of houses under a flat sky, panned to x = xs[i] px on frame i (another picture from `cut_at` on)."""
+    rng = np.random.default_rng(1)
+    big = np.kron(rng.uniform(30, 220, (h // 60 + 1, 60)), np.ones((60, 60)))[:h]
+    big[:140] = 200
+    other = np.full((h, w), 90.0)
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "%dx%d" % (w, h),
+                          "-r", str(fps), "-i", "-", "-vf", "noise=c0s=3:c0f=t+u", "-c:v", "libx264", "-crf", "17",
+                          "-pix_fmt", "yuv420p", str(path)], stdin=subprocess.PIPE)
+    for i, x in enumerate(xs):
+        f = other if cut_at is not None and i >= cut_at else big[:, int(round(x)):int(round(x)) + w]
+        p.stdin.write(f.astype(np.uint8).tobytes())
+    p.stdin.close()
+    assert p.wait() == 0
+    return str(path)
+
+
+def _judge(v):
+    r = subprocess.run([sys.executable, SCRIPT, v], capture_output=True, text=True, timeout=300)
+    return r.returncode, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("held", [4, 36])
+def test_frames_repeated_in_a_moving_shot_are_a_freeze(tmp_path, held):
+    """36 repeated frames in a moving shot passed every check (seeded into the Costco film, 2026-12-29)."""
+    xs = [6.0 * i for i in range(120)]
+    xs[40:40 + held] = [xs[39]] * held                              # drawn once, shown again, then the clock goes on
+    code, out = _judge(_pan(tmp_path / "f.mp4", xs))
+    assert code == 1 and "FREEZE" in out and "stands still for %d frames" % held in out, out
+
+
+def test_a_clip_that_ran_out_before_its_cut_is_named_and_a_move_that_lands_is_not(tmp_path):
+    code, out = _judge(_pan(tmp_path / "f.mp4", [6.0 * min(i, 50) for i in range(120)], cut_at=80))
+    assert code == 0 and "WARN" in out and "stops dead" in out, out
+    ease = lambda u: 3 * u * u - 2 * u ** 3                          # noqa: E731   the same move, landed, held, and gone on
+    xs = [300 * ease(min(1, i / 50)) + 300 * ease(min(1, max(0, (i - 80) / 40))) for i in range(120)]
+    code, out = _judge(_pan(tmp_path / "g.mp4", xs))
+    assert code == 0 and "WARN" not in out and "FREEZE" not in out, out

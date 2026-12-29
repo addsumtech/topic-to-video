@@ -53,3 +53,32 @@ def test_a_script_json_carries_the_voice_the_user_picked(spoken, tmp_path):
     assert say.main(["--lines", str(tmp_path / "script.json"), "--out-dir", str(tmp_path / "v"),
                      "--voice", "edge:zh-CN-XiaoyiNeural"]) == 0                     # --voice still wins
     assert spoken[1][2] == "edge:zh-CN-XiaoyiNeural"
+
+
+def _script(d):
+    (d / "script.json").write_text(json.dumps({"voice": "edge:zh-CN-YunjianNeural", "sequences": [{"name": "a", "lines": [
+        {"id": "a1", "text": ZH}, {"id": "a2", "text": "MAIN 里没有 AI。"}, {"id": "a3", "text": "记住这一点。"}]}]},
+        ensure_ascii=False), encoding="utf-8")
+    (d / "lexicon.json").write_text(json.dumps({"AI": "A I"}), encoding="utf-8")
+
+
+def test_one_line_said_into_a_film_is_said_in_the_films_voice_and_lexicon(spoken, tmp_path):
+    """The one-line form ignored the film it was written into: a re-voiced line came back in another voice, its words read
+    without the lexicon (audit, 2026-12-29)."""
+    _script(tmp_path)
+    assert say.main(["MAIN 里没有 AI。", "--out", str(tmp_path / "voice" / "a2.mp3")]) == 0
+    assert spoken[0][2] == "edge:zh-CN-YunjianNeural" and spoken[0][3]["tts_lexicon"] == {"AI": "A I"}
+
+
+def test_only_the_named_lines_are_said_again(spoken, tmp_path):
+    _script(tmp_path)
+    out = tmp_path / "voice"
+    assert say.main(["--lines", str(tmp_path / "script.json"), "--out-dir", str(out), "--only", "a1,a3"]) == 0
+    assert [c[1] for c in spoken] == [str(out / "a1.mp3"), str(out / "a3.mp3")]
+    with pytest.raises(SystemExit, match="a9"):
+        say.main(["--lines", str(tmp_path / "script.json"), "--out-dir", str(out), "--only", "a9"])
+
+
+def test_a_short_lexicon_key_never_reaches_inside_a_word():
+    text, back = tts.spoken_text("MAIN 里没有 AI，AI-first，用AI做。", {"tts_lexicon": {"AI": "A I"}})
+    assert text == "MAIN 里没有 A-I，A-I-first，用A I做。" and back["A I"] == "AI"

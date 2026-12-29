@@ -67,7 +67,6 @@ HOME = (0.5, 1012 / 1080)   # the caption's centre as a share of the frame's wid
 FEED = 1.6                  # a frame at least this tall for its width fills a phone's screen: a feed draws over it
 FEED_SAFE = (120 / 1080, 240 / 1920, 900 / 1080, 1260 / 1920)   # left, top, right, bottom of what the feed leaves free
 FEED_HOME = (0.5, 1215 / 1920)
-FPS = 30
 MARGIN = 24          # px of empty ground kept around the text on each side
 OFF = 18             # a pixel this far (any channel) from the ground's median is not ground
 TOLERANCE = 0.002    # share of a box's pixels allowed off the ground (JPEG noise)
@@ -138,12 +137,12 @@ def box_of(cx, cy, width, size, frame_w, frame_h):
     return x0, y0, x1, y1
 
 
-def place(caps, frame_at, widths, xs, ys, size, frame_w, frame_h, n_frames):
+def place(caps, frame_at, widths, xs, ys, size, frame_w, frame_h, n_frames, fps=30.0):
     """caps [[t0, t1, text]], frame_at(i) -> HxWx3 array; returns ({index: [cx, cy, tone]}, [unplaced indices])."""
     spots, bad, prev = {}, [], None
     for k, (t0, t1, _text) in enumerate(caps):
-        f0 = min(max(0, int(t0 * FPS)), n_frames - 1)
-        f1 = max(f0, min(int(t1 * FPS), n_frames - 1))
+        f0 = min(max(0, int(t0 * fps)), n_frames - 1)
+        f1 = max(f0, min(int(t1 * fps), n_frames - 1))
         for c in ([prev] if prev else []) + [(x, y) for y in ys for x in xs]:
             b = box_of(c[0], c[1], widths[k], size, frame_w, frame_h)
             if b is None:
@@ -187,7 +186,7 @@ def main(argv):
     h, w = frame_at(0).shape[:2]
     xs = [int(v) for v in (_c.argflag(argv, "x", None) or str(home(w, h)[0])).split(",")]
     ys = [int(v) for v in (_c.argflag(argv, "y", None) or str(home(w, h)[1])).split(",")]
-    spots, bad = place(caps, frame_at, widths, xs, ys, size, w, h, len(names))
+    spots, bad = place(caps, frame_at, widths, xs, ys, size, w, h, len(names), _c.plan_fps(d))
     out = os.path.join(d, _c.argflag(argv, "out", None) or os.path.join("work", "caption_spots.json"))
     json.dump(spots, open(out, "w"), indent=0)
     for k, (t0, t1, text) in enumerate(caps):

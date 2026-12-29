@@ -390,3 +390,12 @@ def test_digits_inside_a_name_are_not_a_figure(tmp_path):
     _srcbrief(tmp_path, [{"claim": "GPT-4o 的词表有 300000 个", "source_ref": "tk#encoding_name_for_model"}],
               coverage={"read_in_full": ["tk"]})
     assert not bq.check(str(tmp_path))["ok"]                              # a figure no passage gives still blocks
+
+
+def test_a_mistyped_folder_is_refused_not_passed():
+    import os
+    import subprocess
+    import sys
+    script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "brief_qa.py")
+    r = subprocess.run([sys.executable, script, "/no/such/film"], capture_output=True, text=True)
+    assert r.returncode == 2 and "no folder" in r.stderr, r.stdout + r.stderr

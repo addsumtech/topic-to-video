@@ -127,3 +127,10 @@ def test_a_phone_film_keeps_its_captions_out_of_the_feeds_own_words_and_buttons(
     assert not cs.outside_feed((140, 1000, 800, 1060), 1920, 1080)
     assert not cs.outside_feed((58, 1110, 801, 1261), 1080, 1920), "the Xiaohongshu film: a left margin covers nothing"
     assert cs.outside_feed((300, 1100, 980, 1180), 1080, 1920), "under the button column"
+
+
+def test_a_24_fps_film_is_looked_at_on_its_own_frames():
+    """Every film was read at 30 fps: at 24 the caption was judged on pictures up to a quarter later (audit, 2026-12-29)."""
+    fr = frames(96, block=lambda i: (800, 980, 1120, 1060) if i >= 48 else None)           # something there from 2.0 s on
+    place = lambda fps: cs.place([[0.0, 1.9, "Here it is."]], lambda i: fr[min(i, 95)], [300], [960], [1012], 56, W, H, 96, fps)  # noqa: E731
+    assert place(24.0)[1] == [] and place(30.0)[1] == [0]

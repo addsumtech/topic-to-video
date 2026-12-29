@@ -186,3 +186,28 @@ def test_the_language_is_the_scripts_else_its_characters_else_heard(tmp_path):
     assert v.film_language(str(tmp_path), "Der Flügel lenkt die Luft") is None       # Latin letters: the recogniser listens
     (tmp_path / "script.json").write_text('{"language": "de-DE"}')
     assert v.film_language(str(tmp_path), "Der Flügel lenkt die Luft") == "de"
+
+
+def test_a_number_heard_as_another_number_is_a_place_to_listen():
+    """Every number was one '#': "sixty" read as "sixteen", or 40 as 4,000, passed as the same word (audit, 2026-12-29)."""
+    for said, heard, same in (("sixty", "sixteen", False), ("40", "4,000", False), ("sixty", "60", True),
+                              ("sixty-four million", "64 million", True), ("nineteen twenty-six", "1926", True),
+                              ("nineteen oh eight", "1908", True), ("a hundred and twenty", "120", True),
+                              ("twenty-two hundred and one", "2,201", True), ("one point five billion", "1.5 billion", True),
+                              ("three point nine", "3.8", False), ("two thousand and five", "2005", True),
+                              ("nine ninety-nine", "9.99", True)):          # a price or a code we cannot read: never guessed at
+        r = v.judge_line(_line("It took %s of them." % said), _heard("It took %s of them." % heard), "en", {})
+        assert bool([x for x in r["listen"] if x.get("number")]) is not same, (said, heard, r)
+        assert not r["dropped"] and not r["extra"], r
+
+
+def test_a_short_line_nobody_heard_is_a_dropped_line():
+    ln = _line("Two dollars.")
+    assert v.judge_line(ln, [("before", 9.0), ("after", 11.5)], "en", {})["dropped"], "three words in a row never fit in two"
+    r = v.judge_line(ln, _heard("Two dollars."), "en", {})
+    assert not r["dropped"] and not r["listen"], r
+
+
+def test_a_lexicon_word_inside_another_word_is_not_that_word():
+    r = v.judge_line(_line("The MAIN gate."), _heard("The MAIN gate."), "en", {"AI": "A I"})
+    assert not r["listen"] and not r["dropped"], r

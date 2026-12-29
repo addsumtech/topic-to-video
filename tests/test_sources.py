@@ -90,3 +90,18 @@ def test_a_fetch_says_what_it_is_and_never_poses_as_a_browser(monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: seen.append(req.get_header("User-agent")) or R())
     sources._get("https://example.org/")
     assert seen[0].startswith("topic-to-video-skill/") and "Mozilla" not in seen[0]
+
+
+def test_a_page_that_says_forbidden_or_not_found_is_never_a_source(tmp_path, monkeypatch):
+    """A 403 fell through to the browser, which drew the "forbidden" page, stored as the source's words (audit, 2026-12-29)."""
+    import urllib.error
+    import urllib.request
+    import pytest
+    import sources
+    for code, reason in ((403, "Forbidden"), (404, "Not Found"), (503, "Service Unavailable")):
+        def answer(req, timeout=0):
+            raise urllib.error.HTTPError(req.full_url, code, reason, {}, None)
+        monkeypatch.setattr(urllib.request, "urlopen", answer)
+        with pytest.raises(RuntimeError, match="%d %s" % (code, reason)):
+            sources.fetch(str(tmp_path), "s1", "https://example.org/paper")
+    assert not (tmp_path / "sources").exists() or not list((tmp_path / "sources").glob("s1*"))

@@ -32,7 +32,13 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 FAIL_RMS = 0.12      # px; calibrated below: a glide 0.01-0.04, a staircase 0.2+
-FAIL_SHIMMER = 0.03  # sharpness change a frame on creeping pairs; calibrated below: a 0.17 px/frame bilinear creep pulses 5-10 %
+FAIL_SHIMMER = 0.04  # sharpness change a frame on creeping pairs (sharpness()): see SHARP_FLOOR for what it was measured on
+# Sharpness is read after a 1 px Gaussian. Without it the finest layer is the grain, which x264 keeps less of on a B-frame
+# than on the P-frame beside it: that alone changed it by 3-14 % a frame, and 14 of the 27 shots of the Costco film
+# "shimmered" (every creeping shot of every delivered film did, 2026-12-29). With it: codec and grain 1-2.4 %, a creep drawn
+# with a good filter 0.3-2.5 %, two pages of text and four pictures creeping bilinearly 4.2-16 % at 0.17 px a frame and
+# 9-32 % at 0.4; of the seven creeping shots measured in four delivered films three are left (5.5, 7 and 14 %), not seven.
+SHARP_FLOOR = 8.0    # a tile under this has no detail to pulse (the old floor of 50 on the unsmoothed picture)
 POP = 0.6            # px; a single pair's error this large is a visible jump
 SEAM = 12            # frames at each beat edge left out (the cut / dissolve)
 TILE = 160
@@ -44,6 +50,12 @@ TILE = 160
 # locked camera; the caption sits below the tiles, which stop at 80 %), s11 (a glow brightening) and s19 (the sky
 # recomputed) read 0.12-0.13 px "STEPS" from six to ten such tiles while every ridge tile measured a shift of exactly 0.
 CORNER_FLOOR = 0.08
+
+
+def sharpness(tile):
+    """How much fine detail a tile holds: the variance of its Laplacian after a 1 px Gaussian (see FAIL_SHIMMER)."""
+    from scipy import ndimage as _ndi
+    return float(_ndi.laplace(_ndi.gaussian_filter(tile, 1.0)).var())
 
 
 def structure(tile):
@@ -170,7 +182,6 @@ def judge_span(video, a, b, W, H, fps, film=None):
     from skimage.registration import phase_cross_correlation
     from scipy.signal import savgol_filter
     tl = tiles_for(W, H)
-    from scipy import ndimage as _ndi
     prev = None
     shifts = {t: [] for t in tl}      # what each tile can measure: both directions, the one across it, or nothing (nan)
     raw = {t: [] for t in tl}         # the full 2-D reading of every tile with contrast (std >= 6): the shimmer's input
@@ -179,7 +190,7 @@ def judge_span(video, a, b, W, H, fps, film=None):
     for k, fr in enumerate(film.span(a, b) if film is not None else frames(video, a, b, W, H, fps)):
         for t in tl:
             x, y = t
-            sharp[t].append(float(_ndi.laplace(fr[y:y + TILE, x:x + TILE]).var()))
+            sharp[t].append(sharpness(fr[y:y + TILE, x:x + TILE]))
         if prev is not None:
             for t in tl:
                 x, y = t
@@ -337,7 +348,7 @@ def _analyse(shifts, across, sharp, tl, W, H, savgol_filter):
         e = np.hypot(*(arr - smooth).T)
         # SHIMMER: on a picture creeping under a pixel a frame, the resample is crisp on a whole pixel and soft half-way,
         # so its sharpness pulses at speed x 30 Hz — at 0.17 px a frame a 5 Hz flicker read as 抖动 although the position
-        # glides. Measured as the frame-to-frame change of the tile's sharpness (Laplacian variance) on CREEPING pairs.
+        # glides. Measured as the frame-to-frame change of the tile's sharpness() on CREEPING pairs.
         sv = np.array(sharp[t], float)
         sv = sv[1:][keep] if len(sv) > len(keep) else sv[:len(keep)][keep]
         # only where the WHOLE picture creeps (its 75th-percentile tile under 0.9 px a frame): the centre of a real push
@@ -345,7 +356,7 @@ def _analyse(shifts, across, sharp, tl, W, H, savgol_filter):
         creep = (mag > 0.03) & (mag < 0.9) & (frame_creeps & camera)[keep] & ~np.convolve(loc.astype(float), np.ones(5), mode="same").astype(bool)
         # a flicker is seen as one only over a couple of its cycles: at the 3-7 Hz of a creep that is ~12 frames. A
         # decisive move's landing passes the creep band for a few frames — a settle, not a shimmer — and is not judged.
-        if creep.sum() >= 12 and sv.mean() > 50:
+        if creep.sum() >= 12 and sv.mean() > SHARP_FLOOR:
             rel = sv / sv.mean()
             d = np.abs(np.diff(rel))[creep[1:]]
             if len(d) >= 5:

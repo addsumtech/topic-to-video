@@ -209,6 +209,7 @@ def fetch(out_dir, sid, url, title="", fetched=None, tier="secondary", as_of=Non
     """Fetch `url` and capture its full readable text verbatim (a JS-rendered page through headless Chrome). Raises
     RuntimeError, naming why, when no readable page came back: then capture it by hand from the page itself
     (browser get_page_text, copy-paste) and say so — never from a summary."""
+    import urllib.error
     text, how = "", ""
     try:
         raw = _get(url)
@@ -217,6 +218,10 @@ def fetch(out_dir, sid, url, title="", fetched=None, tier="secondary", as_of=Non
             kind = "pdf"
     except RuntimeError:
         raise                   # a PDF that cannot be read as text: said, never stored as bytes
+    except urllib.error.HTTPError as e:      # the site answered: "forbidden" or "not found" is a page too, and was once
+        # drawn by the browser and stored as the source's own words (audit, 2026-12-29)
+        raise RuntimeError("%s answered %d %s: this is not the source. Find where it lives now, use another source, or "
+                           "open it yourself and capture its text by hand" % (url, e.code, e.reason))
     except Exception as e:      # noqa: BLE001 — any network failure falls through to the browser, then is named
         how = "http failed: %s" % e
     if len(text) < _MIN_PAGE_CHARS and kind != "pdf":

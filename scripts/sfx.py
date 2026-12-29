@@ -1005,6 +1005,12 @@ if __name__ == "__main__":                          # CLI: preview the cue plan 
         if bad:
             print("[sfx] unknown cue(s) %s; known: %s" % (bad, " ".join(names)), file=sys.stderr); sys.exit(2)
         out = _common.argflag(sys.argv[1:], "out", "sfx.wav")
+        long = float(_common.argflag(sys.argv[1:], "seconds", 0) or 0)
+        past = ["%s at %.2f s" % (c["cue"], float(c["t"])) for c in spec if not 0 <= float(c["t"]) <= long]
+        if long <= 0 or past:         # both once wrote a silent track and said OK
+            print("[sfx] %s" % ("--seconds S is needed: the film's length" if long <= 0 else
+                                "outside the film's %.2f s: %s" % (long, ", ".join(past[:6]))), file=sys.stderr)
+            sys.exit(2)
         bank = None
         if "--library" in sys.argv[1:]:
             # REAL TAKES where the library has the same kind of sound (soundlib's catalog), synthesised otherwise; the
@@ -1017,7 +1023,7 @@ if __name__ == "__main__":                          # CLI: preview the cue plan 
             ids = [i for c in spec if c.get("cue") in used for i in used[c["cue"]]]
             json.dump(soundlib.sfx_credits(ids), open(os.path.splitext(out)[0] + ".credits.json", "w"), indent=1)
         ok = build_sfx_track([(float(c["t"]), c["cue"], float(c.get("gain", 0.6))) for c in spec],
-                             float(_common.argflag(sys.argv[1:], "seconds", 0)), out, bank=bank)
+                             long, out, bank=bank)
         # the cues the track was built from, beside it (<out>.cues.json): stage_contacts_qa holds every click heard
         # against a press seen (CLICK-UNSEEN)
         if ok:

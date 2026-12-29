@@ -361,3 +361,19 @@ def test_an_author_track_starts_where_its_grid_says(tmp_path):
     onset = lambda x: int(np.argmax(np.abs(x) > 0.05 * np.max(np.abs(x))))   # noqa: E731
     assert abs((onset(a) - onset(b)) / sr - 0.25) < 0.002, (onset(a), onset(b))
     assert abs(len(a) - len(b)) < 0.01 * sr, "the same length out: shifted, not stretched"
+
+
+def test_a_track_with_no_length_or_a_cue_past_the_end_is_refused(tmp_path):
+    """Both wrote a silent file and said "1 cue(s) -> sfx.wav" (audit, 2026-12-29)."""
+    import json
+    import subprocess
+    import sys
+    script = sfx.__file__
+    (tmp_path / "c.json").write_text(json.dumps([{"t": 3.0, "cue": "click"}]))
+    for args, words in (((), "--seconds S is needed"), (("--seconds", "2"), "click at 3.00 s")):
+        r = subprocess.run([sys.executable, script, "--cues", "c.json", "--out", "s.wav", *args], cwd=tmp_path,
+                           capture_output=True, text=True)
+        assert r.returncode == 2 and words in r.stderr and not (tmp_path / "s.wav").exists(), r.stdout + r.stderr
+    r = subprocess.run([sys.executable, script, "--cues", "c.json", "--out", "s.wav", "--seconds", "4"], cwd=tmp_path,
+                       capture_output=True, text=True)
+    assert r.returncode == 0 and (tmp_path / "s.wav").exists(), r.stderr

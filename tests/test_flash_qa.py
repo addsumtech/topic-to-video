@@ -86,3 +86,15 @@ def test_a_wash_is_reported_without_crashing_the_report(tmp_path, monkeypatch, c
     assert fq.main([str(v)]) == 1
     out = capsys.readouterr().out
     assert "enters through a ground brighter" in out and "1 flash(es)" in out
+
+
+@needs_ffmpeg
+def test_a_wrong_picture_for_three_to_six_frames_is_named_to_be_looked_at(tmp_path, capsys):
+    """Three frames of another picture passed: the rule stopped at two (audit, 2026-12-29). A lamp flickering on measures the
+    same, so it is a WARN; a held change (seven frames and up) is an edit."""
+    a = _scene(160, 1)[0]
+    v = tmp_path / "out.mp4"
+    _video(v, [a] * 20 + [np.full_like(a, 40)] * 3 + [a] * 20 + [np.full_like(a, 40)] * 9 + [a] * 40)
+    assert [(f["frame"], f["frames"]) for f in flash_qa.flashes(str(v))] == [(20, 3)]
+    assert flash_qa.main([str(v)]) == 0
+    assert "WARN 3 frame(s) at 0.67s (frame 20)" in capsys.readouterr().out

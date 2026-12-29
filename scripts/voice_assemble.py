@@ -80,11 +80,12 @@ def _norm(w):
 def _atoms(text, lex):
     """[(written, forms it may be spoken as)] for one line: each lexicon word ONE atom (spoken as written, or as its
     reading), every other character its own; punctuation and spaces, which no voice speaks, dropped."""
-    keys = sorted((k for k in lex if _norm(k) and _norm(lex[k])), key=len, reverse=True)
+    rx = _c.lexicon_words(k for k in lex if _norm(k) and _norm(lex[k]))
     out, i = [], 0
     while i < len(text):
-        k = next((k for k in keys if text.startswith(k, i)), None)
-        if k:
+        m = rx.match(text, i)
+        if m:
+            k = m.group(0)
             out.append((k, (_norm(k), _norm(lex[k]))))
             i += len(k)
             continue
@@ -131,9 +132,33 @@ def written_words(line, spoken, lex):
     # with any lexicon reading among them folded back into its written word
     if " " not in text.strip() or re.search(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]", text):
         return _unspaced_words(lid, text, spoken, lex)
-    out, k = [], 0
-    for w in text.split():
+    # a sign standing alone ("—", "&", "50 %") is no word to either side: it takes the time of the word after it. A
+    # lexicon entry of several words ("Claude Code") is matched as the run of words it is.
+    spoken = [w for w in spoken if _norm(w["w"])]
+    runs = sorted(([_norm(x) for x in w.split()], _norm(w), _norm(r)) for w, r in lex.items()
+                  if len(w.split()) > 1 and _norm(w) and _norm(r))[::-1]
+    out, k, words, i = [], 0, text.split(), 0
+    while i < len(words):
+        w = words[i]
         core = w.strip(".,:;?!\"'")
+        if not _norm(w):
+            out.append((core or w, None))
+            i += 1
+            continue
+        run = next((r for r in runs if [_norm(x) for x in words[i:i + len(r[0])]] == r[0]), None)
+        if run:
+            got, first = "", k
+            while got not in run[1:]:
+                if k >= len(spoken) or not any(f.startswith(got + _norm(spoken[k]["w"])) for f in run[1:]):
+                    raise AssembleError("%s: %r is not spoken as written or as the lexicon has it" % (
+                        lid, " ".join(words[i:i + len(run[0])])))
+                got += _norm(spoken[k]["w"])
+                k += 1
+            n = len(run[0])
+            out += [(words[i + j].strip(".,:;?!\"'"), spoken[first + j * (k - first) // n]["t"]) for j in range(n)]
+            i += n
+            continue
+        i += 1
         if k >= len(spoken):
             raise AssembleError("%s: the voice ran out of words at %r" % (lid, w))
         t0 = spoken[k]["t"]
@@ -152,6 +177,12 @@ def written_words(line, spoken, lex):
         out.append((core, t0))
     if k != len(spoken):
         raise AssembleError("%s: %d spoken words left over" % (lid, len(spoken) - k))
+    if not spoken:
+        raise AssembleError("%s: the voice said no word of it" % lid)
+    after = spoken[-1]["t"]
+    for j in range(len(out) - 1, -1, -1):
+        after = out[j][1] if out[j][1] is not None else after
+        out[j] = (out[j][0], after)
     return out
 
 
@@ -194,7 +225,12 @@ def assemble(film_dir, gap=0.35, seam=0.7, end=2.0, cap=0.28):
                     os.path.join(film_dir, "audio", "voice.wav")], input=out.tobytes(), check=True)
     tl = {"fps": 30, "duration": dur, "lines": lines, "seams": seams,
           "holds": [{"after": lines[-1]["id"], "start": lines[-1]["end"], "end": dur}]}
-    json.dump(tl, open(os.path.join(film_dir, "timeline.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    with open(os.path.join(film_dir, "timeline.json"), "w", encoding="utf-8") as f:
+        json.dump(tl, f, indent=1, ensure_ascii=False)
+    import made_from
+    made_from.note(film_dir, "timeline.json", {os.path.join("voice", ln["id"] + ext): made_from.stamp(
+        os.path.join(film_dir, "voice", ln["id"] + ext)) for ln in lines for ext in (".mp3", ".words.json")},
+        lines=made_from.script_lines(film_dir))
     return tl
 
 

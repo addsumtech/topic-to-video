@@ -292,3 +292,30 @@ def test_a_photograph_a_3d_scene_loads_is_held_to_its_record_and_credited(tmp_pa
     (d / "images_ok.json").write_text(json.dumps({"film/doors2014.jpg": {"from": "assets/doors.jpg"}}))
     assert F.check_film(str(d)) == []
     assert len(F.credit_lines(str(d))) == 1 and "A. Person" in F.credit_lines(str(d))[0]
+
+
+def test_a_picture_is_found_by_any_name_and_wherever_the_code_that_shows_it_is(tmp_path):
+    """A name in Chinese or with a space was no picture to the check, and code in film/film.js or an imported module was
+    never read: no licence was asked for (audit, 2026-12-29)."""
+    d = tmp_path / "film"
+    (d / "img").mkdir(parents=True)
+    (d / "film" / "parts").mkdir(parents=True)
+    names = ["旧照片 1908.jpg", "Bly's desk.png", "two dollars.webp", "css one.avif", "deep.jpg", "asked.png"]
+    for n in names:
+        (d / "img" / n).write_bytes(b"x")
+    (d / "film.html").write_text('<link rel="stylesheet" href="film/look.css"><script type="module" src="film/film.js"></script>'
+                                 '<img src="img/Bly\'s desk.png">', encoding="utf-8")
+    (d / "film" / "look.css").write_text("body { background: url(img/css one.avif) }")
+    (d / "film" / "film.js").write_text("import { a } from './parts/a.js'; show(`img/旧照片 1908.jpg`, 'img/two dollars.webp');",
+                                        encoding="utf-8")
+    (d / "film" / "parts" / "a.js").write_text("export const a = 'img/deep.jpg';")
+    import made_from
+    clip = ["media/s07/%04d.jpg" % n for n in range(1, 9)]                    # a Blender shot's own frames: not pictures
+    for f in clip:
+        (d / f).parent.mkdir(parents=True, exist_ok=True)
+        (d / f).write_bytes(b"x")
+    made_from.frames_done(str(d), "work/frames", [0], "film.html", 30,            # a name the code put together itself
+                          {f: made_from.stamp(str(d / f)) for f in ["img/asked.png"] + clip})
+    got = F.film_pictures(str(d))
+    assert got == sorted("img/" + n for n in names if n != "Bly's desk.png") or got == sorted("img/" + n for n in names), got
+    assert len(F.check_film(str(d))) == len(got)

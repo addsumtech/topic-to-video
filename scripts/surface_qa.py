@@ -42,6 +42,8 @@ picture in focus keeps detail at every size; a soft one runs out of it. `sharp` 
 under SOFT the still is reported. Calibrated on that film's frames, the soft shots against the same shots made
 again (the user: "新版还可以"), and on eleven delivered films (numbers beside SOFT). It cannot tell a softness that is
 MEANT (a shadow on a curtain, haze) from a mistake: look at the still at 100 % and decide.
+Edge width does not tell them apart either (tried 2026-12-29): the shots that user called soft have edges as crisp (a
+median 1.2-1.8 px) as accepted ones; what they lacked is detail on their surfaces, and that is what this reads.
 So it says WHERE (`at`: the soft tiles; render_queue outlines them on its sheet). The Bly film, 2026-12-28, had two SOFT
 stills: in one the tiles were the glowing inside of a lamp above a sharp photograph (fine), in the other the whole newspaper
 sheet, a scan enlarged 2.5 times (right, and waved off as "coarse ink" because nothing said where, or named that cause).
@@ -321,6 +323,9 @@ def main(argv):
     if argv[:1] == ["--film"] and len(argv) == 2:
         rows = film_soft(os.path.abspath(argv[1]))
         bad = [r for r in rows if r[3] is not None and r[3] < SOFT_FILM]
+        if rows and all(r[3] is None for r in rows):
+            print("[surface] NOTHING TO JUDGE: no shot has a texture whose finest detail could be read (flat pictures, or a dark film)")
+            return 2
         for i, a, b, v in bad:
             print("SOFT   shot %d (frames %d-%d): fine detail %.2f of the coarse (in focus: %.2f and up)" % (i, a, b, v, SOFT_FILM))
         print("[surface] %s  %d of %d shot(s) soft%s" % ("OK" if not bad else "SOFT", len(bad), len(rows), "" if not bad else

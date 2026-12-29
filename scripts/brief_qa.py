@@ -241,6 +241,9 @@ def main():
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--target-seconds", type=float, default=None)
     a = ap.parse_args()
+    if not os.path.isdir(a.out_dir):              # a mistyped folder is not a film with nothing to check
+        print("brief_qa: no folder %s" % a.out_dir, file=sys.stderr)
+        sys.exit(2)
     ts = a.target_seconds
     if ts is None:      # read from the storyboard meta so the missing-brief >60s gate actually fires on a normal run
         try:

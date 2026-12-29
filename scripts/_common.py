@@ -180,6 +180,14 @@ def plan_fps(film_dir, default=30.0):
     return float(default)
 
 
+def lexicon_words(keys):
+    """A pattern finding these pronunciation-lexicon words in a line, the longest first, each WHOLE: "AI" is in "AI-first"
+    and "用AI做", never in "MAIN" (every tool replaced it there, so the voice read "M-A-I-N" for a plain word)."""
+    keys = sorted({str(k) for k in keys if str(k)}, key=len, reverse=True)
+    return re.compile("|".join(("(?<![A-Za-z0-9])" if re.match(r"[A-Za-z0-9]", k) else "") + re.escape(k)
+                               + ("(?![A-Za-z0-9])" if re.search(r"[A-Za-z0-9]$", k) else "") for k in keys) or r"(?!)")
+
+
 def argflag(argv, name, default=None):
     """The value of `--name=V` or `--name V`, or `default`. `name` is given without dashes."""
     pref = "--%s=" % name

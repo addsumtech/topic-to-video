@@ -105,10 +105,11 @@ def beat_seconds(text, lang="zh", speed=1.0, first=False, tier=None):
         (c["first"] if first else 0.0)
 
 
-def budget_chars(seconds, lang="zh", speed=1.0, first=False):
-    """How many characters (CJK) or words (Latin) a beat of `seconds` holds, with one comma in it."""
+def budget_chars(seconds, lang="zh", speed=1.0, first=False, tier=None):
+    """How many characters (CJK) or words (Latin) a beat of `seconds` holds, with one comma in it and the pause after it
+    (`tier` "director": the short gap voice_assemble leaves; else a deck's, about 1.2 s)."""
     c = _coef(lang)
-    room = seconds - c["beat"] - c["comma"] - (c["first"] if first else 0.0)
+    room = seconds - (DIRECTOR_GAP if tier == "director" else c["beat"]) - c["comma"] - (c["first"] if first else 0.0)
     per = c["cjk"] if c is ZH else c["latin_word"]
     return max(0, int(room * float(speed or 1.0) / per))
 
@@ -126,7 +127,7 @@ def board_tier(meta):
 # cut against a phantom 145 s that voiced at 119.6 s); without it plus the end hold, +0.8 % and -0.4 % (en) and
 # +6.7 % (zh, one film so far: refit the Chinese term when more voice_assemble films exist). Films assembled by hand
 # before voice_assemble used longer, film-specific gaps and are not evidence for this clock.
-DIRECTOR_END = 2.0
+DIRECTOR_END, DIRECTOR_GAP = 2.0, 0.35
 
 
 def _seam_seconds(meta, tier):
@@ -156,7 +157,9 @@ def film(board):
     import stage_runs as _sr                    # a beat continuing a stage run has no seam before it
     cuts = max(0, len(rows) - 1) - sum(_sr.joined_flags(slides)[1:]) if len(rows) == len(slides) else max(0, len(rows) - 1)
     seams = _seam_seconds(meta, tier) * cuts
-    total = sum(r["measured"] if r["measured"] is not None else r["predicted"] for r in rows) - seams + \
+    # a line's own `pause` stands in the gap's place (voice_assemble); the last line's in the hold's, so it adds nothing
+    held = sum(s["pause"] - DIRECTOR_GAP for s in slides[:-1] if s.get("pause") is not None) if tier == "director" else 0.0
+    total = held + sum(r["measured"] if r["measured"] is not None else r["predicted"] for r in rows) - seams + \
         (DIRECTOR_END if tier == "director" and rows else 0.0)
     measured = all(r["measured"] is not None for r in rows) and bool(rows)
     tgt = meta.get("target_seconds")
@@ -231,6 +234,11 @@ def overrun_warning(board, tolerance=0.15):
         return None
     if abs(f["total"] - tgt) <= tolerance * tgt:
         return None
+    if f["total"] < tgt:
+        return ("length: the film %s %.0f s against the %d s asked for (%+.0f%%)%s. Add only what the viewer needs (an "
+                "example, a consequence, a pause where the picture should land), or deliver it shorter and say so." % (
+                    "measures" if f["measured"] else "is predicted at", f["total"], tgt, 100.0 * (f["total"] / tgt - 1),
+                    "" if f["calibrated"] or f["measured"] else " (pace UNCALIBRATED for %r — a default rate)" % f["lang"]))
     worst = sorted(f["beats"], key=lambda r: -(r["measured"] or r["predicted"]))[:3]
     return ("length: the film %s %.0f s against meta.target_seconds %d (%+.0f%%)%s — every beat carries ~%.1f s of "
             "pause the script does not show. Cut words or beats (longest: %s), or set the target the film needs. "
@@ -256,15 +264,16 @@ def load_board(out_dir):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument("out_dir", nargs="?")
-    ap.add_argument("--budget", type=float, help="seconds of one beat: print how much narration it holds")
+    ap.add_argument("--budget", type=float, help="seconds of one spoken line: print how much narration it holds")
+    ap.add_argument("--deck", action="store_true", help="with --budget: a slide of a voiced deck, whose pause is longer")
     ap.add_argument("--lang", default="zh")
     ap.add_argument("--speed", type=float, default=1.0)
     a = ap.parse_args(argv)
     if a.budget:
-        n = budget_chars(a.budget, a.lang, a.speed)
+        n = budget_chars(a.budget, a.lang, a.speed, tier=None if a.deck else "director")
         unit = "Chinese characters" if _coef(a.lang) is ZH else "words"
-        print("[pace] a %.1f s beat holds about %d %s of narration (with one comma; ~%.1f s of it is the pause after "
-              "the beat)%s" % (a.budget, n, unit, _coef(a.lang)["beat"],
+        print("[pace] a %.1f s beat holds about %d %s of narration (with one comma; ~%.2f s of it is the pause after "
+              "the beat)%s" % (a.budget, n, unit, _coef(a.lang)["beat"] if a.deck else DIRECTOR_GAP,
                                "" if _base(a.lang) in CALIBRATED else " — UNCALIBRATED for %r" % a.lang))
         return 0
     if not a.out_dir:

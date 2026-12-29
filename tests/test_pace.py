@@ -148,3 +148,26 @@ def test_a_director_script_is_read_sequences_to_lines(tmp_path, capsys):
     tiers = pace.film(_board(GPS_FINAL, target=80, renderer=None))["total"]
     assert f["total"] < tiers - 0.5 * len(GPS_FINAL), (f["total"], tiers)
     assert pace.main([str(tmp_path / "nothing")]) == 2
+
+
+def test_a_scripts_own_pauses_are_counted_and_a_short_script_is_not_told_to_cut(tmp_path):
+    def f(pause=None, target=80):
+        lines = [{"id": "l%02d" % i, "text": t} for i, t in enumerate(GPS_FINAL)]
+        if pause is not None:
+            lines[1]["pause"] = lines[-1]["pause"] = pause                      # the last line is followed by the end hold
+        (tmp_path / "script.json").write_text(json.dumps({"language": "zh", "target_seconds": target,
+                                                          "sequences": [{"name": "a", "lines": lines}]}))
+        return pace.load_board(str(tmp_path))
+    plain, held = pace.film(f())["total"], pace.film(f(2.35))["total"]
+    assert abs(held - plain - 2.0) < 1e-9, "a 2.35 s pause stands in a 0.35 s gap's place"
+    long = pace.overrun_warning(f(target=round(plain * 2)))
+    assert long and "Add only what the viewer needs" in long and "cut" not in long.lower(), long
+    assert "Add only" not in pace.overrun_warning(f(target=round(plain / 2)))
+
+
+def test_a_spoken_line_holds_more_than_a_slide_of_the_same_length(capsys):
+    """--budget took the deck's ~1.24 s pause from every line of a film that leaves 0.35 s: about 30 % too few words."""
+    assert pace.main(["--budget", "4", "--lang", "en"]) == 0
+    line = int(capsys.readouterr().out.split("about ")[1].split()[0])
+    assert pace.main(["--budget", "4", "--lang", "en", "--deck"]) == 0
+    assert line > int(capsys.readouterr().out.split("about ")[1].split()[0])

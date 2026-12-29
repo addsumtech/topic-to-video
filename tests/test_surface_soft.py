@@ -107,3 +107,11 @@ def test_the_shots_the_user_called_soft_against_the_same_shots_made_again(shot):
     old, new = (surface_qa.soft_stats(np.asarray(Image.open("%s/%s/%s/0060.jpg" % (FILM, d, shot))))["sharp"]
                 for d in ("work/crisp/old", "final"))
     assert old < surface_qa.SOFT < new, (old, new)
+
+
+def test_a_film_with_nothing_to_measure_is_not_called_sharp(tmp_path, capsys):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x203040:s=1280x720:d=1:r=24",
+                    "-pix_fmt", "yuv420p", str(tmp_path / "final.mp4")], check=True)
+    (tmp_path / "_plan.json").write_text(json.dumps({"video": "final.mp4", "fps": 24, "frames": 24, "cuts": []}))
+    assert surface_qa.main(["--film", str(tmp_path)]) == 2
+    assert "NOTHING TO JUDGE" in capsys.readouterr().out              # film_qc.py reads it as "nothing to judge", not OK
