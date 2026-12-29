@@ -186,14 +186,13 @@ EARLY_TEXT_HOOK = r"""
 
 
 def gl_flags():
-    """Chrome's drawing backend for this machine. WHY: Metal was written in, and it exists on a Mac only; the same choice
-    as remotion_segments.default_gl (REMOTION_GL overrides both): the GPU on macOS and Windows, else the software one."""
-    gl = os.environ.get("REMOTION_GL") or {"darwin": "metal", "win32": "d3d11"}.get(sys.platform, "swiftshader")
-    if gl == "angle":
-        gl = {"darwin": "metal", "win32": "d3d11"}.get(sys.platform, "gl")
+    """Chrome's drawing backend for this machine. WHY: Metal was written in, and it exists on a Mac only. REMOTION_GL
+    overrides it, as it does remotion_segments.default_gl: "angle" is the machine's GPU, "swangle" the software one."""
+    mac = sys.platform == "darwin"
+    gl = os.environ.get("REMOTION_GL") or ("angle" if mac else "swangle")
     if gl in ("swangle", "swiftshader"):
         return ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
-    return ["--use-angle=" + gl]
+    return ["--use-angle=" + ({True: "metal", False: "gl"}[mac] if gl == "angle" else gl)]
 
 
 class FilmPage:

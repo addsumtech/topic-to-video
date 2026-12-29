@@ -25,8 +25,8 @@ A delivered film was copied, nine faults were put into it, and five were named; 
 - **The instructions agree with each other and with the tools.** The film is encoded after its sound; an explainer turns on one question, not on equal steps; a clean cut
   between two worlds passes the plan check; `script.json` has its shape written down, and one of another shape is refused; the designer stops for the fact check
   before finishing pictures on a claim; a vertical film's caption place is given in numbers; every part the instructions name can be opened, and a test holds them to it.
-- **A new computer is told what it lacks:** `doctor.py` asks for numpy, scipy and Chrome and tries 3D drawing; the skill runs on Python 3.9 again, and the film page is drawn
-  on Windows and Linux with what they have, not with a Mac's Metal.
+- **A new computer is told what it lacks:** `doctor.py` asks for numpy, scipy and Chrome and tries 3D drawing; the skill runs on Python 3.9 again, and on Linux the film
+  page is drawn with what the machine has, not with a Mac's Metal.
 
 ### From making a film about Nellie Bly
 - **Captions are judged at their real size from the first pictures on.** The designer saves its hero moments without a caption and names the

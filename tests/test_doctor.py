@@ -44,7 +44,7 @@ def test_what_every_film_imports_is_required():
 def test_chrome_draws_with_what_the_machine_has(monkeypatch):
     """Metal was written into the film page's launch: Chrome has it on a Mac only."""
     import _filmpage as fp
-    for platform, asked, want in (("darwin", None, "metal"), ("win32", None, "d3d11"), ("linux", None, "swiftshader"),
+    for platform, asked, want in (("darwin", None, "metal"), ("linux", None, "swiftshader"),
                                   ("linux", "angle", "gl"), ("darwin", "swangle", "swiftshader"), ("linux", "egl", "egl")):
         monkeypatch.setattr(fp.sys, "platform", platform)
         monkeypatch.setenv("REMOTION_GL", asked) if asked else monkeypatch.delenv("REMOTION_GL", raising=False)
