@@ -256,7 +256,8 @@ def main(argv):
         print("[rewind] %s %s" % (p["kind"], p["msg"]))
     if any(p["kind"] == "RETURN" for p in probs):
         print("[rewind] a cycle shown whole on purpose (one heartbeat, one turn of a wheel) ends where it began: give its "
-              "segment \"kind\": \"loop\" in _plan.json; anything else is fixed")
+              "shot \"kind\": \"loop\" in shot_plan.json and run film_plan.py <film_dir> (a _plan.json written by hand: its "
+              "segment there); anything else is fixed")
     print("[rewind] scope: %s — %d problem(s)" % (scope, len(probs)))
     if "--json" in argv:
         json.dump(probs, open(argv[argv.index("--json") + 1], "w"), indent=1)
