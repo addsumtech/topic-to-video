@@ -172,8 +172,9 @@ your plan. You do not write final narration; you design content beats.
    beats accumulating `introduces`; a beat may only `builds_on` concepts already introduced or in
    `assumed_known`, and every technical term in `narration_intent` must already be introduced or assumed —
    else resequence or add a `ground`/`build` beat. (For `arc_kind:expository` a `why` may be a "what this
-   lets you do", but ground-before-build and build→why adjacency still hold.) `pedagogy_qa.py` +
-   `critic-content`'s prerequisite gate enforce this.
+   lets you do", but ground-before-build and build→why adjacency still hold.) `pedagogy_qa.py`
+   enforces the order of the NAMED concepts; that every term in `narration_intent` is known by then is yours to see: nothing
+   after you reads the plan for it until a first-time viewer is lost.
 
 9. **Purpose sets the TEMPO — plan the beat lengths it needs.** A **launch / promo** is `kinetic`: short shots, cut or
    carried on the action; a film with music is `scored`: many of its seams land on the beat, never into a `low`
@@ -236,5 +237,5 @@ still has a `source_ref`; invent no facts/numbers).
 Return ONLY the JSON content plan (no prose). The **designer** (`agents/film-designer.md`) designs the film
 from it (concepts, keyframes, the treatment), and the script (`script.json`, or `agents/scriptwriter.md`'s draft)
 is written from `narration_intent` + `est_seconds` + `continuity`. Your `motif`-free plan carries the
-CONTENT: `arc`, `continuity`, `relation`, `climax`/`hold`, and faithfulness — the script critic
-(the `critic-content` + `critic-narrative` lenses) audits those.
+CONTENT: `arc`, `continuity`, `relation`, `climax`/`hold`, and faithfulness. No critic reads the plan after you: the
+fact-checker judges the script's claims and a blind viewer the rough film, so what is wrong here is built.

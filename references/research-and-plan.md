@@ -40,8 +40,8 @@ don't carry. This step is what makes the script good.
   - `per_unit` — per slide: what it is *really* showing + the point to land · `unknowns` — what you couldn't
     determine (flag for extra fact-check) · `source_health` — `coherent|thin|contradictory` + a `conflicts` array
     of `{what, resolution}`.
-  `python3 scripts/brief_qa.py <film_dir>` gates this structurally before planning; `agents/critic-content.md`
-  **C0** audits it for DEPTH.
+  `python3 scripts/brief_qa.py <film_dir>` gates this structurally before planning; whether it is DEEP
+  enough is judged by you, re-reading it against the sources, and by the user at checkpoint 0.
 - **Look for the authority's own picture of the subject.** For a science, engineering or data subject, an agency,
   observatory, standards body or the maker often publishes its own visualization (NASA SVS, ESA, NOAA, USGS, a
   museum, the product's own animation). Read it as the reference for what is true to show; where its licence allows,
@@ -74,9 +74,8 @@ don't carry. This step is what makes the script good.
   **Know the boundary:** the match proves the passage EXISTS in what you read, not that the source ASSERTS it (a
   quote lifted out of a negation still resolves), and not that the source is RIGHT. The mechanical gates stop
   fabrication and surface weak sourcing; whether the source actually claims the thing, and whether it deserved to
-  be believed, remain `critic-content`'s judgement — which is why the extract, not just the citation, is what gets
-  persisted. In the director path that judgement is `agents/fact-checker.md`'s, on the script (SKILL.md step 3),
-  gated by `scripts/fact_qa.py`. When a hardness warning fires and you cannot find a primary source, the honest fix is usually to
+  be believed, is `agents/fact-checker.md`'s judgement, on the script (SKILL.md step 3) — which is why the extract, not
+  just the citation, is what gets persisted —, gated by `scripts/fact_qa.py`. When a hardness warning fires and you cannot find a primary source, the honest fix is usually to
   **say it as reported** ("据报道…") or cut the number, not to silence the warning.
 - **Record `coverage`** in the brief: `read_in_full` / `sampled` / `skipped`. `unknowns` says what you could not
   determine; coverage says what you never opened — the more dangerous of the two, because nothing else in the
@@ -121,6 +120,6 @@ not how it looks.
 concept it teaches, or null — never a list), `builds_on` (already-introduced concepts it depends on), and a
 learning `stage` (`hook|ground|build|why|land`); plus top-level `assumed_known`.
 **Save the returned plan to `<film_dir>/content_plan.json`** — `python3 scripts/pedagogy_qa.py <film_dir>` walks
-the ledger for a concept-used-before-introduced ERROR, and `critic-content` reads it for the prerequisite gate.
+the ledger for a concept-used-before-introduced ERROR.
 **Re-conceive, don't mirror:** the content-planner designs a film arc (hook + throughline + resequencing), not the
 slide order — faithful to the substance.
