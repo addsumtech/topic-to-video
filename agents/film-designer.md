@@ -182,7 +182,8 @@ taking it away would lose a fact; otherwise it is scenery.
 
 **A strong picture often makes a new claim** (how far, how many, in what order). List each one the script and
 `fact_check.json` do not already carry under `## Claims the pictures make` in `concepts.md`, with your working and
-source; the director has the fact-checker rule on them before the keyframes are finished. Give each a fallback framing.
+source, and a fallback framing for each. **Then stop and return**, saying so: the director has the fact-checker rule on them, and
+you are resumed with the verdicts, before any keyframe is finished on a claim nobody checked (no new claim: say so and go on).
 
 Then the ground truth, detail in build-rules ("Objects", "Screens, devices"): recurring objects are listed in
 `shot_plan.json` `objects` with a real fetched reference and a render at its angle, sheeted by `animatic.py --objects`
@@ -196,7 +197,10 @@ words, or the thing the line names (`caption_spots.py` judges it, and picks ligh
 above and around the home; do not clear the bottom of every frame for it. A vertical feed film keeps captions and
 anything to be read out of the app's own buttons and text (the platform's safe area: toolbox "A second aspect").
 Their size is not yours to choose: 56 px type on a 1080 px short side. In a 1920x1080 frame one line stands at y 967-1057 and
-two lines at y 897-1057, up to 70 % of the width: compose every shot for two lines there.
+two lines at y 897-1057, up to 70 % of the width: compose every shot for two lines there. In a 1080x1920 frame one line stands
+at y 1170-1260, two at 1100-1260, inside x 190-890: ~12 Chinese characters or ~25 letters a line, so an English line may take
+three (y 1030-1260); below 1260 the feed's own text lies over the picture. The page declares that size in its `<head>`
+(`<meta name="film-size" content="1080x1920">`), or it is captured as 1920x1080.
 
 ## 4. Hero keyframes — `design/keyframes/*.png` + `design/keyframes.jpg`
 
@@ -229,9 +233,10 @@ sharp as the film must be: no lens blur outside a photoreal shot, and detail at 
 - **Every shot** in a line or two, not only the heroes: what we see, what it adds (`adds` in the plan), where we are,
   its framing, camera, seam and sound. The shots between the heroes are where films go flat.
 - **Coverage** (`references/shot-language.md`): inside a sequence, cut between framings of one world on the voice;
-  between sequences, carry something across or cut clean. Never a default dissolve.
+  between sequences, carry something across or cut clean (a product film carries: `promo-shotcraft.md` §2). Never a
+  default dissolve.
 - **Silence**: where the voice stops and the picture carries it alone. The words are fixed; the breath is not: when a hero
-  needs more room than its line gives, ask the director for a `pause` on that line (it costs nothing to re-time now).
+  needs more room than its line gives, name it in what you return: a `pause` on that line, and how long (re-timing costs nothing now).
 - **What if, and again.** Time runs one way, so a second case ("and if…") or a deliberate replay is announced in the
   picture (another floor, another day, a word on screen), and noted in the treatment for the check that will ask.
 - **No strobing**: nothing large flashes more than three times in a second.

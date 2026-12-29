@@ -3,7 +3,7 @@
 The full entry for each script: field semantics, flags, the measured history behind each rule, and the
 library-maintenance tooling. The director path's commands are in `director-toolbox.md` and a voiced deck's in
 `voice-a-deck.md`; entries that speak of the storyboard tiers (html pages, the remotion bespoke-shot tier) describe
-code the director path still imports, whose workflow is frozen on tag `classic-frozen`. Read the entry for a script
+code the director path still imports, whose workflow is frozen on tag `v4.0.0`. Read the entry for a script
 before you change how you call it, set a `meta.*` field it reads that the index does not explain, or act on a
 finding it prints that you do not understand.
 
@@ -1193,10 +1193,17 @@ agent on the beats it points at.
   plus shake, cadence (moving content stepped below the film's fps), captions, pan_speed, soft (`surface_qa.py --film`,
   LOOK: the finest octave of detail against the next ones, per shot); with a film.html page_overlap and film_copy; on a stage3d page stage_contacts; with
   a shot plan shot_plan and seam (which also fails a plain cross-dissolve passed off as a planned travel/push/light).
-  One line per check; exit 1 on any red, 2 when `_plan.json` or the video is missing. A whole-film run writes
-  `<film_dir>/_qc.json` (the reds against the video's mtime; an `--only` run re-judges on top of it) for film_status. `--frames A-B`: a builder's
+  One line per check; exit 1 on any red, 2 when `_plan.json` is missing or cannot be true, or the video is missing. It writes
+  `<film_dir>/_qc.json`: each check's result and the encode it judged (by content), so film_status knows what is not known of
+  the film that ships. `--frames A-B`: a builder's
   own stretch before the film exists (frames A..B-1 of work/frames, encoded as the film will be into work/qc_A-B/;
   the film-wide repetition, mix and shot-plan checks wait for the whole film); 2 on frames not yet rendered.
+- `scripts/film_plan.py <film_dir> [--page film.html]` — writes `<film_dir>/_plan.json`, the cut plan in frames, from the page's
+  `window.filmShots` (else shot_plan.json); film_frames.py runs it after a render. Every reader loads it through this file,
+  which refuses a plan that cannot be true (seconds for frames, another cut's length). A plan written by hand is kept.
+- `scripts/made_from.py` — a library, no command: what each output of a film was made from, by content, in
+  `<film_dir>/_made.json` (frames: every file the page loaded; the voice, the mix, the film, the checks). film_status,
+  film_deliver and film_qc ask it one question: is this still made of what is on disk?
 - `scripts/empty_frame_qa.py <film.mp4 | dir> [--json]` — a blank HOLD: the frame above the caption band under 3 %
   occupied for >= 1 s (the closing 2 s exempt). Occupied = differs from the frame's dominant colour or sits on an
   edge, closed outlines filled, so a light card on light paper and a big solid fill both count. Calibrated on six
@@ -1231,8 +1238,8 @@ agent on the beats it points at.
   1080p; glyph ink ≈ 0.93 of the font size, calibrated on rendered captions). A film without burned captions is not
   judged. Part of film_qc.
 - `scripts/shot_plan_qa.py <film_dir> [--json]` — the craft plan (`shot_plan.json`) before building: features mapped to
-  shots, each technique the hero once, opening ≥3 s, closing hold ≥1 s, a named seam at every boundary (no bare
-  "cut"), one motion voice, shots tiling the film, a signature idea placed in a real shot. Part of film_qc when the plan
+  shots, each technique the hero once, opening ≥3 s, closing hold ≥1 s, a named seam at every boundary ("cut" inside
+  one `sequence`, or to the next one outside a product film), one motion voice, shots tiling the film, a signature idea placed in a real shot. Part of film_qc when the plan
   exists; with a film.html it runs with `--page`: the page's `window.filmShots` matches the plan within one frame.
 - `scripts/seam_qa.py <film_dir> [--json]` — each cut of `_plan.json` measured for a bare swap (≥85 % of the change
   within ±8 frames in one step, no flash spike; calibrated on synthetic hard cut 1.00 / flash 0.51 / cross-fade 0.58 /

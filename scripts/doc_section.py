@@ -12,7 +12,8 @@ part it is working on: list the parts, then print that one.
 A PART is a markdown heading (`#`…`######`) with everything up to the next heading of the same or a higher level, or a
 bold-led paragraph (a line starting `**Title.**`) up to the next bold-led line or heading. The query matches a part's
 title case-insensitively, the start of the title first, then anywhere in it; several matches print the first and name
-the others.
+the others. When no part has it, a bold-led list item (`- **Title** ...`, `7. **Title** ...`) that does is printed with what is under it: the docs
+cite those by name too ("A second aspect" is one, and could not be opened, 2026-12-29). They are not in the --toc.
 
 Exit 0 printed · 1 no part matches (the table of contents is printed) · 2 usage error or no such file.
 """
@@ -45,6 +46,21 @@ def parts(lines):
     return out
 
 
+_ITEM = re.compile(r"^(\s*)(?:[-*]|\d+\.) \*\*([^*]{2,120}?)\*\*")
+
+
+def item(lines, query):
+    """The lines of the first bold-led list item titled like `query` (from its start, else anywhere in it), or []."""
+    q, at = query.lower().strip(), [(i, _ITEM.match(ln)) for i, ln in enumerate(lines)]
+    at = [(i, len(m.group(1)), m.group(2).lower()) for i, m in at if m]
+    for i, indent, _t in [a for a in at if a[2].startswith(q)] or [a for a in at if q in a[2]]:
+        end = i + 1
+        while end < len(lines) and (not lines[end].strip() or len(lines[end]) - len(lines[end].lstrip()) > indent):
+            end += 1
+        return "\n".join(lines[i:end]).rstrip().split("\n")
+    return []
+
+
 def section(lines, ps, k):
     """The lines of part k: up to the next part at its level or above (a bold part also ends at the next bold part)."""
     i, lv, _ = ps[k]
@@ -73,6 +89,9 @@ def main(argv):
             print("%5d  %s%s" % (i + 1, "  " * (min(lv, 7) - 1), t[:110]))
         return 0
     hits = find(ps, argv[1])
+    if not hits and item(lines, argv[1]):
+        print("\n".join(item(lines, argv[1])))
+        return 0
     if not hits:
         print("doc_section: no part of %s is titled like %r; its parts:" % (argv[0], argv[1]), file=sys.stderr)
         for i, lv, t in ps:

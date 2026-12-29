@@ -33,6 +33,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import _common                                                              # noqa: E402
 import tts as _tts                                                          # noqa: E402
 import voice_cast                                                           # noqa: E402
 
@@ -106,8 +107,8 @@ CLIMAX_WORDS = re.compile(r"\b(payoff|pay-off|climax)\b", re.I)   # a sequence N
 def load(out_dir):
     """(meta, slides) for the film in out_dir, from EITHER flow: the classic `storyboard.json` (meta + slides), or the
     director path's `script.json` ({voice, language?, sequences: [{name, lines: [{id, text}]}]}). A director line becomes
-    a slide numbered 1.. in script order, carrying its `id`; the first line of a sequence named payoff / climax / reveal
-    is the climax, the last line the close. Raises RuntimeError when the folder has neither."""
+    a slide numbered 1.. in script order, carrying its `id`; the first line of a sequence named payoff / climax
+    is the climax, the last line the close. Raises RuntimeError when the folder has neither, or the script no spoken line."""
     board = os.path.join(out_dir, "storyboard.json")
     if os.path.isfile(board):
         data = json.load(open(board, encoding="utf-8"))
@@ -117,7 +118,7 @@ def load(out_dir):
         raise RuntimeError("no storyboard.json or script.json in %s — there is no script to audition" % out_dir)
     sc = json.load(open(sp, encoding="utf-8"))
     slides, n, seqs = [], 0, []
-    for seq in sc.get("sequences") or []:
+    for seq in (sc.get("sequences") if isinstance(sc, dict) else None) or []:
         lines = [ln for ln in seq.get("lines") or [] if (ln.get("text") or "").strip()]
         first = None
         for k, ln in enumerate(lines):
@@ -132,7 +133,9 @@ def load(out_dir):
             slides.append(s)
         if first is not None:
             seqs.append((first, len(lines)))
-    if slides and not any(s.get("climax") for s in slides):      # no payoff named: the line ~70 % through
+    if not slides:             # a flat list of lines read as a film of 0.0 s (2026-12-29)
+        raise RuntimeError("%s has no spoken line under `sequences`: %s" % (sp, _common.SCRIPT_SHAPE))
+    if not any(s.get("climax") for s in slides):                 # no payoff named: the line ~70 % through
         slides[min(len(slides) - 2, int(len(slides) * 0.7))]["climax"] = True
     if seqs:   # the close: the final sequence's first line (its tagline), not a trailing disclaimer or credit
         last_first, count = seqs[-1]

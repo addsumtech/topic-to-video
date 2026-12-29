@@ -1,6 +1,6 @@
 <!-- Written 2026-12-01 from references/classic-pipeline.md (the 原样配音 / voice-as-is tier: its interview
 questions, steps 2-10 as they applied to `type:"slide"` boards, its guardrails, failure table and red lights), when
-the rest of the classic pipeline was frozen on tag `classic-frozen`. -->
+the rest of the classic pipeline was frozen on tag `v4.0.0`. -->
 # Voice a deck as-is
 
 The user's own deck (a .pptx, a .pdf or a folder of slide images, a slide-maker deck included) narrated unchanged:
@@ -14,8 +14,8 @@ LibreOffice for .pptx).
 
 ## 1. Ask — once, with options
 
-Run `python3 scripts/doctor.py` once: a missing REQUIRED tool (ffmpeg/ffprobe/PIL) stops the run; edge-tts or
-soffice missing only narrows the options (no soffice: ask for the deck as a PDF). Then ONE `AskUserQuestion` call
+Run `python3 scripts/doctor.py` once: missing ffmpeg, ffprobe, PIL, numpy or scipy stops the run (Chrome, which it also
+requires, is for designed films: not needed here); edge-tts or soffice missing only narrows the options (no soffice: ask for the deck as a PDF). Then ONE `AskUserQuestion` call
 (recommended option first), skipping what the request already answers:
 - **Language of the narration and captions** (→ `meta.language`): Match the slides (recommended; detect the deck's
   language) · English · 中文 · Other (any BCP-47 code). It may differ from the slides' language (an English deck
@@ -103,7 +103,7 @@ ground (`meta.transition` `dip`|`none`, `meta.transition_seconds` 0.2; `referenc
 **Callouts are OFF**: add one only when the user asks to point at a named region, exactly one, timed with a `cue`
 phrase the narration says (or `at` 0..1), and confirm its place on the sample. Captions are derived from the
 narration (sentence chunks on the word times); a CJK language gets a system CJK font, `meta.font` when a glyph
-still shows as boxes.
+still shows as boxes. How they are placed, inked, wrapped and timed: `references/captions.md`.
 
 ## 7. Sample (checkpoint)
 

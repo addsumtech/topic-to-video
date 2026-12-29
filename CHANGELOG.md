@@ -4,6 +4,30 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 
 ## Unreleased
 
+### From an independent check of the whole skill
+A delivered film was copied, nine faults were put into it, and five were named; the instructions were read as a newcomer would. What was found:
+
+- **An old picture, voice or mix can no longer go out as the current one.** Every step now records what it was made from, by content (`_made.json`), and
+  `film_status.py`, `film_qc.py` and `film_deliver.py` read that record. Before, each looked at file times and its own list of files: a page whose code sat in
+  another folder shipped its old frames, a re-voiced film its old mix, and a missing frame cut a film from 4 seconds to 1.3.
+- **The cut plan writes itself** (`film_frames.py`, `film_plan.py`). It was written by hand; one in seconds instead of frames left a third of a film's checks
+  blind and green. A plan that cannot be true is now refused.
+- **Repeated frames are found** (`cadence_qa.py`, FREEZE): a moving picture that stands still and then jumps on is red, one that stops dead before its cut is a
+  warning. On 60 delivered films: no false red.
+- **A flash of 3 to 6 frames is seen** (`flash_qa.py`), not only one of 1 or 2.
+- **The voice check hears more** (`voice_asr_qa.py`): a number read wrong, and a short line that was never spoken.
+- **A sound cue past the end of the film is refused** (`sfx.py`), a web page that answered with an error is no longer kept as a source (`sources.py`), and every
+  picture the page really loads needs its record, whatever its name (`imagefetch.py --check`).
+- **A word in the pronunciation list replaces that word only:** with "AI" in it, "MAIN" was read letter by letter.
+- **Film grain is no longer called a shimmer** (`picture_glide_qa.py`): 14 of 27 shots of an accepted film had been.
+- **Checks that have nothing to judge say so** instead of passing (`surface_qa.py`, `brief_qa.py`, `pedagogy_qa.py`), and `pace.py` counts the pauses the script asks for.
+- **One line can be voiced again on its own** in the film's own voice (`say.py --only`), and a film can be handed over to any folder (`film_deliver.py --copy-to`).
+- **The instructions agree with each other and with the tools.** The film is encoded after its sound; an explainer turns on one question, not on equal steps; a clean cut
+  between two worlds passes the plan check; `script.json` has its shape written down, and one of another shape is refused; the designer stops for the fact check
+  before finishing pictures on a claim; a vertical film's caption place is given in numbers; every part the instructions name can be opened, and a test holds them to it.
+- **A new computer is told what it lacks:** `doctor.py` asks for numpy, scipy and Chrome and tries 3D drawing; the skill runs on Python 3.9 again, and the film page is drawn
+  on Windows and Linux with what they have, not with a Mac's Metal.
+
 ### From making a film about Nellie Bly
 - **Captions are judged at their real size from the first pictures on.** The designer saves its hero moments without a caption and names the
   line; `animatic.py --keyframes` puts the script's own caption on them, as big and where the film has it, and is red where it would lie on print or

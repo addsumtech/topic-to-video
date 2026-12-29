@@ -1,6 +1,7 @@
 """run_cost (where a run's time and tokens went, 2026-12-10) and doc_section (read a doc by part, not whole): the Meta
 Muse run was 62 % re-reading context, filled by whole references and re-opened files."""
 import json
+import os
 
 import doc_section
 import run_cost
@@ -86,3 +87,30 @@ def test_a_doc_is_read_by_part(tmp_path, capsys):
     assert "Pages" in toc and "Not a part" not in toc                      # a fenced line is not a part
     assert doc_section.main([str(p), "nothing like it"]) == 1
     assert doc_section.main([str(p)]) == 2
+
+
+def test_a_named_list_item_opens_too(tmp_path, capsys):
+    p = tmp_path / "t.md"
+    p.write_text("# Kit\n## Rendering\n- **First.** one\n- **A second aspect** (any other size): the page\n  re-composed\n\n  - its caption\n- **Third.** no\n")
+    assert doc_section.main([str(p), "a second aspect"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("- **A second aspect**") and "its caption" in out and "Third" not in out and "First" not in out
+
+
+def test_every_part_the_docs_send_a_reader_to_can_be_opened():
+    """Two parts the designer and the builder are sent to by name could not be opened with doc_section.py: they were list
+    items (audit, 2026-12-29)."""
+    import glob
+    import re
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    cite = re.compile(r'(?:`?references/([\w-]+)\.md`?|\b(toolbox|build-rules)\b)\s*[,:(]?\s*"([A-Z][^"]{2,80})"')
+    alias, seen, lost = {"toolbox": "director-toolbox", "build-rules": "build-rules"}, 0, []
+    for f in [os.path.join(root, "SKILL.md")] + [x for d in ("agents/*.md", "references/*.md", "scripts/*.py")
+                                                 for x in sorted(glob.glob(os.path.join(root, d)))]:
+        for m in cite.finditer(open(f, encoding="utf-8").read()):
+            doc = os.path.join(root, "references", (m.group(1) or alias[m.group(2)]) + ".md")
+            title = " ".join(m.group(3).split()).strip(" .,")
+            lines, seen = open(doc, encoding="utf-8").read().splitlines(), seen + 1
+            if not doc_section.find(doc_section.parts(lines), title) and not doc_section.item(lines, title):
+                lost.append("%s: %s, %r" % (os.path.basename(f), os.path.basename(doc), title))
+    assert seen > 40 and not lost, lost

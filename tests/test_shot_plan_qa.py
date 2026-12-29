@@ -132,9 +132,17 @@ def test_a_straight_cut_inside_one_sequence_is_coverage_not_a_bare_cut():
     assert err == [] and warn == [], (err, warn)
 
 
-def test_a_straight_cut_between_sequences_or_unsequenced_is_still_bare():
-    err, _ = sq.evaluate(_covered(seqs=("a", "b")))
-    assert any("bare" in e for e in err)
+def test_a_clean_cut_to_the_next_sequence_is_a_choice_but_a_product_film_carries_its_scenes():
+    """The designer is told to "carry something across or cut clean" between sequences; the plan check called every such
+    cut an error, so the instruction could not be followed (audit, 2026-12-29)."""
+    p = _covered(framings=("wide", "wide"), seqs=("a", "b"))
+    assert p["kind"] == "product" and any("bare" in e for e in sq.evaluate(p)[0])
+    p["kind"] = "explainer"
+    err, warn = sq.evaluate(p)
+    assert not any("bare" in e for e in err) and not any("jump cut" in w for w in warn), (err, warn)
+
+
+def test_a_straight_cut_between_shots_of_no_named_sequence_is_still_bare():
     err, _ = sq.evaluate(_covered(seqs=("", "")))
     assert any("bare" in e for e in err)
 

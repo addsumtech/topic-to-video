@@ -1,5 +1,9 @@
 # Object authoring — building a thing a film needs
 
+In a designed film (SKILL.md) an object is modelled for its shot by `references/3d-engines.md` and build-rules "Objects": read here
+"The rules", "Built like a product" and the good and bad objects. Registers, `meta.build_list` and the workshop's object files belong to
+the storyboard renderer (frozen at release `v4.0.0`) and to a library shot used as a part.
+
 A film builds an OBJECT when its beat needs a thing no register draws: a coffee puck in section, a sensor, a street's
 strata, an interface that does not exist yet. The object lives in the film's workshop
 (`python3 scripts/workshop.py <out_dir> new-object <Name> --means "<what the viewer must see>"`), goes into a register
@@ -10,7 +14,7 @@ that has a slot for one — `ObjectStage`, `ObjectCompare`, `ObjectPath`, `Objec
 > **Designing a shot from nothing** — the premium checklist (one idea, encoding, focal hierarchy, restraint, type hierarchy, colour that means, motion that reveals, a signature moment) is below, "Designing a shot from nothing". `references/building-blocks.md` is what you assemble the result FROM.
 
 ## Designing a shot from nothing — the per-beat checklist (premium, not merely new)
-<!-- moved from agents/shot-director.md Step 0.55 on 2026-12-01 (that agent is frozen at tag classic-frozen) -->
+<!-- moved from agents/shot-director.md Step 0.55 on 2026-12-01 (that agent is frozen at tag v4.0.0) -->
 - [ ] **What the viewer must see** — the one claim, as a picture; one strong visual idea per beat.
 - [ ] **Encoding** — which quantity/relation rides on position, size, colour, motion or sequence (each channel
       means one thing; nothing decorative on a channel that carries data).

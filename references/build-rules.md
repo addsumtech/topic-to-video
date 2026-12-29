@@ -69,7 +69,8 @@ moves (`assets/html/math.js`: a derivation written on and carried form to form, 
 or a crop onto the component the voice names, where they READ at that size; where they do not, a phone screenshot or
 a small dialog on a big desktop, draw the UI simplified and honest: the real layout and colours, the product's own
 words verbatim from the sources; a device with no official screenshot (the desktop app) takes the layout of the
-closest one (the iPad app), never an invented one). The DEMO WORLD inside a screen (a fictional company's inbox, a slide
+closest one (the iPad app), never an invented one). That drawn UI is for a screen that cannot be shown for real at the size it
+must read; where a capture can (a closer capture, a crop, the camera), it is the capture ("Screens, devices and the product's UI"). The DEMO WORLD inside a screen (a fictional company's inbox, a slide
 title, a file name, a terminal command) is written as plausible, generic demo content — Acme-style names, never a
 statistic or a claim about the real product — and each string is declared in `copy_ok.json` with the reason `demo`;
 every screen with real content, never grey bars or empty blocks standing in for it at any size (they read as a
@@ -122,7 +123,7 @@ group beat (people drawing together) is framed close enough that its names read;
 install line, the licence and the brand, the film's last word.
 
 ## Objects: real references, metaphor objects, physics
-Every drawn object is checked against its real reference before it is drawn (`references/object-authoring.md`).
+Every drawn object is checked against its real reference before it is drawn (`references/object-authoring.md`, "The rules").
 The film's recurring objects (the ship, the device, the machine, the character) are made FIRST: a real model first
 (the user's CAD, a CC0 museum or agency model: `references/3d-engines.md`), else modelled from real plans and photos
 in Blender to its standard, the stage's kit for devices; and listed in `shot_plan.json` `objects`:
@@ -447,24 +448,11 @@ pieces; `Stage3D.hop` for an arc with anticipation and a volume-keeping squash, 
 `Stage3D.blink` and `Stage3D.look` so it is alive between moves), a device, an object; a screen can be a lit panel
 there, and settles facing the viewer when it carries something to read.
 
-**The kit, where the look calls for it** (commands in the toolbox): light and material from the Remotion runtime;
-real 3D from Blender (`scripts/blender_clip.py`) for what 3D physicality IS the content of — a real object, a
-material, optics, physics, a device (the product's real screen on a lit MacBook); the library's 227 shots and its
-objects as parts inside a film's own workshop shot, rendered in the film's look (a FULL palette file; on a light
-look, render one frame of it and read every word, since some library shots hard-code light ink); real images (`imagefetch`:
-Commons or NASA, `--candidates` to look before `--pick`; a crop of one is declared in `images_ok.json` so its credit
-carries over, and `film_qc` holds every picture the page names to a record); a real photo moved in 3D by its own
-depth, sharp, refused past its pixels or a smeared edge (`photo_depth.py` + `assets/html/depthphoto.js`); real b-roll
-footage as an accent (`broll.py`: a named subject from Commons only, a generic scene from Mixkit, else generated + depth); real geography (`scripts/geo.py`:
-places, Natural Earth borders and coasts, OpenStreetMap streets and water, drawn with `assets/html/geo.js`, credited), page
-captures, generated atmosphere (`imagegen --prompt`, never a fact); icons; CJK caption breaks; typeset maths that
-moves (`assets/html/math.js`: a derivation written on and carried form to form, toolbox "Maths that moves").
-
 **Render** once the page is clean: `python3 scripts/film_qc.py <film_dir> --page` runs the checks that read the page,
 not frames (copy, images, overlaps, pictures, contacts, voice, shot plan), so a red costs an edit, not a second full
 render (Gemini 4, 2026-12-11: 3.5x the film's frames rendered). Then the frames with `python3 scripts/film_frames.py <film_dir>` (1920x1080, or 1080x1920 when vertical; 30
-fps) and write `<film_dir>/_plan.json` (format in the toolbox) with the cut frames computed by **the same rule the
-page uses to switch shots**; `python3 scripts/film_deliver.py <film_dir> --encode` makes `final.mp4` (H.264 + AAC
+fps), which also writes the cut plan `<film_dir>/_plan.json` from the page's own `window.filmShots` (`scripts/film_plan.py`);
+once the mix is there too, `python3 scripts/film_deliver.py <film_dir> --encode --no-copy` makes `final.mp4` (H.264 + AAC
 with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding).
 
 ## Sound, in detail
@@ -497,8 +485,9 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
    on-screen copy (every word sourced or declared in `copy_ok.json`),
    (on a stage3d page) 3D contact checks against
    `final.mp4` and `_plan.json`, and exits 1 on any red; the checks run side by side (a 2-minute film in a few
-   minutes). Fix, re-render only the frames that changed (`film_frames.py --from/--to`), encode once, and re-run just
-   the reds (`--only rewind,seams`) until CLEAN. ONE round of this, then step 2 and the user: the QR run spent two hours
+   minutes). Fix, re-render only the frames that changed (`film_frames.py --from/--to`), re-run just the reds on them
+   (`--frames A-B --only rewind,seams`) until CLEAN, then encode once and run film_qc whole on that encode: what a check said of an
+   earlier encode is not known of the one that ships (`film_status.py` says so). ONE round of this, then step 2 and the user: the QR run spent two hours
    re-checking an already-checked film (the user's review is the judge, not repeated self-review).
    A red you believe is wrong is never silenced and never "fixed" by cutting good content: PROVE it on the frames
    (measure the thing the check claims) and with a CONTROL (the same shot with the suspected cause removed), and
@@ -522,7 +511,8 @@ with a fine grain finish: an 8-bit dark gradient otherwise bands after encoding)
    error, fixed before delivery like a wrong number; so is a picture that contradicts its narration (a simulation
    missing the phenomenon its line claims: add the missing term from the sources, or show the real one, credited).
 4. Write `<film_dir>/NOTES.md`: what was made, the look and why, what the checks found and how it was fixed,
-   anything not done. `python3 scripts/film_deliver.py <film_dir>` writes `final.srt` and the cover (the final
+   anything not done. `python3 scripts/film_deliver.py <film_dir>` (`--copy-to FOLDER` for another place than the Desktop) refuses a
+   film that is not made of what is on disk now, and writes `final.srt` and the cover (the final
    film's hero shot, captions hidden — mark the page's caption element `data-caption`) and copies them with the film
    to the Desktop. Say where it is, its length, and the one thing it says. Offer: another size — vertical, square, 3:4,
    or landscape from a vertical film (re-composed for that shape, toolbox "A second aspect" — never this picture in a band), a different look, a

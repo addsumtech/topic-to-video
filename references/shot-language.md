@@ -63,7 +63,7 @@ before the word), and keep the eye where the last shot left it.
 
 ## In the plan
 Each shot of `shot_plan.json` may carry `sequence` (one id per world) and `framing`; a straight cut is
-`"seam_out": "cut"` inside one sequence, and a seam between sequences is still carried, hidden or a hard cut by design
-(beat-cut, match, state: `shot_plan_qa.py`). The
+`"seam_out": "cut"`, inside one sequence or, in a film that is not a product film, from one named sequence to the next;
+elsewhere a seam between sequences is carried, hidden or a hard cut by design (beat-cut, match, state: `shot_plan_qa.py`). The
 opening's 3 s arc is counted over its whole first sequence. Angle, move and continuity notes go in the treatment's
 line for the shot, only where they matter; the treatment and the plan stay the source of truth.

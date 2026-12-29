@@ -61,8 +61,8 @@ objects, engines, promos, agents: the detail behind this page).
 | "Voice my deck as-is", "narrate my pptx" with no redesign (a slide-maker deck included) | **Voice a deck as-is** — `references/voice-a-deck.md`, followed whole |
 | A product promo built as a shot table over real product captures, when the user wants that form | `references/promo-film.md` (`scripts/promo_film.py`) |
 
-Ambiguous between a new film and voicing a deck as-is: ask. The old per-beat pipeline is frozen at the
-`classic-frozen` tag: in blind tests a film assembled from a library of 227 shots never beat one designed whole by one
+Ambiguous between a new film and voicing a deck as-is: ask. The old per-beat pipeline is frozen at release
+`v4.0.0`: in blind tests a film assembled from a library of 227 shots never beat one designed whole by one
 director. Its shots remain as parts.
 
 Run `python3 scripts/doctor.py` once: it reports missing tools and what each gates. Required: ffmpeg/ffprobe, Python with
@@ -76,9 +76,9 @@ in it is resumed, never started over: `python3 scripts/film_status.py <film_dir>
 
 The user decides at FIVE moments and nowhere else: the intake (1), the understanding (2), the script and voice they HEAR
 (4), the design (5) and the animatic (5b); a film with Blender shots adds one look, at their final stills (6). With no one
-to ask, take the recommended option, record it in `NOTES.md`, do the checkpoint's own check yourself, run every long step in
-the foreground and wait for every agent you dispatched: a non-interactive run ends when the film is delivered or a red it
-cannot fix is reported.
+to ask, take the recommended option, record it in `NOTES.md`, do the checkpoint's own check yourself, and stay on
+every long step and every agent until it is done (build-rules, "Waiting costs your context"): a non-interactive run ends when
+the film is delivered or a red it cannot fix is reported.
 
 ### 1. Ask — once, plainly, with options
 
@@ -91,7 +91,12 @@ ONE `AskUserQuestion` call, recommended option first; skip what the request alre
   30-60 s).
 - **Material:** none (research it) · files or a folder · a link.
 
+Say with it how long a designed film takes, from the first source to the finished film, the waits for their answers included
+(measured on a laptop): about 8 hours for a 46 s promo, 16 for a 2-minute explainer, 23 for 97 s made wholly in Blender.
+
 A second screen only when it applies:
+- **A product nobody has given material for**: its name and its promise in their words, a link or the app itself, and whether the
+  moment that convinces can be recorded for real. Without these there is no true product film.
 - **The form** of a launch whose request names none: a **short promo** told in pictures, type and music, no voice (15 · 30
   · 45 s; the default with no one to ask) · a **narrated product film** (1-2 min, for someone who has never used it).
 - **Brand assets** for a product or company film: logo + colours · colours only · none.
@@ -117,7 +122,9 @@ write the script (recommended) · something is off. A misunderstanding is cheape
 
 ### 3. Script — for the ear
 
-Write `<film_dir>/script.json`: spoken lines grouped into **3-6 sequences**, each line one idea, in the plan's order.
+Write `<film_dir>/script.json`: spoken lines grouped into **3-6 sequences**, each line one idea, in the plan's order; name the
+sequence of the climax "payoff" (the audition plays it):
+`{"language": "en", "target_seconds": 90, "sequences": [{"name": "opening", "lines": [{"id": "l01", "text": "…", "pause": 1.2}]}]}`
 - **Tell it to one person.** Open on a tension they recognise and let them guess before you answer. Things happen because
   of other things (but, so, until), not next to them (and, also).
 - **Somebody and something at stake.** The person in the plan's `person` appears as someone who wanted or lost something,
@@ -166,8 +173,9 @@ seams}`). **This timeline is the film's clock: every picture is built to it.**
    scripts/taste_ledger.py brief --stage all`) and profile (`user_profile.py brief`), and any earlier film on the subject;
    nothing about gates. It writes `design/`: `story.md`, `ideas.md`, `concepts.md` (three, and the choice), `moments.md`,
    the three **hero moments** as finished keyframes (`keyframes.jpg`), `siblings.jpg`, `objects.jpg`, `treatment.md`, and a
-   draft `shot_plan.json`. New claims its pictures make (`concepts.md`, "Claims the pictures make") go to
-   `agents/fact-checker.md` before the keyframes are finished, and a `pause` it asks for is set in `script.json` and
+   draft `shot_plan.json`. It returns once in the middle, after `concepts.md`: the new claims its pictures make ("Claims the
+   pictures make") go to `agents/fact-checker.md`, and the SAME agent goes on with the verdicts (SendMessage; else a new one given
+   `design/`). A `pause` it asks for is set in `script.json` and
    re-timed with `voice_assemble.py`. The blocking, the build and every fix run at default effort, in a fresh agent with a short
    handoff, waiting on renders with `scripts/wait_until.py` (build-rules, "Agents, context and waiting").
 2. **Checkpoint 2.** Show the three concepts (one line each), `design/keyframes.jpg` (any design target beside its keyframe,
@@ -234,8 +242,7 @@ user approved.
   "Photoreal shots").
 
 **Render** once the page is clean: `python3 scripts/film_qc.py <film_dir> --page`, then `python3 scripts/film_frames.py
-<film_dir>`, `<film_dir>/_plan.json` with the cut frames by the page's own rule (toolbox), and `python3 scripts/film_deliver.py
-<film_dir> --encode` for `final.mp4`.
+<film_dir>` (it also writes the cut plan, `_plan.json`, from the page's `window.filmShots`). The sound is made while it runs.
 
 ### 7. Sound
 
@@ -249,10 +256,13 @@ user approved.
   what visibly happens (`scripts/sfx.py --cues` / `--library`); a few events, short, never game tones. A recorded tutorial sounds
   each click and key (`scripts/screenrec_cues.py`).
 
+With the frames and the mix there: `python3 scripts/film_deliver.py <film_dir> --encode --no-copy` writes `final.mp4`.
+
 ### 8. Check, fix, deliver
 
 1. `python3 scripts/film_qc.py <film_dir>`. **RED** is a defect a viewer cannot forgive: fix, re-render only those frames
-   (`film_frames.py --from/--to`), encode once, re-run just the reds (`--only rewind,seams`). One round. **LOOK** and **WARN** are
+   (`film_frames.py --from/--to`), re-run just the reds on them (`--frames A-B`), then encode once and run it whole on what ships.
+   One round. **LOOK** and **WARN** are
    craft: judge them on the frames. A red you believe is wrong is PROVED on the frames with a control and recorded in
    `NOTES.md`, never silenced and never "fixed" by cutting good content.
 2. **Look at the real film the way the user will**: every shot at its opening, middle and settled frame (`python3

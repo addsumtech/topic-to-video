@@ -37,6 +37,15 @@ Both in one film is normal: Cycles clips for the material heroes, the three.js s
 the voice. Match them by lighting both with the SAME HDRI (`blender/kit/hdri/studio_small_09_1k.hdr`), both under
 AgX (`Stage3D.create({toneMapping: 'agx'})`; Blender's `render.configure` sets AgX).
 
+### No Blender, or no GPU
+`scripts/doctor.py` says which is missing. Blender is free: when a hero needs it (a material whose look is light, a simulation,
+a device built from nothing), ask the user to install it before the design is approved, not after. Without it the design changes,
+the standard does not: a real model (`asset_fetch.py`: a museum, agency or sample GLB) or `Stage3D.craft` geometry on the
+page's stage, lit by the kit's HDRI; a real photograph moved by its own depth (`photo_depth.py`) or real footage (`broll.py`)
+where the shot asked for a filmed thing; never a box standing in for the object. Without a GPU ("WebGL in Chrome" missing,
+or drawn in software: `REMOTION_GL=swangle`) a 3D page is many times slower: time one frame
+(`film_frames.py <film_dir> --at 1`) before designing on the stage, and prefer photographs, type and 2D drawing.
+
 ### A real model first; a built one to a standard
 
 A hero object (a real device, vehicle, instrument) comes from the first of these that has it: **the user's own CAD or

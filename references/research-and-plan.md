@@ -1,5 +1,5 @@
 <!-- Moved from references/classic-pipeline.md steps 3 and 3.5 on 2026-12-01, when the classic storyboard pipeline
-was frozen on tag `classic-frozen`. SKILL.md's director path (step 2) and the voice-a-deck path both run these.
+was frozen on tag `v4.0.0`. SKILL.md's director path (step 2) and the voice-a-deck path both run these.
 The text is the classic one, with `<out_dir>` read as the film's folder; nothing was dropped. -->
 # Research and the content plan
 
@@ -107,7 +107,8 @@ don't carry. This step is what makes the script good.
 ## 2. The content plan — design the film as CONTENT before any design
 
 Dispatch `agents/content-planner.md` on the comprehension brief + material **AND pass the purpose from SKILL.md
-step 1 as its `arc_kind` (narrative = builds to a payoff; expository = even-weight walkthrough) + a
+step 1 as its `arc_kind` (narrative = one question, building to its answer: an explainer of why or how it works, a launch,
+a story; expository = even-weight walkthrough: a how-to, a reference, a survey) + a
 `director_note` (tone/audience)** — the planner ADOPTS that arc_kind (it may override only with a one-line
 justification in `director_note`), so the user's purpose isn't silently re-derived. It returns an ordered set of
 **content beats** — each with a learning point (traced to the material), a COARSE `visual_intent`

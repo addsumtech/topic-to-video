@@ -168,6 +168,10 @@ def element_anim_seconds(tag_html, table=None):
 # So: one reader that takes BOTH spellings, and one guard that REFUSES what a script did not claim. An
 # unparsed argument must never be a silent change of scope — that is the "degrades loudly" rule applied to
 # the command line, and the loud version costs a second while the quiet one costs an hour.
+SCRIPT_SHAPE = ('script.json is {"language", "voice", "target_seconds", "sequences": [{"name", "lines": [{"id", "text", "pause"}]}]} '
+                '(SKILL.md step 3)')
+
+
 def plan_fps(film_dir, default=30.0):
     """The film's own frame rate: `_plan.json`'s "fps", else `timeline.json`'s, else `default` (a stand-alone shot)."""
     for name in ("_plan.json", "timeline.json"):

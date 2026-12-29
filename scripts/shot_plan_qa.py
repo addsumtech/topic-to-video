@@ -28,15 +28,17 @@ cine: {"reference": [{"path": "<file under the film dir>", "purpose"}, ...2+], "
        "focal_mm", "aperture", "focus_m", "shutter_deg", "move"}, "light", "detail": {"near", "mid", "far"}, "wear",
        "variation", "optics", "budget": {"stills": [2-3 frame numbers inside the shot], ...}}
 ("state": a UI state change inside one window, a hard change by design; "match": a match cut; "cut": a straight cut
-between two framings of ONE sequence (both shots name the same `sequence`): coverage, references/shot-language.md.
+between two framings of ONE sequence (both shots name the same `sequence`: coverage, references/shot-language.md), or from
+one named sequence to the next: a clean cut to another world is a choice (film-designer.md section 5), except in a product
+film, whose scenes are carried (references/promo-shotcraft.md, "No bare cuts between scenes").
 scripts/seam_qa.py then checks the film keeps these promises: a seam planned as hidden must not measure as a bare swap.)
 
 ERRORS (the plan breaks the method):
   - a product film's feature that no shot shows (a core feature with no shot is a hole);
   - one technique the hero of two shots (each technique is the star once);
   - the opening shorter than 3 s (one hero needs a complete arc; a sequenced opening counts its whole first sequence), or the closing hold under 1 s (the brand holds);
-  - a shot boundary with no seam named, or "cut" between scenes (no bare cuts; "beat-cut" is the deliberate
-    percussion exception, "cut" inside one `sequence` is coverage);
+  - a shot boundary with no seam named, or a "cut" where a shot names no `sequence`, or between the sequences of a
+    product film ("beat-cut" is the deliberate percussion exception, "cut" inside one `sequence` is coverage);
   - a `framing` that is not one of wide / medium / close / macro;
   - no motion voice, or shots that overlap / leave gaps in time;
   - no signature idea, or one placed in a shot the plan does not have (SKILL.md "You are the film's designer").
@@ -257,14 +259,15 @@ def evaluate(plan, film_dir=None):
                        % (tech, ", ".join(ids)))
     for s, nxt in zip(shots, shots[1:]):
         seam = s.get("seam_out")
-        if seam == "cut" and s.get("sequence") and s.get("sequence") == nxt.get("sequence"):
-            if s.get("framing") and s.get("framing") == nxt.get("framing"):
+        if seam == "cut" and s.get("sequence") and nxt.get("sequence") and (
+                s["sequence"] == nxt["sequence"] or plan.get("kind") != "product"):
+            if s["sequence"] == nxt["sequence"] and s.get("framing") and s.get("framing") == nxt.get("framing"):
                 warn.append("%s -> %s: a straight cut at one framing (%s) reads as a jump cut; change the size (wide to "
                             "close, close to macro) unless the jump is the point" % (s["id"], nxt.get("id"), s["framing"]))
         elif seam == "cut" or seam is None:
             err.append("%s: the cut out of it is bare (seam_out %r); hide it (flash, whip, occlusion, light), travel into "
-                       "the next scene, carry a line, push, match, mark it a deliberate beat-cut, or, for a change of "
-                       "framing inside one world, put both shots in one `sequence`" % (s.get("id"), seam))
+                       "the next scene, carry a line, push, match, mark it a deliberate beat-cut, or name each shot's "
+                       "`sequence` (one id for two framings of one world)" % (s.get("id"), seam))
         elif seam not in SEAMS:
             err.append("%s: seam_out %r is not one of %s" % (s.get("id"), seam, sorted(SEAMS)))
     if plan.get("kind") == "product":

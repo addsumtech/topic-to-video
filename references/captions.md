@@ -1,5 +1,24 @@
 # Captions
 
+Two paths burn captions, each its own way. **A designed film** (the director path) draws them in its page; **a deck voiced
+as it is** has them drawn on by `render.py`. The published numbers for Chinese captions at the end hold for both.
+
+## A designed film's captions
+
+- **One home**, bottom centre, on the frame's own quiet ground: no band, box or strip, and nothing that matters under it.
+  `scripts/caption_spots.py` judges the ground and says light or dark ink; `scripts/animatic.py` is red on a home that cannot be read on.
+- **Size**: 56 px on a 1080 px short side. In 1920x1080 one line stands at y 967-1057, two at 897-1057, up to 70 % of the width; in
+  1080x1920 at y 1170-1260 and 1100-1260, inside x 190-890 (~12 Chinese characters or ~25 letters a line).
+- **Words**: the script's own, chunk by chunk on the voice's word times (`timeline.json` `words`; `animatic.caption_chunks` is the
+  same chunking `final.srt` has). A Chinese line breaks only between words, never inside a number: `python3
+  scripts/caption_words.py "…"` shows where.
+- The page marks its caption element `data-caption`: the checks, the `.srt` and the cover read or hide it.
+
+## A deck voiced as it is: the renderer's captions
+
+Everything from here to "CJK CAPTIONS" describes `render.py` (`references/voice-a-deck.md`): its `meta` settings do nothing in a
+designed film.
+
 **No libass required.** Captions are burned directly with PIL using the
 bundled `assets/fonts/DejaVuSans.ttf`. The ffmpeg pipeline composites a
 pre-drawn PNG overlay on top of each slide — no subtitle filter, no libass,
@@ -7,7 +26,7 @@ no special ffmpeg build needed.
 
 ---
 
-## How the caption bar looks
+### How the caption bar looks
 
 - **Position:** Centered, near the bottom of the frame.
 - **Background:** DEFAULT = `overlay`: NO strip/bar — the subtitle is burned DIRECTLY on the frame's own background (the frame fills the whole frame), text contrast-picked against the frame's real bottom ground, and the per-glyph outline is the frame's OWN ground colour (never a white/black halo). Content is kept clear of the caption zone so they never conflict. (`band` is the opt-in alt: a separate strip below the content, canvas grows.)
@@ -112,7 +131,7 @@ the optional Remotion tier renders captions its own way and ignores it.
 
 ---
 
-## Readability guidelines (caption craft)
+### Readability guidelines (caption craft)
 
 Keep each on-screen caption to:
 - **≤ ~42 characters per line** (CJK is full-width — far fewer per line).
@@ -128,7 +147,7 @@ trips them, the underlying narration sentence is usually too long — shorten it
 
 ---
 
-## How captions are timed (auto-derived from narration)
+### How captions are timed (auto-derived from narration)
 
 Each slide's burned caption **tracks the narration as it's spoken** — it is not one
 static block. `render.py` (`_captions_for`) splits the `narration` into sentence-sized
@@ -145,14 +164,14 @@ The **`.srt` sidecar** (`out.srt`) is always written from the same segments with
 
 ---
 
-## Authoring captions
+### Authoring captions
 
-### Option A: Let it default (most common)
+#### Option A: Let it default (most common)
 
 Leave `captions: []` in each slide. The full `narration` becomes the single
 burned caption and the `.srt` entry.
 
-### Option B: Explicit per-phrase segments
+#### Option B: Explicit per-phrase segments
 
 Add timed entries manually if you want the `.srt` to have fine-grained
 timestamps (e.g., for YouTube chapter-level accuracy):
@@ -169,7 +188,7 @@ The `.srt` will have two separate entries with exact timing.
 
 ---
 
-## Safe-margin notes
+### Safe-margin notes
 
 | Format | H | Bottom margin | Font size |
 |---|---|---|---|

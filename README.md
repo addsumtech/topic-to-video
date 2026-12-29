@@ -87,7 +87,7 @@ And every film gets a **signature idea** only its subject could have: a brain sl
 | Best for | Explainers, launch and product films, anything that should feel made | Narrating finished slides (a slide-maker deck included) |
 | Needs | Chrome; Blender for real 3D; Node.js for library shots and moving maths | ffmpeg; LibreOffice for .pptx |
 
-Ask for a topic or a product and you get the director path. Say "voice my deck as it is" and your slides stay as they are. The older per-beat storyboard mode (designed HTML pages, a film assembled from the 227-shot library) is frozen on the `classic-frozen` branch.
+Ask for a topic or a product and you get the director path. Say "voice my deck as it is" and your slides stay as they are. The older per-beat storyboard mode (designed HTML pages, a film assembled from the 227-shot library) is frozen at release `v4.0.0`.
 
 ## Quick start
 

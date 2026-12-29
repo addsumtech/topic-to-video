@@ -2,7 +2,7 @@
 
 The director path's working knowledge, condensed from the established canon of editing, explainer teaching, graphic
 design and motion. Each principle says what usually works and why; they are defaults for judgement, not laws
-(SKILL.md "Design is judgement, not a menu"): break one when the film is better for it, and say why in NOTES.md.
+(SKILL.md "What binds, and what is yours"): break one when the film is better for it, and say why in NOTES.md.
 Where this skill measured something itself, it says so.
 Deeper skill-specific studies: `motion-grammar.md` (camera and transition grammar), `launch-film-study.md` (20
 official product films, measured), `craft-standard.md` (the product-film grammar), `narration-writing.md` and
@@ -33,7 +33,7 @@ coverage inside a sequence).
 - **Coherence:** cut every picture, word and sound that does not serve the point. Decoration costs understanding.
 - **Signalling:** show the viewer where to look: highlight, arrow, isolate, dim the rest, at the moment it is said.
 - **Redundancy:** do not print the narration on screen as body text; on-screen words are labels, numbers and
-  keywords. Captions are the only full text, and they sit in their own band.
+  keywords. Captions are the only full text, in one home on the frame's own ground, no band.
 - **Spatial contiguity:** a label sits ON or next to the thing it names, never in a legend across the frame.
 - **Temporal contiguity:** a picture appears WHILE its words are spoken, not a sentence earlier or later.
 - **Segmenting:** one idea per shot; a complex process is shown in steps the viewer can follow one at a time.
@@ -42,8 +42,8 @@ coverage inside a sequence).
 - **Voice:** a natural human-sounding voice, conversational ("you"), not a lecture.
 
 ## 3. Design — one look, held
-- **One look per film.** Choose a named style from `visual-styles.md` (its selection rules and vetoes apply) and
-  hold its palette, type and surface from the first frame to the last. Variety comes from composition and
+- **One look per film.** It comes from the subject (`agents/film-designer.md`; a named style from `visual-styles.md` is a
+  vocabulary, not a menu to pick from): hold its palette, type and surface from the first frame to the last. Variety comes from composition and
   scale, never from changing the look.
 - **Hierarchy:** one focal point per frame, then at most two supporting levels. Achieve it with size, contrast and
   position before colour. Squint test: blur the frame; the focal point must still win.
@@ -62,7 +62,7 @@ coverage inside a sequence).
 - **Show the thing itself:** the product's real screens, the real object, the mechanism drawn correctly. Never
   draw a raster beyond its native pixels; a real screenshot is cropped and pushed within its density.
 - **Light, material and depth** belong to the look, not to one shot: if the film is lit, every shot shares one
-  light direction and one material language (the kit: section 6 of SKILL.md). A sequence also keeps one light
+  light direction and one material language (the kit: build-rules, "The kit, where the look calls for it"). A sequence also keeps one light
   COLOUR: a straight cut from a cool-lit shot to a warm one inside a sequence jars (the user, 2026-11-24, on MRI,
   job-hunt and QR cuts); change the temperature at a seam, or when the story asks for it (noon to sunset).
   `light_match_qa` (advisory, in `film_qc`) lists the flips.
@@ -104,8 +104,8 @@ stays readable. `assets/html/accents.js` gives them as pure functions of time, w
 
 ## 5. Sound
 - **Voice is king:** the mix serves intelligibility. Music sits ~18-24 dB under the voice and ducks while it speaks.
-- **Music follows purpose:** an explainer can do without; a launch or promo film is scored, and its hits land on
-  cuts. A track that fights the voice is worse than none.
+- **Music follows purpose:** a film with a voice has none under it unless the user asks (a story or a place is asked about); a
+  short promo told without a voice is scored, and its hits land on cuts. A track that fights the voice is worse than none.
 - **SFX are punctuation:** a few, on real events (a tear, a click, a card landing, the final lockup), short and
   high-passed so they do not mask speech. Not every cut gets a sound.
 - **A low sound needs overtones.** A phone or a laptop plays almost nothing under ~180 Hz: a real heartbeat, a distant

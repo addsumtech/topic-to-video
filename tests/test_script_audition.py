@@ -10,6 +10,7 @@ destiny is to be heard.
 """
 import json
 import os
+import subprocess
 import sys
 
 import pytest
@@ -330,3 +331,25 @@ def test_a_director_script_is_auditioned_with_the_films_own_lexicon(tmp_path):
     assert meta["tts_lexicon"] == {"Shift+Tab": "Shift Tab"}
     (tmp_path / "lexicon.json").unlink()
     assert "tts_lexicon" not in sa.load(str(tmp_path))[0]
+
+
+def test_a_flat_script_is_refused_with_the_shape_it_should_have(tmp_path):
+    """script.json's shape stood in no doc: a flat `lines` list read as a film of 0.0 s, and died as a KeyError when it was
+    joined (audit, 2026-12-29)."""
+    import pace
+    import voice_assemble
+    (tmp_path / "script.json").write_text(json.dumps({"language": "en", "lines": [{"id": "l01", "text": "The sky is blue."}]}))
+    with pytest.raises(RuntimeError, match='"sequences"'):
+        sa.load(str(tmp_path))
+    with pytest.raises(voice_assemble.AssembleError, match='"sequences"'):
+        voice_assemble.assemble(str(tmp_path))
+    r = subprocess.run([sys.executable, pace.__file__, str(tmp_path)], capture_output=True, text=True)
+    assert r.returncode == 2 and '"sequences"' in r.stderr
+
+
+def test_the_script_the_skill_shows_is_one_the_tools_read(tmp_path):
+    import re
+    skill = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(sa.__file__))), "SKILL.md"), encoding="utf-8").read()
+    (tmp_path / "script.json").write_text(re.search(r'^`(\{"language".*\})`$', skill, re.M).group(1), encoding="utf-8")
+    meta, slides = sa.load(str(tmp_path))
+    assert meta["language"] == "en" and slides[0]["id"] == "l01" and slides[0]["pause"] == 1.2

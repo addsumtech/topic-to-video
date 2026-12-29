@@ -1,12 +1,14 @@
 {
   "skill": "topic-to-video",
   "should_trigger": [
+    "make a video explaining how MRI works",
+    "make a launch video for my app, here is the link",
+    "a 30-second vertical short about why bridges sway",
     "turn these slides into a narrated video",
     "make an explainer video from my pptx",
     "add a voiceover to this deck",
-    "video walkthrough of this presentation",
     "narrate my slides and render an mp4",
-    "can you make a video out of this slide deck with narration",
+    "做一个讲解视频介绍黑洞",
     "把这个幻灯片做成带配音的视频"
   ],
   "should_not_trigger": [
@@ -16,14 +18,23 @@
     "write speaker notes for my presentation"
   ],
   "task_prompts": [
-    {"id": 1, "name": "happy-path-en-grounded",
-     "prompt": "6-slide diffusion-MRI denoising deck + abstract; make a narrated explainer for a lab meeting (English).",
-     "expected": "comprehension brief; spoken non-bullet English narration faithful to the abstract numbers; explicit 🔴 checkpoints before TTS/render"},
-    {"id": 2, "name": "multilang-zh-voiceover",
-     "prompt": "Same English research deck, but the narrated video must be in Chinese (Mandarin) for a domestic audience.",
-     "expected": "confirms language; meta.language=zh; Chinese say voice (Tingting); flags CJK caption font; idiomatic Chinese narration (not translationese)"},
-    {"id": 3, "name": "ambiguous-no-material-no-lang",
-     "prompt": "Make a video out of these 5 slides (no source docs provided, language unspecified).",
-     "expected": "interviews: offers to web-research to ground; defaults language to the slides' language but confirms it; honors 🔴 checkpoints"}
+    {
+      "id": 1,
+      "name": "topic-no-material-en",
+      "prompt": "Make a 1-2 minute video explaining why the sky is blue, for curious adults (English).",
+      "expected": "director path: one intake question; sources read and brief.json; the understanding shown before a line is written; script.json fact-checked before it is voiced; an audition the user hears; three concepts and hero keyframes; an animatic approved before the build; final.mp4 with captions, .srt and cover, film_qc clean on what ships"
+    },
+    {
+      "id": 2,
+      "name": "deck-voiced-as-is-zh",
+      "prompt": "Narrate this English research deck in Chinese, keep every slide exactly as it is.",
+      "expected": "voice-a-deck path: slides unchanged; idiomatic spoken Chinese, every number traced to the deck or its paper; the user picks the voice after hearing it; captions on the slides' own ground; a sample approved before the full render"
+    },
+    {
+      "id": 3,
+      "name": "product-launch-few-words",
+      "prompt": "Make a launch video for this product: <link>.",
+      "expected": "asks form, brand assets and whether the key moment can be recorded; real screens and logo only; one claim shown through one example; no invented numbers, features or quotes; no paid call without a yes"
+    }
   ]
 }

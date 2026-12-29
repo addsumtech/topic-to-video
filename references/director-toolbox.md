@@ -95,7 +95,8 @@ vocabulary SKILL.md's "Design is judgement" refers to. The classic version's oth
 ## Writing (step 3)
 - `agents/scriptwriter.md` can draft the narration from the plan; one round of `agents/critic-narrative.md` on the draft
   catches what the ear misses. `references/narration-writing.md`, `references/anti-ai-voice.md`.
-- `python3 scripts/pace.py --budget <seconds> --lang <lang>`: how much narration a span holds.
+- `python3 scripts/pace.py --budget <seconds> --lang <lang>`: how much narration a span holds, its pause included (`--deck`
+  for a slide of a voiced deck, whose pause is longer).
 - The fact check (SKILL.md step 3): `agents/fact-checker.md` writes `fact_check.json`; `python3 scripts/fact_qa.py
   <film_dir> [--texts post_texts.txt]` gates it (and runs in film_qc as `facts`). Any later change to a line, a label
   or the post copy goes back to the checker, changed items only, before it is voiced or shipped.
@@ -104,7 +105,7 @@ vocabulary SKILL.md's "Design is judgement" refers to. The classic version's oth
 `python3 scripts/say.py --lines <film_dir>/script.json --out-dir <film_dir>/voice [--speed 1.08]` voices each line as
 `voice/<line id>.mp3`, the clip `voice_assemble.py` reads, in the voice the audition played (`tts.film_voice`: the
 script's `voice`, else its language's default; `--voice` only for a voice the user picked) with the film's
-`lexicon.json` (one line: `say.py "…" --out l01.mp3`). It runs the skill's voice layer (`tts.speak`):
+`lexicon.json` (`--only l03,l07`: just those lines; one line: `say.py "…" --out <film_dir>/voice/l01.mp3`). It runs the skill's voice layer (`tts.speak`):
 - per-word timings in `<clip>.words.json`, in the WRITTEN words (the caption's spelling);
 - a pronunciation lexicon `{written: spoken}` applied for the voice only (多音字, brand names, a misread term);
 - initialisms spelled for a Chinese voice (AI as A-I);
@@ -1084,7 +1085,8 @@ A starting point measured on 20 official launch films (`references/craft-standar
   (CRF 17, aq-mode 3, a fine temporal luma grain against banding; the delivered true peak measured and, when the AAC
   encode put it over the mix's ceiling, the mix limited by the overshoot and the audio alone re-encoded once), `final.srt` (the captions the page's
   `data-caption` element shows; without one, the classic chunker on the timeline's words), `out.cover.png` (the final film's first hero shot, captions hidden), and the copy to
-  the Desktop (`--no-copy` to skip).
+  the Desktop (`--no-copy` to skip, `--copy-to FOLDER` for another place). What it encodes and hands over is what is on disk now:
+  frames of a changed page are drawn again, a mix of an earlier voice or a film older than its sources is refused.
 
 ## Checks (step 8)
 `python3 scripts/film_qc.py <film_dir>` (each check's own doc in `references/pipeline-scripts.md`): flash, rewind (against `_plan.json`'s cuts), picture glide, empty frames,
@@ -1092,16 +1094,17 @@ shake, overlaps (`page_overlap_qa`: words or controls colliding on `film.html` o
 fragment; mark a deliberate stack `data-overlap-ok`) and caption size (`caption_size_qa`: the burned caption line ≥ 4.6 % of the frame height in glyph ink, i.e. a
 ~54-56 px font at 1080p) on `final.mp4`; exit 1 on any red. Glide, shake and pan speed print LOOK, never red: they are
 craft findings to judge on the frames (`film_qc.LOOK` says why); so does `soft` (`surface_qa.py --film`: shots with no
-detail at their finest size, opened at 100 %). `_plan.json`:
-`{"video": "final.mp4", "fps": 30, "frames": N, "cuts": [...], "segments": [{"start", "end", "kind": "shot"|"loop"}]}`,
-the cuts computed by the same rule the renderer uses to switch shots (a plan that rounded differently put a cut one
-frame off and rewind_qa reported a replay). picture_glide_qa judges a tile only in the directions its texture pins
+detail at their finest size, opened at 100 %). `_plan.json` is written by `film_frames.py` (`scripts/film_plan.py
+<film_dir>` writes it alone): `{"video": "final.mp4", "fps": 30, "frames": N, "cuts": [...], "segments": [{"id", "start", "end",
+"kind": "shot"|"loop"}]}`, every number a FRAME, the cuts taken from the page's `window.filmShots` (a cut inside a shot:
+`window.filmCuts = [seconds]`), so they fall where the page switches (a plan that rounded differently put a cut one
+frame off and rewind_qa reported a replay; one in seconds left a third of the checks blind and green). picture_glide_qa judges a tile only in the directions its texture pins
 down above the grain, so a sky or light whose colours change with nothing moving, a smooth ramp and a beam or band no
 longer read as steps (the v4.0.0 sky film's s02, s11 and s19, 2026-12-02); a shot whose only texture is such ground
 reads "too little texture" or "nothing moving", which is not a pass by eye. Still open (open-work.md): a tilt under a
 recomputed sky (the 2026-11-16 sky film's opening, 0.128) and a slow push with captions changing (the diamond film,
 0.120) can read as steps; prove such a red on its frames. A turning object that repeats by design, or one whole cycle shown on purpose (a
-heartbeat that ends where it began), is a `kind: "loop"` segment in `_plan.json`, with
+heartbeat that ends where it began), is marked `"kind": "loop"` on its shot in `shot_plan.json` (the plan carries it over), with
 the seam proved (the wrap frame differs no more than consecutive frames).
 Content moving over much of the frame under a camera move (tops spinning, films playing in windows, a line being typed)
 reads as stepping: MRI s13 0.126 px, topic-to-video s04 0.134 and s08 0.400 (2026-11-19); the two topic-to-video

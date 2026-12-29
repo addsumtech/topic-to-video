@@ -190,6 +190,8 @@ def assemble(film_dir, gap=0.35, seam=0.7, end=2.0, cap=0.28):
     s = json.load(open(os.path.join(film_dir, "script.json"), encoding="utf-8"))
     lp = os.path.join(film_dir, "lexicon.json")
     lex = json.load(open(lp, encoding="utf-8")) if os.path.isfile(lp) else {}
+    if not (isinstance(s, dict) and s.get("sequences")):
+        raise AssembleError("no `sequences`: %s" % _c.SCRIPT_SHAPE)
     pieces, lines, seams, t = [], [], [], 0.0
     held = None                                     # the previous line's own `pause`, which replaces gap and seam
     for qi, q in enumerate(s["sequences"]):

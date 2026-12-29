@@ -22,8 +22,8 @@ your plan. You do not write final narration; you design content beats.
 ```json
 { "target_seconds": 75,
   "arc": "hook → build → payoff → takeaway (one line)",
-  "arc_kind": "narrative | expository — ADOPT the arc_kind passed from the interview's Purpose (Pitch/Launch/Promo→narrative; Teach/How-to/Reference/Overview→expository); override only with a one-line justification in director_note.override_why. narrative BUILDS to a payoff (a paper, a pitch, a result, a story); expository is an EVEN-WEIGHT walkthrough (a tutorial, a reference, a survey, a how-to) with no single peak",
-  "purpose": "teach | howto | research | overview | pitch | launch | promo — the interview's ① key, copied to meta.purpose by storyboard.py --from-plan (it sets the cut tempo, rule 9)",
+  "arc_kind": "narrative | expository — set by what the film ANSWERS: why something is so, how it works, what happened, why to use it → narrative, which turns on ONE question and BUILDS to its answer (an explainer, a paper, a pitch, a story); how to DO it step by step, or what there is → expository, an EVEN-WEIGHT walkthrough (a tutorial, a reference, a survey) with no single peak. Adopt the arc_kind you were passed; override it only with a one-line justification in director_note.override_why",
+  "purpose": "teach | howto | research | overview | pitch | launch | promo — the interview's first answer (it sets the cut tempo, rule 9)",
   "tempo": "OPTIONAL kinetic | scored | calm — ONLY to override the tempo the purpose implies, with the reason in director_note.override_why",
   "playback": "where and how the film is watched (a README autoplays muted ~800 px wide; a feed plays on a phone; a lecture hall; a keynote's big screen) — every film; the design and the blind viewer judge it there",
   "viewer_question": "the ONE question the viewer wants answered — the video is the answer (drives the hook)",
@@ -60,13 +60,12 @@ your plan. You do not write final narration; you design content beats.
   design choice.
 - **`climax`** / **`hold`** are optional markers, and they depend on **`arc_kind`**:
   - **narrative** — mark exactly ONE beat `climax:true` whose MIDPOINT falls 65–88 % through the runtime
-    (what `rhythm_qa` checks; ~75–80 % is the centre) (the peak: a result / reveal / recommendation), and mark the
+    (~75–80 % is the centre) (the peak: a result / reveal / recommendation), and mark the
     FINAL beat `hold:true` (a sparse punchy takeaway).
   - **expository** (tutorial/reference/survey/how-to) — a climax is OPTIONAL; the beats are deliberately
     even-weight, so don't manufacture a peak. The closer may be a step **recap** / "what's next" summary
     rather than a sparse one-liner; `hold:true` marks the final beat only when it IS a sparse one-line takeaway (a
-    recap carries none). `rhythm_qa` relaxes the no-climax / uniformity / sparse-hold checks
-    when `meta.arc_kind:"expository"`.
+    recap carries none).
   - Either way: do NOT add a separate fade-out/blank-screen beat — the render's end-hold IS the ending.
 - **`viewer_question`** is the promise the video keeps: the ONE thing the viewer wants to know. Open by
   posing/hooking it; the closer answers it. If you can't state it, the video has no spine — fix the arc.
@@ -98,8 +97,8 @@ your plan. You do not write final narration; you design content beats.
    taught concept is never said in script.json, and when the voiced length is more than 20 % off the plan's). `est_seconds` ~3–6 for build beats (up to ~8 for the
    climax, ~2–3 for a divider/hold) — consistent with the rhythm line below. Split a dense point into
    two beats rather than holding one long frame. **`est_seconds` is the beat's length IN THE FILM, the pause
-   after it included** — about 1.2 s of every beat is that pause, so a 4 s beat holds only ~12 Chinese characters
-   (`python3 scripts/pace.py --budget 4 --lang zh` prints it for any length and language). The sum of
+   after it included** (~0.35 s, longer where the script asks for a `pause`), so a 4 s beat holds ~17 Chinese characters
+   or ~11 English words (`python3 scripts/pace.py --budget 4 --lang zh` prints it for any length and language). The sum of
    `est_seconds` must be `target_seconds`, each beat's `est_seconds` being what its line needs VOICED with its pause
    (`pace.py --budget`), so the beat count is budgeted against the voiced length, never picked first: a 75 s film
    planned at 16 beats was voiced to 111 s, and the GPS test film's 69 s of beats, each needing ~6 s, came out ~100 s.
@@ -123,13 +122,12 @@ your plan. You do not write final narration; you design content beats.
 7b. **Can the viewer HEAR or SEE the real thing? (`demo`)** When a beat's point IS a sound (a hum cancelled, a tone
    falling out of step, a voice through a mask) or a real motion, plan the demonstration, not only a drawing of it:
    `"demo": {"kind": "audio", "what": "<the A/B the viewer hears>", "cue": "<the narration's invitation, e.g. Listen.>"}`.
-   It becomes `slide.audio_demo` (a clip appended after the beat's voice, at its own level; `scripts/audio_demo.py`
-   synthesizes the cancellation A/B and marks it synthesized). The ANC film explained noise cancelling for 157 s and
+   The script gives that line a `pause` and the clip plays in it, in the effects track (`mix.py --sfx`), at its own level; a synthesized one is
+   said to be synthesized. The ANC film explained noise cancelling for 157 s and
    never let anyone hear it. At most one or two per film, on the beats where hearing it IS the understanding.
 7c. **Is there a real thing to show? (`real_use`)** For every beat ask whether the viewer could see the REAL thing —
    a recording of the product in use, its real interface, the object itself in a hand — instead of a drawing of it.
-   Mark such beats `"real_use": true`. On a launch or promo film about a third of the beats show real use (validate
-   warns below that), and its most valuable moment — a `meta.hero_moments` beat — is seen in the first 5 s by OPENING
+   Mark such beats `"real_use": true`. On a launch or promo film about a third of the beats show real use, and its most valuable moment is seen in the first 5 s by OPENING
    on it in story order, never flashed ahead as a teaser of a later moment (slide-maker v2, 2026-12-08: a 7 s
    flash-forward cold open; the user: "前7秒是在干什么我也不理解，是在预告吗"). The user's own example of a film worth
    watching was a product intro woven with real use.
@@ -177,11 +175,10 @@ your plan. You do not write final narration; you design content beats.
    lets you do", but ground-before-build and build→why adjacency still hold.) `pedagogy_qa.py` +
    `critic-content`'s prerequisite gate enforce this.
 
-9. **Purpose sets the TEMPO — plan the beat lengths it needs.** On the cinematic tier the purpose decides how the
-   film cuts (`scripts/seam_plan.py` `film_tempo`): a **launch / promo** (or `meta.intensity: bold`) is `kinetic` —
-   every unmarked seam a hard cut; a film with music is `scored` — half its seams cut on the beat, never into a `low`
-   beat or the close; a **teach / how-to / research / overview** explainer with no score is `calm` — it keeps the
-   dissolve, which is its breath. Copy the interview's purpose into `purpose`; set `tempo` only when this film should
+9. **Purpose sets the TEMPO — plan the beat lengths it needs.** A **launch / promo** is `kinetic`: short shots, cut or
+   carried on the action; a film with music is `scored`: many of its seams land on the beat, never into a `low`
+   beat or the close; a **teach / how-to / research / overview** explainer with no score is `calm`: it breathes in its
+   pauses and holds (never in a default dissolve). Copy the interview's purpose into `purpose`; set `tempo` only when this film should
    cut differently from what its purpose implies (a punchy teaching short → `kinetic`), and say why. The cut RATE
    follows the beat lengths, which only you set: Apple's launch film cuts 27.8 times a minute
    (`references/launch-film-study.md`), about 2.2 s a shot — so a launch plan has short build beats, and a short beat
