@@ -71,7 +71,10 @@
   const snap = (u) => { u = clamp(u); if (u < .22) return -.055 * Math.sin(u / .22 * Math.PI); const v = (u - .22) / .78; return v >= 1 ? 1 : 1 + Math.pow(1 - v, 3) * (-1 - 0) + .10 * Math.sin(v * Math.PI) * v; };
   function act(score, t) {
     let p = P(poseOf(score[0][1]));
-    for (let i = 1; i < score.length; i++) { const [at, q, d, e] = score[i]; if (t < at) break; const f = e === 'snap' ? snap : EASE[e || 'smooth']; if (!f) throw new Error('Toon: no ease "' + e + '"'); const u = d ? f((t - at) / d) : 1, z = P(poseOf(q)), r = {}; for (const k in STAND) r[k] = mix(p[k], z[k], u); p = r; }
+    for (let i = 1; i < score.length; i++) { const [at, q, d, e] = score[i]; if (t < at) break; const f = e === 'snap' ? snap : EASE[e || 'smooth']; if (!f) throw new Error('Toon: no ease "' + e + '"'); const u = d ? f((t - at) / d) : 1, z = P(poseOf(q)), r = {}; for (const k in STAND) r[k] = mix(p[k], z[k], u);
+      // a new stance is stepped into, one foot after the other: a planted foot never slides over the floor
+      if (d && t < at + d) { const far = (k) => Math.abs(z[k][0] - p[k][0]) > .035 && Math.max(Math.abs(z[k][1]), Math.abs(p[k][1])) < .02, two = far('fl') && far('fr'); ['fl', 'fr'].forEach((k, j) => { if (!far(k)) return; const v = clamp(two ? (t - at) / d * 2 - j : (t - at) / d), D = Math.abs(z[k][0] - p[k][0]); r[k] = [lerp(p[k][0], z[k][0], T.smooth(v)), lerp(p[k][1], z[k][1], v) - Math.min(.05, .02 + D * .3) * Math.sin(Math.PI * v)]; }); }
+      p = r; }
     return Object.assign({}, p);
   }
   const mirror = (p) => { const n = (v) => [-v[0], v[1]]; return Object.assign({}, p, {hx: -p.hx, lean: -p.lean, tilt: -p.tilt, yaw: -p.yaw, hl: n(p.hr), hr: n(p.hl), el: -p.er, er: -p.el, fl: n(p.fr), fr: n(p.fl), kl: -p.kr, kr: -p.kl, al: p.ar, ar: p.al, wl: p.wr, wr: p.wl, hlA: n(p.hrA), hrA: n(p.hlA), gl: -p.gr, gr: -p.gl}); };
@@ -98,10 +101,17 @@
   }
   // from x0 to x1 (metres) for a person `tall` metres high, leaving at t0 at that gait's own pace (or arriving at t1):
   //   const g = Toon.go({x0: -4, x1: 1, t0: 2, tall: 1.7}); g.x(t) metres, g.apply(p, t), g.t1 when they are there
+  // The footprints are laid first and the body travels over them, so no planted foot slides: not at the first step, not
+  // at the last, not at an odd pace. m steps cover the ground, one more brings the feet together.
   function go(o) {
-    const G = GAITS[o.gait || 'walk']; if (!G) throw new Error('Toon: no gait "' + o.gait + '"; there are ' + Object.keys(GAITS).join(' ')); const tall = o.tall || 1.7, D = Math.abs(o.x1 - o.x0), per = travel(o.gait) * tall, v = per / (2 * G.step), t1 = o.t1 == null ? o.t0 + D / v + .22 : o.t1, T0 = t1 - o.t0, e = Math.min(.22, T0 * .2);
-    const s = (t) => { const u = clamp(t - o.t0, 0, T0), c = T0 - e; const f = (x) => x < e ? x * x / (2 * e) : x < c ? x - e / 2 : c - e / 2 + (x - c) - (x - c) * (x - c) / (2 * e); return D * f(u) / f(T0); };
-    return {t1, dir: Math.sign(o.x1 - o.x0) || 1, x: (t) => o.x0 + (Math.sign(o.x1 - o.x0) || 1) * s(t), w: (t) => T.on(t, o.t0, e) * (1 - T.on(t, t1 - e, e)), apply(p, t) { return gait(p, s(t) / per + (o.phase || 0), this.w(t), o.gait); }};
+    const G = GAITS[o.gait || 'walk']; if (!G) throw new Error('Toon: no gait "' + o.gait + '"; there are ' + Object.keys(GAITS).join(' ')); const tall = o.tall || 1.7, D = Math.abs(o.x1 - o.x0) / tall, dir = Math.sign(o.x1 - o.x0) || 1;
+    let m = Math.max(1, Math.round(D / (travel(o.gait) / 2))); if (o.t1 != null) m = Math.max(m, Math.round((o.t1 - o.t0) / (G.step * 1.6)) - 1); const t1 = o.t1 == null ? o.t0 + (m + 1) * G.step : o.t1, T0 = t1 - o.t0, e = T0 / (m + 1), V = D / (T0 - e);
+    const s = (t) => { const x = clamp(t - o.t0, 0, T0); return V * (x < e ? x * x / (2 * e) : x < T0 - e ? x - e / 2 : T0 - e - (T0 - x) * (T0 - x) / (2 * e)); };      // heights covered at t: a step to get going, a step to stop
+    const c0 = G.duty - .02, ce = c0 + (m + 1) / 2, cyc = (t) => c0 + clamp((t - o.t0) / T0) * (m + 1) / 2, when = (c) => o.t0 + (c - c0) / ((m + 1) / 2) * T0;
+    // the foot whose stances begin at n - off: where it is at cycle c, relative to the body. st: its place in the standing pose
+    const foot = (c, off, st, q) => { const n = Math.floor(c + off), print = (n) => { const a = n - off, b = a + G.duty; return a <= c0 || b - 1 < c0 - 1e-9 ? st : a + 1 > ce ? D + st : clamp(s(when((a + b) / 2)), st, D + st); }, ph = c + off - n, A = print(n), B = print(n + 1); if (ph < G.duty || c >= ce) return [A - q, 0, 0]; const u = (ph - G.duty) / (1 - G.duty), k = clamp(Math.abs(B - A) / (travel(o.gait) * .6)); return [lerp(A, B, smooth(u)) - q, -G.lift * Math.sin(Math.PI * Math.pow(u, .85)) * k, (.75 * Math.sin(u * Math.PI) * (1 - u) - .28 * u * (1 - u)) * k]; };
+    return {t1, dir, x: (t) => o.x0 + dir * s(t) * tall, w: (t) => T.on(t, o.t0, e) * (1 - T.on(t, t1 - e, e)), apply(p, t) {
+      const c = cyc(t), q = s(t), sr = p.fr[0], sl = p.fl[0], going = t > o.t0 && t < t1, r = gait(p, c, this.w(t), o.gait); if (!going) return r; const a = foot(c, 0, sr, q), b = foot(c, .5, sl, q); r.fr = [a[0], a[1]]; r.fl = [b[0], b[1]]; r.ar = a[2]; r.al = b[2]; return r; }};
   }
 
   // ---------------------------------------------------------------- acts laid over a pose; w = how much (0..1)
@@ -316,8 +326,9 @@
     coat: {len: .72, flare: .060, sleeve: .036, collar: 'lapel', legs: '#4b4f5c', shoes: '#26242c', open: 1}, gown: {len: .96, flare: .115, sleeve: .036, collar: 'round', belt: 1}, toga: {len: .90, flare: .080, sleeve: .09, collar: 'drape'}, soldier: {len: .34, flare: .050, sleeve: .036, collar: 'cross', belt: 1, armour: 'lamellar', legs: '#6d5a48', shoes: '#33302e'},
     legion: {len: .36, flare: .050, sleeve: 'short', collar: 'round', armour: 'bands', shoes: '#6b4a2f'}, hoplite: {len: .30, flare: .050, sleeve: 0, armour: 'cuirass', shoes: '#6b4a2f'}, knight: {len: .50, flare: .055, sleeve: .036, collar: 'round', armour: 'tabard', legs: '#8d949c', shoes: '#6b7178'}, worker: {len: .10, flare: .02, sleeve: .034, collar: 'round', legs: '#3f5a82', shoes: '#6b4a2f', bib: 1}, uniform: {len: .24, flare: .035, sleeve: .036, collar: 'button', belt: 1, legs: 1, shoes: '#26242c'}, spacesuit: {len: .06, flare: .02, sleeve: .050, collar: 'ring', legs: 1, shoes: '#9aa4ab', thick: 1.5},
   };
+  const hash32 = (q) => { let h = 5381; for (let i = 0; i < q.length; i++) h = (h * 33 ^ q.charCodeAt(i)) >>> 0; return h.toString(36); };
   const person = (o = {}) => { const f = typeof o.outfit === 'string' ? {kind: o.outfit} : Object.assign({kind: 'none'}, o.outfit), base = OUTFITS[f.kind]; if (!base) throw new Error('Toon: no outfit "' + f.kind + '"; there are ' + Object.keys(OUTFITS).join(' '));
-    const fit = Object.assign({col: '#7a8aa0', trim: null}, base, f); if (fit.legs === 1) fit.legs = fit.col; return Object.assign({tall: 1.7}, o, {fit, b: Object.assign({}, BUILD, typeof o.build === 'string' ? BUILDS[o.build] : o.build)}); };
+    const fit = Object.assign({col: '#7a8aa0', trim: null}, base, f); if (fit.legs === 1) fit.legs = fit.col; return Object.assign({tall: 1.7}, o, {sig: hash32(JSON.stringify(o)), fit, b: Object.assign({}, BUILD, typeof o.build === 'string' ? BUILDS[o.build] : o.build)}); };
   const along = (pts, s) => { let L = 0; const D = []; for (let i = 1; i < pts.length; i++) { D.push(len(sub(pts[i], pts[i - 1]))); L += D[i - 1]; } let d = clamp(s) * L; const o = [pts[0]]; for (let i = 0; i < D.length; i++) { if (d <= D[i]) { o.push(mix(pts[i], pts[i + 1], d / (D[i] || 1))); return o; } o.push(pts[i + 1]); d -= D[i]; } return o; };
   const strip = (pts, w) => { const n = pts.length - 1, l = [], r = []; for (let i = 0; i <= n; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], d = sub(b, a), D = len(d) || 1, k = w(i / n) / 2, N = [-d[1] / D * k, d[0] / D * k]; l.push(add(pts[i], N)); r.push(sub(pts[i], N)); } return [...l, ...r.reverse()]; };      // a limb of cloth: cut straight at the hem
   function body(pen, J, p, who, lag) {
@@ -409,5 +420,6 @@
     };
     if (o.flip) pen.flip(draw); else draw(); J.p = p; return J;
   }
-  Object.assign(T, {STAND, P, POSES, act, mirror, GAITS, gait, go, travel, A, BUILDS, skeleton, ik, HAIR, HATS, BEARDS, HANDS, PROPS, OUTFITS, person, figure, strip, along, arcPts});
+  const figurePose = (who, perf, t) => { const p = typeof perf === 'function' ? perf(t) : perf, J = skeleton(p, who.b); J.p = p; return J; };
+  Object.assign(T, {figurePose, STAND, P, POSES, act, mirror, GAITS, gait, go, travel, A, BUILDS, skeleton, ik, HAIR, HATS, BEARDS, HANDS, PROPS, OUTFITS, person, figure, strip, along, arcPts});
 })(typeof window !== 'undefined' ? window : globalThis);

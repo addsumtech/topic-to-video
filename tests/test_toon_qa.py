@@ -1,0 +1,118 @@
+"""toon_qa: each fault a puppet can have is caught where it was planted, the same film without the faults is clean, and
+working a frame out without drawing it (Toon.dry) gives the figures the drawn frame has."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT = os.path.join(ROOT, "scripts", "toon_qa.py")
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import _common as _c  # noqa: E402
+import toon_qa as tq  # noqa: E402
+
+try:
+    CHROME = _c.find_chrome()
+except Exception:
+    CHROME = None
+needs_chrome = pytest.mark.skipif(not CHROME, reason="needs Chrome")
+
+PAGE = """<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c" width="960" height="540"></canvas>
+<script src="toon/pen.js"></script><script src="toon/people.js"></script><script src="toon/stage.js"></script>
+<script src="toon/places.js"></script><script src="toon/things.js"></script><script src="toon/explain.js"></script><script>
+const T = Toon, N = T.places, A = T.A, s = new T.Stage(c.getContext('2d'), {W: 960, H: 540}), BAD = %(bad)s;
+const ann = T.person({id: 'ann', hair: 'bun', outfit: {kind: 'tee', col: '#d9a441'}}), bo = T.person({id: 'bo', hair: 'short'});
+const alive = (pose, i = 0) => (t) => A.alive(T.P(pose), t, i), base = (t, o) => { s.begin(t, o); N.sky(s); N.ground(s, {col: '#a9b56e'}); };
+const SHOTS = {
+  slide: (t) => { base(t); const g = T.go({x0: -2, x1: 2, t0: 0, t1: 2.6}); s.person(ann, BAD ? alive('stand') : (t) => g.apply(alive('stand')(t), t), {x: g.x(t)}); s.end(); },
+  jump: (t) => { base(t); s.person(ann, alive('stand'), {x: BAD && t > 4.4 ? 1.5 : -.5}); s.end(); },
+  floats: (t) => { base(t); s.person(ann, alive('stand'), {x: 0, y: .6, on: BAD ? '' : 'a rock'}); s.end(); },
+  water: (t) => { s.begin(t); N.sky(s); N.ground(s, {z1: 2}); N.water(s, {z0: 2}); s.person(ann, alive('stand'), {x: 0, z: BAD ? 4 : 1}); s.end(); },
+  cut: (t) => { base(t, {cam: {tall: .9, at: BAD ? .42 : .95}}); s.person(ann, alive('stand'), {x: 0}); s.end(); },
+  hidden: (t) => { base(t); s.person(ann, alive('stand'), {x: 0, z: .5}); s.person(bo, alive('stand', 2), {x: BAD ? .05 : 1.2}); s.end(); },
+  bubble: (t) => { base(t); const a = s.person(ann, alive('stand'), {x: -1}), b = s.person(bo, alive('stand', 2), {x: .5}); s.end();
+    T.explain(s, {t}).say(a, ['apple'], {w: 260, h: 190, side: 1, dx: BAD ? 262 : -160, dy: BAD ? 190 : -20}); },
+  reach: (t) => { base(t); s.person(ann, (t) => A.alive(T.P('stand', {wr: 1, hrA: [BAD ? .9 : .25, -.55]}), t), {x: 0}); s.end(); },
+};
+const ids = Object.keys(SHOTS);
+window.filmShots = ids.map((id, i) => ({id, start: i * 3, end: i * 3 + 3}));
+window.filmReady = Promise.resolve('ok');
+window.seek = (t) => { const i = Math.min(ids.length - 1, Math.floor(t / 3 + 1e-9)), u = t - i * 3; SHOTS[ids[i]](ids[i] === 'jump' ? u + 3 : u); };
+</script>"""
+KIND = {"slide": "SLIDE", "jump": "JUMP", "floats": "FLOATS", "water": "WATER", "cut": "CUT", "hidden": "HIDDEN", "bubble": "HIDDEN",
+        "reach": "REACH"}
+
+
+def _film(tmp_path, bad):
+    shutil.copytree(os.path.join(ROOT, "assets", "html", "toon"), tmp_path / "toon")
+    (tmp_path / "film.html").write_text(PAGE % {"bad": "true" if bad else "false"})
+    (tmp_path / "timeline.json").write_text(json.dumps({"fps": 30, "duration": 3 * len(KIND), "lines": []}))
+    return str(tmp_path)
+
+
+def _run(d, *extra):
+    r = subprocess.run([sys.executable, SCRIPT, d, "--json", *extra], capture_output=True, text=True)
+    assert r.stdout.strip().startswith("["), r.stdout + r.stderr
+    return r.returncode, json.loads(r.stdout)
+
+
+@needs_chrome
+def test_every_planted_fault_is_caught_in_its_own_shot(tmp_path):
+    code, found = _run(_film(tmp_path, True))
+    red = {(x["shot"], x["kind"]) for x in found if x["red"]}
+    assert red == set(KIND.items())
+    assert code == 1
+
+
+@needs_chrome
+def test_the_same_film_done_right_has_no_red(tmp_path):
+    code, found = _run(_film(tmp_path, False))
+    assert [x for x in found if x["red"]] == [] and code == 0
+
+
+@needs_chrome
+def test_a_frame_worked_out_is_the_frame_drawn(tmp_path):
+    d = _film(tmp_path, False)
+    times = [0.4, 1.7, 7.2, 16.0, 19.5, 22.1]
+    dry, _ = tq.read(d, "film.html", times)
+    drawn, _ = tq.read(d, "film.html", times, dry=False)
+    for a, b in zip(dry, drawn):
+        for f in (a, b):
+            for p in f["people"]:
+                p.pop("bg")
+        assert a["people"] == b["people"] and a["notes"] == b["notes"]
+
+
+@needs_chrome
+def test_a_page_without_the_kit_passes_and_says_so(tmp_path):
+    (tmp_path / "film.html").write_text("<canvas width=960 height=540></canvas><script>window.seek = (t) => {}; window.filmReady = Promise.resolve('ok')</script>")
+    (tmp_path / "timeline.json").write_text('{"fps": 30, "duration": 1, "lines": []}')
+    r = subprocess.run([sys.executable, SCRIPT, str(tmp_path)], capture_output=True, text=True)
+    assert r.returncode == 0 and "does not use the toon kit" in r.stdout
+
+
+def test_acting_boxes_leave_out_the_crowd_and_the_unseen():
+    p = lambda box, crowd=False: {"box": box, "crowd": crowd}                     # noqa: E731
+    f = {"W": 1000, "H": 500, "people": [p([100, 50, 200, 450]), p([300, 50, 400, 450], True), p([-300, 50, -200, 450])],
+         "beasts": [{"kind": "horse", "box": [500, 100, 900, 450]}]}
+    assert tq.boxes([f, None]) == [[[.1, .1, .2, .9], [.5, .2, .9, .9]], []]
+
+
+def test_a_head_shaken_is_not_a_rewind_and_a_push_that_returns_still_is(monkeypatch):
+    np = pytest.importorskip("numpy")
+    import rewind_qa as rq
+    rng = np.random.default_rng(5)
+    base = np.repeat(np.repeat(rng.random((12, 20)) * 255, 8, 0), 8, 1)[:rq.H, :rq.W].astype(np.float32)
+    swing = lambda f: int(round(14 * np.sin(np.pi * min(f, 40) / 40)))             # noqa: E731   out and back once, then still
+    head = np.stack([base] * 70)
+    for f in range(70):
+        head[f, 15:75, 40:100] = np.roll(base, swing(f), axis=1)[15:75, 40:100]
+    push = np.stack([np.roll(base, swing(f), axis=1) for f in range(70)])
+    monkeypatch.setattr(tq, "read", lambda d, page, times, **k: ([{"W": 160, "H": 90, "beasts": [], "people": [
+        {"crowd": False, "box": [40, 15, 100, 75]}]}] * len(times), (None, None)))
+    acting = rq.acting_of("film")
+    assert rq.returns(head, 0, 70) and not rq.returns(head, 0, 70, acting)
+    assert rq.returns(push, 0, 70, acting)

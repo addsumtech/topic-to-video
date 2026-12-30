@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """rewind_qa — does the picture ever go BACKWARDS? Read from the delivered pixels, on ANY render path.
 
-    python3 scripts/rewind_qa.py <video.mp4> [--plan _plan.json | --cuts 255,450,...] [--json out.json]
+    python3 scripts/rewind_qa.py <video.mp4> [--plan _plan.json | --cuts 255,450,...] [--film <film_dir> [--from A]] [--json out.json]
     python3 scripts/rewind_qa.py --calibrate          # the synthetic controls must separate
 
 WHY. The owner saw the same defect three times in one week, each time on a path no gate read: two back-to-back
@@ -15,6 +15,10 @@ WHAT IT MEASURES (160x90 luma, the shots from the film's own plan when given, el
           and comes BACK to (nearly) that state within RETURN_WINDOW: a reset, a ping-pong push ("拉进又拉出"), a
           rotation that turns back. Periodic motion (a region returning twice or more in the window: a spinning
           proton, an ambient loop) is a loop by design and not reported. A plan segment of kind "loop" is skipped.
+--film: the folder whose film.html drew the video (--from: the film's frame the video starts at). A drawn person who shakes
+their head, waves or takes a step and steps back leaves a picture and comes back to it because that is what they are
+doing: on a page made with the toon kit the regions where somebody is acting are left out (toon_qa.boxes, asked of the
+page only when a RETURN was found), and what goes back ROUND them, a push or a reset, is still one.
 Exit 0 clean · 1 a REPLAY or RETURN · 2 the video could not be read (UNMEASURED). Every run prints a scope line."""
 import json
 import os
@@ -80,7 +84,34 @@ def replays(F, cuts):
     return out
 
 
-def returns(F, a, z):
+def acting_of(film_dir, start=0, fps=30.0):
+    """f(a, z) -> f2(i, j) -> which tiles have somebody acting on them between frames i and j; None when the page has nobody"""
+    def shot(a, z):
+        import _filmpage as fp
+        import toon_qa
+        at = list(range(a, z, 3))
+        try:
+            got, _ = toon_qa.read(film_dir, "film.html", [(start + f) / fps for f in at])
+        except (fp.PageError, OSError) as e:
+            print("[rewind] WARN the page could not be asked who is acting: %s" % e)
+            return None
+        if got is None:
+            return None
+        per = toon_qa.boxes(got)
+
+        def mask(i, j):
+            m = np.zeros((TY, TX), bool)
+            for f, bs in zip(at, per):
+                if i - 3 <= f <= j + 3:
+                    for x0, y0, x1, y1 in bs:
+                        m[max(0, int((y0 - .02) * TY)):max(0, int(np.ceil((y1 + .02) * TY))),
+                          max(0, int((x0 - .02) * TX)):max(0, int(np.ceil((x1 + .02) * TX)))] = True
+            return m.ravel()
+        return mask
+    return shot
+
+
+def returns(F, a, z, acting=None):
     """RETURN events inside frames [a, z): the regions that CHANGED come back TOGETHER. A rewind is coherent — the line
     that was cleared is retyped to the same place, the push returns the whole frame — while a camera sliding over
     repeating texture (chart bars, lines of type) makes single tiles look like an earlier frame by coincidence: on the
@@ -94,7 +125,7 @@ def returns(F, a, z):
     win = RETURN_WINDOW // STEP
     struct = T.std(axis=2).max(axis=0) >= MIN_TILE_SPREAD
     struct[(TY - 1) * TX:] = False      # the caption band (bottom row): karaoke and line changes are judged by caption gates
-    first = None
+    first, asked, mask = None, False, None
     for i in range(m):
         j_end = min(m, i + win + 1)
         if j_end - i < 4:
@@ -139,6 +170,13 @@ def returns(F, a, z):
             sdp = float(T[i + 1 + peak][lt].std(axis=1).mean())
             if sdp > TRANSIENT * sd0 + 2.0:
                 continue
+            if acting:
+                if not asked:
+                    asked, mask = True, acting(a, z)
+                if mask is not None:
+                    rest = lt & ~mask(idx[i], idx[i + 1 + b])
+                    if rest.sum() < 2 or (rest & back[b]).sum() < COHERENT * rest.sum():
+                        continue
             first = [{"kind": "RETURN", "span": (idx[i], idx[i + 1 + b]), "frame": idx[i + 1 + peak], "msg": "inside the shot %d-%d: %d region(s) leave the picture of frame %d "
                      "(furthest at frame %d) and ALL come back to it at frame %d — a reset, a ping-pong push or a move that turns back"
                      % (a, z, nl, idx[i], idx[i + 1 + peak], idx[i + 1 + b])}]
@@ -169,7 +207,7 @@ def _cycles_again(F, f0, lag, ks):
     return False
 
 
-def judge(path, plan=None, cuts=None):
+def judge(path, plan=None, cuts=None, acting=None):
     F = frames(path)
     if F is None:
         return None, "the video could not be read"
@@ -187,7 +225,7 @@ def judge(path, plan=None, cuts=None):
     for a, z, kind in segs:
         if kind == "loop":
             continue
-        probs += returns(F, a, z)
+        probs += returns(F, a, z, acting)
     return probs, "%d frames, %s" % (n, scope)
 
 
@@ -248,7 +286,9 @@ def main(argv):
         return calibrate()
     plan = json.load(open(argv[argv.index("--plan") + 1])) if "--plan" in argv else None
     cuts = [int(x) for x in argv[argv.index("--cuts") + 1].split(",") if x.strip()] if "--cuts" in argv else None
-    probs, scope = judge(argv[0], plan, cuts)
+    film = argv[argv.index("--film") + 1] if "--film" in argv else None
+    who = acting_of(film, int(argv[argv.index("--from") + 1]) if "--from" in argv else 0, float((plan or {}).get("fps") or 30)) if film else None
+    probs, scope = judge(argv[0], plan, cuts, who)
     if probs is None:
         print("[rewind] UNMEASURED: %s" % scope)
         return 2

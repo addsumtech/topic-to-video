@@ -30,7 +30,8 @@ comes from the sources or is declared), fact_qa (every spoken line and stated la
 it reads now), picture_legibility_qa (a picture on screen that shows almost nothing), blur_qa (a real picture
 held out of focus), placeholder_qa (a screen showing empty bars or blocks where its content should be) and imagefetch --check (every picture the page names says where it came from, under a licence a film may carry); with a shot_plan.json,
 photo_print check (a person cut out of a real photograph belongs to the frame around them, and the shot says it is a reconstruction);
-with a stage3d page, stage_contacts_qa (nothing passes through anything); pan_speed_qa (no camera whip that strobes);
+with a stage3d page, stage_contacts_qa (nothing passes through anything); with a toon page, toon_qa (its people stand on the
+ground, reach what they touch and show their faces); pan_speed_qa (no camera whip that strobes);
 repetition_qa (advisory: one staging repeated as the film's device); with a shot_plan.json or timeline.json, light_match_qa (advisory:
 a straight cut inside one sequence that flips the light warm <-> cool); banding_qa (dark gradients stepping after the
 encode; scripts/film_deliver.py --encode adds the grain finish that fixes it); mix (a film with music in audio/ ships
@@ -60,8 +61,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # the checks that read the page and the plans, not the frames: run before the full render (`--page`), where a red
 # costs an edit instead of a render (the Gemini 4 build, 2026-12-11: copy, images and captions found after the render
 # cost a second full one; caption size is now the animatic's)
-PAGE_CHECKS = ("overlaps", "copy", "facts", "pictures", "blur", "placeholders", "images", "contacts", "voice", "shot plan",
-               "realism")
+PAGE_CHECKS = ("overlaps", "copy", "facts", "pictures", "blur", "placeholders", "images", "contacts", "figures", "voice",
+               "shot plan", "realism")
 # A CRAFT finding is a place to look, not a defect: printed as LOOK, never red. WHY (2026-12-22): 23 of the 33
 # last whole-film records (_qc.json) still held a red glide, and a keyword count of the films' notes finds a glide, shake
 # or pan-speed red argued away about three times as often as fixed; slide-maker v3 lost pushes the user had approved to a glide red. What
@@ -69,6 +70,14 @@ PAGE_CHECKS = ("overlaps", "copy", "facts", "pictures", "blur", "placeholders", 
 # back in time, a dropped frame.
 LOOK = ("glide", "shake", "pan speed", "soft")
 FILM_WIDE = ("repetition", "light", "mix", "shot plan", "voice", "images", "facts", "realism", "photographs")
+
+
+def _uses_toon(d):
+    """True when the film's page draws people with the toon kit (assets/html/toon)."""
+    try:
+        return "toon/people.js" in open(os.path.join(d, "film.html"), encoding="utf-8").read()
+    except (OSError, UnicodeDecodeError):
+        return False
 
 
 def _type_clock(d):
@@ -88,7 +97,8 @@ def checks(d, video, plan, span=None, page_dir=None):
     pspan = ["--frames", "%d-%d" % span] if span else []
     base = [
         ("flash", [py, os.path.join(HERE, "flash_qa.py"), video]),
-        ("rewind", [py, os.path.join(HERE, "rewind_qa.py"), video, "--plan", plan]),
+        ("rewind", [py, os.path.join(HERE, "rewind_qa.py"), video, "--plan", plan]
+         + (["--film", page_dir, "--from", str(span[0] if span else 0)] if _uses_toon(page_dir) else [])),
         ("glide", [py, os.path.join(HERE, "picture_glide_qa.py"), d, "--video=" + video, "--jobs=%d" % max(2, (os.cpu_count() or 4) // 4)]),
         ("empty", [py, os.path.join(HERE, "empty_frame_qa.py"), video]),
         ("shake", [py, os.path.join(HERE, "shake_qa.py"), video]),
@@ -110,6 +120,8 @@ def checks(d, video, plan, span=None, page_dir=None):
                 ("images", [py, os.path.join(HERE, "imagefetch.py"), "--check", page_dir])]
         if os.path.isfile(os.path.join(page_dir, "shot_plan.json")):
             out.append(("photographs", [py, os.path.join(HERE, "photo_print.py"), "check", page_dir]))
+    if _uses_toon(page_dir):
+        out.append(("figures", [py, os.path.join(HERE, "toon_qa.py"), page_dir] + pspan))
     if _uses_stage3d(page_dir):
         out.append(("contacts", [py, os.path.join(HERE, "stage_contacts_qa.py"), page_dir] + pspan))
     out.append(("pan speed", [py, os.path.join(HERE, "pan_speed_qa.py"), d]))

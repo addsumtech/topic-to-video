@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""toon_qa — do the drawn people of a toon film (assets/html/toon) stand, reach and show their faces? Read from the page.
+
+    python3 scripts/toon_qa.py <film_dir> [--page film.html] [--frames A-B] [--json]
+
+The kit knows where everyone is, so nothing is guessed from pixels: `Toon.dry = true` makes window.seek(t) work out
+every pose and draw nothing, and this reads `Toon.frame()` at EVERY frame of the film (a minute of film in seconds),
+then draws a frame a second for what lies behind the figures.
+
+RED, what a viewer cannot forgive:
+  SLIDE    a planted foot travels over the floor (more than SLIDE_M in one stance): a figure moved without steps. Move
+           people with Toon.go / Toon.goBeast; somebody carried says so: person(..., {on: 'boat'}).
+  JUMP     a person is somewhere else on the next frame, inside a shot (over JUMP_M): two scores that do not meet.
+  FLOATS   feet in the air for FLOAT_S with nothing under them: `y` lifted and no {on: 'what they stand on'}.
+  WATER    somebody stands on the water, or past the edge of a ground that ends (z1), without {on: ...}.
+  CUT      a face is cut by the frame's edge and stays there.
+  HIDDEN   a face is covered by a nearer person, an animal or a bubble, and stays covered.
+  REACH    a hand is asked for a point the arm cannot reach (`hlA`, `hrA`): it stops in the air short of the thing.
+LOOK, a place to look, never red: FROZEN (somebody in view does not move at all for FROZEN_S: Toon.A.alive), TINY (the
+largest face of a shot is under FACE_PX, so no expression can be read), BUSY (a face over a ground as contrasty as the
+drawing, with no paper halo), VANISH (somebody is gone from the middle of the frame inside a shot).
+Crowds are judged for nothing but SLIDE and WATER. A film without the kit prints that and passes.
+
+WHY. A figure this simple has only its body to act with, so the faults are those of a puppet: it glides, floats, points
+at nothing, hides its face. They are invisible to every pixel check (nothing flashes, nothing is blurred) and plain to
+any viewer. The first toon film (2026-12-30) also turned rewind_qa red for a man shaking his head: `boxes()` gives that
+check the places where somebody is acting, so it judges the picture round them.
+Exit 0 clean, 1 a RED, 2 usage error or a page that cannot be read.
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _common as _c  # noqa: E402
+
+_USAGE = "usage: toon_qa.py <film_dir> [--page film.html] [--frames A-B] [--json]"
+PLANTED = 0.012          # a foot's lift (body heights) under which it is on the ground
+SLIDE_M = 0.16           # metres one foot may creep in one stance (a weight shift, a turn)
+JUMP_M = 0.45            # metres the body may move between two frames of 1/30 s (a sprint is 0.3)
+FLOAT_S = 0.9            # longer than a jump
+HOLD_S = 0.5             # a fault shorter than this is a passage
+REACH = 0.030            # body heights a hand may stop short (a fist's own size)
+FROZEN_S = 2.5
+FACE_PX = 15             # the radius of a head at a 1080 short side under which eyes and mouth are specks
+BUSY = 0.26              # spread of luma behind a figure (0-1): as strong as ink on paper
+
+_DRY = r"""(async (T) => { if (typeof window.seek !== 'function') return {error: 'no window.seek'};
+  if (!window.Toon || !Toon.frame) return {none: true};
+  const out = []; Toon.dry = %DRY%; try { for (const t of T) { Toon.stage = null; await window.seek(t); const s = Toon.stage; if (s && !Toon.dry && !s.report) { s.report = 1; await window.seek(t); } const f = Toon.frame(); if (f) f.t = t; out.push(f); } } finally { Toon.dry = false; } return {frames: out}; })(%T%)"""
+
+
+def read(page_dir, page, times, dry=True, step=150):
+    """([Toon.frame() or None at each time], (the page's shots, its extra cuts)); (None, ...) when the page does not use
+    the kit. PageError when it cannot be read."""
+    import _filmpage as fp
+    port, srv = fp.serve(page_dir)
+    out = []
+    try:
+        pg = fp.FilmPage(port, page)
+        try:
+            for i in range(0, len(times), step):
+                val = pg.ev(_DRY.replace("%DRY%", "true" if dry else "false").replace("%T%", json.dumps(times[i:i + step])), True) or {}
+                if val.get("error"):
+                    raise fp.PageError(val["error"] + ": the page must expose window.seek(t)")
+                if val.get("none"):
+                    return None, (None, None)
+                out += val["frames"]
+            return out, (pg.film_shots(), pg.film_cuts())
+        finally:
+            pg.close()
+    finally:
+        srv.shutdown()
+
+
+def boxes(frames):
+    """[[x0, y0, x1, y1], ...] in shares of the frame, of everybody acting (people outside a crowd, animals), per frame:
+    what rewind_qa leaves to the acting."""
+    out = []
+    for f in frames:
+        if not f:
+            out.append([])
+            continue
+        W, H = f["W"], f["H"]
+        bs = [p["box"] for p in f["people"] if not p["crowd"]] + [b["box"] for b in f["beasts"]]
+        out.append([[round(b[0] / W, 3), round(b[1] / H, 3), round(b[2] / W, 3), round(b[3] / H, 3)] for b in bs
+                    if b[2] > 0 and b[3] > 0 and b[0] < W and b[1] < H])
+    return out
+
+
+def _runs(flags, least):
+    """[(first, last)] of the runs of True at least `least` long"""
+    out, a = [], None
+    for i, v in enumerate(list(flags) + [False]):
+        if v and a is None:
+            a = i
+        elif not v and a is not None:
+            if i - a >= least:
+                out.append((a, i - 1))
+            a = None
+    return out
+
+
+def _cover(c, r, box):
+    """share of a face (centre, radius) under a box: a 7x7 grid of its disc"""
+    n = hit = 0
+    for i in range(-3, 4):
+        for j in range(-3, 4):
+            if i * i + j * j > 9:
+                continue
+            x, y = c[0] + i * r / 3, c[1] + j * r / 3
+            n += 1
+            hit += box[0] <= x <= box[2] and box[1] <= y <= box[3]
+    return hit / n
+
+
+def _body(p):
+    """what of a nearer person covers others: the head and the trunk, not the reach of the arms"""
+    x, y, r = p["head"][0], p["head"][1], p["headR"]
+    foot = max(p["feet"][0][1], p["feet"][1][1])
+    return [[x - r, y - r, x + r, y + r], [x - r * .8, y + r, x + r * .8, y + (foot - y) * .72]]
+
+
+def judge_shot(frames, fps, name="", first=0):
+    """The faults of one shot's frames: [(kind, red?, first frame, last frame, words)]"""
+    out, tracks = [], {}
+    for i, f in enumerate(frames):
+        seen = {}
+        for p in (f or {}).get("people", []):
+            k = p["key"]
+            seen[k] = seen.get(k, 0) + 1
+            tracks.setdefault((k, seen[k]), {})[i] = p
+    who = lambda p: p["id"] or "somebody at x=%.1f z=%.1f" % (p["x"], p["z"])                       # noqa: E731
+    hold = max(2, int(HOLD_S * fps))
+
+    def add(kind, red, a, b, words):
+        out.append((kind, red, first + a, first + b, words))
+    slides = water = 0
+    for tr in tracks.values():
+        at = sorted(tr)
+        p0 = tr[at[0]]
+        for foot in (0, 1):                              # each stance of each foot
+            start, last = None, None
+            for i in at:
+                p = tr[i]
+                down = p["lift"][foot] < PLANTED and p["y"] < .02 and not p["on"]
+                if down and start is not None and last == i - 1 and abs(p["step"][foot] - tr[last]["step"][foot]) < JUMP_M:      # further in one frame: JUMP's
+                    if abs(p["step"][foot] - tr[start]["step"][foot]) > SLIDE_M:
+                        slides += 1
+                        if not p["crowd"] or slides < 3:
+                            add("SLIDE", True, start, i, "%s slides over the floor: a planted foot moved %.2f m (walk them with Toon.go, or say "
+                                "what carries them: {on: 'cart'})" % (who(p), abs(p["step"][foot] - tr[start]["step"][foot])))
+                        start = None
+                        break
+                elif down:
+                    start = i
+                else:
+                    start = None
+                last = i
+        wet = [i in tr and not tr[i]["on"] and tr[i]["y"] < .3 and _off_ground(frames[i], tr[i]) for i in range(len(frames))]
+        for a, b in _runs(wet, hold)[:1]:
+            water += 1
+            if not p0["crowd"] or water < 3:
+                add("WATER", True, a, b, "%s stands %s: bring them onto the ground, or say what they stand on ({on: 'raft'})" % (
+                    who(p0), _off_ground(frames[a], tr[a])))
+        if p0["crowd"]:
+            continue
+        for i, j in zip(at, at[1:]):
+            d = max(abs(tr[j]["x"] - tr[i]["x"]), abs(tr[j]["z"] - tr[i]["z"]) * .5)
+            if j == i + 1 and d > JUMP_M * max(1.0, 30.0 / fps):
+                add("JUMP", True, i, j, "%s is %.1f m away on the next frame" % (who(p0), d))
+                break
+        air = [i in tr and tr[i]["y"] > .05 and not tr[i]["on"] for i in range(len(frames))]
+        for a, b in _runs(air, int(FLOAT_S * fps))[:1]:
+            add("FLOATS", True, a, b, "%s hangs %.2f m above the ground: say what they stand on ({on: 'steps'}) or put them down" % (who(p0), tr[a]["y"]))
+        cut = []
+        for i in range(len(frames)):
+            f, p = frames[i], tr.get(i)
+            if not p:
+                cut.append(False)
+                continue
+            (x, y), r = p["head"], p["headR"]
+            inside = -r < x < f["W"] + r and -r < y < f["H"] + r
+            cut.append(inside and (x - r * .9 < 0 or x + r * .9 > f["W"] or y - r * .9 < 0 or y + r * .9 > f["H"]))
+        for a, b in _runs(cut, hold)[:1]:
+            if abs(tr[a]["head"][0] - tr[b]["head"][0]) < 2 * tr[a]["headR"]:       # not somebody walking in or out
+                add("CUT", True, a, b, "%s's face is cut by the frame's edge" % who(p0))
+        hid, by = [], ""
+        for i in range(len(frames)):
+            p, f = tr.get(i), frames[i]
+            h = False
+            if p and 0 < p["head"][0] < f["W"]:
+                for q in f["people"]:
+                    if q["z"] < p["z"] - .02 and not q["crowd"] and any(_cover(p["head"], p["headR"], b) > .4 for b in _body(q)):
+                        h, by = True, q["id"] or "a nearer person"
+                for q in f["notes"]:
+                    if _cover(p["head"], p["headR"], q["box"]) > .4:
+                        h, by = True, "a " + q["kind"]
+            hid.append(h)
+        for a, b in _runs(hid, hold)[:1]:
+            add("HIDDEN", True, a, b, "%s's face is covered by %s" % (who(p0), by))
+        far = [i in tr and tr[i]["over"] > REACH for i in range(len(frames))]
+        for a, b in _runs(far, hold)[:1]:
+            m = max(tr[i]["over"] * tr[i]["tall"] for i in range(a, b + 1))
+            add("REACH", True, a, b, "%s's hand stops %.2f m short of the point it is asked to touch: bring them nearer" % (who(p0), m))
+        in_view = [i for i in at if 0 < tr[i]["head"][0] < frames[i]["W"] and 0 < tr[i]["head"][1] < frames[i]["H"]]
+        n = int(FROZEN_S * fps)
+        still = [False] * len(frames)
+        for i, j in zip(in_view, in_view[1:]):
+            a, b = tr[i], tr[j]
+            still[j] = j == i + 1 and a["face"] == b["face"] and max(abs(u - v) for u, v in zip(a["pose"], b["pose"])) * a["px"] < .04
+        for a, b in _runs(still, n)[:1]:
+            add("FROZEN", False, a, b, "%s does not move at all for %.1f s: a breath and a blink (Toon.A.alive)" % (who(p0), (b - a) / fps))
+        if at[-1] < len(frames) - 2 and frames[-1]:
+            x, W = tr[at[-1]]["head"][0], frames[-1]["W"]
+            if W * .08 < x < W * .92:
+                add("VANISH", False, at[-1], at[-1], "%s is gone from the middle of the frame" % who(p0))
+        busy = [i for i in at if tr[i].get("bg") and tr[i]["bg"][1] > BUSY and not tr[i]["halo"]]
+        if busy:
+            add("BUSY", False, busy[0], busy[-1], "%s stands before a ground as contrasty as the drawing: quieten it there, or give a halo" % who(p0))
+    faces = [p["headR"] / (min(f["W"], f["H"]) / 1080.0) for f in frames if f for p in f["people"] if not p["crowd"]]
+    if faces and max(faces) < FACE_PX:
+        add("TINY", False, 0, len(frames) - 1, "no face in the shot is larger than %.0f px: an expression cannot be read (a wide shot needs no "
+            "acting; one that acts comes closer)" % (2 * max(faces)))
+    return out
+
+
+def _off_ground(f, p):
+    """'on the water' / 'past the end of the ground' when nothing is under a person's feet, else ''"""
+    for w in f["waters"]:
+        if w["z0"] + .1 < p["z"] < w["z1"]:
+            return "on the water"
+    if f["floors"] and p["z"] > max(g["z1"] for g in f["floors"]) + .1:
+        return "past the end of the ground"
+    return ""
+
+
+def cuts_of(d, n, fps, shots=None, cuts=None):
+    """[(name, first frame, end frame)] of the film's shots: the cut plan's, else the page's own, else the whole length"""
+    try:
+        import film_plan
+        plan = film_plan.load(d) or film_plan.make(d, shots, cuts, fps)
+    except ValueError:
+        plan = None
+    segs = (plan or {}).get("segments") or []
+    return [(s.get("id") or "", s["start"], min(n, s["end"])) for s in segs if s["start"] < n] or [("", 0, n)]
+
+
+def main(argv):
+    _c.refuse_unknown(argv, valued=("page", "frames"), switches=("json",), usage=_USAGE)
+    span, page = _c.frame_span(argv), _c.argflag(argv, "page", "film.html")
+    args = [a for a in argv if not a.startswith("--") and a not in (page, _c.argflag(argv, "frames", None))]
+    if len(args) != 1:
+        print(_USAGE, file=sys.stderr)
+        return 2
+    d = os.path.abspath(args[0])
+    if not os.path.isfile(os.path.join(d, page)):
+        print("toon_qa: no page at %s" % os.path.join(d, page), file=sys.stderr)
+        return 2
+    import _filmpage as fp
+    fps = _c.plan_fps(d)
+    n = fp.film_frames_count(d, fps)
+    if not n:
+        print("toon_qa: %s has no _plan.json or timeline.json: the film's length is unknown" % d, file=sys.stderr)
+        return 2
+    n = int(n)
+    a, z = span or (0, n)
+    try:
+        got, own = read(d, page, [f / fps for f in range(a, z)])
+        if got is None:
+            print("[toon_qa] OK  the page does not use the toon kit: nothing to judge")
+            return 0
+        look = sorted({min(z - 1, a + int((k + .5) * fps)) for k in range(int((z - a) / fps) + 1)})
+        for f, r in zip(look, read(d, page, [f / fps for f in look], dry=False, step=10)[0] or []):
+            for p, q in zip((got[f - a] or {}).get("people", []), (r or {}).get("people", [])):
+                p["bg"] = q["bg"]
+    except fp.PageError as e:
+        print("toon_qa: %s" % e, file=sys.stderr)
+        return 2
+    found = []
+    for name, s, e in cuts_of(d, n, fps, *own):
+        s, e = max(s, a), min(e, z)
+        if e > s:
+            found += [(name,) + x for x in judge_shot(got[s - a:e - a], fps, name, s)]
+    red = [x for x in found if x[2]]
+    if "--json" in argv:
+        print(json.dumps([{"shot": x[0], "kind": x[1], "red": x[2], "start": x[3] / fps, "end": x[4] / fps, "msg": x[5]} for x in found]))
+        return 1 if red else 0
+    for name, kind, is_red, s, e, words in found:
+        print("%-6s %-7s %6.2f-%.2fs %s %s" % ("RED" if is_red else "LOOK", kind, s / fps, e / fps, name, words))
+    seen = sum(len(f["people"]) for f in got if f)
+    print("[toon_qa] %s  %d red, %d to look at; %d frames read, %.1f figures a frame" % (
+        "RED" if red else "OK", len(red), len(found) - len(red), len(got), seen / max(1, len(got))))
+    return 1 if red else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

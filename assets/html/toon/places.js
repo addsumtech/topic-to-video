@@ -50,6 +50,7 @@
 
   // the ground, from the horizon to the viewer's feet. marks: grass | sand | snow | stones | furrow | tiles | mud | none; quiet: below this line (px) no marks are drawn (the caption's home); z1 + edge: it ends z1 metres off, a quay or a stage before a picture
   function ground(s, o = {}) {
+    s.floors.push({z1: o.z1 || 1e9}); if (T.dry) return;
     const g = s.g, L = s.L, col = o.col || '#a8b070', far = o.far || col, z1 = o.z1 || 3000, y0 = Math.max(s.Y(0, z1), -s.H), t0 = s.tint(s.cam.x, Math.min(z1, L.reach * 1.2)), tm = s.tint(s.cam.x, 18), tn = s.tint(s.cam.x, 0), W = s.W;
     const yS = s.Y(0, 0), q = g.createLinearGradient(0, y0, 0, Math.max(yS + 1, s.H)), u = (y) => clamp((y - y0) / (Math.max(yS + 1, s.H) - y0)); q.addColorStop(0, css(t0(far))); q.addColorStop(u(s.Y(0, 40)), css(s.tint(0, 40)(blend(far, col, .5)))); q.addColorStop(Math.max(u(s.Y(0, 40)), u(s.Y(0, 14))), css(tm(col))); q.addColorStop(Math.max(u(s.Y(0, 14)), u(yS)), css(tn(col))); q.addColorStop(1, css(tn(o.near || times(col, '#eae6ee')))); g.fillStyle = q; g.fillRect(-W, y0, W * 3, s.H * 3 - y0);
     if (o.line !== 0 && (!o.z1 || o.edge)) { const pen = new Pen(g, {px: 1, K: 1, tint: s.tint(s.cam.x, Math.min(300, L.reach * .8))}); pen.line([[-W * .1, y0], [W * .5, y0 + 1.5], [W * 1.1, y0]], {w: o.edge ? 4.4 : 2.6, r: 40}); }
@@ -65,6 +66,7 @@
   }
   // water between z0 (this shore) and z1 (the far one): bands of light, short strokes that travel, a wet edge
   function water(s, o = {}) {
+    s.waters.push({z0: o.z0 == null ? 2 : o.z0, z1: o.z1 || 2000}); if (T.dry) return;
     const g = s.g, z0 = o.z0 == null ? 2 : o.z0, z1 = o.z1 || 2000, y1 = s.Y(0, z1), y0 = Math.min(s.Y(0, Math.max(z0, -s.dist * .7)), s.H * 1.5), W = s.W, col = o.col || '#6f9fb0', a = s.tint(s.cam.x, Math.min(z1, s.L.reach)), b = s.tint(s.cam.x, Math.max(0, z0)); g.fillStyle = vgrad(g, y1, y0, [a(blend(col, s.L.sky ? s.L.sky[2] : col, .55)), b(col)]); const e = []; for (let i = 0; i <= 40; i++) e.push([lerp(-W * .05, W * 1.05, i / 40), y0 + (z0 > -s.dist * .6 ? 5 * noise(i * .5 + (o.seed || 0), 3) + 2.5 * Math.sin(s.t * 1.4 + i * .6) : 0)]);
     g.beginPath(); g.moveTo(-W * .05, y1); g.lineTo(W * 1.05, y1); for (const p of e.slice().reverse()) g.lineTo(...p); g.closePath(); g.fill(); const pen = new Pen(g, {px: 1, K: 1, tint: b}); if (y0 < s.H) { pen.line(e, {w: 3.0, r: 6, col: times(col, '#7f8aa0')}); pen.line(e.map((p) => [p[0], p[1] - 7]), {w: 2.2, r: 6, col: blend(col, '#ffffff', .7)}); }
     const n = o.waves == null ? 90 : o.waves; for (let i = 0; i < n; i++) { const u = Math.pow(hash(i * 3 + 1), 1.7), y = lerp(y1 + 3, y0 - 8, u), k = lerp(.12, 1, u), l = (30 + 70 * hash(i * 7 + 2)) * k * (s.H / 1080), sp = W * 1.2, x = ((hash(i * 11 + 5) * sp + s.t * (o.flow == null ? 14 : o.flow) * k - s.cam.x * s.k0 * k) % sp + sp) % sp - W * .1, v = .5 + .5 * Math.sin(s.t * 1.3 + i * 2.1); if (y > (o.quiet || s.H * .845)) continue; pen.line([[x, y], [x + l * .3, y - 4 * k], [x + l * .7, y + 1.5 * k], [x + l, y - 2 * k]], {w: 2.8 * k + .5, w1: 1, r: l * .3, a: .45 + .5 * v, col: i % 3 ? blend(col, '#ffffff', .62) : times(col, '#8894ad')}); }

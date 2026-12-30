@@ -43,7 +43,7 @@
     begin(t, o = {}) {
       const g = this.g, H = this.H, C = Object.assign({x: 0, at: .95, y: .50, eye: 1.15, tall: .45, lens: 1.6}, o.cam); this.t = t;
       const name = o.light || 'day', L = typeof name === 'string' ? LIGHT[name] : Object.assign({}, LIGHT[name.from || 'day'], name); if (!L) throw new Error('Toon: no light "' + name + '"; there are ' + Object.keys(LIGHT).join(' '));
-      this.L = L; this.cam = C; this.lamps = o.lamps || []; this.q = []; this.k0 = C.tall * H / 1.7; this.D0 = C.lens * H / this.k0; this.dist = this.D0 - (C.z || 0); this.feet = C.y * H + C.at * this.k0; this.hor = this.feet - C.eye * this.k0; this.eye = C.eye; this.view = Object.assign({x: 0, y: 0, zoom: 1}, o.view); this.people = []; this.wind = o.wind || 0;
+      this.L = L; this.cam = C; this.lamps = o.lamps || []; this.q = []; this.k0 = C.tall * H / 1.7; this.D0 = C.lens * H / this.k0; this.dist = this.D0 - (C.z || 0); this.feet = C.y * H + C.at * this.k0; this.hor = this.feet - C.eye * this.k0; this.eye = C.eye; this.view = Object.assign({x: 0, y: 0, zoom: 1}, o.view); this.people = []; this.beasts = []; this.floors = []; this.waters = []; this.notes = []; this.wind = o.wind || 0; T.stage = this; if (T.dry) return;
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = css(L.sky ? L.sky[2] : this.paper); g.fillRect(0, 0, this.W, H); this.base(g); this.sg.setTransform(1, 0, 0, 1, 0, 0); this.sg.clearRect(0, 0, this.W, H);
     }
     base(g) { const v = this.view, z = v.zoom; g.setTransform(z, 0, 0, z, this.W / 2 - z * (this.W / 2 + v.x), this.H / 2 - z * (this.H / 2 + v.y)); }
@@ -61,17 +61,18 @@
       return new Pen(this.g, Object.assign({px: k, K: px / .85 / (.0125 * k), light: p && p.w > .25 ? unit([p.l.x - x, -((p.l.y || 1) - .9) - .35]) : L.dir, tint: this.tint(x, z), ink: L.ink || T.INK, shade: L.shade, shadeCol: L.shadeCol, font: this.font, fine: k > 42}, o));
     }
     // drawn at once, in metres with x = 0 the world's own: skies, ridges, grounds; far to near is the caller's order
-    layer(z, fn, o) { const g = this.g; g.save(); g.translate(this.X(0, z), this.Y(0, z)); const k = this.k(z); g.scale(k, k); fn(this.pen(z, this.cam.x, o), this); g.restore(); }
+    layer(z, fn, o) { if (T.dry) return; const g = this.g; g.save(); g.translate(this.X(0, z), this.Y(0, z)); const k = this.k(z); g.scale(k, k); fn(this.pen(z, this.cam.x, o), this); g.restore(); }
     // a thing that stands on the ground. o: {x, z, y: lifted, h: its height for the light, shadow: 0 for none, halo, flip, order}
     put(o, fn) { this.q.push(Object.assign({x: 0, z: 0, y: 0}, o, {fn})); }
     person(who, perf, o = {}) {
-      if (!who || !who.b) throw new Error('Stage.person: the first argument is a Toon.person({...})'); const tall = o.tall || who.tall || 1.7, t = this.t, x = typeof o.x === 'function' ? o.x(t) : o.x || 0, z = typeof o.z === 'function' ? o.z(t) : o.z || 0, rec = {id: o.id || who.id || '', x, z, tall};
+      if (!who || !who.b) throw new Error('Stage.person: the first argument is a Toon.person({...})'); const tall = o.tall || who.tall || 1.7, t = this.t, x = typeof o.x === 'function' ? o.x(t) : o.x || 0, z = typeof o.z === 'function' ? o.z(t) : o.z || 0, rec = {id: o.id || who.id || '', key: uid(who), x, z, tall, on: o.on || ''};
+      if (T.dry) { rec.J = T.figurePose(who, perf, t); }
       this.put(Object.assign({}, o, {x, z, person: rec, tallness: tall}), (pen) => {
         pen.at(0, 0, tall, 0, () => { const h = pen.px; pen.s = 1; pen.K = Math.pow(620 / h, .45); pen.fine = h > 105; const J = T.figure(pen, who, perf, t, Object.assign({wind: this.wind}, o, {flip: o.flip})); if (pen.mode === 'draw') { rec.J = J; rec.h = h; } });
       });
       return rec;
     }
-    beast(kind, perf, o = {}) { const t = this.t, x = typeof o.x === 'function' ? o.x(t) : o.x || 0; this.put(Object.assign({}, o, {x}), (pen) => T.beast(pen, kind, perf, t, o)); }
+    beast(kind, perf, o = {}) { const t = this.t, x = typeof o.x === 'function' ? o.x(t) : o.x || 0; this.beasts.push({kind, x, z: o.z || 0, y: o.y || 0, h: o.h || (BEASTS[kind] || {}).h || 1}); this.put(Object.assign({}, o, {x}), (pen) => T.beast(pen, kind, perf, t, o)); }
     // many of them: rows with a little disorder. o: {x: [a, b], z: [a, b], gap (m), who(i), perf(i, t), flip, props(i), move: metres walked at t}
     crowd(o) {
       const g = o.gap || .9, rows = Math.max(1, Math.round((o.z[1] - o.z[0]) / (o.rowGap || g * 1.15))), n = Math.max(1, Math.round((o.x[1] - o.x[0]) / g)); let i = 0;
@@ -82,6 +83,7 @@
       }
     }
     end(o = {}) {
+      if (T.dry) { for (const e of this.q) if (e.person) { e.person.h = this.k(e.z) * e.tallness * this.view.zoom; this.people.push(Object.assign(e.person, this.boxOf(e))); } return; }
       const g = this.g, L = this.L, H = this.H, q = this.q.sort((a, b) => (b.z - a.z) || (a.order || 0) - (b.order || 0));
       if (L.cast && L.cast[2] > 0) {      // the shadow each thing really casts, from its own pose
         const sg = this.sg; for (const e of q) {
@@ -99,13 +101,21 @@
       for (const l of this.lamps) if (l.glow !== 0) this.glow(l.x, l.y || 1, l.z || 0, (l.r || 4) * .55, l.col || '#ffd9a0', .34 * (l.a == null ? 1 : l.a), 1);
       if (o.over) o.over(this); if (this.grain && !o.clean) this.finish(o.edge);
     }
-    glow(x, y, z, r, col, a, flat = 1) { const g = this.g, c = this.at(x, y, z), R = r * this.k(z); g.save(); g.globalCompositeOperation = 'screen'; g.translate(c[0], c[1]); g.scale(1, flat); const q = g.createRadialGradient(0, 0, 0, 0, 0, R); q.addColorStop(0, css(col, a)); q.addColorStop(.35, css(col, a * .45)); q.addColorStop(1, css(col, 0)); g.fillStyle = q; g.fillRect(-R, -R, 2 * R, 2 * R); g.restore(); }
+    glow(x, y, z, r, col, a, flat = 1) { if (T.dry) return; const g = this.g, c = this.at(x, y, z), R = r * this.k(z); g.save(); g.globalCompositeOperation = 'screen'; g.translate(c[0], c[1]); g.scale(1, flat); const q = g.createRadialGradient(0, 0, 0, 0, 0, R); q.addColorStop(0, css(col, a)); q.addColorStop(.35, css(col, a * .45)); q.addColorStop(1, css(col, 0)); g.fillStyle = q; g.fillRect(-R, -R, 2 * R, 2 * R); g.restore(); }
     // the sheet it is all drawn on: a little tooth, the same everywhere, so ink, wash and pictures share one surface
     finish() { const g = this.g; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = .16 * this.grain; g.fillStyle = g.createPattern(this.tooth, 'repeat'); g.fillRect(0, 0, this.W, this.H); g.restore(); }
-    // ---- what a check reads (window.toonReport): where everyone is, and what is behind them, asked before they are drawn
-    boxOf(e) { const r = e.person, J = r.J, h = r.h / this.view.zoom, v = this.view, f = e.flip ? -1 : 1, X = this.X(e.x, e.z), Y = this.Y(e.y, e.z), S = (p) => { const x = X + f * p[0] * h, y = Y + p[1] * h; return [v.zoom * (x - this.W / 2 - v.x) + this.W / 2, v.zoom * (y - this.H / 2 - v.y) + this.H / 2]; }; return {head: S(J.head), headR: J.R * r.h, hands: [S(J.hl), S(J.hr)], elbows: [S(J.el), S(J.er)], feet: [S(J.fl), S(J.fr)], lift: [-J.fl[1], -J.fr[1]], over: J.over, px: r.h, crowd: !!e.crowd, z: e.z, y: e.y || 0, bg: r.bg}; }
+    // ---- what a check reads (scripts/toon_qa.py, Toon.frame()): where everyone is, what they stand on, and what is behind them, asked before they are drawn
+    frame() {
+      const v = this.view, S = (x, y) => [v.zoom * (x - this.W / 2 - v.x) + this.W / 2, v.zoom * (y - this.H / 2 - v.y) + this.H / 2], n = (p) => p.map((q) => Math.round(q * 10) / 10);
+      const people = this.people.map((r) => { const J = r.J, f = r.flip ? -1 : 1, xs = [r.head[0] - r.headR * 1.5, r.head[0] + r.headR * 1.5, ...r.hands.map((q) => q[0]), ...r.elbows.map((q) => q[0]), ...r.feet.map((q) => q[0])], ys = [r.head[1] - r.headR * 1.9, ...r.hands.map((q) => q[1]), ...r.feet.map((q) => q[1])];
+        return {id: r.id, key: r.key, x: r.x, z: r.z, y: r.y, on: r.on, tall: r.tall, crowd: r.crowd, head: n(r.head), headR: r.headR, hands: r.hands.map(n), feet: r.feet.map(n), step: [J.fl, J.fr].map((q) => r.x + f * q[0] * r.tall), lift: r.lift, over: r.over, px: r.px, box: n([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]), pose: [J.head, J.hl, J.hr, J.fl, J.fr, J.hip].flat().map((q) => Math.round(q * 1e4) / 1e4), face: J.p ? [J.p.squeeze, J.p.open, J.p.smile, J.p.brow, J.p.yaw, J.p.pitch, J.p.eye].map((q) => Math.round(q * 1e3) / 1e3) : [], bg: r.bg || null, halo: !!(r.halo != null ? r.halo : this.L.halo)}; });
+      const beasts = this.beasts.map((b) => { const k = this.k(b.z), c = S(this.X(b.x, b.z), this.Y(b.y, b.z)), H = b.h * k * v.zoom; return {kind: b.kind, box: n([c[0] - H * 1.05, c[1] - H * 1.9, c[0] + H * 1.25, c[1]])}; });
+      return {t: this.t, W: this.W, H: this.H, people, beasts, floors: this.floors, waters: this.waters, notes: this.notes.map((q) => ({kind: q.kind, box: n(q.box)}))};
+    }
+    boxOf(e) { const r = e.person, J = r.J, h = r.h / this.view.zoom, v = this.view, f = e.flip ? -1 : 1, X = this.X(e.x, e.z), Y = this.Y(e.y, e.z), S = (p) => { const x = X + f * p[0] * h, y = Y + p[1] * h; return [v.zoom * (x - this.W / 2 - v.x) + this.W / 2, v.zoom * (y - this.H / 2 - v.y) + this.H / 2]; }; return {head: S(J.head), headR: J.R * r.h, hands: [S(J.hl), S(J.hr)], elbows: [S(J.el), S(J.er)], feet: [S(J.fl), S(J.fr)], lift: J.p ? [-J.p.fl[1], -J.p.fr[1]] : [0, 0], over: J.over, px: r.h, flip: !!e.flip, halo: e.halo, crowd: !!e.crowd, z: e.z, y: e.y || 0, bg: r.bg}; }
     behind(e, pen) { if (!this.report || e.crowd) return; const g = this.g, m = g.getTransform(), h = (e.tallness || 1.7) * pen.px, x0 = m.e, y0 = m.f, w = h * .30, X = clamp(x0 - w / 2, 0, this.W - 2) | 0, Y = clamp(y0 - h, 0, this.H - 2) | 0, wd = Math.max(1, Math.min(this.W - X, w | 0)), hd = Math.max(1, Math.min(this.H - Y, h * .55 | 0)), d = g.getImageData(X, Y, wd, hd).data; let s = 0, s2 = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 7) { const l = (.2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]) / 255; s += l; s2 += l * l; n++; } e.person.bg = [s / n, Math.sqrt(Math.max(0, s2 / n - (s / n) * (s / n)))]; }
   }
+  const uid = (who) => (who.id || '') + '#' + (who.sig || '');      // the same person from frame to frame, even when the page makes them anew in every seek
   const unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
   Stage.mix = (a, b, u) => { const o = {}, D = {x: 0, z: 0, at: .95, y: .50, eye: 1.15, tall: .45, lens: 1.6}; for (const k in D) { const p = a[k] == null ? D[k] : a[k], q = b[k] == null ? D[k] : b[k]; o[k] = k === 'tall' || k === 'lens' ? Math.exp(lerp(Math.log(p), Math.log(q), u)) : lerp(p, q, u); } return o; };
 
@@ -164,6 +174,9 @@
     const fn = (pen, H) => pen.at(0, 0, (who.tall || 1.7) / H, 0, () => { pen.s = 1; pen.K = Math.pow(620 / pen.px, .45); pen.fine = pen.px > 105; T.figure(pen, who, seat, t, o); }); fn.hand = (H) => mul(T.skeleton(seat(t), who.b).hl, (who.tall || 1.7) / H); return fn; };
   const paces = (name) => { const G = FOURS[name]; return G.stride / G.duty; };            // shoulder-heights per cycle
   // like Toon.go for four legs: goBeast({kind, gait, x0, x1, t0}) -> {x(t), perf(t), t1}
-  const goBeast = (o) => { const G = FOURS[o.gait || 'trot'], H = o.h || BEASTS[o.kind || 'horse'].h, per = paces(o.gait || 'trot') * H, D = Math.abs(o.x1 - o.x0), d = Math.sign(o.x1 - o.x0) || 1, v = per / G.step, t1 = o.t1 == null ? o.t0 + D / v : o.t1, x = (t) => o.x0 + d * D * clamp((t - o.t0) / (t1 - o.t0)); return {t1, dir: d, x, perf: (t) => Object.assign({gait: o.gait || 'trot', phase: Math.abs(x(t) - o.x0) / per, w: o.keep ? 1 : T.on(t, o.t0 - .1, .3) * (1 - T.on(t, t1 - .2, .3))}, o.pose)}; };
+  const goBeast = (o) => { const n = o.gait || 'trot', G = FOURS[n]; if (!G) throw new Error('Toon: goBeast needs a gait: walk trot gallop'); const H = o.h || BEASTS[o.kind || 'horse'].h, per = paces(n) * H, D = Math.abs(o.x1 - o.x0), d = Math.sign(o.x1 - o.x0) || 1, v = per / G.step, e0 = o.keep ? 0 : Math.min(G.step, D / v), t1 = o.t1 == null ? o.t0 + D / v + e0 : o.t1, T0 = t1 - o.t0, e = o.keep ? 0 : Math.min(G.step, T0 / 2), V = D / (T0 - e);
+    const x = (t) => { const q = clamp(t - o.t0, 0, T0); return o.x0 + d * V * (q < e ? q * q / (2 * e) : q <= T0 - e ? q - e / 2 : T0 - e - (T0 - q) * (T0 - q) / (2 * e)); };      // keep: already moving when we first see it
+    return {t1, dir: d, x, perf: (t) => Object.assign({gait: n, phase: Math.abs(x(t) - o.x0) / per, w: o.keep ? 1 : T.on(t, o.t0, e) * (1 - T.on(t, t1 - e, e))}, o.pose)}; };
+  T.frame = () => T.stage ? T.stage.frame() : null;      // the frame just drawn, as data; Toon.dry = true: seek() then works out where everyone is and draws nothing
   Object.assign(T, {LIGHT, Stage, BEASTS, FOURS, beast, rider, goBeast, unit});
 })(typeof window !== 'undefined' ? window : globalThis);
