@@ -38,6 +38,8 @@ A delivered film was copied, nine faults were put into it, and five were named; 
 - **An old picture, voice or mix can no longer go out as the current one.** Every step now records what it was made from, by content (`_made.json`), and
   `film_status.py`, `film_qc.py` and `film_deliver.py` read that record. Before, each looked at file times and its own list of files: a page whose code sat in
   another folder shipped its old frames, a re-voiced film its old mix, and a missing frame cut a film from 4 seconds to 1.3.
+- **Frames left over from a longer cut no longer hold up a finished film** (`film_deliver.py`): it counted them as the film's own, out of date, and refused
+  to hand over a film that was right.
 - **The cut plan writes itself** (`film_frames.py`, `film_plan.py`). It was written by hand; one in seconds instead of frames left a third of a film's checks
   blind and green. A plan that cannot be true is now refused.
 - **Repeated frames are found** (`cadence_qa.py`, FREEZE): a moving picture that stands still and then jumps on is red, one that stops dead before its cut is a

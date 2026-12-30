@@ -87,6 +87,16 @@ def test_an_edit_anywhere_the_page_loads_from_reaches_the_film_even_three_frames
     assert r.returncode == 0 and "3 of them changed: f_00013-00015" in r.stdout, r.stdout + r.stderr
     assert not any(mf.chain(str(d)).values()), mf.chain(str(d))
 
+    (d / "work" / "frames" / "f_00060.jpg").write_bytes((d / "work" / "frames" / "f_00059.jpg").read_bytes())      # left from a longer cut
+    m = json.loads((d / "_made.json").read_text())
+    k = "old"
+    m["frames"]["work/frames"]["sets"][k] = {"page": "film.html", "fps": 30, "files": {"film.html": {"sha1": "0", "size": 1, "mtime_ns": 1}}}
+    m["frames"]["work/frames"]["ranges"].append([60, 61, k])
+    (d / "_made.json").write_text(json.dumps(m))
+    assert mf.frames_state(str(d))["stale"] == [(60, 60)]
+    r = run("film_deliver.py", d, "--no-copy")
+    assert "is not the film on disk" not in r.stdout, r.stdout + r.stderr
+
     tl = json.loads((d / "timeline.json").read_text())              # the clock the page reads while it runs
     (d / "timeline.json").write_text(json.dumps(dict(tl, note="moved")))
     assert "timeline.json" in mf.chain(str(d))["frames"]

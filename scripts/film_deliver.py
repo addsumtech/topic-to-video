@@ -549,7 +549,10 @@ def not_ready(d, video, timeline):
                              capture_output=True, text=True).stdout.split()
     if made_from.voiced(timeline) and not any(x.startswith("audio") for x in streams):
         return "%s is SILENT and this film has a voice (timeline.json): mix it (scripts/mix.py), then encode" % rel
-    late = [w for w in made_from.chain(d, rel, fps=_c.plan_fps(d)).values() if w]
+    import _filmpage
+    fps = _c.plan_fps(d)
+    n = _filmpage.film_frames_count(d, fps)          # the film's length: frames left over from a longer cut are not in it
+    late = [w for w in made_from.chain(d, rel, n and int(n), fps).values() if w]
     return "%s is not the film on disk: %s" % (rel, "; ".join(late)) if late else None
 
 
