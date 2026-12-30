@@ -67,12 +67,12 @@
     return [...l, ...cap(R[n], l[n], w(1) / 2), ...r.reverse(), ...cap(R[0], sub(mul(R[0], 2), l[0]), w(0) / 2)];
   }
   const area = (p) => { let s = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) s += (p[j][0] - p[i][0]) * (p[j][1] + p[i][1]); return s; };
-  // polygon -> path commands, corners rounded by r (native curves: no facets at any size)
+  // polygon -> path commands, corners rounded by r. A slight turn between two short stretches is a sampled curve, and is drawn as one: no facets at any size
   function trace(P, pts, r) {
     const N = pts.length, q = area(pts) < 0 ? pts.slice().reverse() : pts;                     // one winding, so forms join instead of cutting holes
-    if (!r) { P.moveTo(...q[0]); for (let i = 1; i < N; i++) P.lineTo(...q[i]); P.closePath(); return; }
+    let round = 0; for (let i = 0; i < N; i++) round += len(sub(q[i], q[(i + 1) % N])); round /= 20;
     for (let i = 0; i < N; i++) {
-      const a = q[(i + N - 1) % N], b = q[i], c = q[(i + 1) % N], la = len(sub(a, b)) || 1, lc = len(sub(c, b)) || 1, k = Math.min(r, la * .48, lc * .48);
+      const a = q[(i + N - 1) % N], b = q[i], c = q[(i + 1) % N], la = len(sub(a, b)) || 1, lc = len(sub(c, b)) || 1, short = Math.min(la, lc), k = short < round && (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) > .7 * la * lc ? short * .5 : Math.min(r, short * .48); if (k <= 0) { if (i) P.lineTo(...b); else P.moveTo(...b); continue; }
       const p = add(b, mul(sub(a, b), k / la)), e = add(b, mul(sub(c, b), k / lc)); if (i) P.lineTo(...p); else P.moveTo(...p); P.quadraticCurveTo(b[0], b[1], e[0], e[1]);
     }
     P.closePath();
@@ -82,12 +82,15 @@
     // o: {px: pixels per unit, K, light: [x, y] toward the light (y down), tint: colour -> [r,g,b], ink, shadeCol, shade}
     constructor(g, o) { this.g = g; this.mode = 'draw'; this.px = 1; this.K = 1; this.light = [-.6, -.8]; this.tint = rgb; this.ink = '#1f1d1b'; this.shadeCol = '#8f86a8'; this.shade = .55; this.haloW = .02; this.alpha = 1; this.s = 1; Object.assign(this, o); }
     col(c, a = 1) { return this.mode === 'draw' ? css(this.tint(c), a * this.alpha) : this.flat; }
+    curve(pts) { return curve(pts, Math.round(clamp(this.steps(pts) / (pts.length - 1), 6, 24))); }
+    // a tail, a tusk, a cord: a tapering stroke of colour with its ink round it
+    cord(pts, w, w1, o = {}) { this.shape(this.tube(pts, (u) => lerp(w, w1, u), {curve: 1}), Object.assign({ink: .0105, depth: w * .22}, o)); }
     steps(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += len(sub(pts[i], pts[i - 1])); return Math.round(clamp(L * this.px / 7, 6, 96)); }
     halo(w, col, fn) { if (w <= 0) return; this.mode = 'halo'; this.haloW = w; this.flat = css(this.tint(col)); fn(); this.mode = 'draw'; }
-    tube(pts, w, o = {}) { const f = typeof w === 'function' ? w : () => w; return outline(o.curve ? curve(pts, 8) : sample(pts, o.r == null ? .04 / this.s : o.r, Math.min(48, Math.max(10, this.steps(pts)))), f); }
+    tube(pts, w, o = {}) { const f = typeof w === 'function' ? w : () => w; return outline(o.curve ? this.curve(pts) : sample(pts, o.r == null ? .04 / this.s : o.r, Math.min(48, Math.max(10, this.steps(pts)))), f); }
     line(pts, o = {}) { if (root.Toon.dry) return;
       const kk = this.K / this.s, w = (o.w || .016) * kk, w1 = (o.w1 == null ? o.w || .016 : o.w1) * kk, s = o.seed || 0, u7 = o.even ? 0 : .07, bel = o.belly == null ? .10 : o.belly, h = this.mode === 'halo' ? this.haloW * 2 / this.s : 0;
-      const R = o.curve ? curve(pts, 8) : sample(pts, o.r == null ? .03 / this.s : o.r, this.steps(pts)), g = this.g;
+      const R = o.curve ? this.curve(pts) : sample(pts, o.r == null ? .03 / this.s : o.r, this.steps(pts)), g = this.g;
       const q = outline(R, (u) => Math.max(1.1 / this.px, lerp(w, w1, u) * (1 + bel * Math.sin(u * Math.PI)) * (1 + u7 * noise(u * 5 + s * 9, s))) + h);
       g.fillStyle = this.col(o.col || this.ink, o.a); g.beginPath(); g.moveTo(...q[0]); for (let i = 1; i < q.length; i++) g.lineTo(...q[i]); g.closePath(); g.fill();
     }

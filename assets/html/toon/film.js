@@ -14,12 +14,12 @@
 (function (root) {
   'use strict';
   const T = root.Toon, {clamp, smooth} = T, LEAD = .13;
-  // a line in phrases a viewer reads at a glance: at its punctuation, then in halves; a phrase is up to `max` characters
+  // a line in phrases a viewer reads at a glance: sentence by sentence (the next one is not given away), at its punctuation, then in halves; a phrase is up to `max` characters
   function phrases(l, max) {
     const W = (l.words || []).map((w) => ({s: w.w, t: w.t})); if (!W.length) return [{t: l.start, s: l.text}];
     let at = 0; for (const w of W) { const i = l.text.indexOf(w.s, at); w.i = i < 0 ? at : i; at = w.i + w.s.length; }
     const cut = (a, b) => { const s = l.text.slice(W[a].i, b < W.length ? W[b].i : undefined).trim(); if (s.length <= max || b - a < 2) return [{t: W[a].t, s}]; let best = 0, k = a + 1; for (let j = a + 1; j < b; j++) { const L = l.text.slice(W[a].i, W[j].i), u = L.trim().length / s.length, v = (/[.!?;:\u2014\u3002\uff01\uff1f\uff1b\uff1a]\s*$/.test(L) ? 3 : /[,\uff0c\u3001]\s*$/.test(L) ? 2.4 : 1) - 2.6 * Math.abs(u - .5); if (v > best) { best = v; k = j; } } return [...cut(a, k), ...cut(k, b)]; };
-    const q = cut(0, W.length); q[0].t = l.start; return q;
+    const q = []; let a = 0; for (let j = 1; j <= W.length; j++) if (j === W.length || /[.!?\u3002\uff01\uff1f]['"\u2019\u201d)]*\s*$/.test(l.text.slice(W[a].i, W[j].i)) && !/\b(?:Mr|Mrs|Ms|Dr|St|B\.C|A\.D|[A-Z])\.\s*$/.test(l.text.slice(W[a].i, W[j].i))) { q.push(...cut(a, j)); a = j; } q[0].t = l.start; return q;
   }
   function film(o) {
     const cv = o.canvas || document.querySelector('canvas'), W = cv.width, H = cv.height, u = Math.min(W, H) / 1080, tall = H > W, L = {}, F = {W, H, line: (id) => { if (!L[id]) throw new Error('Toon.film: no line "' + id + '" in timeline.json; there are ' + Object.keys(L).join(' ')); return L[id]; }, on: T.on};

@@ -125,13 +125,13 @@ const who = FAR.map((d, i) => ['adult', 'child'].map((b) => T.person({id: b + ' 
 window.filmShots = ids.map((id, i) => ({id, start: i * L, end: i * L + L}));
 window.filmReady = Promise.resolve('ok');
 window.seek = (t) => { const i = Math.min(ids.length - 1, Math.floor(t / L + 1e-9)), u = t - i * L; s.begin(u, {cam: {tall: .2}}); T.places.ground(s, {});
-  FAR.forEach((d, j) => [1.7, 1.1].forEach((tall, k) => { const x0 = j - 3, g = T.go({x0, x1: x0 + (k ? -d : d), t0: .5, gait: ids[i], tall, t1: k ? .5 + Math.max(1, d) : null}); s.person(who[j][k], (t) => g.apply(T.P('stand'), t), {x: g.x(u), z: j, tall, flip: k === 1}); })); s.end(); };
+  FAR.forEach((d, j) => [1.7, 1.1].forEach((tall, k) => { const x0 = j - 3, g = T.go({x0, x1: x0 + (k ? -d : d), t0: .5, gait: ids[i], tall, t1: k ? .5 + Math.max(1, d) : null, back: j % 2}); s.person(who[j][k], (t) => g.apply(T.P('stand'), t), {x: g.x(u), z: j, tall, flip: (k === 1) !== (j % 2 === 1)}); })); s.end(); };
 })();
 </script>"""
 
 
 @needs_chrome
-def test_no_gait_drags_a_planted_foot_at_any_distance_or_height(tmp_path):
+def test_no_gait_drags_a_planted_foot_at_any_distance_height_or_way_round(tmp_path):
     shutil.copytree(os.path.join(ROOT, "assets", "html", "toon"), tmp_path / "toon")
     (tmp_path / "film.html").write_text(GAITS)
     (tmp_path / "timeline.json").write_text(json.dumps({"fps": 15, "duration": 14 * 6, "lines": []}))
