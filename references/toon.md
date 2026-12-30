@@ -55,7 +55,9 @@ const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: '
   with a line-up of the whole cast at the size of the widest shot; two that can be confused get a different head, not a detail.
 - Lists: `T.HATS HAIR BEARDS OUTFITS PROPS POSES BUILDS`. A wrong name or field is an error that prints the right ones.
 - **Clothes and objects are claims.** Period and rank are checked like a fact (closing side of a robe, stirrups, armour, crops, a
-  weapon a novel gave someone). Say in `NOTES.md` which source each costume rests on. A drawn person claims nothing about a real face.
+  weapon a novel gave someone). A preset is ONE period's cut: `legion` is the Empire's banded plate (the Republic: `armour: 'mail'` and the
+  shield `{kind: 'scutum', oval: 1}`), `hoplite` classical Greece, `knight` a tabard over mail, about 1200-1300, `soldier` East Asian lamellar.
+  Say in `NOTES.md` which source each costume rests on. A drawn person claims nothing about a real face.
 - **Things that act**: `T.person({as: 'smartphone'})`, or `{as: {thing: 'alarm_clock', face: [x, y, r], plate, live: (t) => ({time}), legs: 0},
   limb: '#e9e4d6'}`: any library object with limbs and a face; every pose, gait and act below works on it. On a dark ground give `limb`.
 
@@ -108,4 +110,6 @@ reads `timeline.json`, cuts just before the word, and sets the captions in their
    `film_qc.py` runs it too. A LOOK is opened on the frame.
 2. A sheet of every shot at its turn and at its end, then five full-size frames. Ask of each: who, where, what just happened, without the words?
    Is a hand over a face, a bubble over the one who speaks, a caption over a window?
-3. Counted and dated: parts of every object, side of a robe, number of men, order of events.
+3. Counted and dated: parts of every object, side of a robe, number of men, order of events. Give `agents/fact-checker.md` the sheet and
+   `film.js`, not only the words: in the first three films every number was right and the faults were in the pictures (armour 150 years
+   early, a skull still in the cliff a year after it was dug out, a bookcase in a poor family's room).

@@ -259,10 +259,11 @@ def _off_ground(f, p):
 
 
 def cuts_of(d, n, fps, shots=None, cuts=None):
-    """[(name, first frame, end frame)] of the film's shots: the cut plan's, else the page's own, else the whole length"""
+    """[(name, first frame, end frame)] of the film's shots: the page's own (a cut plan on disk may be from before a line was
+    voiced again), else the cut plan's, else the whole length"""
     try:
         import film_plan
-        plan = film_plan.load(d) or film_plan.make(d, shots, cuts, fps)
+        plan = film_plan.make(d, shots, cuts, fps) if shots else film_plan.load(d) or film_plan.make(d, shots, cuts, fps)
     except ValueError:
         plan = None
     segs = (plan or {}).get("segments") or []

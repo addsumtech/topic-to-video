@@ -154,3 +154,12 @@ def test_a_caption_over_a_bubble_or_a_face_is_red_and_over_an_edge_is_a_look():
     assert kinds(_cap(home, head=(400, 480))) == {("CAPTION", True)}
     assert kinds(_cap(home, other=.12)) == {("CAPTION", False)}
     assert not kinds(_cap(home, notes=[[500, 300, 800, 460]], other=.01))
+
+
+def test_the_pages_own_shots_beat_a_cut_plan_left_from_an_older_voice(tmp_path):
+    """a line voiced again moves every cut; read with the old plan, people "jump" at the new ones"""
+    d = str(tmp_path)
+    (tmp_path / "timeline.json").write_text(json.dumps({"fps": 30, "duration": 4, "lines": []}))
+    (tmp_path / "_plan.json").write_text(json.dumps({"fps": 30, "frames": 90, "segments": [{"id": "a", "start": 0, "end": 30}, {"id": "b", "start": 30, "end": 90}]}))
+    shots = [{"id": "a", "start": 0, "end": 1.5}, {"id": "b", "start": 1.5, "end": 4}]
+    assert tq.cuts_of(d, 120, 30, shots) == [("a", 0, 45), ("b", 45, 120)]
