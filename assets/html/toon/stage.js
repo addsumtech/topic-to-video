@@ -32,6 +32,7 @@
     indoor: {sky: ['#d9cbb0', '#d9cbb0', '#d9cbb0'], sun: null, dir: [-.55, -.83], amb: '#fff6e6', haze: '#cdbd9f', reach: 60, shade: .46, shadeCol: '#927f92', cast: [.35, .35, .22], shadow: '#4d3f4a'},
     lamplit: {sky: ['#2a2230', '#3a2d34', '#4a3630'], sun: null, dir: [.3, -.9], amb: '#a98a86', haze: '#3a2c33', reach: 26, shade: .62, shadeCol: '#4a3a5c', cast: [.2, .3, .42], shadow: '#140e18', edge: '#f4cf95'},
     sea: {sky: ['#5fb3bd', '#2f7f98', '#1d5878'], sun: null, dir: [-.3, -.95], amb: '#c4e2e6', haze: '#2f7f98', reach: 34, shade: .55, shadeCol: '#3f6a92', cast: [.1, .2, .16], shadow: '#0f3350', edge: '#d6f0ee'},      // under water: places.deep
+    space: {sky: ['#080c1e', '#0f1734', '#1a2650'], sun: null, stars: 1, dir: [-.75, -.55], amb: '#e4e9f6', haze: '#16204a', reach: 1e6, shade: .85, shadeCol: '#4a4f86', cast: [0, 0, 0], shadow: '#000000', edge: '#c9d4ee'},      // places.space
     paper: {sky: null, sun: null, dir: [-.6, -.8], amb: '#ffffff', haze: '#f4efe4', reach: 1e6, shade: .50, shadeCol: '#a59db4', cast: [.35, .55, .16], shadow: '#7f7688', flat: 1},
   };
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -73,7 +74,7 @@
       });
       return rec;
     }
-    beast(kind, perf, o = {}) { const t = this.t, x = typeof o.x === 'function' ? o.x(t) : o.x || 0; this.beasts.push({kind, x, z: o.z || 0, y: o.y || 0, h: o.h || (BEASTS[kind] || {}).h || 1}); this.put(Object.assign({}, o, {x}), (pen) => T.beast(pen, kind, perf, t, o)); }
+    beast(kind, perf, o = {}) { const t = this.t, x = typeof o.x === 'function' ? o.x(t) : o.x || 0; const q = typeof perf === 'function' ? perf(t) : perf || {}, G = FOURS[q.gait]; this.beasts.push({kind, x, z: o.z || 0, y: o.y || 0, h: o.h || (BEASTS[kind] || {}).h || 1, id: o.id || '', falls: G && (q.w == null ? 1 : q.w) > .3 ? G.ph.reduce((v, p) => v + Math.floor((q.phase || 0) + p + 1e-6), 0) : null}); this.put(Object.assign({}, o, {x}), (pen) => T.beast(pen, kind, perf, t, o)); }
     // many of them: rows with a little disorder. o: {x: [a, b], z: [a, b], gap (m), who(i), perf(i, t), flip, props(i), move: metres walked at t}
     crowd(o) {
       const g = o.gap || .9, rows = Math.max(1, Math.round((o.z[1] - o.z[0]) / (o.rowGap || g * 1.15))), n = Math.max(1, Math.round((o.x[1] - o.x[0]) / g)); let i = 0;
@@ -110,7 +111,7 @@
       const v = this.view, S = (x, y) => [v.zoom * (x - this.W / 2 - v.x) + this.W / 2, v.zoom * (y - this.H / 2 - v.y) + this.H / 2], n = (p) => p.map((q) => Math.round(q * 10) / 10);
       const people = this.people.map((r) => { const J = r.J, f = r.flip ? -1 : 1, xs = [r.head[0] - r.headR * 1.5, r.head[0] + r.headR * 1.5, ...r.hands.map((q) => q[0]), ...r.elbows.map((q) => q[0]), ...r.feet.map((q) => q[0])], ys = [r.head[1] - r.headR * 1.9, ...r.hands.map((q) => q[1]), ...r.feet.map((q) => q[1])];
         return {id: r.id, key: r.key, x: r.x, z: r.z, y: r.y, on: r.on, flip: r.flip, tall: r.tall, crowd: r.crowd, head: n(r.head), headR: r.headR, hands: r.hands.map(n), feet: r.feet.map(n), step: [J.fl, J.fr].map((q) => r.x + f * q[0] * r.tall), lift: r.lift, over: r.over, px: r.px, box: n([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]), pose: [J.head, J.hl, J.hr, J.fl, J.fr, J.hip].flat().map((q) => Math.round(q * 1e4) / 1e4), face: J.p ? [J.p.squeeze, J.p.open, J.p.smile, J.p.brow, J.p.yaw, J.p.pitch, J.p.eye].map((q) => Math.round(q * 1e3) / 1e3) : [], bg: r.bg || null, halo: !!(r.halo != null ? r.halo : this.L.halo)}; });
-      const beasts = this.beasts.map((b) => { const k = this.k(b.z), c = S(this.X(b.x, b.z), this.Y(b.y, b.z)), H = b.h * k * v.zoom; return {kind: b.kind, box: n([c[0] - H * 1.05, c[1] - H * 1.9, c[0] + H * 1.25, c[1]])}; });
+      const beasts = this.beasts.map((b) => { const k = this.k(b.z), c = S(this.X(b.x, b.z), this.Y(b.y, b.z)), H = b.h * k * v.zoom; return {kind: b.kind, id: b.id, z: b.z, h: b.h, falls: b.falls, box: n([c[0] - H * 1.05, c[1] - H * 1.9, c[0] + H * 1.25, c[1]])}; });
       return {t: this.t, W: this.W, H: this.H, people, beasts, floors: this.floors, waters: this.waters, notes: this.notes.map((q) => ({kind: q.kind, box: n(q.box)}))};
     }
     boxOf(e) { const r = e.person, J = r.J, h = r.h / this.view.zoom, v = this.view, f = e.flip ? -1 : 1, X = this.X(e.x, e.z), Y = this.Y(e.y, e.z), S = (p) => { const x = X + f * p[0] * h, y = Y + p[1] * h; return [v.zoom * (x - this.W / 2 - v.x) + this.W / 2, v.zoom * (y - this.H / 2 - v.y) + this.H / 2]; }; return {head: S(J.head), headR: J.R * r.h, hands: [S(J.hl), S(J.hr)], elbows: [S(J.el), S(J.er)], feet: [S(J.fl), S(J.fr)], lift: J.p ? [-J.p.fl[1], -J.p.fr[1]] : [0, 0], over: J.over, px: r.h, flip: !!e.flip, halo: e.halo, crowd: !!e.crowd, z: e.z, y: e.y || 0, bg: r.bg}; }

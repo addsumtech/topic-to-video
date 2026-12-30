@@ -106,12 +106,15 @@
       if (this.mode !== 'draw') { g.fillStyle = g.strokeStyle = this.flat; const e = pw * 1.6 + (this.mode === 'halo' ? this.haloW * 2 / this.s : 0); if (e) { g.lineWidth = e; g.stroke(P); } if (o.fill !== null || this.mode === 'shadow') g.fill(P); return P; }
       if (pw) { g.strokeStyle = this.col(o.inkCol || this.ink, o.a); g.lineWidth = pw * 1.55; g.stroke(P); g.save(); g.translate(-this.light[0] * pw * .30, -this.light[1] * pw * .30); g.stroke(P); g.restore(); }   // heavier away from the light
       if (o.fill === null) return P;
-      const f = o.fill || '#fbf8f0', sh = (o.shade == null ? 1 : o.shade) * this.shade, d = o.depth == null ? .022 / this.s : o.depth;
+      const f = o.fill || '#fbf8f0'; if (o.lum) { g.fillStyle = css(mix(rgb(f), this.tint(f), .18), (o.a == null ? 1 : o.a) * this.alpha); g.fill(P); return P; }      // lum: it gives light, so the hour does not darken it
+      const sh = (o.shade == null ? 1 : o.shade) * this.shade, d = o.depth == null ? .022 / this.s : o.depth;
       if (sh > .02 && d * this.px > .7) {
         g.fillStyle = this.col(mix(rgb(f), times(f, this.shadeCol), sh), o.a); g.fill(P); g.save(); g.clip(P); g.translate(this.light[0] * d, this.light[1] * d); g.fillStyle = this.col(f, o.a); g.fill(P); g.restore();
       } else { g.fillStyle = this.col(f, o.a); g.fill(P); }
       return P;
     }
+    // the light round a lamp or a flame: seen as far as the hour is dark. (x, y) and r in the drawing's own units
+    glow(x, y, r, c, a = .5) { if (this.mode !== 'draw' || root.Toon.dry) return; const w = rgb(this.tint('#ffffff')), k = a * clamp((.86 - (w[0] * .3 + w[1] * .59 + w[2] * .11) / 255) / .34); if (k < .02) return; const g = this.g, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, css(c, k)); q.addColorStop(.35, css(c, k * .42)); q.addColorStop(1, css(c, 0)); g.save(); g.globalCompositeOperation = 'screen'; g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); }
     inside(parts, fn, o = {}) { if (this.mode !== 'draw' || root.Toon.dry) return; const g = this.g; g.save(); g.clip(parts instanceof Path2D ? parts : this.path(parts, o.r || 0, o.smooth)); fn(this); g.restore(); }
     oval(x, y, rx, ry, a = 0, n = 20) { const p = []; for (let i = 0; i < n; i++) { const q = i / n * TAU; p.push(add([x, y], rot([Math.cos(q) * rx, Math.sin(q) * ry], a))); } return p; }
     dot(x, y, r, fill, ink = 0) { this.shape(this.oval(x, y, r, r, 0, 14), {fill: fill || this.ink, ink, smooth: 1, shade: 0}); }
