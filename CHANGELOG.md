@@ -18,6 +18,10 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
 - **Nobody slides.** A walk is made from its footprints, with the steps a runner needs to stop.
 - **A check that reads the poses** (`toon_qa.py`): sliding, floating, jumping, covered or cut faces, a hand that misses what it holds, a
   caption over a bubble or across an edge, in seconds for a whole film. Bubbles and floor lines keep out of the caption's way by themselves.
+- **Somebody new can use it.** A fresh agent given only the guide and a script about bread made a 13-shot film; every place where the guide had left it to
+  read the source is closed: `toon_list.py` prints each part and its options, a hand is put on a point with `Toon.reach`, the inside of anything is a
+  place (`hollow`), a stream pours, a shelf holds goods, somebody eats or blows. Children, babies and round bodies sit, kneel and lie ON the floor, no
+  longer in it, and two hands hold one thing whatever the body.
 - **Its sound makes itself** (`toon_foley.py`): a step for each foot that lands, hooves, and each place's own air; nothing recorded, nothing licensed.
 - **Captions change at every sentence**, so the next one is not given away, and a phrase does not end on "the" or "your".
 

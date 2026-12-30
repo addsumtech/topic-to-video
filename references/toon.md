@@ -4,7 +4,9 @@ People with round heads and thin limbs, and any object given arms, legs and a fa
 places. Read this when the user asks for stick figures, a cartoon or an "animated story" channel, or when a story has people
 and causes but few pictures: old history, a life, how a thing works, an idea in daily life. Kit, all plain 2D canvas, every
 frame a function of `t`: `pen.js` the ink, `people.js`, `stage.js` one place with one light, `places.js`, `things.js` the object
-library, `explain.js` bubbles and marks, `film.js` clock and captions. Start from `assets/html/toon/starter.html`.
+library, `explain.js` bubbles and marks, `film.js` clock and captions. Start from `assets/html/toon/starter.html`: copy it as `film.html`, the
+folder as `toon/`, the font beside them. **What there is and what each part takes**: `python3 scripts/toon_list.py` (all names), `toon_list.py room
+window tree` (their options), `place | person | light | define | sound`. Ask it, do not read the source.
 
 **Why it works, and what it must therefore do.** The drawing is simple so the viewer reads the BODY: who wants what, who is
 afraid, what just went wrong. A figure that only stands beside a caption wastes the style. Every line of the script becomes
@@ -32,13 +34,17 @@ N.house(s, {x: -4, z: 9}); s.thing('signpost', {x: 2, z: 1});             // sta
 s.person(who, (t) => pose, {x: 0, z: 0}); s.end();                        // then, over the finished frame:
 const X = T.explain(s, {t}); X.name(rec, 'Mary Anning', {u});
 ```
-- **cam**: `tall` = the share of the frame a 1.7 m person fills (.12 a landscape with people, .40 acting, .60 a face); `at` metres
-  are held at `y` of the frame; `eye` the eye's height (a high eye, 6 or more, is a plan). `T.Stage.mix(a, b, u)` moves between two.
+- **cam**: `tall` = the share of the frame a 1.7 m person fills (.12 a landscape with people, .40 acting, .60 a face); `at` metres up
+  is held at `y` of the frame; `eye` the eye's height (a high eye, 6 or more, is a plan). One metre is `k = tall * H / 1.7` px at z 0, so the
+  feet stand at `y * H + at * k` and the horizon at the feet minus `eye * k`: work it out once and the floor is where you want it. `T.Stage.mix(a, b, u)` moves between two.
 - **light**: day noon dawn dusk overcast storm night snow desert indoor lamplit sea space paper. At night a lamp in `lamps` lights
-  who stands near; lamps, flames, screens and lit windows shine by themselves.
+  who stands near; lamps, flames, screens and lit windows shine by themselves. A light of your own: `{from: 'indoor', amb: '#ffe9cf', haze: '#cdb48c'}`.
 - **places** (`N = T.places`): sky birds ridge skyline ground patch water cliff deep space tree trees house hall wall tent fire smoke
-  boat cart room window onWall picture board table chair shelf lampstand weather mist. They are parts, not scenes: say WHERE and WHEN with
-  one thing near, one with the subject, one far. What is missing: `s.put({x, z}, (pen) => ...)`, metres, y down from the ground.
+  boat cart hollow pour room window onWall picture board plank table chair shelf lampstand weather mist. They are parts, not scenes: say WHERE and WHEN with
+  one thing near, one with the subject, one far. `hollow` is the inside of anything (a cave, dough, a cell, a hull). What is missing:
+  `s.put({x, z}, (pen) => ...)`, metres, y down from the ground.
+- **What touches shares its depth**: a wall pushed, a stream poured, a table leaned on stand within .1 of the figure's `z`; half a metre
+  apart, a hand visibly misses.
 - **A photograph, painting or render as the place**: `const o = {hor, feet, tall}` (shares of the picture's height: its horizon, the line
   the figures stand on, the size of a 1.7 m person there), `const C = N.plateCam(s, img, o)`, `s.begin(t, {light: N.plateLight(img), cam: C.cam})`,
   `N.plate(s, img, o)`. The figures take its light and keep a paper edge: they are drawn ON it and say so. Move over it with `view`, never by moving the figures' world. Where
@@ -59,7 +65,8 @@ const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: '
   shield `{kind: 'scutum', oval: 1}`), `hoplite` classical Greece, `knight` a tabard over mail, about 1200-1300, `soldier` East Asian lamellar.
   Say in `NOTES.md` which source each costume rests on. A drawn person claims nothing about a real face.
 - **Things that act**: `T.person({as: 'smartphone'})`, or `{as: {thing: 'alarm_clock', face: [x, y, r], plate, live: (t) => ({time}), legs: 0},
-  limb: '#e9e4d6'}`: any library object with limbs and a face; every pose, gait and act below works on it. On a dark ground give `limb`.
+  limb: '#e9e4d6'}`: any library object with limbs and a face; every pose, gait and act below works on it. What changes while it plays (a clock's hands, how
+  full it is) goes in `live`, never into a new `T.person` each frame, which is a new actor each frame. On a dark ground give `limb`.
 
 ## 4. Acting
 `perf` is a function of t that returns a pose:
@@ -67,23 +74,25 @@ const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: '
 (t) => A.alive(T.act([[0, 'read'], [cue - .1, P('shock', {yaw: .8}), .16, 'snap'], [cue + .8, 'shrug', .3]], t), t)
 ```
 - `T.act([[time, pose, seconds, ease]])` goes from pose to pose; `P('point', {smile: .6, ...})` = a named pose with changes; `T.POSES`.
-  Fields: lean tilt yaw (-1..1 the head turns) pitch prof (the body side-on) hx hy hl hr (hands from the chest, [x, y]) hlA hrA
-  with wl wr (a hand that holds a point of the stage) fl fr, smile open wide brow browA eye squeeze calm tear sweat.
+  Fields: lean tilt yaw (-1..1 the head turns) pitch prof (the body side-on) hx hy hl hr (hands from the chest, [x, y]) ml mr (0..1: that
+  hand at the mouth) fl fr, smile open wide brow browA eye squeeze calm tear sweat puff. `l` and `r` are the VIEWER's left and right: a right eye lost
+  on somebody facing us is `blind: 'l'`.
+- **A hand on a point of the stage**: `P('push', {hrA: T.reach({x, tall, flip}, X, Y), wr: 1})`, X and Y in metres, Y up; `hlA`, `wl` the other.
 - **React on the word, a tenth early**; one strong pose per idea, held until it is read. Snap into surprise, ease into sadness.
   Everybody who hears something reacts, one after another, not together.
-- `A.alive` on everybody (breath, blinks); `A.talk` for the speaker; `laugh cry nod no wave write type cheer ride look hit shiver`.
+- `A.alive` on everybody (breath, blinks); `A.talk` for the speaker; `laugh cry nod no wave write type cheer ride look hit shiver eat blow`.
 - **Walking**: `const g = T.go({x0, x1, t0, gait, tall})`; `s.person(who, (t) => g.apply('stand', t), {x: g.x(t)})`. Footprints come first,
   so no foot slides. Gaits walk stroll march sneak run limp; `back: 1` steps backwards. Never slide a figure with `x: lerp(...)`;
   one that is carried says by what: `{on: 'cart'}`.
 - **Animals**: `T.goBeast`, `s.beast('horse', g.perf, {x: g.x(t), rider: T.rider(who, perf)})`; horse ox elephant camel donkey deer dog wolf
   cow lion sheep goat pig (`T.BEASTS`).
-- **Many**: `s.crowd(...)`: drawn small, no faces, still marching in step. A crowd's leader is a real person in front.
+- **Many**: `s.crowd(...)`: drawn small, two dots for a face, still marching in step. A crowd's leader is a real person in front.
 
 ## 5. Things and explaining
 - `T.THINGS` (over 280, in groups home study city war nature animal idea hand), `T.findThing('ship')` (everyday words: wine, army, letter, time).
   Houses, ships, trees, animals and what hands hold are in it too. Each has a real height; a thing is the same drawing
   on the ground, in a hand (`props: {r: T.held('candle', {h: .3})}`), in a bubble, on a board, on a map.
-- **Missing: add it to the film**, `T.define('sampan', {h: 1.2, w: 3, draw(d, o) {...}})` on a grid where the thing is 100 high; or give a
+- **Missing: add it to the film**, `T.define('sampan', {h: 1.2, w: 3, draw(d, o) {...}})` on a grid where the thing is 100 high (`toon_list.py define`: the pens); or give a
   vector file: `T.define('lute', {h: .9, svg: text})` redraws any openly licensed SVG in this ink and light (record its licence).
   Look at a reference of the real thing first and count its parts.
 - **Bubbles hold pictures** (`X.say(rec, ['wheat', 'cross'], {kind: 'say' | 'think' | 'shout'})`), and people: `X.say(rec, [cao, 'question'])`,
@@ -96,7 +105,8 @@ const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: '
 
 ## 6. The page, the words, the sound
 `Toon.film({font, shots: [{id, from: 'l03' | ['l03', 'skull'] | 12.4, draw(t, F) {...}, bed: 'sea', floor: 'sand', sounds: (F) => [[F.cue('l03', 'skull'), 'crack', -15]]}]})`
-reads `timeline.json`, cuts just before the word, and sets the captions in their one home, sentence by sentence.
+reads `timeline.json`, cuts just before the word, and sets the captions in their one home, sentence by sentence: across the middle, its
+last line at .98 of a landscape frame's height, a second line above it. Below .88 of the height keep one tone and no edges.
 - **Cues are words**, `F.cue(line, word)`, never typed seconds: a re-voiced line re-times itself.
 - **Another frame size** is composed again. Vertical: `<meta name="film-size" content="1080x1920">`, the actors under the caption (feet near
   y 1650), the sky, a satellite, a board over it; the middle is quiet. A building met in the street stands behind the words: raise the eye

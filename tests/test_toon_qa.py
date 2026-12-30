@@ -163,3 +163,21 @@ def test_the_pages_own_shots_beat_a_cut_plan_left_from_an_older_voice(tmp_path):
     (tmp_path / "_plan.json").write_text(json.dumps({"fps": 30, "frames": 90, "segments": [{"id": "a", "start": 0, "end": 30}, {"id": "b", "start": 30, "end": 90}]}))
     shots = [{"id": "a", "start": 0, "end": 1.5}, {"id": "b", "start": 1.5, "end": 4}]
     assert tq.cuts_of(d, 120, 30, shots) == [("a", 0, 45), ("b", 45, 120)]
+
+
+def _row(xs):
+    """one frame of people drawn with one id, feet on the ground"""
+    one = _cap([0, 0, 1, 1])
+    p = one["people"][0]
+    del one["caption"]
+    one["people"] = [dict(p, id="yeast", key=7, x=x, step=[x - .1, x + .1], head=[480 + 60 * x, 300], headR=8, feet=[[476 + 60 * x, 400], [484 + 60 * x, 400]],
+                          box=[465 + 60 * x, 290, 495 + 60 * x, 400]) for x in xs]
+    return one
+
+
+def test_a_crowd_the_camera_backs_away_from_does_not_slide_and_one_who_jumps_still_does():
+    """more of them come into the frame from the left, so the first drawn is another person each time"""
+    crowd = [_row([x * .9 for x in range(-2 - i // 3, 6)]) for i in range(24)]
+    assert [f for f in tq.judge_shot(crowd, 30) if f[0] in ("SLIDE", "JUMP")] == []
+    jump = [_row([0, 1, 2 if i < 12 else 5]) for i in range(24)]
+    assert [f[0] for f in tq.judge_shot(jump, 30) if f[1]] == ["JUMP"]

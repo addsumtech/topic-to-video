@@ -124,15 +124,44 @@ def _body(p):
     return [[x - r, y - r, x + r, y + r], [x - r * .8, y + r, x + r * .8, y + (foot - y) * .72]]
 
 
+def _match(now, before):
+    """[(number, person)]: who of `now` is who of `before` among people drawn with one id. In order when nobody came or went;
+    else the nearest, so a crowd the camera backs away from (more of them drawn each frame) is not read as people sliding."""
+    far = lambda a, b: max(abs(a["x"] - b["x"]), abs(a["z"] - b["z"]) * .5)                        # noqa: E731
+    if len(now) == len(before) and (len(now) == 1 or all(far(p, q) <= JUMP_M for p, (_, q) in zip(now, before))):
+        return [(n, p) for p, (n, _) in zip(now, before)]
+    cells, out, free = {}, [], []
+    cell = lambda p: (int(p["x"] // JUMP_M), int(p["z"] // (2 * JUMP_M)))                          # noqa: E731
+    for n, q in before:
+        cells.setdefault(cell(q), []).append((n, q))
+    for p in now:
+        cx, cz = cell(p)
+        near = [(far(p, q), n, c) for c in ((cx + i, cz + j) for i in (-1, 0, 1) for j in (-1, 0, 1)) for n, q in cells.get(c, []) if far(p, q) <= JUMP_M]
+        if near:
+            _, n, c = min(near)
+            cells[c] = [x for x in cells[c] if x[0] != n]
+            out.append((n, p))
+        else:
+            free.append(p)
+    left = sorted(n for c in cells.values() for n, _ in c)
+    new = max([n for n, _ in before], default=0)
+    for i, p in enumerate(free):                       # as many as before: the one left over is the one who jumped
+        out.append((left[i] if len(now) == len(before) and i < len(left) else new + 1 + i, p))
+    return out
+
+
 def judge_shot(frames, fps, name="", first=0):
     """The faults of one shot's frames: [(kind, red?, first frame, last frame, words)]"""
     out, tracks = [], {}
+    last = {}
     for i, f in enumerate(frames):
-        seen = {}
+        same = {}
         for p in (f or {}).get("people", []):
-            k = p["key"]
-            seen[k] = seen.get(k, 0) + 1
-            tracks.setdefault((k, seen[k]), {})[i] = p
+            same.setdefault(p["key"], []).append(p)
+        for k, ps in same.items():
+            last[k] = _match(ps, last.get(k, []))
+            for n, p in last[k]:
+                tracks.setdefault((k, n), {})[i] = p
     who = lambda p: p["id"] or "somebody at x=%.1f z=%.1f" % (p["x"], p["z"])                       # noqa: E731
     hold = max(2, int(HOLD_S * fps))
 

@@ -122,8 +122,8 @@
     inside(parts, fn, o = {}) { if (this.mode !== 'draw' || root.Toon.dry) return; const g = this.g; g.save(); g.clip(parts instanceof Path2D ? parts : this.path(parts, o.r || 0, o.smooth)); fn(this); g.restore(); }
     oval(x, y, rx, ry, a = 0, n = 20) { const p = []; for (let i = 0; i < n; i++) { const q = i / n * TAU; p.push(add([x, y], rot([Math.cos(q) * rx, Math.sin(q) * ry], a))); } return p; }
     dot(x, y, r, fill, ink = 0) { this.shape(this.oval(x, y, r, r, 0, 14), {fill: fill || this.ink, ink, smooth: 1, shade: 0}); }
-    text(s, x, y, size, o = {}) { if (root.Toon.dry) return;
-      if (this.mode === 'shadow') return; const g = this.g; g.save(); g.translate(x, y); if (this.flipped) g.scale(-1, 1); if (o.rot) g.rotate(o.rot); const k = 100; g.scale(size / k, size / k); g.font = `${o.weight || ''} ${k}px ${o.font || this.font || 'sans-serif'}`.trim(); g.textAlign = o.align || 'center'; g.textBaseline = o.base || 'middle';
+    text(s, x, y, size, o = {}) { if (root.Toon.dry) return;      // max: the width it may take; a longer word is set smaller
+      if (this.mode === 'shadow') return; const g = this.g; g.save(); if (o.max) { g.font = `${o.weight || ''} 100px ${o.font || this.font || 'sans-serif'}`.trim(); size = Math.min(size, o.max / g.measureText(s).width * 100); } g.translate(x, y); if (this.flipped) g.scale(-1, 1); if (o.rot) g.rotate(o.rot); const k = 100; g.scale(size / k, size / k); g.font = `${o.weight || ''} ${k}px ${o.font || this.font || 'sans-serif'}`.trim(); g.textAlign = o.align || 'center'; g.textBaseline = o.base || 'middle';
       if (this.mode === 'halo') { g.strokeStyle = this.flat; g.lineJoin = 'round'; g.lineWidth = this.haloW * 2 / this.s * k / size; g.strokeText(s, 0, 0); } else { g.fillStyle = this.col(o.col || this.ink, o.a); g.fillText(s, 0, 0); } g.restore();
     }
     at(x, y, k, a, fn) { const g = this.g, px = this.px, s = this.s, L = this.light; g.save(); g.translate(x, y); if (a) { g.rotate(a); this.light = rot(L, -a); } if (k !== 1) { g.scale(k, k); this.px = px * k; this.s = s * k; } fn(this); g.restore(); this.px = px; this.s = s; this.light = L; }

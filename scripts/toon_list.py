@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""toon_list — what the drawn-figure kit (assets/html/toon) has, and what each part takes, read from the kit itself.
+
+    python3 scripts/toon_list.py                    # the names, by kind
+    python3 scripts/toon_list.py room window plank  # everything about these: options, notes, size, the words that find a thing
+    python3 scripts/toon_list.py place | thing | person | light | define | sound
+
+Options are the ones the code really reads, so this cannot be out of date. An unknown name prints the nearest ones.
+WHY. The first newcomer to the kit spent most of the time reading its source to learn that a room has a `wainscot`.
+"""
+import difflib
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+KIT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "html", "toon")
+KINDS = ("place", "thing", "person", "light", "define", "sound")
+
+
+def _src(name):
+    with open(os.path.join(KIT, name + ".js"), encoding="utf-8") as f:
+        return f.read()
+
+
+def _opts(body, var="o"):
+    """the option names a piece of code reads from `o`, in the order it reads them"""
+    found = re.findall(r"(?<![\w.])%s\.(\w+)" % var, body)
+    return list(dict.fromkeys(x for x in found if x not in ("g",)))
+
+
+def places():
+    """{name: (options, note)}: a place's own comment stands above it or at the end of its first line"""
+    lines, out = _src("places").split("\n"), {}
+    names = re.search(r"places: \{([^}]*)\}", "\n".join(lines)).group(1)
+    want = {(p.split(":") + [p])[1].strip(): p.split(":")[0].strip() for p in names.split(",")}
+    head = re.compile(r"  (?:function|const) (\w+)(?:\(| = \()")
+    for i, ln in enumerate(lines):
+        m = head.match(ln)
+        if not m or m.group(1) not in want:
+            continue
+        j = i + 1
+        while j < len(lines) and not re.match(r"  \S", lines[j]):
+            j += 1
+        k = i
+        while k and lines[k - 1].startswith("  // ") and "-----" not in lines[k - 1]:
+            k -= 1
+        note = " ".join(x.strip()[3:] for x in lines[k:i])
+        tail = re.search(r"\{      // (.*)$", ln)
+        out[want[m.group(1)]] = (_opts("\n".join(lines[i:j])), (note + " " + (tail.group(1) if tail else "")).strip())
+    return out
+
+
+def things():
+    """{name: (height in metres, width / height, options, group, note)}"""
+    out, group, note = {}, "", ""
+    for ln in _src("things").split("\n"):
+        g = re.match(r"    (\w+): \{$", ln)
+        if g:
+            group = g.group(1)
+        c = re.match(r"      // (.*)", ln)
+        m = re.match(r"      (\w+): \[([\d.]+), ([\d.]+), (.*)", ln)
+        if m:
+            out[m.group(1)] = (float(m.group(2)), float(m.group(3)), [o for o in _opts(m.group(4)) if o != "t"], group, note)
+        note = c.group(1) if c else ""
+    return out
+
+
+def table(src, name):
+    """the names of a table of the kit: HATS, POSES, LIGHT, ..."""
+    s = _src(src)
+    i = s.index("const %s = {" % name)
+    names, depth, at = [], 0, i + len("const %s = " % name)
+    for m in re.finditer(r"'(?:[^'\\]|\\.)*'|`[^`]*`|//[^\n]*|([{(\[])|([})\]])|([A-Za-z_]\w*)(?=\s*[:(])", s[at:]):
+        if m.group(1):
+            depth += 1
+        elif m.group(2):
+            depth -= 1
+            if not depth:
+                break
+        elif m.group(3) and depth == 1 and re.search(r"[,{]\s*(//[^\n]*\s*|/\*.*?\*/\s*)*$", s[max(at, at + m.start() - 400):at + m.start()]):      # a key, not a call in its value
+            names.append(m.group(3))
+    return list(dict.fromkeys(names))
+
+
+def person():
+    return {"hat": table("people", "HATS"), "hair": table("people", "HAIR"), "beard": table("people", "BEARDS"), "outfit": table("people", "OUTFITS"),
+            "build": table("people", "BUILDS"), "pose": table("people", "POSES"), "act (Toon.A)": table("people", "A"), "prop": table("people", "PROPS")}
+
+
+def define():
+    m = re.search(r" \* o: \{h: another height.*?(?=\n \*/)", _src("things"), re.S)
+    return "\n".join(x.strip(" *") for x in m.group(0).split("\n"))
+
+
+def sounds():
+    import toon_foley
+    return {k: v[0] for k, v in toon_foley.SOUNDS.items()}
+
+
+def show(name, P, H):
+    """the full entry of one name, or None"""
+    out = []
+    if name in P:
+        o, note = P[name]
+        out.append("N.%s(s, {%s})%s" % (name, ", ".join(o), "\n    " + note if note else ""))
+    if name in H:
+        h, w, o, g, note = H[name]
+        also = [k for k, v in re.findall(r"(\w+): '([a-z_ ]+)'", _src("things").split("const ALSO = {")[1].split("};")[0]) if name in v.split()]
+        out.append("s.thing('%s', {x, z%s})   %s, %g m high, %g m wide%s%s" % (
+            name, "".join(", " + x for x in o), g, h, round(h * w, 2), "\n    " + note if note else "", "\n    found by: " + " ".join(also) if also else ""))
+    return "\n".join(out) or None
+
+
+def main(argv):
+    if any(a in ("-h", "--help") for a in argv):
+        print(__doc__.strip())
+        return 0
+    P, H = places(), things()
+    if not argv:
+        print("place   " + " ".join(P))
+        groups = {}
+        for n, q in H.items():
+            groups.setdefault(q[3], []).append(n)
+        for g, ns in groups.items():
+            print("thing   %s: %s" % (g, " ".join(ns)))
+        print("light   " + " ".join(table("stage", "LIGHT")))
+        for k, ns in person().items():
+            print("%-7s %s" % (k, " ".join(ns)))
+        print("sound   " + " ".join(sounds()))
+        return 0
+    bad = 0
+    for a in argv:
+        if a == "place":
+            print("\n".join(show(n, P, {}) for n in P))
+        elif a == "thing":
+            print("\n".join(show(n, {}, H) for n in H))
+        elif a == "person":
+            print("\n".join("%-13s %s" % (k, " ".join(v)) for k, v in person().items()))
+        elif a == "light":
+            print(" ".join(table("stage", "LIGHT")) + "\n    or one of your own over another: {from: 'indoor', amb: '#ffe9cf', haze: '#cdb48c', reach: 40}: amb tints everything, haze is what "
+                  "the distance fades into, reach how many metres that takes")
+        elif a == "define":
+            print(define())
+        elif a == "sound":
+            print("\n".join("%-10s %s" % q for q in sounds().items()))
+        elif show(a, P, H):
+            print(show(a, P, H))
+        else:
+            bad = 1
+            print("no place or thing %r; near it: %s (kinds: %s)" % (a, " ".join(difflib.get_close_matches(a, list(P) + list(H), 6, .5)) or "nothing", " ".join(KINDS)))
+    return bad
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

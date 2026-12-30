@@ -1191,6 +1191,8 @@ agent on the beats it points at.
 - `scripts/toon_qa.py <film_dir>` — a film of drawn figures (`assets/html/toon`): reads where everybody is from the page at every frame and
   names a figure that slides, jumps, floats, stands on water, a face cut or covered, a hand short of what it holds (RED), and one that is
   frozen, tiny, before a busy ground, or gone (LOOK). `film_qc.py` runs it as `figures`; `rewind_qa.py --film` leaves the acting to it.
+- `scripts/toon_list.py [name ... | place | thing | person | light | define | sound]` — what the drawn-figure kit has and the options each part
+  takes, read from the kit's own code; an unknown name prints the nearest.
 - `scripts/toon_foley.py <film_dir> [--list]` — its sound, synthesised: a step for every foot and hoof that lands, from the poses; bubbles, cards;
   each shot's `bed` and `floor`; the `sounds` a shot names on its words. Writes `audio/sfx.wav`; refuses a name or a second it cannot place.
 - `scripts/film_qc.py <film_dir>` — the director path's picture checks in one command: flash_qa, rewind_qa (against

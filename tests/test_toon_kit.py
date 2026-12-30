@@ -62,7 +62,7 @@ def test_every_name_in_the_guide_exists(page):
     assert set(marks) <= set(have["explain"]) and len(marks) > 6
     assert set(_words("in groups", "),")) == set(have["group"])
     fields = [w for w in _words("Fields:", ".\n") if len(w) > 1 and w in have["field"]]
-    assert {"lean", "tilt", "yaw", "pitch", "prof", "hl", "hr", "hlA", "wl", "fl", "smile", "brow", "squeeze", "tear", "sweat"} <= set(fields)
+    assert {"lean", "tilt", "yaw", "pitch", "prof", "hl", "hr", "mr", "puff", "fl", "smile", "brow", "squeeze", "tear", "sweat"} <= set(fields)
     for name in re.findall(r"P\('(\w+)'|\[\d[^\]]*?'(\w+)'\]", DOC):
         assert (name[0] or name[1]) in have["pose"], name
     for name in re.findall(r"held\('(\w+)'|as: '(\w+)'|thing: '(\w+)'|s\.thing\('(\w+)'", DOC):
@@ -214,3 +214,61 @@ def test_an_unknown_sound_place_or_second_is_refused():
                       ({"shots": [{"start": 0, "end": 3, "floor": "lava"}]}, "no floor")):
         with pytest.raises(SystemExit, match=word):
             tf.render(_walk(), 30, 3.0, bad)
+
+
+@needs_chrome
+def test_nobody_sinks_into_the_floor_whatever_their_build(page):
+    """a pose is drawn on a grown person; a child, a baby and a round coin sit, kneel and lie on the same floor"""
+    low = page("""const out = [], who = [...Object.keys(T.BUILDS).map((b) => T.person({id: b, build: b})), ...['smartphone', 'coin', 'alarm_clock'].map((n) => T.person({id: n, as: n}))];
+      for (const w of who) for (const k of ['sit', 'sitFloor', 'sleep', 'kneel', 'plead', 'prostrate', 'lie', 'dead', 'crouch']) { const J = T.skeleton(T.P(k), w.b), wide = w.as ? w.b.sh / .92 : 0, a = Math.abs(T.P(k).lean);
+        out.push([w.id + ' ' + k, Math.max(J.hip[1] + (a > 1.4 ? wide : 0), J.fl[1], J.fr[1]), Math.max(J.kl[1], J.kr[1])]); } return out""")
+    assert len(low) == 9 * 9
+    assert [q for q in low if q[1] > .02 or q[2] > .055] == []
+
+
+@needs_chrome
+def test_a_hand_lands_on_the_point_it_is_given_and_a_wide_body_uses_both(page):
+    got = page("""const coin = T.person({id: 'c', as: 'coin', tall: 1.4}), man = T.person({id: 'm'}), out = {};
+      const at = (w, o, X, Y) => { const J = T.skeleton(T.P('stand', {hrA: T.reach(o, X, Y), wr: 1}), w.b); return [(o.x || 0) + (o.flip ? -1 : 1) * J.hr[0] * o.tall, -J.hr[1] * o.tall, J.over]; };
+      out.man = at(man, {x: 2, tall: 1.7}, 2.4, 1.2); out.flip = at(man, {x: 2, tall: 1.7, flip: 1}, 1.6, 1.2);
+      const J = T.skeleton(T.P('hold'), coin.b), Q = T.reach({tall: 1.4}, .72, .75), K = T.skeleton(T.P('push', {hlA: Q, hrA: Q, wl: 1, wr: 1}), coin.b); out.hold = J.hl.concat(J.hr); out.edge = coin.b.sh / .92; out.push = K.over; return out""")
+    assert got["man"][:2] == pytest.approx([2.4, 1.2], abs=.01) and got["man"][2] < .001
+    assert got["flip"][:2] == pytest.approx([1.6, 1.2], abs=.01)
+    lx, ly, rx, ry = got["hold"]
+    assert abs(lx - rx) < .10 and abs(ly - ry) < .05 and lx > got["edge"]      # both hands under one thing, in front of the body
+    assert got["push"] < .02
+
+
+@needs_chrome
+def test_people_blink_apart_and_never_in_a_surprise(page):
+    got = page("""const shut = (w, extra) => { const o = []; for (let f = 0; f < 300; f++) if (T.figurePose(w, (t) => T.A.alive(T.P('stand', extra), t), f / 30).p.eye < .5) o.push(f); return o; };
+      return {a: shut(T.person({id: 'ann'}), {}), b: shut(T.person({id: 'bob'}), {}), again: shut(T.person({id: 'ann'}), {}), wide: shut(T.person({id: 'ann'}), {wide: 1})}""")
+    assert got["a"] and got["b"] and got["a"] == got["again"]
+    assert not set(got["a"]) & set(got["b"]) and got["wide"] == []
+
+
+@needs_chrome
+def test_a_long_word_stays_on_its_sack(page):
+    w = page("""const c2 = document.createElement('canvas'); c2.width = 600; c2.height = 300; const g = c2.getContext('2d', {willReadFrequently: true}); g.translate(300, 150); const pen = new T.Pen(g, {px: 1, K: 1, ink: '#000000'}), out = [];
+      for (const s of ['TEA', 'FERTILISERS AND SEED']) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 600, 300); g.restore(); pen.text(s, 0, 0, 60, {max: 200}); const d = g.getImageData(0, 0, 600, 300).data; let a = 600, b = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) { const x = (i >> 2) % 600; a = Math.min(a, x); b = Math.max(b, x); } out.push(b - a); } return out""")
+    assert 60 < w[0] < 200 and 150 < w[1] <= 204
+
+
+@needs_chrome
+def test_the_list_tells_every_place_and_what_it_takes(page):
+    import toon_list as tl
+    have = set(page("return Object.keys(T.places)"))
+    P = tl.places()
+    assert set(P) == have
+    assert {"wall", "wainscot", "boards"} <= set(P["room"][0]) and {"from", "to", "t0", "t1"} <= set(P["pour"][0]) and "cave" in P["hollow"][1]
+    H = tl.things()
+    assert len(H) > 200 and "text" in H["sack"][2]
+    kit = page("return {hat: Object.keys(T.HATS), hair: Object.keys(T.HAIR), beard: Object.keys(T.BEARDS), outfit: Object.keys(T.OUTFITS), build: Object.keys(T.BUILDS), pose: Object.keys(T.POSES), prop: Object.keys(T.PROPS), light: Object.keys(T.LIGHT)}")
+    mine = dict(tl.person(), light=tl.table("stage", "LIGHT"))
+    assert {k: set(v) for k, v in kit.items() if set(v) != set(mine[k])} == {}
+
+
+def test_the_list_refuses_a_name_it_does_not_know(capsys):
+    import toon_list as tl
+    assert tl.main(["rooom"]) == 1 and "room" in capsys.readouterr().out
+    assert tl.main(["room"]) == 0 and "wainscot" in capsys.readouterr().out
