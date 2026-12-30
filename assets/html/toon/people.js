@@ -112,7 +112,7 @@
     const ce = c0 + n / 2, cyc = (t) => c0 + clamp((t - o.t0) / T0) * n / 2, when = (c) => o.t0 + (c - c0) / (n / 2) * T0;
     // the foot whose stances begin at n - off: where it is at cycle c, relative to the body. st: its place in the standing pose
     const foot = (c, off, st, q) => { const n = Math.floor(c + off), print = (n) => { const a = n - off, b = a + G.duty; return a <= c0 || b - 1 < c0 - 1e-9 ? st : a + 1 > ce + 1e-9 ? D + st : clamp(s(when((a + b) / 2)), st, D + st); }, ph = c + off - n, A = print(n), B = print(n + 1); if (ph < G.duty || c >= ce) return [A - q, 0, 0]; const u = (ph - G.duty) / (1 - G.duty), d = Math.abs(B - A), k = Math.max(clamp(d / (travel(o.gait) * .6)), .35 * clamp(d / .05)); return [lerp(A, B, smooth(u)) - q, -G.lift * Math.sin(Math.PI * Math.pow(u, .85)) * k, (.75 * Math.sin(u * Math.PI) * (1 - u) - .28 * u * (1 - u)) * k]; };
-    return {t1, dir, x: (t) => o.x0 + dir * s(t) * tall, w: (t) => T.on(t, o.t0, e) * (1 - T.on(t, t1 - e, e)), apply(p, t) {
+    return {t1, dir, x: (t) => o.x0 + dir * s(t) * tall, w: (t) => T.on(t, o.t0, e) * (1 - T.on(t, t1 - e, e)), apply(p, t) { if (typeof p === 'string') p = P(p);
       const c = cyc(t), q = s(t), sr = p.fr[0], sl = p.fl[0], p0 = p.lean, going = t > o.t0 && t < t1, r = gait(p, c, this.w(t), o.gait); if (!going) return r; const f = o.back ? -1 : 1, a = foot(c, 0, f * sr, q), b = foot(c, .5, f * sl, q); r.fr = [f * a[0], a[1]]; r.fl = [f * b[0], b[1]]; r.ar = f * a[2]; r.al = f * b[2]; if (o.back) r.lean = 2 * p0 - r.lean; return r; }};
   }
 

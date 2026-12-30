@@ -871,6 +871,14 @@ window read at once as "nothing like a Mac", 2026-12-03). The module is markup f
 - Check it like the user will: render the screen at 1512x982 beside a real reference at the same scale (the window
   beside a capture, the Dock beside Apple's picture) before a film uses it; `tests/test_sysui_macos.py` pins the numbers.
 
+## Drawn figures: people, places, things, one ink (steps 5-7; `assets/html/toon/`, guide `references/toon.md`)
+A film acted by ink people starts from `assets/html/toon/starter.html`: copy it to `<film_dir>/film.html`, the folder's `.js` files to
+`<film_dir>/toon/`, a face from `assets/fonts/`. Everything is placed in metres on one stage; size, depth, shadow, haze and light
+follow, so any background takes the same figures. Fault check, every frame in seconds: `python3 scripts/toon_qa.py <film_dir>`. Steps, hooves,
+bubbles, the air of each place and the named sounds: `python3 scripts/toon_foley.py <film_dir>` (`--list`) writes `audio/sfx.wav`
+for `mix.py`. The library's names: `Toon.THINGS`, `Toon.findThing('ship')`, in the page's console or
+`grep -o "^      [a-z_]*:" assets/html/toon/things.js`.
+
 ## Maths that moves (step 6; `assets/html/math.js`)
 A derivation is shown as typeset maths that MOVES, never as an image of an equation or Unicode text: the Remotion
 tier's MathJax glyph outlines and its tuned moves (`remotion/src/runtime/mathCore.ts`: Write, TransformMatchingTex,

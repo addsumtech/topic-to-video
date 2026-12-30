@@ -1,0 +1,108 @@
+# Drawn figures: a film acted by ink people (`assets/html/toon/`)
+
+People with round heads and thin limbs, and any object given arms, legs and a face, act a story out in drawn or photographed
+places. Read this when the user asks for stick figures, a cartoon or an "animated story" channel, or when a story has people
+and causes but few pictures: old history, a life, how a thing works, an idea in daily life. Kit, all plain 2D canvas, every
+frame a function of `t`: `pen.js` the ink, `people.js`, `stage.js` one place with one light, `places.js`, `things.js` the object
+library, `explain.js` bubbles and marks, `film.js` clock and captions. Start from `assets/html/toon/starter.html`.
+
+**Why it works, and what it must therefore do.** The drawing is simple so the viewer reads the BODY: who wants what, who is
+afraid, what just went wrong. A figure that only stands beside a caption wastes the style. Every line of the script becomes
+something somebody does.
+
+## 1. Direct before drawing
+1. **One row per spoken line, before any code**: `line | who wants what | the one action, on which word | what changes by its
+   end | where`. An action has a before and an after ("the door shuts on her"), a state does not ("she is sad").
+2. **Let the picture say what the words leave out.** "Often left out her name": four frames on the page, three hats and an
+   empty one. Do not draw the sentence again.
+3. **Play it straight.** The humour is in timing and consequence (the elephant politely goes round), never in a gag beside the
+   story, never at the cost of the dead. A somber subject keeps the figures and drops the jokes.
+4. **Change the staging every shot**: distance, side, number of people, height of the eye, a plan seen from above, an object
+   alone. Tile all shots on one sheet; two neighbours with the same layout is one shot too many.
+5. **Meaning in the actor.** A mechanism is acted by its own parts (§3, "Things that act"): the phone is lost, the clock runs fast.
+   Give one actor one trait and keep it all film.
+
+## 2. The stage: people IN a place
+Everything is placed in metres on one stage; size, what hides what, line weight, cast shadow, haze and light follow from it. A new
+background is never a new figure, and nothing is scaled or tinted by hand.
+```js
+s.begin(t, {light: 'dusk', cam: {x: 0, tall: .42, y: .70, at: .85, eye: 1.5}, wind: .4, lamps: [{x: 1, y: 2, z: 0, r: 4}]});
+N.sky(s); N.ridge(s, {z: 300, h: 60}); N.ground(s, {marks: 'grass'});     // backdrops at once, far to near
+N.house(s, {x: -4, z: 9}); s.thing('signpost', {x: 2, z: 1});             // standing things: put, sorted by depth
+s.person(who, (t) => pose, {x: 0, z: 0}); s.end();                        // then, over the finished frame:
+const X = T.explain(s, {t}); X.name(rec, 'Mary Anning', {u});
+```
+- **cam**: `tall` = the share of the frame a 1.7 m person fills (.12 a landscape with people, .40 acting, .60 a face); `at` metres
+  are held at `y` of the frame; `eye` the eye's height (a high eye, 6 or more, is a plan). `T.Stage.mix(a, b, u)` moves between two.
+- **light**: day noon dawn dusk overcast storm night snow desert indoor lamplit sea space paper. At night a lamp in `lamps` lights
+  who stands near; lamps, flames, screens and lit windows shine by themselves.
+- **places** (`N = T.places`): sky birds ridge skyline ground patch water cliff deep space tree trees house hall wall tent fire smoke
+  boat cart room window onWall picture board table chair shelf lampstand weather mist. They are parts, not scenes: say WHERE and WHEN with
+  one thing near, one with the subject, one far. What is missing: `s.put({x, z}, (pen) => ...)`, metres, y down from the ground.
+- **A photograph, painting or render as the place**: `N.plate(s, {img, hor, feet, tall})` and `N.plateLight`. The figures take its
+  light and keep a paper edge: they are drawn ON it and say so. Move over it with `view`, never by moving the figures' world. Where
+  the picture's floor is water or a slope, draw a quay or a ledge to stand on.
+- **A map**: `T.map(geojson, {box, width})` makes a country the ground (`scripts/geo.py` fetches the outline); people and forts stand at
+  `m.at(lon, lat)`.
+- **Keep the caption's home quiet** (§6). Ground and water leave it free; houses, windows and signs behind words are yours to move.
+
+## 3. People
+```js
+const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: 'three', skin: '#f0c9a4', outfit: {kind: 'robe', col: '#7a2f35', trim: '#d9b45b'}});
+```
+- **Told apart by three things visible when small**: what is on the head, ONE colour, one object. Same signals in every shot. Check
+  with a line-up of the whole cast at the size of the widest shot; two that can be confused get a different head, not a detail.
+- Lists: `T.HATS HAIR BEARDS OUTFITS PROPS POSES BUILDS`. A wrong name or field is an error that prints the right ones.
+- **Clothes and objects are claims.** Period and rank are checked like a fact (closing side of a robe, stirrups, armour, crops, a
+  weapon a novel gave someone). Say in `NOTES.md` which source each costume rests on. A drawn person claims nothing about a real face.
+- **Things that act**: `T.person({as: 'smartphone'})`, or `{as: {thing: 'alarm_clock', face: [x, y, r], plate, live: (t) => ({time}), legs: 0},
+  limb: '#e9e4d6'}`: any library object with limbs and a face; every pose, gait and act below works on it. On a dark ground give `limb`.
+
+## 4. Acting
+`perf` is a function of t that returns a pose:
+```js
+(t) => A.alive(T.act([[0, 'read'], [cue - .1, P('shock', {yaw: .8}), .16, 'snap'], [cue + .8, 'shrug', .3]], t), t)
+```
+- `T.act([[time, pose, seconds, ease]])` goes from pose to pose; `P('point', {smile: .6, ...})` = a named pose with changes; `T.POSES`.
+  Fields: lean tilt yaw (-1..1 the head turns) pitch prof (the body side-on) hx hy hl hr (hands from the chest, [x, y]) hlA hrA
+  with wl wr (a hand that holds a point of the stage) fl fr, smile open wide brow browA eye squeeze calm tear sweat.
+- **React on the word, a tenth early**; one strong pose per idea, held until it is read. Snap into surprise, ease into sadness.
+  Everybody who hears something reacts, one after another, not together.
+- `A.alive` on everybody (breath, blinks); `A.talk` for the speaker; `laugh cry nod no wave write type cheer ride look hit shiver`.
+- **Walking**: `const g = T.go({x0, x1, t0, gait, tall})`; `s.person(who, (t) => g.apply('stand', t), {x: g.x(t)})`. Footprints come first,
+  so no foot slides. Gaits walk stroll march sneak run limp; `back: 1` steps backwards. Never slide a figure with `x: lerp(...)`;
+  one that is carried says by what: `{on: 'cart'}`.
+- **Animals**: `T.goBeast`, `s.beast('horse', g.perf, {x: g.x(t), rider: T.rider(who, perf)})`; horse ox elephant camel donkey deer dog wolf
+  cow lion sheep goat pig (`T.BEASTS`).
+- **Many**: `s.crowd(...)`: drawn small, no faces, still marching in step. A crowd's leader is a real person in front.
+
+## 5. Things and explaining
+- `T.THINGS` (over 200, in groups home study city war nature animal idea), `T.findThing('ship')`. Each has a real height; a thing is the same drawing
+  on the ground, in a hand (`props: {r: T.held('candle', {h: .3})}`), in a bubble, on a board, on a map.
+- **Missing: add it to the film**, `T.define('sampan', {h: 1.2, w: 3, draw(d, o) {...}})` on a grid where the thing is 100 high; or give a
+  vector file: `T.define('lute', {h: .9, svg: text})` redraws any openly licensed SVG in this ink and light (record its licence).
+  Look at a reference of the real thing first and count its parts.
+- **Bubbles hold pictures** (`X.say(rec, ['wheat', 'cross'], {kind: 'say' | 'think' | 'shout'})`). Words in a bubble are a sourced quotation. No line is
+  ever invented for a real person.
+- `X.name label arrow ring under strike number card dim`, and `s.k`/`s.at(x, y, z)` for pixels on the stage. Text ≥ 32 px on a 1080 short
+  side; its ink or paper is chosen from what lies behind; over a moving ground fix it with `col` and `on`.
+- **A mechanism**: show the cause and the effect in the same colour (the wedge of time, the length of the distance), one at a time, on the
+  word. Numbers on screen are the script's own.
+
+## 6. The page, the words, the sound
+`Toon.film({font, shots: [{id, from: 'l03' | ['l03', 'skull'] | 12.4, draw(t, F) {...}, bed: 'sea', floor: 'sand', sounds: (F) => [[F.cue('l03', 'skull'), 'crack', -15]]}]})`
+reads `timeline.json`, cuts just before the word, and sets the captions in their one home, sentence by sentence.
+- **Cues are words**, `F.cue(line, word)`, never typed seconds: a re-voiced line re-times itself.
+- **Another frame size** is composed again. Vertical: `<meta name="film-size" content="1080x1920">`, the actors under the caption (feet near
+  y 1650), the sky, a satellite, a board over it; the middle is quiet. A building met in the street stands behind the words: raise the eye
+  (`eye: 5.6`) so the ground runs up behind them and the building stands above, or push it to a side.
+- **Sound**: `python3 scripts/toon_foley.py <film_dir>` makes `audio/sfx.wav`: steps and hooves from the poses, bubbles, cards, each shot's
+  `bed` and `floor`, and its `sounds` (`--list` names them). Then `mix.py`. A sound for what happens, not for every word.
+
+## 7. Before anyone sees it
+1. `python3 scripts/toon_qa.py <film_dir>` (seconds): sliding, floating, jumping, cut or covered faces, a hand short of what it holds,
+   a caption over a bubble or an edge;
+   `film_qc.py` runs it too. A LOOK is opened on the frame.
+2. A sheet of every shot at its turn and at its end, then five full-size frames. Ask of each: who, where, what just happened, without the words?
+   Is a hand over a face, a bubble over the one who speaks, a caption over a window?
+3. Counted and dated: parts of every object, side of a robe, number of men, order of events.

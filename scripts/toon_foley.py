@@ -62,6 +62,11 @@ def tone(rng, d, f, decay, body=1.0, hiss=.3, lo=900, hi=5000, hd=90, fall=0.0):
     return norm(body * np.sin(2 * np.pi * f * (t - fall * t * t / 2)) * np.exp(-t * decay) + hiss * band(_noise(rng, d), lo, hi) * np.exp(-t * hd))
 
 
+def small(x):
+    """a deep sound a phone can play too: its overtones over 250 Hz, from a hard-driven copy, laid on top"""
+    return norm(x + .55 * norm(sosfilt(butter(2, 250, "highpass", fs=SR, output="sos"), np.tanh(5 * x))))
+
+
 def sweep(rng, d, a, b, up=True):
     u = np.linspace(0, 1, int(d * SR))
     v = u if up else 1 - u
@@ -98,8 +103,8 @@ def voices(rng, d, lo, hi, n=26, swell=True):
 # name -> (what it is, sound). `rng` differs at each use, so two alike are never the same sample
 SOUNDS = {
     "tap": ("a light knock", lambda r: tone(r, .09, r.uniform(190, 240), 48, 1, .35, hd=130)),
-    "thud": ("something heavy lands", lambda r: tone(r, .36, 128, 14, 1, .5, 220, 1600, 30, .9)),
-    "boom": ("a blow far bigger than a person", lambda r: tone(r, 1.4, 62, 4.2, 1, .7, 60, 700, 6, .25)),
+    "thud": ("something heavy lands", lambda r: small(tone(r, .36, 128, 14, 1, .5, 220, 1600, 30, .9))),
+    "boom": ("a blow far bigger than a person", lambda r: small(tone(r, 1.4, 62, 4.2, 1, .7, 60, 700, 6, .25))),
     "pop": ("something appears", lambda r: glide(r, .085, r.uniform(310, 360), r.uniform(820, 920), 26)),
     "blip": ("a small thing is right", lambda r: glide(r, .16, 660, 990, 16, .4)),
     "click": ("a switch, a hand of a clock", lambda r: tone(r, .035, 1250, 190, .5, 1, 1800, 7000, 260)),
@@ -120,13 +125,13 @@ SOUNDS = {
     "trumpets": ("several trumpets", lambda r: norm(sum(brass(r, 1.5, f) for f in (349, 440, 523)))),
     "elephant": ("an elephant trumpets", lambda r: norm(np.tanh(3 * glide(r, .95, 420, 640, 1.6, .35, .8) + .6 * band(_noise(r, .95), 700, 3200) * np.exp(-_t(.95) * 2)))),
     "neigh": ("a horse", lambda r: norm(np.tanh(2 * np.sin(2 * np.pi * np.cumsum((900 - 420 * _t(.8) / .8) * (1 + .09 * np.sin(2 * np.pi * 13 * _t(.8)))) / SR)) * np.minimum(1, _t(.8) / .05) * np.exp(-_t(.8) * 2.2))),
-    "drum": ("a war drum", lambda r: tone(r, .7, 84, 7, 1, .35, 120, 900, 40, .5)),
+    "drum": ("a war drum", lambda r: small(tone(r, .7, 84, 7, 1, .35, 120, 900, 40, .5))),
     "bell": ("a bell", lambda r: norm(sum(a * np.sin(2 * np.pi * 523 * m * _t(1.8)) * np.exp(-_t(1.8) * d) for m, a, d in ((1, 1, 2), (2, .6, 3), (2.76, .5, 4), (5.4, .25, 8))))),
     "ring": ("an alarm clock", lambda r: norm(np.sign(np.sin(2 * np.pi * 24 * _t(.6))) * .5 * np.sin(2 * np.pi * 2350 * _t(.6)) + np.sin(2 * np.pi * 2960 * _t(.6)) * np.exp(-_t(.6) * 2))),
     "door": ("a door shuts", lambda r: norm(np.concatenate([.25 * sweep(r, .30, 300, 900), tone(r, .45, 96, 13, 1, .9, 150, 1800, 30)]))),
     "cheer": ("a crowd shouts", lambda r: voices(r, 1.6, 190, 420)),
     "gasp": ("a crowd draws breath", lambda r: norm(sweep(r, .5, 700, 3000))),
-    "rocket": ("engines", lambda r: norm(band(_noise(r, 2.4), 40, 1100) * np.minimum(1, _t(2.4) / .25) * np.minimum(1, (2.4 - _t(2.4)) / .8))),
+    "rocket": ("engines", lambda r: norm(band(_noise(r, 2.4), 60, 1500) * np.minimum(1, _t(2.4) / .25) * np.minimum(1, (2.4 - _t(2.4)) / .8))),
     "signal": ("a radio message", lambda r: seq([(k * .10, glide(r, .06, 1500, 1540, 20, 1)) for k in range(4)])),
 }
 # what is walked on: (the tone's pitch, its share, the grit's band)

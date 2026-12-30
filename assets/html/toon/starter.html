@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- A whole toon film page. Copy it into the film folder as film.html, beside timeline.json (voice_assemble.py), with
+     assets/html/toon/*.js in toon/ and a font from assets/fonts. Two shots and a talking phone, each doing what references/toon.md asks. -->
+<html lang="en"><meta charset="utf-8"><meta name="film-size" content="1920x1080"><title>Film</title>
+<style>@font-face{font-family:Baloo;src:url(Baloo2-VF.ttf);font-weight:400 800}html,body{margin:0;background:#f4efe4}canvas{display:block}</style>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script src="toon/pen.js"></script><script src="toon/people.js"></script><script src="toon/stage.js"></script><script src="toon/places.js"></script>
+<script src="toon/things.js"></script><script src="toon/explain.js"></script><script src="toon/film.js"></script>
+<script>
+(() => { 'use strict';
+const T = Toon, N = T.places, A = T.A, P = T.P, on = T.on, s = new T.Stage(document.getElementById('c').getContext('2d'), {W: 1920, H: 1080, font: 'Baloo'});
+// the cast: a head, a colour, an object each
+const ana = T.person({id: 'ana', hair: 'ponytail', outfit: {kind: 'jacket', col: '#c9683f', legs: '#4a5a78', shoes: '#f4efe4'}});
+const phone = T.person({id: 'phone', tall: 1.35, as: 'smartphone'});
+Toon.film({font: 'Baloo', shots: [
+  {id: 'street', from: 0, bed: 'street', floor: 'stone', draw(t, F) {
+    const [a, b] = [F.start, F.end], hear = a + (b - a) * .55;                          // in a film: F.cue('l01', 'the word')
+    s.begin(t, {light: 'day', cam: {x: 0, tall: .42, y: .70, at: .85, eye: 1.5}, wind: .4});
+    N.sky(s, {birds: 2}); N.skyline(s, {z: 260, h: 34}); N.ground(s, {col: '#c3bfb6', marks: 'tiles'}); s.thing('street_lamp', {x: 2.6, z: 2}); s.thing('bench', {x: 1.6, z: 1.4});
+    const g = T.go({x0: -3.4, x1: -.5, t0: a - .4, gait: 'walk', tall: 1.7});             // footprints first: nothing slides
+    const m = s.person(ana, (t) => t < g.t1 ? g.apply('stand', t) : A.alive(T.act([[0, 'stand'], [hear, P('shock', {yaw: .8}), .16, 'snap']], t), t), {x: g.x(t)});
+    s.end(); T.explain(s, {t}).say(m, ['question'], {kind: 'think', u: on(t, hear + .1, .25)}); }},
+  {id: 'phone', from: ['l01', 'phone'], bed: 'room', floor: 'wood', sounds: (F) => [[F.start + .3, 'pop', -18]], draw(t, F) {
+    s.begin(t, {light: 'indoor', cam: {x: 0, tall: .46, y: .70, at: .85, eye: 1.5}}); N.room(s, {w: 7, h: 3, d: 2.4}); N.window(s, {x: -2.1, y: 1.7, w: 1.3, h: 1.1, light: 1});
+    s.person(phone, (t) => A.alive(T.act([[0, 'proud'], [F.start + .8, P('shrug', {smile: -.3}), .25]], t), t), {x: .9, flip: true}); s.person(ana, (t) => A.talk(P('point', {smile: .4}), t), {x: -.8}); s.end(); }},
+]}); })();
+</script></html>

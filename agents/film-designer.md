@@ -118,6 +118,10 @@ Name it before any concept, with one line of why, at the top of `design/concepts
 - **Data, an economy**: editorial graphics, tied to the things they count.
 - **A derivation**: the maths itself, moving, beside what its symbols mean.
 - **A story or idea for its own sake**: illustrated or typographic, in a look chosen for the story.
+- **A story acted by drawn figures** (stick figures, a cartoon): when the user asks for it, or when people and causes carry the
+  film and few true pictures of them exist (old history, a life, a habit, how a thing works). It openly is a drawing, so it claims
+  nothing about a face or a room; dress, objects, numbers and the order of events are still checked, and real evidence that
+  exists (the map, the object, the page) is shown. Read `references/toon.md` whole; its kit draws it.
 Another register needs a reason that serves this viewer and loses none of the truth.
 
 ## 2. Three concepts that are genuinely different — `design/concepts.md`

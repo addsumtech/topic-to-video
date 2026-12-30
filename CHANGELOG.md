@@ -4,6 +4,23 @@ All notable changes to topic-to-video. Dates are commit dates. Releases are tagg
 
 ## Unreleased
 
+### A new style: films acted by drawn figures
+Stick-figure films, as the animated-history and explainer channels make them, are now something the skill can do for any subject (`references/toon.md`,
+`assets/html/toon/`). It began as one hand-made film; the parts below are what it lacked to work for the next one.
+
+- **People belong to the place they stand in.** Everything is placed in metres on one stage, and size, what hides what, line weight, cast shadow, haze, lamp
+  light and the tone of night follow from that. A new background (a street, a battlefield, a cliff, the sea floor, space, a photograph, a map) never means
+  a new figure.
+- **Any person:** 37 kinds of hat and helmet, hair, beards, builds and 15 outfits from a toga to a spacesuit, told apart by a hat, a colour and an object. A field or a
+  name that does not exist is an error that lists the right ones.
+- **A library of over 200 things and 13 animals**, each with its real height, the same on the ground, in a hand, in a speech bubble or on a map; an openly licensed
+  vector file joins it in one line. **Any of them can act:** a phone, a clock or a satellite gets limbs and a face, and every pose and walk works on it.
+- **Nobody slides.** A walk is made from its footprints, with the steps a runner needs to stop.
+- **A check that reads the poses** (`toon_qa.py`): sliding, floating, jumping, covered or cut faces, a hand that misses what it holds, a
+  caption over a bubble or across an edge, in seconds for a whole film. Bubbles and floor lines keep out of the caption's way by themselves.
+- **Its sound makes itself** (`toon_foley.py`): a step for each foot that lands, hooves, and each place's own air; nothing recorded, nothing licensed.
+- **Captions change at every sentence**, so the next one is not given away, and a phrase does not end on "the" or "your".
+
 ### From an independent check of the whole skill
 A delivered film was copied, nine faults were put into it, and five were named; the instructions were read as a newcomer would. What was found:
 

@@ -137,3 +137,20 @@ def test_no_gait_drags_a_planted_foot_at_any_distance_height_or_way_round(tmp_pa
     (tmp_path / "timeline.json").write_text(json.dumps({"fps": 15, "duration": 14 * 6, "lines": []}))
     code, out = _run(str(tmp_path))
     assert not [f for f in out if "SLIDE" in str(f)], json.dumps(out, indent=1)[:1500]
+
+
+def _cap(box, other=0.0, notes=(), head=(400, 300)):
+    person = {"key": "a", "id": "ann", "x": 0, "z": 0, "y": 0, "on": "", "crowd": False, "flip": False, "tall": 1.7, "px": 300, "head": list(head), "headR": 40, "lift": [0, 0],
+              "step": [0, 0], "feet": [[380, 600], [420, 600]], "over": 0, "face": [], "pose": [0], "halo": False, "box": [300, 200, 500, 600]}
+    return {"W": 960, "H": 540, "people": [person], "beasts": [], "floors": [], "waters": [], "notes": [{"kind": "bubble", "box": list(b)} for b in notes],
+            "caption": {"s": "one two", "box": list(box), "other": other}}
+
+
+def test_a_caption_over_a_bubble_or_a_face_is_red_and_over_an_edge_is_a_look():
+    home = [300, 470, 660, 520]
+    kinds = lambda f: {(k, r) for k, r, *_ in tq.judge_shot([f] * 12, 30) if k == "CAPTION"}       # noqa: E731
+    assert not kinds(_cap(home))
+    assert kinds(_cap(home, notes=[[500, 400, 800, 490]])) == {("CAPTION", True)}
+    assert kinds(_cap(home, head=(400, 480))) == {("CAPTION", True)}
+    assert kinds(_cap(home, other=.12)) == {("CAPTION", False)}
+    assert not kinds(_cap(home, notes=[[500, 300, 800, 460]], other=.01))

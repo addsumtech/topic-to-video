@@ -15,10 +15,12 @@ RED, what a viewer cannot forgive:
   WATER    somebody stands on the water, or past the edge of a ground that ends (z1), without {on: ...}.
   CUT      a face is cut by the frame's edge and stays there.
   HIDDEN   a face is covered by a nearer person, an animal or a bubble, and stays covered.
+  CAPTION  a caption's words lie over a bubble, a card or a face.
   REACH    a hand is asked for a point the arm cannot reach (`hlA`, `hrA`): it stops in the air short of the thing.
 LOOK, a place to look, never red: FROZEN (somebody in view does not move at all for FROZEN_S: Toon.A.alive), TINY (the
 largest face of a shot is under FACE_PX, so no expression can be read), BUSY (a face over a ground as contrasty as the
-drawing, with no paper halo), VANISH (somebody is gone from the middle of the frame inside a shot).
+drawing, with no paper halo), VANISH (somebody is gone from the middle of the frame inside a shot), CAPTION (part of what
+lies behind a caption is of another tone: an edge, a sign, a window; its home is quiet ground, so move the thing).
 Crowds are judged for nothing but SLIDE and WATER. A film without the kit prints that and passes.
 
 WHY. A figure this simple has only its body to act with, so the faults are those of a puppet: it glides, floats, points
@@ -43,11 +45,12 @@ HOLD_S = 0.5             # a fault shorter than this is a passage
 REACH = 0.030            # body heights a hand may stop short (a fist's own size)
 FROZEN_S = 2.5
 FACE_PX = 15             # the radius of a head at a 1080 short side under which eyes and mouth are specks
+CAP_OTHER = 0.04         # share of a caption's ground that may be of another tone (three films: 0-0.01 on clean ground, 0.04-0.41 across an edge)
 BUSY = 0.26              # spread of luma behind a figure (0-1): as strong as ink on paper
 
 _DRY = r"""(async (T) => { if (typeof window.seek !== 'function') return {error: 'no window.seek'};
   if (!window.Toon || !Toon.frame) return {none: true};
-  const out = []; Toon.dry = %DRY%; try { for (const t of T) { Toon.stage = null; await window.seek(t); const s = Toon.stage; if (s && !Toon.dry && !s.report) { s.report = 1; await window.seek(t); } const f = Toon.frame(); if (f) f.t = t; out.push(f); } } finally { Toon.dry = false; } return {frames: out}; })(%T%)"""
+  const out = []; Toon.dry = %DRY%; try { for (const t of T) { Toon.stage = null; await window.seek(t); const s = Toon.stage; if (s && !Toon.dry && !s.report) { s.report = 1; await window.seek(t); } const f = Toon.frame(); if (f) { f.t = t; f.caption = Toon.caption ? Toon.caption(!Toon.dry) : null; } out.push(f); } } finally { Toon.dry = false; } return {frames: out}; })(%T%)"""
 
 
 def read(page_dir, page, times, dry=True, step=150):
@@ -218,6 +221,26 @@ def judge_shot(frames, fps, name="", first=0):
         busy = [i for i in at if tr[i].get("bg") and tr[i]["bg"][1] > BUSY and not tr[i]["halo"]]
         if busy:
             add("BUSY", False, busy[0], busy[-1], "%s stands before a ground as contrasty as the drawing: quieten it there, or give a halo" % who(p0))
+    under = []
+    for f in frames:
+        c, hit = (f or {}).get("caption"), ""
+        if c:
+            x0, y0, x1, y1 = c["box"]
+            for q in f["notes"]:
+                if min(x1, q["box"][2]) - max(x0, q["box"][0]) > 6 and min(y1, q["box"][3]) - max(y0, q["box"][1]) > 6:
+                    hit = "a " + q["kind"]
+            for p in f["people"]:
+                if not p["crowd"] and _cover(p["head"], p["headR"], c["box"]) > .1:
+                    hit = "%s's face" % who(p)
+        under.append(hit)
+    for a, b in _runs(under, int(.2 * fps))[:1]:
+        add("CAPTION", True, a, b, "the caption lies over %s: move that away from the caption's home" % under[a])
+    seen = set()
+    for i, f in enumerate(frames):
+        c = (f or {}).get("caption")
+        if c and c.get("other", 0) > CAP_OTHER and not under[i] and c["s"] not in seen:
+            seen.add(c["s"])
+            add("CAPTION", False, i, i, "'%s' crosses something of another tone (%.0f %% of its ground)" % (" ".join(c["s"].split()), 100 * c["other"]))
     faces = [p["headR"] / (min(f["W"], f["H"]) / 1080.0) for f in frames if f for p in f["people"] if not p["crowd"]]
     if faces and max(faces) < FACE_PX:
         add("TINY", False, 0, len(frames) - 1, "no face in the shot is larger than %.0f px: an expression cannot be read (a wide shot needs no "
@@ -274,6 +297,8 @@ def main(argv):
         for f, r in zip(look, read(d, page, [f / fps for f in look], dry=False, step=10)[0] or []):
             for p, q in zip((got[f - a] or {}).get("people", []), (r or {}).get("people", [])):
                 p["bg"] = q["bg"]
+            if got[f - a] and (r or {}).get("caption"):
+                got[f - a]["caption"] = r["caption"]
     except fp.PageError as e:
         print("toon_qa: %s" % e, file=sys.stderr)
         return 2

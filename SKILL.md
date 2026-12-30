@@ -184,7 +184,8 @@ seams}`). **This timeline is the film's clock: every picture is built to it.**
    look <id> --said "…" --purpose <purpose>`). **Non-interactive:** one round of `agents/keyframe-review.md` (fresh, effort
    "high") on the keyframes with each frame's line, `objects.jpg`, `siblings.jpg`, `surface_qa.py --stills` (CLAY) and any
    baseline film; the designer revises every frame it calls unclear or forgettable. One round, not a loop.
-3. **A style the user named** constrains the concepts; it does not replace them. A brand's own colours and logo always apply.
+3. **A style the user named** constrains the concepts; it does not replace them. Stick figures, a cartoon, an animated-history
+   channel: `references/toon.md`, whose kit (`assets/html/toon/`) acts any story, place or mechanism out in one ink. A brand's own colours and logo always apply.
 
 ### 5b. The animatic — the film on its real clock, rough (checkpoint 3)
 
@@ -295,7 +296,7 @@ step.
 - **Ask before spending money** (cloud TTS, paid images: `imagegen --budget` = the USD the user agreed).
 - **Report honestly:** a red that cannot be fixed is reported with its output.
 
-Other references: `research-and-plan.md` (step 2), `taste-notes.md` and `ingenuity.md` (the eye, the idea), `type-faces.md`, `video-looks.md`,
+Other references: `research-and-plan.md` (step 2), `taste-notes.md` and `ingenuity.md` (the eye, the idea), `type-faces.md`, `video-looks.md`, `toon.md`,
 `visual-styles.md`, `promo-shotcraft.md`, `promo-moves.md`, `explainer-moves.md`, `icons.md`, `pipeline-scripts.md` (every
 script), `troubleshooting.md`, `engineering-case-law.md` (why the rules are what they are), `motion-grammar.md`,
 `launch-film-study.md`, `craft-standard.md`.

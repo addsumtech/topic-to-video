@@ -132,6 +132,16 @@ Each look: **what it is** · **made of** (palette, type, texture) · **moves lik
 - **Sub-registers:** `swiss` (light), `editorial`.
 - **Engine:** HTML/SVG page (path draw-on).
 
+## 10b. Acted by drawn figures (stick figures, the animated-history channel)
+- **What:** ink people with round heads and thin limbs, and objects with arms, legs and a face, act the story in drawn or
+  photographed places. The body carries it: who wants what, what goes wrong, who reacts.
+- **Made of:** one ink line and one light over everything, soft washes, true metres and perspective, cast shadows; each person
+  told by a hat, a colour, an object; bubbles that hold pictures; captions in a round, friendly face.
+- **Moves like:** a pose on the word, snapped into and held; walks from footprints; a new staging every shot; no wobble of the line.
+- **Best for:** history and war, a person's life, daily psychology, how a thing works, an idea told as a story; any age.
+- **Avoid when:** the viewer must see the real thing (a product, a place, footage that exists), or the grief is recent.
+- **Engine:** `assets/html/toon/`, guide `references/toon.md`. Section 10 is the other sketch look: a hand writing on a ground.
+
 ## 11. Retro and subculture registers
 - **What:** a bold period or scene look: Memphis (80s playful geometry), risograph zine, synthwave neon, terminal
   CRT, Bauhaus primaries.

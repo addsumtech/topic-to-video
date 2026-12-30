@@ -1,0 +1,183 @@
+"""assets/html/toon: every name references/toon.md gives can be used, every thing in the library draws at its own size, the
+starter page is a clean film, and scripts/toon_foley.py hears the feet that land and refuses what it does not know."""
+import json
+import os
+import re
+import shutil
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import _common as _c  # noqa: E402
+
+try:
+    CHROME = _c.find_chrome()
+except Exception:
+    CHROME = None
+needs_chrome = pytest.mark.skipif(not CHROME, reason="needs Chrome")
+KIT = os.path.join(ROOT, "assets", "html", "toon")
+DOC = open(os.path.join(ROOT, "references", "toon.md"), encoding="utf-8").read()
+SCRIPTS = "".join('<script src="toon/%s.js"></script>' % f for f in ("pen", "people", "stage", "places", "things", "explain", "film"))
+PAGE = '<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c" width="400" height="400"></canvas>' + SCRIPTS + \
+    "<script>window.filmReady = Promise.resolve('ok'); window.seek = () => {}; window.filmShots = [];</script>"
+
+
+def _words(after, until="\n- "):
+    """the bare names of a list in the guide"""
+    i = DOC.index(after) + len(after)
+    return re.findall(r"[A-Za-z]+", re.sub(r"\([^)]*\)", " ", DOC[i:DOC.index(until, i)]))
+
+
+@pytest.fixture(scope="module")
+def page(tmp_path_factory):
+    import _filmpage as fp
+    d = tmp_path_factory.mktemp("kit")
+    shutil.copytree(KIT, d / "toon")
+    (d / "film.html").write_text(PAGE)
+    port, srv = fp.serve(str(d))
+    pg = fp.FilmPage(port, "film.html")
+    yield lambda js: pg.ev("(async () => { const T = Toon; %s })()" % js, True)
+    pg.close()
+    srv.shutdown()
+
+
+@needs_chrome
+def test_every_name_in_the_guide_exists(page):
+    have = page("""const s = new T.Stage(c.getContext('2d'), {W: 400, H: 400}); s.begin(0); s.end();
+      return {light: Object.keys(T.LIGHT), place: Object.keys(T.places), gait: Object.keys(T.GAITS), act: Object.keys(T.A), beast: Object.keys(T.BEASTS),
+              explain: Object.getOwnPropertyNames(Object.getPrototypeOf(T.explain(s, {}))), group: Object.values(T.THINGS).map((q) => q.group), pose: Object.keys(T.POSES),
+              prop: Object.keys(T.PROPS), field: Object.keys(T.STAND), thing: Object.keys(T.THINGS)}""")
+    lights = _words("- **light**:", ". At night")
+    assert set(lights) == set(have["light"])
+    places = _words("- **places** (`N = T.places`):", ". They are parts")
+    assert len(places) > 25 and set(places) <= set(have["place"])
+    assert set(_words("Gaits", "; `back")) == set(have["gait"])
+    beasts = _words("T.rider(who, perf)})`;", " (`T.BEASTS`)")
+    assert set(beasts) == set(have["beast"])
+    acts = _words("`A.talk` for the speaker;", ".\n") + ["alive", "talk"]
+    assert set(acts) <= set(have["act"]) and len(acts) > 10
+    marks = _words("- `X.name", "`, and")
+    assert set(marks) <= set(have["explain"]) and len(marks) > 6
+    assert set(_words("in groups", "),")) == set(have["group"])
+    fields = [w for w in _words("Fields:", ".\n") if len(w) > 1 and w in have["field"]]
+    assert {"lean", "tilt", "yaw", "pitch", "prof", "hl", "hr", "hlA", "wl", "fl", "smile", "brow", "squeeze", "tear", "sweat"} <= set(fields)
+    for name in re.findall(r"P\('(\w+)'|\[\d[^\]]*?'(\w+)'\]", DOC):
+        assert (name[0] or name[1]) in have["pose"], name
+    for name in re.findall(r"held\('(\w+)'|as: '(\w+)'|thing: '(\w+)'|s\.thing\('(\w+)'", DOC):
+        assert next(filter(None, name)) in have["thing"], name
+
+
+@needs_chrome
+def test_every_thing_draws_at_its_own_size_and_can_act(page):
+    """its ink stands on the ground and fills its height: a drawing off its grid would tower over the people beside it"""
+    bad = page("""const bad = [], cv = document.createElement('canvas'); cv.width = cv.height = 260; const g = cv.getContext('2d');
+      for (const [n, q] of Object.entries(T.THINGS)) { if (!(q.h > 0 && q.w > 0)) { bad.push([n, 'no size']); continue; }
+        const px = 90 / Math.max(1, q.w / 2); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 260, 260); g.translate(130, 190); g.scale(px, px);
+        try { T.thing(new T.Pen(g, {px, K: .6}), n, {h: 1, t: 1.3}); } catch (e) { bad.push([n, String(e)]); continue; }
+        const d = g.getImageData(0, 0, 260, 260).data; let y0 = 260, y1 = 0; for (let y = 0; y < 260; y++) for (let x = 0; x < 260; x++) if (d[(y * 260 + x) * 4 + 3] > 120) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        const top = (190 - y0) / px, low = (190 - y1) / px; if (!(top > .55 && top < 1.75) || low < -.42) bad.push([n, 'from ' + low.toFixed(2) + ' to ' + top.toFixed(2)]);
+        try { const p = T.person({as: n}), J = T.figurePose(p, (t) => T.A.alive(T.P('shrug'), t), 1); if (![...J.head, ...J.hl, ...J.fl, J.R].every(Number.isFinite)) bad.push([n, 'cannot act']); } catch (e) { bad.push([n, String(e)]); } }
+      return bad;""")
+    assert not bad
+
+
+@needs_chrome
+def test_a_wrong_name_or_field_is_an_error_that_lists_the_right_ones(page):
+    got = page("""const f = (fn) => { try { fn(); return ''; } catch (e) { return String(e.message); } };
+      return [f(() => T.person({outfit: {kind: 'robe', sash: 1}})), f(() => T.person({outfit: 'kimono'})), f(() => T.person({as: 'dragonfly'})), f(() => T.P('flying'))];""")
+    for words, right in zip(got, ("sleeve", "tunic", "findThing", "stand")):
+        assert right in words, got
+
+
+@needs_chrome
+def test_a_caption_ends_with_its_sentence_and_never_on_a_word_that_leans(page):
+    def cut(text, most=40):
+        w, t = [], 0
+        for k in text.split(" "):
+            w.append({"w": k, "t": t})
+            t += .3
+        return [q["s"] for q in page("return T.phrases(%s, %d)" % (json.dumps({"text": text, "start": 0, "end": t, "words": w}), most))]
+    assert cut("It was neither. It was an ichthyosaur.") == ["It was neither.", "It was an ichthyosaur."]
+    assert cut("In 202 B.C. Hannibal has a plan.") == ["In 202 B.C. Hannibal has a plan."]
+    for s in cut("How late the message arrives tells the phone how far away that satellite is.") + cut("And a fourth corrects your phone's cheap little clock."):
+        assert s.split()[-1].lower().strip(".") not in ("the", "your", "a", "that", "how", "phone's"), s
+
+
+def _starter(tmp_path, size=None):
+    shutil.copytree(KIT, tmp_path / "toon")
+    src = open(os.path.join(KIT, "starter.html"), encoding="utf-8").read()
+    (tmp_path / "film.html").write_text(src.replace('content="1920x1080"', 'content="%s"' % size) if size else src)
+    shutil.copy(os.path.join(ROOT, "assets", "fonts", "Baloo2-VF.ttf"), tmp_path)
+    words = [{"w": w, "t": .3 + .45 * i} for i, w in enumerate("Where are we? Ask the phone, it knows.".split())]
+    (tmp_path / "timeline.json").write_text(json.dumps({"fps": 30, "duration": 5, "lines": [{"id": "l01", "text": "Where are we? Ask the phone, it knows.", "start": .3, "end": 4, "words": words}]}))
+    return str(tmp_path)
+
+
+@needs_chrome
+def test_the_starter_page_is_a_film_without_a_fault_and_with_its_sound(tmp_path):
+    import toon_foley as tf
+    import toon_qa as tq
+    d = _starter(tmp_path)
+    frames, fps, seconds, sounds = tf.read(d, "film.html")
+    assert len(frames) == 150 and len(sounds["shots"]) == 2 and sounds["shots"][0]["bed"] == "street"
+    assert not [q for q in tq.judge_shot(frames[:60], fps, "street") if q[1]]
+    x, seen = tf.render(frames, fps, seconds, sounds)
+    assert seen["steps"] >= 2 and seen["pop"] >= 2 and "bed room" in seen and .001 < abs(x).max() <= .9
+    y, _ = tf.render(frames, fps, seconds, sounds)
+    assert (x == y).all()
+
+
+@needs_chrome
+def test_a_page_captured_at_another_size_is_refused(tmp_path):
+    import _filmpage as fp
+    import toon_foley as tf
+    with pytest.raises((fp.PageError, SystemExit), match="film-size"):
+        tf.read(_starter(tmp_path, "1080x1920"), "film.html")
+
+
+@needs_chrome
+@pytest.mark.parametrize("W,H", [(1920, 1080), (1080, 1920), (1080, 1080)])
+def test_a_bubble_moves_off_the_captions_home(page, W, H):
+    tall = H > W
+    foot = (.656 if tall else .979) * H
+    home = [W * .15, foot - 132, W * .85, foot]
+    boxes = page("""const cv = document.createElement('canvas'); cv.width = %d; cv.height = %d; const s = new T.Stage(cv.getContext('2d'), {W: %d, H: %d}), out = []; T.home = %s;
+      for (const y of [.1, .3, .5, .55, .6, .65, .7, .8, .9]) for (const x of [.1, .5, .9]) { s.begin(0); s.end(); T.explain(s, {t: 0}).say([%d * x, %d * y], ['apple'], {w: 300, h: 220}); out.push(s.notes[s.notes.length - 1].box); } T.home = null; return out;""" % (W, H, W, H, json.dumps(home), W, H))
+    for x0, y0, x1, y1 in boxes:
+        assert y1 <= home[1] or y0 >= home[3], (x0, y0, x1, y1)
+        assert 0 <= y0 and y1 <= H
+
+
+@needs_chrome
+def test_a_wall_in_perspective_keeps_its_corners(page):
+    """the pen eases short, gently turning runs (a sampled curve); the far corner of a wall in perspective is one too, and was rounded off"""
+    ink = page("""const f = (pts) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1200; const g = cv.getContext('2d'); new T.Pen(g, {px: 1, K: 1}).shape(pts, {fill: '#000000', ink: 0, shade: 0}); return g; };
+      const g = f([[160, 80], [208, 80], [208, 1084], [160, 1160]]); return g.getImageData(206, 1081, 1, 1).data[3];""")
+    assert ink > 200
+
+
+def _walk(n=90, step=12, crowd=False, on="", x=lambda i: i * .03):
+    out = []
+    for i in range(n):
+        lift = [max(0, .06 * (1 if (i // step) % 2 == s else 0)) for s in (0, 1)]
+        out.append({"W": 1920, "H": 1080, "notes": [], "beasts": [], "people": [{"key": "a", "z": 0, "x": x(i), "y": 0, "on": on, "crowd": crowd, "tall": 1.7, "px": 420, "lift": lift, "head": [960, 300]}]})
+    return out
+
+
+def test_a_foot_is_heard_when_it_lands_and_only_then():
+    tf = pytest.importorskip("toon_foley")
+    assert len(tf.falls(_walk(), 30)) == 7                                    # 90 frames, a foot down every 12
+    assert not tf.falls(_walk(crowd=True), 30)
+    assert not tf.falls([dict(f, people=[dict(f["people"][0], lift=[0, 0])]) for f in _walk()], 30)      # carried, or gliding
+    herd = [{"W": 1920, "H": 1080, "notes": [], "people": [], "beasts": [{"kind": "horse", "id": "", "z": 0, "h": 1.6, "falls": i // 5, "box": [700, 300, 1300, 900]}]} for i in range(60)]
+    assert len(tf.falls(herd, 30)) == 11
+
+
+def test_an_unknown_sound_place_or_second_is_refused():
+    tf = pytest.importorskip("toon_foley")
+    for bad, word in (({"cues": [[1, "kazoo"]]}, "no sound"), ({"cues": [[9, "pop"]]}, "outside the film"), ({"shots": [{"start": 0, "end": 3, "bed": "moon"}]}, "no bed"),
+                      ({"shots": [{"start": 0, "end": 3, "floor": "lava"}]}, "no floor")):
+        with pytest.raises(SystemExit, match=word):
+            tf.render(_walk(), 30, 3.0, bad)

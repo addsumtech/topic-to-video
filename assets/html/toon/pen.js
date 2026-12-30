@@ -14,6 +14,10 @@
  */
 (function (root) {
   'use strict';
+  // Chrome moves a 2D canvas from the graphics chip to the processor once enough of it has been read back (labels and captions
+  // ask what lies behind them), and the two draw an edge differently: a hair of every line would change in mid-film, and
+  // from one render page to the next. Asked for at the start, it is one of them throughout.
+  if (typeof HTMLCanvasElement !== 'undefined' && !HTMLCanvasElement.prototype._toon) { const P = HTMLCanvasElement.prototype, get = P.getContext; P._toon = 1; P.getContext = function (kind, o) { return get.call(this, kind, kind === '2d' ? Object.assign({willReadFrequently: true}, o) : o); }; }
   const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, u) => a + (b - a) * u;
   const smooth = (u) => { u = clamp(u); return u * u * (3 - 2 * u); }, out = (u) => 1 - Math.pow(1 - clamp(u), 3), inn = (u) => Math.pow(clamp(u), 2.4);
   const back = (u) => { u = clamp(u); u = .4 * u + .6 * u * u * (3 - 2 * u); const c = 1.9; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
@@ -72,7 +76,7 @@
     const N = pts.length, q = area(pts) < 0 ? pts.slice().reverse() : pts;                     // one winding, so forms join instead of cutting holes
     let round = 0; for (let i = 0; i < N; i++) round += len(sub(q[i], q[(i + 1) % N])); round /= 20;
     for (let i = 0; i < N; i++) {
-      const a = q[(i + N - 1) % N], b = q[i], c = q[(i + 1) % N], la = len(sub(a, b)) || 1, lc = len(sub(c, b)) || 1, short = Math.min(la, lc), k = short < round && (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) > .7 * la * lc ? short * .5 : Math.min(r, short * .48); if (k <= 0) { if (i) P.lineTo(...b); else P.moveTo(...b); continue; }
+      const a = q[(i + N - 1) % N], b = q[i], c = q[(i + 1) % N], la = len(sub(a, b)) || 1, lc = len(sub(c, b)) || 1, short = Math.min(la, lc), k = N > 6 && short < round && (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) > .7 * la * lc ? short * .5 : Math.min(r, short * .48); if (k <= 0) { if (i) P.lineTo(...b); else P.moveTo(...b); continue; }
       const p = add(b, mul(sub(a, b), k / la)), e = add(b, mul(sub(c, b), k / lc)); if (i) P.lineTo(...p); else P.moveTo(...p); P.quadraticCurveTo(b[0], b[1], e[0], e[1]);
     }
     P.closePath();

@@ -39,6 +39,7 @@
 
   class Stage {
     constructor(g, o = {}) {
+      if (g.canvas.dataset) g.canvas.dataset.placeholderOk = 'a drawn scene: a blank sign or a window is part of the drawing';      // placeholder_qa judges app screens
       this.g = g; this.W = o.W || g.canvas.width; this.H = o.H || g.canvas.height; this.font = o.font || 'sans-serif'; this.paper = o.paper || T.PAPER; this.sh = canvas(this.W, this.H); this.sg = this.sh.getContext('2d'); this.report = null; this.grain = o.grain == null ? .5 : o.grain;
       const n = 256, c = canvas(n, n), q = c.getContext('2d'), d = q.createImageData(n, n); for (let i = 0; i < n * n; i++) { const v = 128 + (hash(i * 1.37) - .5) * 60 + (hash((i % n >> 1) + (i / n >> 1) * 131.3) - .5) * 46; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; } q.putImageData(d, 0, 0); this.tooth = c;
     }
