@@ -287,3 +287,13 @@ def test_a_small_looking_face_is_set_larger_until_its_words_read_on_a_phone(page
     assert 56 <= q["plain"][0] <= 72 and q["plain"][1] >= 51
     assert 57 < q["round"][0] < 72 and q["round"][1] >= 51
     assert q["fixed"][0] == 50                                                 # a size the film names is the size it gets
+
+
+@needs_chrome
+def test_an_elephant_never_has_all_four_feet_in_the_air(page):
+    """it galloped at 56 km/h; a real one keeps a foot down and does about 24 (Hutchinson et al., Nature 422:493, 2003)"""
+    q = page("""const G = T.FOURS.amble; let least = 4; for (let c = 0; c < 1; c += .01) least = Math.min(least, G.ph.filter((p) => { const u = c + p; return u - Math.floor(u) < G.duty; }).length);
+      const g = T.goBeast({kind: 'elephant', x0: 0, x1: 60, t0: 0, keep: 1}), err = (f) => { try { f(); return ''; } catch (e) { return e.message; } }, pen = new T.Pen(document.createElement('canvas').getContext('2d'), {px: 100});
+      return {least, gait: g.perf(1).gait, kmh: (g.x(3) - g.x(2)) * 3.6, run: err(() => T.goBeast({kind: 'elephant', gait: 'gallop', x0: 0, x1: 9, t0: 0})), drawn: err(() => T.beast(pen, 'elephant', {gait: 'gallop', w: 1}, 0)), horse: err(() => T.goBeast({gait: 'gallop', x0: 0, x1: 9, t0: 0}))};""")
+    assert q["least"] >= 1 and q["gait"] == "amble" and 18 <= q["kmh"] <= 27
+    assert "walk amble" in q["run"] and "walk amble" in q["drawn"] and q["horse"] == ""

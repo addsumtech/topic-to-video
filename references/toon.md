@@ -85,7 +85,8 @@ const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: '
   so no foot slides. Gaits walk stroll march sneak run limp; `back: 1` steps backwards. Never slide a figure with `x: lerp(...)`;
   one that is carried says by what: `{on: 'cart'}`.
 - **Animals**: `T.goBeast`, `s.beast('horse', g.perf, {x: g.x(t), rider: T.rider(who, perf)})`; horse ox elephant camel donkey deer dog wolf
-  cow lion sheep goat pig (`T.BEASTS`).
+  cow lion sheep goat pig (`T.BEASTS`). Leave `t1` out and it goes at the speed its legs make. An elephant walks or ambles, it cannot gallop: what an
+  animal does with its body is a claim too.
 - **Many**: `s.crowd(...)`: drawn small, two dots for a face, still marching in step. A crowd's leader is a real person in front.
 
 ## 5. Things and explaining
