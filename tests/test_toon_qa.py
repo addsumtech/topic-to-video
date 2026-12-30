@@ -36,6 +36,11 @@ const SHOTS = {
   bubble: (t) => { base(t); const a = s.person(ann, alive('stand'), {x: -1}), b = s.person(bo, alive('stand', 2), {x: .5}); s.end();
     T.explain(s, {t}).say(a, ['apple'], {w: 260, h: 190, side: 1, dx: BAD ? 262 : -160, dy: BAD ? 190 : -20}); },
   reach: (t) => { base(t); s.person(ann, (t) => A.alive(T.P('stand', {wr: 1, hrA: [BAD ? .9 : .25, -.55]}), t), {x: 0}); s.end(); },
+  snap: (t) => { base(t); s.person(ann, BAD ? (t) => A.alive(t < 1.5 ? T.P('stand') : T.P('dead'), t) : (t) => A.alive(T.act([[0, 'stand'], [1.2, 'dead', .5]], t), t), {x: 0}); s.end(); },
+  shake: (t) => { base(t); s.person(ann, (t) => { const p = A.alive(T.P('scared'), t); if (BAD) p.hx += .004 * Math.sin(t * 6.28 * 9); return BAD ? p : A.shiver(p, t); }, {x: 0}); s.end(); },
+  strobe: (t) => { base(t, {cam: {tall: .5, x: 0}}); s.person(ann, alive('stand'), {x: -2.4 + (BAD ? 3.4 : 1.6) * Math.min(t, 1.4), on: 'a cart'}); s.end(); },
+  flip: (t) => { s.begin(t); N.sky(s); N.ground(s, {col: BAD && t > 1.6 ? '#2a2c30' : '#e8e2d0'}); s.end(); T.explain(s, {t}).text('Rome', 480, 420, 60); },
+  label: (t) => { base(t); const a = s.person(ann, alive('stand'), {x: 0}); s.end(); const X = T.explain(s, {t}); X.text('Ann', BAD ? a.head[0] : a.head[0] + 180, a.head[1], 60, {on: '#ffffff'}); },
 };
 const ids = Object.keys(SHOTS);
 window.filmShots = ids.map((id, i) => ({id, start: i * 3, end: i * 3 + 3}));
@@ -43,7 +48,7 @@ window.filmReady = Promise.resolve('ok');
 window.seek = (t) => { const i = Math.min(ids.length - 1, Math.floor(t / 3 + 1e-9)), u = t - i * 3; SHOTS[ids[i]](ids[i] === 'jump' ? u + 3 : u); };
 </script>"""
 KIND = {"slide": "SLIDE", "jump": "JUMP", "floats": "FLOATS", "water": "WATER", "cut": "CUT", "hidden": "HIDDEN", "bubble": "HIDDEN",
-        "reach": "REACH"}
+        "reach": "REACH", "snap": "SNAP", "shake": "SHAKE", "strobe": "STROBE", "flip": "FLIP", "label": "LABEL"}
 
 
 def _film(tmp_path, bad):
@@ -140,8 +145,8 @@ def test_no_gait_drags_a_planted_foot_at_any_distance_height_or_way_round(tmp_pa
 
 
 def _cap(box, other=0.0, notes=(), head=(400, 300)):
-    person = {"key": "a", "id": "ann", "x": 0, "z": 0, "y": 0, "on": "", "crowd": False, "flip": False, "tall": 1.7, "px": 300, "head": list(head), "headR": 40, "lift": [0, 0],
-              "step": [0, 0], "feet": [[380, 600], [420, 600]], "over": 0, "face": [], "pose": [0], "halo": False, "box": [300, 200, 500, 600]}
+    person = {"key": "a", "id": "ann", "x": 0, "z": 0, "y": 0, "on": "", "crowd": False, "flip": False, "tall": 1.7, "px": 300, "head": list(head), "headR": 40, "lift": [0, 0], "hands": [[380, 450], [420, 450]],
+              "step": [0, 0], "feet": [[380, 600], [420, 600]], "over": 0, "face": [], "pose": [0, -.9], "halo": False, "box": [300, 200, 500, 600]}
     return {"W": 960, "H": 540, "people": [person], "beasts": [], "floors": [], "waters": [], "notes": [{"kind": "bubble", "box": list(b)} for b in notes],
             "caption": {"s": "one two", "box": list(box), "other": other}}
 

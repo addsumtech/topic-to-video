@@ -174,6 +174,8 @@ def fetch(log=print):
         save()
         log("[soundlib] %s: %d sounds" % (pk["id"], n))
     mk = cat["sources"].get("mixkit")
+    if not mk and any(e.get("source") for e in cat.get("sfx_files", [])):
+        raise LibraryError("catalog.json has sounds and no `mixkit` source")
     if not mk or not (cat.get("sfx_files") or cat.get("music")):
         return man
     for e in cat.get("sfx_files", []):
@@ -187,10 +189,13 @@ def fetch(log=print):
         open(mp3, "wb").write(data)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", mp3, "-ac", "1", "-ar", str(SFX_SR), "-c:a", "pcm_s16le",
                         wp], check=True)
-        man["sfx"][e["id"]] = {"pack": "mixkit-sfx", "name": e["name"], "wav": os.path.relpath(wp, d),
+        own = e.get("source")                        # a sound from elsewhere names its source, its page and who made it
+        src = cat["sources"][own] if own else mk
+        man["sfx"][e["id"]] = {"pack": own + ":" + e["id"] if own else "mixkit-sfx", "name": e["name"], "wav": os.path.relpath(wp, d),
                                "sha256": e["sha256"], "duration": round(len(_decode(wp, SFX_SR, 1)) / float(SFX_SR), 3),
-                               "source": e["url"], "author": "Mixkit", "pack_title": "Mixkit free sound effects",
-                               "licence": mk["licence"], "licence_url": mk["licence_url"]}
+                               "source": e.get("page") or e["url"], "author": e.get("author") or "Mixkit",
+                               "pack_title": e["name"] if own else "Mixkit free sound effects",
+                               "licence": src["licence"], "licence_url": src["licence_url"]}
     man.setdefault("music", {})
     for t in cat.get("music", []):
         mp3 = os.path.join(d, "music", "mixkit-%s.mp3" % t["id"])
@@ -232,6 +237,28 @@ def sfx_bank(log=print):
             takes.setdefault(name, []).append((a / (np.max(np.abs(a)) or 1.0) * ref).astype(np.float32))
     log("[sfx] library takes for %s; synthesised: the rest" % ", ".join(sorted(takes)))
     return takes, used
+
+
+def foley(name, nth=0, sr=48000):
+    """(the nth take of a recorded foley sound as float samples at `sr`, peak 1; its sound id), None when the library here
+    does not have it. KeyError for a name that is not recorded (`foley_names`)."""
+    takes = catalog()["foley_map"][name]["takes"]
+    sid, a, b = takes[nth % len(takes)]
+    try:
+        x = _decode(os.path.join(lib_dir(), manifest()["sfx"][sid]["wav"]), sr, 1)[:, 0]
+    except (LibraryError, KeyError, OSError, subprocess.CalledProcessError):
+        return None
+    import numpy as np
+    x = np.array(x[int(a * sr):int(b * sr)], dtype=float)
+    i, o = int(.006 * sr), min(len(x) // 3, int(.18 * sr))      # the cut is not heard: in at once, out over a fifth of a second
+    x[:i] *= np.linspace(0, 1, i)
+    x[-o:] *= np.linspace(1, 0, o) ** 1.5
+    return x / (np.abs(x).max() + 1e-9), sid
+
+
+def foley_names():
+    """{name: what it is} of the sounds toon_foley.py plays from recordings"""
+    return {k: v["what"] for k, v in catalog().get("foley_map", {}).items()}
 
 
 def sfx_credits(used_ids):

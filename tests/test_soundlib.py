@@ -105,3 +105,36 @@ def test_credits_section_is_written_once(tmp_path):
     txt = (d / "NOTES.md").read_text()
     assert txt.count("## Sound credits") == 1 and "- old" not in txt and "## Later\nkept" in txt
     assert '"T" by A' in txt
+
+
+def test_a_sound_from_another_source_keeps_its_page_its_maker_and_its_licence(fake_sources):
+    _tmp, cat = fake_sources
+    n = np.arange(int(2.0 * 44100)) / 44100
+    call = _wav_bytes(np.where(n < 1.0, .2, .5) * np.sin(2 * np.pi * 400 * n), 44100)
+    inner = soundlib._get
+    cat["sources"]["mixkit"] = {"licence": "Mixkit", "licence_url": "m"}
+    cat["sources"]["freesound"] = {"licence": "CC0 1.0", "licence_url": "f"}
+    cat["sfx_files"] = [{"id": "voice/beast", "name": "Beast", "source": "freesound", "author": "somebody", "page": "https://f/1", "url": "https://f/1.mp3", "sha256": None}]
+    cat["foley_map"] = {"beast": {"what": "a beast", "takes": [["voice/beast", 0, 1.0], ["voice/beast", 1.0, 1.5]]}}
+    soundlib._get = lambda url, headers=None: (call, url) if url == "https://f/1.mp3" else inner(url, headers)
+    try:
+        assert soundlib.foley("beast") is None                             # not fetched yet: silence, never a stand-in
+        soundlib.fetch(log=lambda m: None)
+    finally:
+        soundlib._get = inner
+    (a, sid), (b, _), (c, _) = (soundlib.foley("beast", i) for i in range(3))
+    assert sid == "voice/beast" and abs(len(a) / 48000 - 1.0) < .02 and abs(len(b) / 48000 - .5) < .02 and len(c) == len(a)
+    assert abs(abs(a).max() - 1) < .01 and abs(b[-1]) < .01                 # every take at one level, and no click where it is cut
+    cred = json.dumps(soundlib.sfx_credits([sid]))
+    assert "somebody" in cred and "https://f/1" in cred and "CC0" in cred
+
+
+def test_every_foley_take_is_of_a_sound_the_catalog_has():
+    cat = soundlib.catalog()
+    have = {e["id"] for e in cat["sfx_files"]}
+    for name, q in cat["foley_map"].items():
+        assert q["what"] and q["takes"], name
+        for sid, a, b in q["takes"]:
+            assert sid in have and 0 <= a < b, (name, sid)
+    for e in cat["sfx_files"]:
+        assert e.get("source", "mixkit") in cat["sources"] and len(e["sha256"] or "") == 64, e["id"]

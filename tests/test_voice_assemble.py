@@ -157,3 +157,15 @@ def test_a_lexicon_entry_of_two_words_is_one_reading():
         assert [w for w, _t in out] == ["Open", "Claude", "Code", "then", "wait"] and out[1][1] == 0.4, (said, out)
     with pytest.raises(va.AssembleError, match="Claude Code"):
         va.written_words(line, _w(("Open", 0.1), ("Cloud", 0.4), ("Coat", 0.6), ("then", 1.0), ("wait", 1.2)), lex)
+
+
+def test_the_films_frame_rate_is_set_once_and_kept(tmp_path):
+    line = ({"id": "l01", "text": "One."}, [(0.2, 0.8)], [{"w": "One", "t": 0.2}])
+    d = _film(tmp_path, [line, (dict(line[0], id="l02"),) + line[1:]])
+    assert va.assemble(str(d))["fps"] == 30
+    (d / "_plan.json").write_text(json.dumps({"by": "film_plan", "fps": 30, "cuts": []}))
+    assert va.assemble(str(d), fps=60)["fps"] == 60 and not (d / "_plan.json").exists()      # the plan was made at the old rate
+    (d / "_plan.json").write_text(json.dumps({"by": "film_plan", "fps": 60, "cuts": []}))
+    assert va.assemble(str(d))["fps"] == 60 and (d / "_plan.json").exists()                  # timed again: the same rate, the same plan
+    with pytest.raises(va.AssembleError, match="24, 25, 30, 50 or 60"):
+        va.assemble(str(d), fps=48)

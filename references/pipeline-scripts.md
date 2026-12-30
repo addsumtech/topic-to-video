@@ -1190,11 +1190,14 @@ agent on the beats it points at.
 ## Director path (SKILL.md, the default since 2026-11-16)
 - `scripts/toon_qa.py <film_dir>` — a film of drawn figures (`assets/html/toon`): reads where everybody is from the page at every frame and
   names a figure that slides, jumps, floats, stands on water, a face cut or covered, a hand short of what it holds (RED), and one that is
-  frozen, tiny, before a busy ground, or gone (LOOK). `film_qc.py` runs it as `figures`; `rewind_qa.py --film` leaves the acting to it.
+  frozen, tiny, before a busy ground, or gone (LOOK). From frame to frame: SNAP a pose that changes in one, SHAKE a tremble over 5 a second, STROBE too fast
+  for the frame rate, FLIP a label from ink to paper; LABEL a word over a face, a bubble or another word. `film_qc.py` runs it as `figures`; `rewind_qa.py --film` leaves the acting to it.
 - `scripts/toon_list.py [name ... | place | thing | person | light | define | sound]` — what the drawn-figure kit has and the options each part
   takes, read from the kit's own code; an unknown name prints the nearest.
-- `scripts/toon_foley.py <film_dir> [--list]` — its sound, synthesised: a step for every foot and hoof that lands, from the poses; bubbles, cards;
-  each shot's `bed` and `floor`; the `sounds` a shot names on its words. Writes `audio/sfx.wav`; refuses a name or a second it cannot place.
+- `scripts/toon_foley.py <film_dir> [--list]` — its sound: a step for every foot and hoof that lands, from the poses; bubbles, cards;
+  each shot's `bed` and `floor`; the `sounds` a shot names on its words. Voices, horns, drums and crowds are recordings (`foley_map` in
+  `assets/sound/catalog.json`), the next take each time, or left out and named. Writes `audio/sfx.wav`, `audio/sfx.credits.json`; refuses a name or a
+  second it cannot place.
 - `scripts/film_qc.py <film_dir>` — the director path's picture checks in one command: flash_qa, rewind_qa (against
   `_plan.json`'s cuts), picture_glide_qa (`--video=` the plan's video) and empty_frame_qa on `<film_dir>/final.mp4`,
   plus shake, cadence (moving content stepped below the film's fps), captions, pan_speed, soft (`surface_qa.py --film`,
@@ -1306,7 +1309,7 @@ agent on the beats it points at.
   ≥1 s = a picture that shows almost nothing. A frame that is itself flat (a dip to black) is skipped; `data-blank-ok`
   (or a panel's `userData.blankOk`) exempts an intended blank. Found the MRI recap's black lightbox (std 2.9); real
   pictures read 27-44; nothing on five delivered films. Part of film_qc ("pictures") when a `film.html` exists.
-- `scripts/voice_assemble.py <film_dir> [--gap S] [--seam S] [--end S] [--cap S]` — the voice track and its clock from
+- `scripts/voice_assemble.py <film_dir> [--gap S] [--seam S] [--end S] [--cap S] [--fps N]` — the voice track and its clock from
   `say.py`'s clips: silences trimmed, inner pauses capped (word times moved with them), gaps between lines and seams,
   `audio/voice.wav` + `timeline.json`; Chinese lines taken as said, English folded back through `lexicon.json`; words
   that do not spell their line stop with its id.

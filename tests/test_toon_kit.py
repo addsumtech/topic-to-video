@@ -157,9 +157,9 @@ def test_the_starter_page_is_a_film_without_a_fault_and_with_its_sound(tmp_path)
     frames, fps, seconds, sounds = tf.read(d, "film.html")
     assert len(frames) == 150 and len(sounds["shots"]) == 2 and sounds["shots"][0]["bed"] == "street"
     assert not [q for q in tq.judge_shot(frames[:60], fps, "street") if q[1]]
-    x, seen = tf.render(frames, fps, seconds, sounds)
+    x, seen, _, _ = tf.render(frames, fps, seconds, sounds)
     assert seen["steps"] >= 2 and seen["pop"] >= 2 and "bed room" in seen and .001 < abs(x).max() <= .9
-    y, _ = tf.render(frames, fps, seconds, sounds)
+    y = tf.render(frames, fps, seconds, sounds)[0]
     assert (x == y).all()
 
 
@@ -182,6 +182,61 @@ def test_a_bubble_moves_off_the_captions_home(page, W, H):
     for x0, y0, x1, y1 in boxes:
         assert y1 <= home[1] or y0 >= home[3], (x0, y0, x1, y1)
         assert 0 <= y0 and y1 <= H
+
+
+GUIDE = [      # (what the guide says, word for word; what is run with it)
+    ("T.arms('spear', 'shield', {side, flip})", "draw(who, 'stand', {props: %s})"),
+    ("T.person({as: 'smartphone'})", "draw(%s, 'cheer')"),
+    ("{as: {thing: 'alarm_clock', face: [x, y, r], plate, live: (t) => ({time}), legs: 0},\n  limb: '#e9e4d6'}", "{ const [x, y, r] = [0, .6, .3]; draw(T.person(%s), 'sad'); }"),
+    ("P('push', {hrA: T.reach({x, tall, flip}, X, Y), wr: 1})", "{ const X = 1, Y = 1; draw(who, %s); }"),
+    ("T.go({x0, x1, t0, gait, tall})", "{ const g = %s; s.person(who, (t) => g.apply('stand', t), {x: g.x(t)}); }"),
+    ("s.beast('horse', g.perf, {x: g.x(t), rider: T.rider(who, perf)})", "{ const g = T.goBeast({x0, x1, t0, gait: 'gallop'}); for (const o of Object.keys(T.OUTFITS)) { const who = T.person({outfit: {kind: o}}); %s; } }"),
+    ("{r: T.held('candle', {h: .3})}", "draw(who, 'hold', {props: %s})"),
+    ("X.say(rec, ['wheat', 'cross'], {kind: 'say' | 'think' | 'shout'})", "for (const kind of ['say', 'think', 'shout']) after.push(() => X.say(rec, ['wheat', 'cross'], {kind}))"),
+    ("X.say(rec, [cao, 'question'])", "after.push(() => %s)"),
+    ("{who: cao, pose: 'angry'}", "after.push(() => X.say(rec, [%s, {who: cao, full: 1}]))"),
+    ("T.map(geojson, {box, width})", "{ const m = %s, q = m.at(5, 5); m.draw(s, {}); s.person(who, 'stand', {x: q.x, z: q.z}); }"),
+    ("{from: 'indoor', amb: '#ffe9cf', haze: '#cdb48c'}", "{ const q = new T.Stage(c.getContext('2d'), {W: 400, H: 400}); q.begin(0, {light: %s}); q.end(); }"),
+]
+
+
+@needs_chrome
+def test_the_guides_examples_run_as_they_are_written(page):
+    """a rider written as the guide wrote it stopped the film"""
+    blocks = re.findall(r"```js\n(.*?)```", DOC, re.S)
+    assert len(blocks) == 3 and all(q in DOC for q, _ in GUIDE)
+    pre = """const s = new T.Stage(c.getContext('2d'), {W: 400, H: 400}), N = T.places, A = T.A, P = T.P, t = 1.2, u = 1, who = T.person({hat: 'guan', outfit: {kind: 'robe'}}), perf = (t) => P('ride'),
+      pose = P('stand'), x = 0, x0 = -3, x1 = 3, t0 = 0, gait = 'walk', tall = 1.7, side = 0, flip = 0, cue = 1, plate = '#ffffff', time = 3, rec = {head: [200, 260], headR: 20, feet: [[190, 380], [210, 380]]},
+      box = [0, 0, 10, 10], width = 6, geojson = {type: 'FeatureCollection', features: [{type: 'Feature', properties: {}, geometry: {type: 'Polygon', coordinates: [[[1, 1], [9, 1], [9, 9], [1, 9], [1, 1]]]}}]}, after = [];
+      const draw = (w, p, o = {}) => s.person(w, typeof p === 'string' ? P(p) : p, Object.assign({x: 0}, o));
+      %s
+      s.begin(t, {light: 'day', cam: {tall: .4}}); %s; s.end(); const X = T.explain(s, {t}); for (const f of after) f(); return 'ran';"""
+    cao = blocks[1]
+    assert "const cao" in cao and "s.begin(" in blocks[0]
+    for says, runs in GUIDE:
+        assert page(pre % (cao, runs.replace("%s", says))) == "ran", says
+    assert page("const N = T.places, A = T.A, P = T.P, t = 1, u = 1, who = T.person({}), pose = P('stand'), s = new T.Stage(c.getContext('2d'), {W: 400, H: 400}); let rec = {head: [200, 200], headR: 20, feet: [[190, 380], [210, 380]]};\n%s\nreturn 'ran';" % blocks[0]) == "ran"
+    assert page("const A = T.A, P = T.P, cue = 1, f = %s; for (let t = 0; t < 3; t += .1) T.figurePose(T.person({}), f, t); return 'ran';" % blocks[2].strip()) == "ran"
+
+
+@needs_chrome
+def test_any_outfit_takes_any_pose_on_foot_from_behind_and_on_a_horse(page):
+    got = page("""const cc = document.createElement('canvas'), g = cc.getContext('2d'), bad = [], K = (o, i) => { const k = [null, ...Object.keys(o)]; return k[i % k.length]; }; cc.width = 320; cc.height = 180; let nan = 0, n = 0;
+      for (const f of ['moveTo', 'lineTo', 'quadraticCurveTo', 'translate', 'scale']) { const o = g[f].bind(g); g[f] = (...a) => { if (!a.every(Number.isFinite)) nan++; return o(...a); }; }
+      for (const kind of Object.keys(T.OUTFITS)) for (const p of Object.keys(T.POSES)) { const i = ++n, mode = ['foot', 'back', 'horse', 'side'][(i + (i / 4 | 0)) % 4], s = new T.Stage(g, {W: 320, H: 180}); nan = 0;
+        try { const who = T.person({id: 'x', build: K(T.BUILDS, i) || 'adult', hat: K(T.HATS, i), hair: K(T.HAIR, i * 3), beard: K(T.BEARDS, i * 5), outfit: {kind, trim: '#d9b45b'}}), props = {r: K(T.PROPS, i * 7)}; s.begin(1, {cam: {tall: .5}});
+          if (mode === 'horse') s.beast(K(T.BEASTS, i) || 'horse', {gait: 'stand'}, {rider: T.rider(who, p, {props})}); else s.person(who, T.P(p, mode === 'back' ? {back: 1} : mode === 'side' ? {prof: 1, yaw: .9} : {}), {props});
+          s.end(); if (nan) bad.push([kind, p, mode, 'not a number']); } catch (e) { bad.push([kind, p, mode, e.message]); } }
+      return {n, bad};""")
+    assert got["n"] > 500 and got["bad"] == []
+
+
+@needs_chrome
+def test_a_word_stays_on_the_picture_whatever_its_length_and_the_frames_shape(page):
+    for W, H in ((1920, 1080), (1080, 1920), (1080, 1080)):
+        got = page("""const c = document.createElement('canvas'); c.width = %d; c.height = %d; const s = new Toon.Stage(c.getContext('2d'), {W: %d, H: %d}); s.begin(0, {}); s.end();
+          const X = Toon.explain(s, {t: 0}); X.text('Donaudampfschifffahrtsgesellschaft', %d, 200, 120); X.text('Rechts', %d - 10, 400, 90); X.label([20, 600], 'links', {dx: -200}); return s.labels.map((q) => q.box);""" % (W, H, W, H, W // 2, W))
+        assert len(got) == 3 and all(b[0] >= 0 and b[2] <= W and b[2] > b[0] for b in got), (W, H, got)
 
 
 @needs_chrome
@@ -207,6 +262,20 @@ def test_a_foot_is_heard_when_it_lands_and_only_then():
     assert not tf.falls([dict(f, people=[dict(f["people"][0], lift=[0, 0])]) for f in _walk()], 30)      # carried, or gliding
     herd = [{"W": 1920, "H": 1080, "notes": [], "people": [], "beasts": [{"kind": "horse", "id": "", "z": 0, "h": 1.6, "falls": i // 5, "box": [700, 300, 1300, 900]}]} for i in range(60)]
     assert len(tf.falls(herd, 30)) == 11
+
+
+def test_a_living_voice_is_a_recording_or_silence(monkeypatch, tmp_path):
+    """a synthesised elephant was heard at once for what it was"""
+    tf, sl = pytest.importorskip("toon_foley"), pytest.importorskip("soundlib")
+    names = sl.foley_names()
+    assert {"elephant", "neigh", "horn", "trumpets", "cheer", "drum", "march"} <= set(names) and not set(names) & set(tf.SOUNDS)
+    monkeypatch.setenv("TTV_SOUND_DIR", str(tmp_path / "nothing"))
+    x, seen, ids, silent = tf.render([None] * 90, 30, 3.0, {"cues": [[1, "elephant"]]})
+    assert silent == ["elephant"] and not ids and not abs(x).max() > 0
+    import numpy as np
+    monkeypatch.setattr(sl, "foley", lambda name, nth=0, sr=48000: (np.sin(np.arange(4800) * .1), "voice/%s%d" % (name, nth)))
+    x, seen, ids, silent = tf.render([None] * 90, 30, 3.0, {"cues": [[1, "neigh"], [2, "neigh"]]})
+    assert ids == ["voice/neigh0", "voice/neigh1"] and not silent and abs(x).max() > .01      # another take each time
 
 
 def test_an_unknown_sound_place_or_second_is_refused():

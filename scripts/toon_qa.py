@@ -13,6 +13,14 @@ RED, what a viewer cannot forgive:
   JUMP     a person is somewhere else on the next frame, inside a shot (over JUMP_M): two scores that do not meet.
   FLOATS   feet in the air for FLOAT_S with nothing under them: `y` lifted and no {on: 'what they stand on'}.
   WATER    somebody stands on the water, or past the edge of a ground that ends (z1), without {on: ...}.
+  SNAP     a body is in another pose on the next frame (the head over SNAP_H of a height away): two poses with no way between.
+  SHAKE    a head or a hand goes back and forth faster than SHAKE_HZ: at 30 frames a second it reads as a broken picture,
+           not as fear or effort. Fear is a pose (wide eyes, leaning away), or Toon.A.shiver, which is slow enough.
+  STROBE   a figure crosses the picture in steps over STROBE_PX: the eye sees a row of outlines. Give the film 60 frames a
+           second (voice_assemble.py --fps 60), let the camera go with them, or slow them.
+  LABEL    a word on the picture lies over a face, a bubble or another word, and stays there.
+  FLIP     a label goes from ink to paper, or back, inside a shot: the ground under it passed the middle, and the word flashed.
+           Say the ground's colour: X.text(..., {on: '#8a7a5c'}).
   CUT      a face is cut by the frame's edge and stays there.
   HIDDEN   a face is covered by a nearer person, an animal or a bubble, and stays covered.
   CAPTION  a caption's words lie over a bubble, a card or a face.
@@ -29,6 +37,8 @@ WHY. A figure this simple has only its body to act with, so the faults are those
 at nothing, hides its face. They are invisible to every pixel check (nothing flashes, nothing is blurred) and plain to
 any viewer. The first toon film (2026-12-30) also turned rewind_qa red for a man shaking his head: `boxes()` gives that
 check the places where somebody is acting, so it judges the picture round them.
+SHAKE, STROBE and SNAP (2026-12-30): the user saw jitter in a war film every check had passed: soldiers trembling nine times
+a second, elephants 35 px further on every frame, thrown men lying down between two frames.
 Exit 0 clean, 1 a RED, 2 usage error or a page that cannot be read.
 """
 import json
@@ -42,12 +52,16 @@ _USAGE = "usage: toon_qa.py <film_dir> [--page film.html] [--frames A-B] [--json
 PLANTED = 0.012          # a foot's lift (body heights) under which it is on the ground
 SLIDE_M = 0.16           # metres one foot may creep in one stance (a weight shift, a turn)
 JUMP_M = 0.45            # metres the body may move between two frames of 1/30 s (a sprint is 0.3)
+SNAP_H = 0.35            # body heights the head may travel in one frame (a man tossed by an elephant: 0.2)
+SHAKE_HZ, SHAKE_PX = 5.2, 0.5      # a laugh is 4.3 a second; the size (at 1920) under which nobody sees it
+STROBE_PX, STROBE_S = 24, 0.3      # at 1920 across, 30 frames a second: a sprint seen whole is 15-20
 FLOAT_S = 0.9            # longer than a jump
 HOLD_S = 0.5             # a fault shorter than this is a passage
 REACH = 0.030            # body heights a hand may stop short (a fist's own size)
 FROZEN_S = 2.5
 FACE_PX = 15             # the radius of a head at a 1080 short side under which eyes and mouth are specks
 CAP_OTHER = 0.04         # share of a caption's ground that may be of another tone (three films: 0-0.01 on clean ground, 0.04-0.41 across an edge)
+_SMOOTHER = "the eye sees a row of outlines (60 frames a second: voice_assemble.py --fps 60; or the camera goes along; or slower)"
 BUSY = 0.26              # spread of luma behind a figure (0-1): as strong as ink on paper
 
 _DRY = r"""(async (T) => { if (typeof window.seek !== 'function') return {error: 'no window.seek'};
@@ -152,6 +166,40 @@ def _match(now, before):
     return out
 
 
+def _shaking(xs, fps, least):
+    """(first, last) of the longest stretch where a path goes back and forth faster than SHAKE_HZ, or None: seven turns or
+    more (a hammer that rebounds is not a tremble), each at least `least` from the last, closer together than half a swing at that rate."""
+    turns, d0, at = [], 0, 0
+    for i in range(1, len(xs)):
+        d = xs[i] - xs[i - 1]
+        if d * d0 < 0 and abs(xs[i - 1] - xs[at]) >= least:
+            turns.append(i - 1)
+            at = i - 1
+        if d:
+            d0 = d
+    best = None
+    for i in range(len(turns)):
+        j = i
+        while j + 1 < len(turns) and turns[j + 1] - turns[j] <= fps / SHAKE_HZ / 2 + 1 and (turns[j + 1] - turns[i]) / (j + 1 - i) < fps / SHAKE_HZ / 2:
+            j += 1
+        if j - i >= 6 and (not best or turns[j] - turns[i] > best[1] - best[0]):
+            best = (turns[i], turns[j])
+    return best
+
+
+def _strides(frames, places, fps):
+    """(first, last, px) of the longest run of steps over STROBE_PX: `places` = {frame: (x, y, half width)}"""
+    big, most = [False] * len(frames), 0
+    for i in range(1, len(frames)):
+        if i in places and i - 1 in places:
+            (x, y, w), (x0, y0, _w), W, H = places[i], places[i - 1], frames[i]["W"], frames[i]["H"]
+            step = max(abs(x - x0), abs(y - y0)) * 1920.0 / max(W, H)
+            if -w * .5 < x < W + w * .5 and 0 < y < H and step > STROBE_PX:
+                big[i], most = True, max(most, step)
+    runs = _runs(big, max(2, int(STROBE_S * fps)))
+    return (runs[0][0], runs[0][1], most) if runs else None
+
+
 def judge_shot(frames, fps, name="", first=0):
     """The faults of one shot's frames: [(kind, red?, first frame, last frame, words)]"""
     out, tracks = [], {}
@@ -177,7 +225,7 @@ def judge_shot(frames, fps, name="", first=0):
             start, last = None, None
             for i in at:
                 p = tr[i]
-                down = p["lift"][foot] < PLANTED and p["y"] < .02 and not p["on"]
+                down = p["lift"][foot] < PLANTED and p["y"] < .02 and not p["on"] and (len(p["pose"]) < 2 or p["pose"][1] < -.72)      # who falls or lies does not stand on their feet
                 if down and start is not None and last == i - 1 and p["flip"] == tr[last]["flip"] and abs(p["step"][foot] - tr[last]["step"][foot]) < JUMP_M:      # turned round, or further in one frame (JUMP's): a new stance
                     if abs(p["step"][foot] - tr[start]["step"][foot]) > SLIDE_M:
                         slides += 1
@@ -204,6 +252,20 @@ def judge_shot(frames, fps, name="", first=0):
             if j == i + 1 and d > JUMP_M * max(1.0, 30.0 / fps):
                 add("JUMP", True, i, j, "%s is %.1f m away on the next frame" % (who(p0), d))
                 break
+            h = abs(tr[i]["px"]) * tr[i]["tall"]
+            if j == i + 1 and h and max(abs(u - v) for u, v in zip(tr[i]["head"], tr[j]["head"])) > SNAP_H * h:
+                add("SNAP", True, i, j, "%s is in another pose on the next frame: give the change its time ([second, pose, .2])" % who(p0))
+                break
+        for a, z in [(at[0], at[-1])] if at[-1] - at[0] == len(at) - 1 else []:
+            k = max(frames[a]["W"], frames[a]["H"]) / 1920.0
+            for what, get in (("head", lambda p: p["head"]), ("hand", lambda p: p["hands"][0]), ("hand", lambda p: p["hands"][1])):
+                hit = next((h for ax in (0, 1) for h in [_shaking([get(tr[i])[ax] for i in at], fps, SHAKE_PX * k)] if h), None)
+                if hit:
+                    add("SHAKE", True, a + hit[0], a + hit[1], "%s's %s trembles faster than %g times a second: it looks like a fault of the picture (or they walk at an impossible pace: more seconds, a longer gait)" % (who(p0), what, SHAKE_HZ))
+                    break
+        fast = _strides(frames, {i: (tr[i]["head"][0], tr[i]["head"][1], tr[i]["headR"]) for i in at}, fps)
+        if fast:
+            add("STROBE", True, fast[0], fast[1], "%s moves %.0f px a frame: %s" % (who(p0), fast[2], _SMOOTHER))
         air = [i in tr and tr[i]["y"] > .05 and not tr[i]["on"] for i in range(len(frames))]
         for a, b in _runs(air, int(FLOAT_S * fps))[:1]:
             add("FLOATS", True, a, b, "%s hangs %.2f m above the ground: say what they stand on ({on: 'steps'}) or put them down" % (who(p0), tr[a]["y"]))
@@ -252,6 +314,14 @@ def judge_shot(frames, fps, name="", first=0):
         busy = [i for i in at if tr[i].get("bg") and tr[i]["bg"][1] > BUSY and not tr[i]["halo"]]
         if busy:
             add("BUSY", False, busy[0], busy[-1], "%s stands before a ground as contrasty as the drawing: quieten it there, or give a halo" % who(p0))
+    herd = {}
+    for i, f in enumerate(frames):
+        for k, b in enumerate((f or {}).get("beasts", [])):
+            x0, y0, x1, y1 = b["box"]
+            herd.setdefault((b["kind"], k), {})[i] = ((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0)
+    fast = sorted(((q[2], n, q) for (n, _k), v in herd.items() for q in [_strides(frames, v, fps)] if q), key=lambda q: -q[0])
+    if fast:
+        add("STROBE", True, fast[0][2][0], fast[0][2][1], "the %s moves %.0f px a frame: %s" % (fast[0][1], fast[0][0], _SMOOTHER))
     arm = {}
     for i, f in enumerate(frames):
         for p in (f or {}).get("people", []):
@@ -268,6 +338,28 @@ def judge_shot(frames, fps, name="", first=0):
             young.setdefault(what, (i, y, f["year"]))
     for what, (i, y, year) in sorted(young.items()):
         add("LATE", False, i, i, "%s was first seen about %s, and the shot is in %s: look it up, or take another" % (what, _year(y), _year(year)))
+    tone = {}
+    for i, f in enumerate(frames):
+        for q in (f or {}).get("drawn") or []:
+            if q.get("tone") is not None:
+                tone.setdefault(q["s"], {}).setdefault(q["tone"], i)
+    for word, q in tone.items():
+        if len(q) > 1:
+            add("FLIP", True, min(q.values()), max(q.values()), "the label %r goes from %s: say its ground, X.text(..., {on: '#...'})" % (word, "ink to paper" if q[0] < q[1] else "paper to ink"))
+    over = {}
+    for i, f in enumerate(frames):
+        L = (f or {}).get("labels") or []
+        for j, q in enumerate(L):
+            a = q["box"]
+            what = [("a " + n["kind"], n["box"]) for n in f["notes"]] + [("the word %r" % m["s"], m["box"]) for m in L[:j] if m["s"] != q["s"]]
+            what += [("%s's face" % (p["id"] or "somebody"), [p["head"][0] - p["headR"] * .7, p["head"][1] - p["headR"] * .7, p["head"][0] + p["headR"] * .7, p["head"][1] + p["headR"] * .7])
+                     for p in f["people"] if not p["crowd"]]
+            for name, b in what:
+                if min(a[2], b[2]) - max(a[0], b[0]) > 6 and min(a[3], b[3]) - max(a[1], b[1]) > 6:
+                    over.setdefault((q["s"], name), []).append(i)
+    for (word, name), at in sorted(over.items(), key=lambda v: v[1][0]):
+        if len(at) >= hold:
+            add("LABEL", True, at[0], at[-1], "the word %r lies over %s" % (word, name))
     under = []
     for f in frames:
         c, hit = (f or {}).get("caption"), ""
@@ -351,6 +443,7 @@ def main(argv):
                 p["bg"] = q["bg"]
             if got[f - a] and r:
                 got[f - a]["late"] = r.get("late")
+                got[f - a]["drawn"] = r.get("labels")
             if got[f - a] and (r or {}).get("caption"):
                 got[f - a]["caption"] = r["caption"]
     except fp.PageError as e:

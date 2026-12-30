@@ -6,12 +6,16 @@
 By itself: a step for every foot that lands and a hoof for every hoof (the kit knows where each one is), as loud as the
 walker is big in the frame and from the side they are on; a pop for each bubble, paper for each card. From the page: each
 shot's `bed` (the air of the place) and `floor` (what is walked on), and its `sounds: (F) => [[second, name, dB], ...]` for
-what visibly happens. Everything is synthesised here: nothing recorded, nothing licensed, the same file every time.
+what visibly happens. Knocks, steps, cloth, air and water are synthesised here, the same every time. Animals, horns, drums
+and crowds are RECORDINGS (scripts/soundlib.py `foley_map`, fetched once with `soundlib.py fetch`, free licences), another
+take at each use; without the library they are LEFT OUT and named, and what was used is in audio/sfx.credits.json.
 Then `mix.py --voice ... --sfx audio/sfx.wav`. Listen before delivery: no check here has ears.
 
 WHY. Hand-written cue lists drift from the picture at every re-time, and a walk without steps is a puppet's. Steps read from
 the poses cannot drift. A crowd is one rustle, not two hundred feet; a sound every film has too many of is a step, so they
-stay under the voice.
+stay under the voice. An elephant, a horse and trumpets built from sine waves were heard at once for what they were
+("is it imitating an elephant?", 2026-12-30, eight of them in 47 s): a living voice is a recording or it is silence, and once
+or twice in a scene.
 """
 import json
 import os
@@ -19,6 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
+import soundlib  # noqa: E402
 
 try:
     import numpy as np
@@ -81,25 +86,6 @@ def glide(rng, d, f0, f1, decay, power=.7, harm=0.0):
     return norm((np.sin(p) + harm * np.sin(2 * p) + harm * .6 * np.sin(3 * p)) * np.exp(-t * decay) * np.minimum(1, t / .004))
 
 
-def brass(rng, d, f, wob=.004):
-    t = _t(d)
-    p = 2 * np.pi * f * (t + wob * np.sin(2 * np.pi * 5.2 * t) / 33) + .02 * np.cumsum(rng.standard_normal(len(t))) / 60
-    x = sum(np.sin(k * p) / k ** 1.05 for k in range(1, 9))
-    return norm(np.tanh(x) * np.minimum(1, t / .05) * np.minimum(1, (d - t) / .12))
-
-
-def voices(rng, d, lo, hi, n=26, swell=True):
-    """many throats at once, no words: a crowd's cheer or its murmur"""
-    t = _t(d)
-    x = np.zeros(len(t))
-    for _ in range(n):
-        f = rng.uniform(lo, hi)
-        p = 2 * np.pi * f * t * (1 + rng.uniform(-.03, .06) * t / d) + rng.uniform(0, 6.28)
-        x += (np.sin(p) + .5 * np.sin(2 * p) + .35 * np.sin(3 * p)) * (.6 + .4 * np.sin(2 * np.pi * rng.uniform(1.5, 5) * t + rng.uniform(0, 6)))
-    x = band(x + 4 * band(_noise(rng, d), 500, 2600), 260, 3200)
-    return norm(x * (np.minimum(1, t / (.25 * d)) if swell else 1) * np.minimum(1, (d - t) / (.35 * d)))
-
-
 # name -> (what it is, sound). `rng` differs at each use, so two alike are never the same sample
 SOUNDS = {
     "tap": ("a light knock", lambda r: tone(r, .09, r.uniform(190, 240), 48, 1, .35, hd=130)),
@@ -127,15 +113,9 @@ SOUNDS = {
     "pour": ("a liquid runs into a vessel", lambda r: seq([(k * .045, glide(r, .07, f, f * 1.35, 34) * .6) for k, f in enumerate(np.linspace(330, 620, 24) * r.uniform(.85, 1.2, 24))])),
     "splash": ("into water", lambda r: norm(band(_noise(r, .75), 350, 4200) * np.exp(-_t(.75) * 6) * np.minimum(1, _t(.75) / .02) * (.6 + .4 * np.repeat(r.random(751), 48)[:int(.75 * SR)]))),
     "bubbles": ("bubbles rise", lambda r: seq([(k * .09, glide(r, .08, f, f * 1.7, 30)) for k, f in enumerate(r.uniform(300, 700, 8))])),
-    "horn": ("a horn, one note", lambda r: brass(r, 1.3, 233)),
-    "trumpets": ("several trumpets", lambda r: norm(sum(brass(r, 1.5, f) for f in (349, 440, 523)))),
-    "elephant": ("an elephant trumpets", lambda r: norm(np.tanh(3 * glide(r, .95, 420, 640, 1.6, .35, .8) + .6 * band(_noise(r, .95), 700, 3200) * np.exp(-_t(.95) * 2)))),
-    "neigh": ("a horse", lambda r: norm(np.tanh(2 * np.sin(2 * np.pi * np.cumsum((900 - 420 * _t(.8) / .8) * (1 + .09 * np.sin(2 * np.pi * 13 * _t(.8)))) / SR)) * np.minimum(1, _t(.8) / .05) * np.exp(-_t(.8) * 2.2))),
-    "drum": ("a war drum", lambda r: small(tone(r, .7, 84, 7, 1, .35, 120, 900, 40, .5))),
     "bell": ("a bell", lambda r: norm(sum(a * np.sin(2 * np.pi * 523 * m * _t(1.8)) * np.exp(-_t(1.8) * d) for m, a, d in ((1, 1, 2), (2, .6, 3), (2.76, .5, 4), (5.4, .25, 8))))),
     "ring": ("an alarm clock", lambda r: norm(np.sign(np.sin(2 * np.pi * 24 * _t(.6))) * .5 * np.sin(2 * np.pi * 2350 * _t(.6)) + np.sin(2 * np.pi * 2960 * _t(.6)) * np.exp(-_t(.6) * 2))),
     "door": ("a door shuts", lambda r: norm(np.concatenate([.25 * sweep(r, .30, 300, 900), tone(r, .45, 96, 13, 1, .9, 150, 1800, 30)]))),
-    "cheer": ("a crowd shouts", lambda r: voices(r, 1.6, 190, 420)),
     "gasp": ("a crowd draws breath", lambda r: norm(sweep(r, .5, 700, 3000))),
     "rocket": ("engines", lambda r: norm(band(_noise(r, 2.4), 60, 1500) * np.minimum(1, _t(2.4) / .25) * np.minimum(1, (2.4 - _t(2.4)) / .8))),
     "signal": ("a radio message", lambda r: seq([(k * .10, glide(r, .06, 1500, 1540, 20, 1)) for k in range(4)])),
@@ -211,10 +191,11 @@ def arrivals(frames, kind):
 
 
 def render(frames, fps, seconds, sounds):
-    """the stereo track (n, 2) and what went into it"""
+    """the stereo track (n, 2), what went into it, the recordings used, and the names left out (no library here)"""
     N = int(seconds * SR)
     out = np.zeros((N, 2))
-    seen = {}
+    seen, ids, silent, nth = {}, [], [], {}
+    recorded = soundlib.foley_names()
     shots = sounds.get("shots") or [{"start": 0, "end": seconds}]
 
     def put(t, x, db, pan=0.0, what=""):
@@ -248,13 +229,23 @@ def render(frames, fps, seconds, sounds):
             put(k / fps, SOUNDS[name][1](np.random.default_rng(k)), db, 0, name)
     for k, c in enumerate(sounds.get("cues") or []):
         t, name, db = c[0], c[1], c[2] if len(c) > 2 and c[2] is not None else -18
-        if name not in SOUNDS:
-            raise SystemExit("toon_foley: no sound %r; there are %s" % (name, " ".join(SOUNDS)))
+        if name not in SOUNDS and name not in recorded:
+            raise SystemExit("toon_foley: no sound %r; there are %s" % (name, " ".join([*SOUNDS, *recorded])))
         if not 0 <= t < seconds:
             raise SystemExit("toon_foley: %s at %.2f s lies outside the film (%.2f s)" % (name, t, seconds))
-        put(t, SOUNDS[name][1](np.random.default_rng(5000 + k)), db, c[3] if len(c) > 3 else 0, name)
+        if name in recorded:
+            got = soundlib.foley(name, nth.get(name, 0), SR)
+            nth[name] = nth.get(name, 0) + 1
+            if got is None:
+                silent.append(name)
+                continue
+            x, sid = got
+            ids.append(sid)
+        else:
+            x = SOUNDS[name][1](np.random.default_rng(5000 + k))
+        put(t, x, db, c[3] if len(c) > 3 else 0, name)
     peak = np.abs(out).max()
-    return (out * min(1, .89 / peak) if peak else out), seen
+    return (out * min(1, .89 / peak) if peak else out), seen, ids, silent
 
 
 def read(d, page):
@@ -262,7 +253,7 @@ def read(d, page):
     import _filmpage as fp
     import toon_qa
     tl = json.load(open(os.path.join(d, "timeline.json"), encoding="utf-8"))
-    fps, seconds = tl["fps"], tl["duration"]
+    fps, seconds = _c.plan_fps(d), tl["duration"]
     frames, _ = toon_qa.read(d, page, [round(i / fps, 5) for i in range(int(seconds * fps))])
     if frames is None:
         raise SystemExit("toon_foley: %s does not use the toon kit" % page)
@@ -279,7 +270,7 @@ def read(d, page):
 
 def main(argv):
     if "--list" in argv:
-        print("sounds:\n" + "\n".join("  %-9s %s" % (k, v[0]) for k, v in SOUNDS.items()) + "\nbeds:\n" + "\n".join("  %-9s %s" % (k, v[0]) for k, v in BEDS.items()) + "\nfloors: " + " ".join(FLOORS))
+        print("sounds:\n" + "\n".join("  %-9s %s" % (k, v[0]) for k, v in SOUNDS.items()) + "\nrecorded (soundlib.py fetch):\n" + "\n".join("  %-9s %s" % q for q in soundlib.foley_names().items()) + "\nbeds:\n" + "\n".join("  %-9s %s" % (k, v[0]) for k, v in BEDS.items()) + "\nfloors: " + " ".join(FLOORS))
         return 0
     args = [a for a in argv if not a.startswith("--")]
     opt = lambda n, dflt: argv[argv.index(n) + 1] if n in argv else dflt                    # noqa: E731
@@ -289,11 +280,22 @@ def main(argv):
         print(USAGE, file=sys.stderr)
         return 2
     d = os.path.abspath(args[0])
-    x, seen = render(*read(d, page))
+    x, seen, ids, silent = render(*read(d, page))
     dst = os.path.join(d, dst)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     from scipy.io import wavfile
     wavfile.write(dst, SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+    cred = os.path.splitext(dst)[0] + ".credits.json"
+    if ids:
+        json.dump(soundlib.sfx_credits(ids), open(cred, "w", encoding="utf-8"), indent=1)
+    elif os.path.isfile(cred):
+        os.remove(cred)
+    secs = len(x) / SR
+    for k in sorted(set(soundlib.foley_names()) & set(seen)):
+        if seen[k] > 2 and seen[k] > secs / 12:
+            print("[toon_foley] NOTE %s %d times in %.0f s: keep the ones a viewer sees happen, the rest is a toy pressed again" % (k, seen[k], secs))
+    if silent:
+        print("[toon_foley] LEFT OUT, no recording here: %s. Fetch the library once (free): python3 scripts/soundlib.py fetch" % ", ".join(sorted(set(silent))))
     print("[toon_foley] %s: %.1f s, peak %.1f dB; %s" % (os.path.relpath(dst), len(x) / SR, 20 * np.log10(np.abs(x).max() + 1e-9), ", ".join("%s x%d" % q for q in sorted(seen.items(), key=lambda q: -q[1]))))
     return 0
 

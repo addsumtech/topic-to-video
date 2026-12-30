@@ -16,6 +16,12 @@
    "licence_seen": "Read 2026-12-10 at https://mixkit.co/license/modal/musicFree/ and /sfxFree/ (the licence modals). Stock Music Free License: commercial and non-commercial use free; download, copy, modify, distribute and publicly perform on any web or social platform, incl. internet video on demand, podcasts and ads; NOT allowed: CDs/DVDs, video games, TV or radio broadcast, remixing into a music-only track, claiming or registering it (Content ID). Sound Effects Free License: any project incl. film, broadcast and games, inside a larger end product; not redistributed on its own. Attribution is not required. Both point to the User Terms for further limits.",
    "checked": "2026-12-10",
    "music_tags": "Tracks added 2026-12-10: genre and mood are Mixkit's own tags on its listing pages; fits is the film use those tags suggest (not a listening judgment); bpm only where beatgrid.detect confirms a steady tempo in the first 60 s (what fit() aligns on), else null; energy from short-term loudness (95th percentile vs the opening eighth). Pick by ear."
+  },
+  "freesound": {
+   "name": "Freesound (freesound.org)",
+   "licence": "CC0 1.0",
+   "licence_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "licence_seen": "Read 2026-12-30 on the sound's own page, which links the CC0 deed. The file taken is the page's public preview (an mp3; the original needs a login). Each sound on Freesound has its own licence: read its page before adding one."
   }
  },
  "sfx_packs": [
@@ -170,6 +176,71 @@
    "mixkit_id": "2350",
    "url": "https://assets.mixkit.co/active_storage/sfx/2350/2350-preview.mp3",
    "sha256": "c2d242f259d2704a1623107743aebac484056642746cc9139e5b1f25708796cd"
+  },
+  {
+   "id": "voice/elephants",
+   "name": "G12-17-Elephant Trumpeting",
+   "source": "freesound",
+   "author": "craigsmith",
+   "page": "https://freesound.org/s/437949/",
+   "url": "https://cdn.freesound.org/previews/437/437949_2524442-hq.mp3",
+   "sha256": "1919d493a8c53fbccbd17f9d4277fc5f0237aa20081b77206b05a0647cf4309a"
+  },
+  {
+   "id": "voice/neigh_scared",
+   "name": "Scared horse neighing",
+   "mixkit_id": "85",
+   "url": "https://assets.mixkit.co/active_storage/sfx/85/85-preview.mp3",
+   "sha256": "c6ee2fa76e0d8a91c8585913a1bbcbf8418b0dc03b981b8a7245c94217efafb0"
+  },
+  {
+   "id": "voice/neigh_stallion",
+   "name": "Intense horse stallion neigh",
+   "mixkit_id": "76",
+   "url": "https://assets.mixkit.co/active_storage/sfx/76/76-preview.mp3",
+   "sha256": "bfcbeba87fb928a403b43c1d8469476f39aa10c78ea3508fb9bee14e32e0711d"
+  },
+  {
+   "id": "voice/war_horn",
+   "name": "Warfare horn",
+   "mixkit_id": "2289",
+   "url": "https://assets.mixkit.co/active_storage/sfx/2289/2289-preview.mp3",
+   "sha256": "2a1fd0b2fa0ae5228dd0569cf3c9db58f96d3206b1f261f5b3adcd0d4158ef47"
+  },
+  {
+   "id": "voice/horns",
+   "name": "Successful horns fanfare",
+   "mixkit_id": "722",
+   "url": "https://assets.mixkit.co/active_storage/sfx/722/722-preview.mp3",
+   "sha256": "d2cb8c443c30d97fbc36729e0f696d6ed996f88b90e6fad340e5626da8573f0d"
+  },
+  {
+   "id": "voice/war_drums",
+   "name": "Drums of war call",
+   "mixkit_id": "2780",
+   "url": "https://assets.mixkit.co/active_storage/sfx/2780/2780-preview.mp3",
+   "sha256": "7ab2087df41e53d9111438b07fe917cae901b055cfc4bb0af8aaa41a2735548c"
+  },
+  {
+   "id": "voice/marching",
+   "name": "Big army crowd marching",
+   "mixkit_id": "461",
+   "url": "https://assets.mixkit.co/active_storage/sfx/461/461-preview.mp3",
+   "sha256": "5c6c89e21bcf27b561b5a4e3c361c9d2e3c7a0d62ae0d52c06468f2fa760f52b"
+  },
+  {
+   "id": "voice/men_cheer",
+   "name": "Male crowd cheering short",
+   "mixkit_id": "459",
+   "url": "https://assets.mixkit.co/active_storage/sfx/459/459-preview.mp3",
+   "sha256": "2bbde3e55e1dd4766d278a7e34a00e6b9cc15bb61ef5f521d30ed59e9a3a0d4b"
+  },
+  {
+   "id": "voice/sword_armor",
+   "name": "Sword strikes armor",
+   "mixkit_id": "2765",
+   "url": "https://assets.mixkit.co/active_storage/sfx/2765/2765-preview.mp3",
+   "sha256": "8874d59a5b809e6e0a3407a7e9be9ee59c6ef2d8dfb660c19be168309f8fd28f"
   }
  ],
  "music": [
@@ -683,5 +754,133 @@
    "url": "https://assets.mixkit.co/music/655/655.mp3",
    "sha256": "06afab7e30716dd5e73f9f5caa498c986b31e0e2bd618136372d6a7d8148b611"
   }
- ]
+ ],
+ "foley_map_note": "What toon_foley.py plays from recordings: name -> what it is, and takes [sound id, from second, to second]. The nth use in a film plays the nth take.",
+ "foley_map": {
+  "elephant": {
+   "what": "an elephant trumpets",
+   "takes": [
+    [
+     "voice/elephants",
+     3.55,
+     6.2
+    ],
+    [
+     "voice/elephants",
+     7.38,
+     9.0
+    ],
+    [
+     "voice/elephants",
+     12.65,
+     14.2
+    ],
+    [
+     "voice/elephants",
+     9.55,
+     10.95
+    ],
+    [
+     "voice/elephants",
+     18.4,
+     20.7
+    ],
+    [
+     "voice/elephants",
+     16.85,
+     18.1
+    ]
+   ]
+  },
+  "neigh": {
+   "what": "a horse",
+   "takes": [
+    [
+     "voice/neigh_scared",
+     0.1,
+     2.05
+    ],
+    [
+     "voice/neigh_stallion",
+     0.18,
+     2.3
+    ]
+   ]
+  },
+  "horn": {
+   "what": "a war horn, one long note",
+   "takes": [
+    [
+     "voice/war_horn",
+     0,
+     3.6
+    ]
+   ]
+  },
+  "trumpets": {
+   "what": "several horns together",
+   "takes": [
+    [
+     "voice/horns",
+     0,
+     2.6
+    ]
+   ]
+  },
+  "drum": {
+   "what": "a war drum, one blow",
+   "takes": [
+    [
+     "voice/war_drums",
+     1.02,
+     2.9
+    ]
+   ]
+  },
+  "drums": {
+   "what": "war drums, a call of five blows",
+   "takes": [
+    [
+     "voice/war_drums",
+     0,
+     3.0
+    ]
+   ]
+  },
+  "march": {
+   "what": "an army on the march, four seconds",
+   "takes": [
+    [
+     "voice/marching",
+     0.1,
+     4.3
+    ],
+    [
+     "voice/marching",
+     4.3,
+     8.5
+    ]
+   ]
+  },
+  "cheer": {
+   "what": "a crowd of men shouts",
+   "takes": [
+    [
+     "voice/men_cheer",
+     0.2,
+     3.8
+    ]
+   ]
+  },
+  "clash": {
+   "what": "a sword on armour",
+   "takes": [
+    [
+     "voice/sword_armor",
+     0,
+     0.45
+    ]
+   ]
+  }
+ }
 }

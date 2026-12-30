@@ -27,11 +27,12 @@
   const add = (a, b) => [a[0] + b[0], a[1] + b[1]], sub = (a, b) => [a[0] - b[0], a[1] - b[1]], mul = (a, k) => [a[0] * k, a[1] * k], len = (a) => Math.hypot(a[0], a[1]);
   const rot = ([x, y], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
   const mix = (a, b, u) => Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], u)) : lerp(a, b, u);
+  const need = (o, fn, ...keys) => { for (const k of keys) if (!Number.isFinite((o || {})[k])) throw new Error(`Toon: ${fn}({${keys.join(', ')}, ...}) needs ${k}, a number; got ${JSON.stringify((o || {})[k])}`); };
   const on = (t, a, d = .25) => smooth((t - a) / d);                       // 0 before a, 1 from a + d
 
   // ---------------------------------------------------------------- colour: [r, g, b] 0..255
   const memo = new Map();
-  const rgb = (c) => { if (Array.isArray(c)) return c; if (memo.has(c)) return memo.get(c); const h = c.replace('#', ''), f = h.length === 3 ? h.replace(/./g, '$&$&') : h, v = [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16));
+  const rgb = (c) => { if (Array.isArray(c)) return c; if (memo.has(c)) return memo.get(c); if (typeof c !== 'string') throw new Error('Toon: a colour is written #rgb or #rrggbb, got ' + JSON.stringify(c)); const h = c.replace('#', ''), f = h.length === 3 ? h.replace(/./g, '$&$&') : h, v = [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16));
     if (v.some(Number.isNaN)) throw new Error('Toon: a colour is written #rgb or #rrggbb, got ' + c); memo.set(c, v); return v; };
   const css = (c, a = 1) => { const v = rgb(c); return a >= 1 ? `rgb(${v[0] | 0},${v[1] | 0},${v[2] | 0})` : `rgba(${v[0] | 0},${v[1] | 0},${v[2] | 0},${a})`; };
   const blend = (a, b, u) => mix(rgb(a), rgb(b), clamp(u)), times = (a, b) => { a = rgb(a); b = rgb(b); return a.map((v, i) => v * b[i] / 255); };
@@ -122,13 +123,13 @@
     inside(parts, fn, o = {}) { if (this.mode !== 'draw' || root.Toon.dry) return; const g = this.g; g.save(); g.clip(parts instanceof Path2D ? parts : this.path(parts, o.r || 0, o.smooth)); fn(this); g.restore(); }
     oval(x, y, rx, ry, a = 0, n = 20) { const p = []; for (let i = 0; i < n; i++) { const q = i / n * TAU; p.push(add([x, y], rot([Math.cos(q) * rx, Math.sin(q) * ry], a))); } return p; }
     dot(x, y, r, fill, ink = 0) { this.shape(this.oval(x, y, r, r, 0, 14), {fill: fill || this.ink, ink, smooth: 1, shade: 0}); }
-    text(s, x, y, size, o = {}) { if (root.Toon.dry) return;      // max: the width it may take; a longer word is set smaller
-      if (this.mode === 'shadow') return; const g = this.g; g.save(); if (o.max) { g.font = `${o.weight || ''} 100px ${o.font || this.font || 'sans-serif'}`.trim(); size = Math.min(size, o.max / g.measureText(s).width * 100); } g.translate(x, y); if (this.flipped) g.scale(-1, 1); if (o.rot) g.rotate(o.rot); const k = 100; g.scale(size / k, size / k); g.font = `${o.weight || ''} ${k}px ${o.font || this.font || 'sans-serif'}`.trim(); g.textAlign = o.align || 'center'; g.textBaseline = o.base || 'middle';
+    text(s, x, y, size, o = {}) { if (root.Toon.dry) return;      // max: the width it may take; a longer word is set smaller. The hair of a turn: Chrome sets level type on whole pixels, so on a slow camera the words hopped while the drawing glided (the smaller the type, the more it takes)
+      if (this.mode === 'shadow') return; const g = this.g; g.save(); if (o.max) { g.font = `${o.weight || ''} 100px ${o.font || this.font || 'sans-serif'}`.trim(); size = Math.min(size, o.max / g.measureText(s).width * 100); } g.translate(x, y); if (this.flipped) g.scale(-1, 1); g.rotate((o.rot || 0) + clamp(.075 / (size * this.px), .0009, .0045)); const k = 100; g.scale(size / k, size / k); g.font = `${o.weight || ''} ${k}px ${o.font || this.font || 'sans-serif'}`.trim(); g.textAlign = o.align || 'center'; g.textBaseline = o.base || 'middle';
       if (this.mode === 'halo') { g.strokeStyle = this.flat; g.lineJoin = 'round'; g.lineWidth = this.haloW * 2 / this.s * k / size; g.strokeText(s, 0, 0); } else { g.fillStyle = this.col(o.col || this.ink, o.a); g.fillText(s, 0, 0); } g.restore();
     }
     at(x, y, k, a, fn) { const g = this.g, px = this.px, s = this.s, L = this.light; g.save(); g.translate(x, y); if (a) { g.rotate(a); this.light = rot(L, -a); } if (k !== 1) { g.scale(k, k); this.px = px * k; this.s = s * k; } fn(this); g.restore(); this.px = px; this.s = s; this.light = L; }
     flip(fn) { const g = this.g, L = this.light; g.save(); g.scale(-1, 1); this.light = [-L[0], L[1]]; this.flipped = !this.flipped; fn(this); g.restore(); this.light = L; this.flipped = !this.flipped; }
   }
-  root.Toon = Object.assign(root.Toon || {}, {TAU, clamp, lerp, smooth, out, back, EASE, hash, noise, add, sub, mul, len, rot, mix, on, rgb, css, blend, times, luma, sample, curve, outline, Pen,
+  root.Toon = Object.assign(root.Toon || {}, {TAU, clamp, lerp, smooth, out, back, EASE, hash, noise, add, sub, mul, len, rot, mix, need, on, rgb, css, blend, times, luma, sample, curve, outline, Pen,
     INK: '#1f1d1b', PAPER: '#f4efe4', FACE: '#fbf7ec'});
 })(typeof window !== 'undefined' ? window : globalThis);

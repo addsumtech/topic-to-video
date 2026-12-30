@@ -24,7 +24,18 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
   longer in it, and two hands hold one thing whatever the body.
 - **A wrong picture stops the film as a wrong sentence does** (`fact_qa.py`, `agents/fact-checker.md`). In the first three films every number was right and
   the pictures were not: armour 150 years early, a skull still in the cliff a year after it was dug out. The checker marked them and the gate said OK.
-- **Its sound makes itself** (`toon_foley.py`): a step for each foot that lands, hooves, and each place's own air; nothing recorded, nothing licensed.
+- **Its sound makes itself** (`toon_foley.py`): a step for each foot that lands, hooves, and each place's own air. What is alive or blown is a recording, an
+  elephant, a horse, horns, drums, marching, with its credit written; without the library it is silent and named. It was synthesised at first, and the user
+  heard at once that somebody was imitating an elephant.
+- **It is smooth between frames, not only right in each.** The first films shook: a shiver of 9 a second, trumpeters trembling at 6, elephants moving 130 px
+  between two frames, a thrown man lying down in one. Trembling is slow now, a fall turns in the air, a film with fast movers is made at 60 frames a
+  second (`voice_assemble.py --fps 60`), and `toon_qa.py` names each of these. Every pair of poses, gait, turn, object and place was then measured
+  frame by frame: windows, bushes, furrows and lettering no longer switch on or jump to the next pixel as the camera moves.
+- **People have a back** (`{back: 1}`): hair, hats, armour, capes. Turning round no longer passes through half a face.
+- **A word stays on the picture** whatever its length and the frame's shape, and one laid over a face, a bubble or another word is red.
+- **The guide's examples are run as written, by a test.** One of them, a rider, stopped the film. Any outfit in any pose, on foot, from behind and on an animal, is
+  tried too, and a wrong value says what was expected.
+- **A beard is no mask**, hair shows under a hat, a city gate has its tower (`tower: 1`), snow and desert have their own ground, a ship burns without a campfire.
 - **A film can say its year** (`Toon.film({year, where})`), and the check names every hat, object and piece of furniture that is younger. It found a baseball
   cap in a town of 1812. It also names a shield hung on the right arm (`T.arms` gives each hand its own), and a shield now covers the hand behind it.
 - **A caption changes on the cut**, no longer two or three frames into the next picture.

@@ -45,6 +45,8 @@ const X = T.explain(s, {t}); X.name(rec, 'Mary Anning', {u});
   `s.put({x, z}, (pen) => ...)`, metres, y down from the ground.
 - **What touches shares its depth**: a wall pushed, a stream poured, a table leaned on stand within .1 of the figure's `z`; half a metre
   apart, a hand visibly misses.
+- A city gate is `N.wall(s, {z, style, gate: 0, tower: 1})`; a ship or a roof on fire is `N.fire(s, {x, z, y, h, logs: 0})`. Snow, desert, the sea floor and
+  the moon bring their own ground; `col` changes it.
 - **A photograph, painting or render as the place**: `const o = {hor, feet, tall}` (shares of the picture's height: its horizon, the line
   the figures stand on, the size of a 1.7 m person there), `const C = N.plateCam(s, img, o)`, `s.begin(t, {light: N.plateLight(img), cam: C.cam})`,
   `N.plate(s, img, o)`. The figures take its light and keep a paper edge: they are drawn ON it and say so. Move over it with `view`, never by moving the figures' world. Where
@@ -88,6 +90,10 @@ const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: '
 - **Walking**: `const g = T.go({x0, x1, t0, gait, tall})`; `s.person(who, (t) => g.apply('stand', t), {x: g.x(t)})`. Footprints come first,
   so no foot slides. Gaits walk stroll march sneak run limp; `back: 1` steps backwards. Never slide a figure with `x: lerp(...)`;
   one that is carried says by what: `{on: 'cart'}`.
+- **From behind** is `P('stand', {back: 1})`: hair, hat and clothes have their backs drawn, so a leader can look at an army with us. Turn somebody round in
+  `T.act` (.3 s or more).
+- **Nothing trembles.** Fear is a pose, a step back, a slow shiver (`A.shiver`): a shake over 5 times a second is seen as a fault of the film, not as
+  fear. Somebody thrown lies down DURING the flight, never in the one frame after it.
 - **Animals**: `T.goBeast`, `s.beast('horse', g.perf, {x: g.x(t), rider: T.rider(who, perf)})`; horse ox elephant camel donkey deer dog wolf
   cow lion sheep goat pig (`T.BEASTS`). Leave `t1` out and it goes at the speed its legs make. An elephant walks or ambles, it cannot gallop: what an
   animal does with its body is a claim too.
@@ -104,7 +110,7 @@ const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: '
   `{who: cao, pose: 'angry'}`, `full: 1` for the whole figure. Words in a bubble are a sourced quotation. No line is
   ever invented for a real person.
 - `X.name label arrow ring under strike number card dim`, and `s.k`/`s.at(x, y, z)` for pixels on the stage. Text ≥ 32 px on a 1080 short
-  side; its ink or paper is chosen from what lies behind; over a moving ground fix it with `col` and `on`.
+  side; a word too long for the frame is set smaller, one that would leave it comes in; its ink or paper is chosen from what lies behind; over a moving ground fix it with `col` and `on`.
 - **A mechanism**: show the cause and the effect in the same colour (the wedge of time, the length of the distance), one at a time, on the
   word. Numbers on screen are the script's own.
 
@@ -116,13 +122,17 @@ last line at .98 of a landscape frame's height, a second line above it. Below .8
 - **Another frame size** is composed again. Vertical: `<meta name="film-size" content="1080x1920">`, the actors under the caption (feet near
   y 1650), the sky, a satellite, a board over it; the middle is quiet. A building met in the street stands behind the words: raise the eye
   (`eye: 5.6`) so the ground runs up behind them and the building stands above, or push it to a side.
+- **Frame rate**: people who talk and walk are fine at 30. Where something runs, rides, flies or crosses the frame fast, make the film at 60:
+  `voice_assemble.py <film_dir> --fps 60`. At 30 an animal at full speed moves 60 px or more between two frames and is seen as a row of pictures.
 - **Sound**: `python3 scripts/toon_foley.py <film_dir>` makes `audio/sfx.wav`: steps and hooves from the poses, bubbles, cards, each shot's
   `bed` and `floor`, and its `sounds` (`--list` names them). Then `mix.py`. A sound for what happens, not for every word.
+  A voice, a horn, a drum, an army is a RECORDING (`soundlib.py fetch` once; credits in `audio/sfx.credits.json`) or it is left out: an
+  imitation is heard as one at once. One cry, once or twice in a scene; the third is a toy.
 
 ## 7. Before anyone sees it
-1. `python3 scripts/toon_qa.py <film_dir>` (seconds): sliding, floating, jumping, cut or covered faces, a hand short of what it holds,
-   a caption over a bubble or an edge;
-   `film_qc.py` runs it too. A LOOK is opened on the frame.
+1. `python3 scripts/toon_qa.py <film_dir>` (seconds): sliding, floating, jumping, trembling, a pose or a label that changes in one frame, too fast for
+   the frame rate, cut or covered faces, a hand short of what it holds, a word or a caption over a face, a bubble or an edge;
+   `film_qc.py` runs it too. A LOOK is opened on the frame, and played: a still shows no jitter.
 2. A sheet of every shot at its turn and at its end, then five full-size frames. Ask of each: who, where, what just happened, without the words?
    Is a hand over a face, a bubble over the one who speaks, a caption over a window?
 3. Counted and dated: parts of every object, side of a robe, number of men, order of events. Give `agents/fact-checker.md` the sheet and

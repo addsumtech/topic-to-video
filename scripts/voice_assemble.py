@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """voice_assemble — the film's voice track and its clock, from the voiced lines.
 
-    python3 scripts/voice_assemble.py <film_dir> [--gap 0.35] [--seam 0.7] [--end 2.0] [--cap 0.28]
+    python3 scripts/voice_assemble.py <film_dir> [--gap 0.35] [--seam 0.7] [--end 2.0] [--cap 0.28] [--fps 30]
 
 Reads `script.json` (sequences → lines) and `voice/<id>.mp3` + `voice/<id>.words.json` (what `say.py` writes), and
 writes `audio/voice.wav` and `timeline.json` ({fps, duration, lines: [{id, text, start, end, words}], seams, holds}).
@@ -9,7 +9,8 @@ Each clip: leading/trailing silence trimmed, pauses inside a line capped at `--c
 them), `--gap` s between lines inside a sequence, `--seam` s at each sequence seam, `--end` s held after the last
 line. A line with `"pause": S` in script.json is followed by S seconds of silence instead (its seam included): the
 breath before a payoff, or after a line the viewer must feel; the picture holds there. An explainer that asks the viewer to read a diagram per line wants more room (the earth-interior film used
-0.45 / 1.0 / 2.5); a brisk promo less.
+0.45 / 1.0 / 2.5); a brisk promo less. `--fps` is the whole film's frame rate, kept when the voice is timed again: 60 for a
+film of hard outlines that run and ride (references/toon.md), 24 or 30 for the rest.
 
 WHY. Every narrated film wrote its own copy of this (claude_intro_zh, apollo_1202, earth_interior), and the English
 copy split the script on spaces, so a Chinese film had to rewrite it (2026-12-10). Words: say.py reports them in the
@@ -34,7 +35,7 @@ import _common as _c  # noqa: E402
 
 SR = 48000
 WIN = int(0.01 * SR)
-_USAGE = "usage: voice_assemble.py <film_dir> [--gap S] [--seam S] [--end S] [--cap S]"
+_USAGE = "usage: voice_assemble.py <film_dir> [--gap S] [--seam S] [--end S] [--cap S] [--fps N]"
 
 
 class AssembleError(Exception):
@@ -186,7 +187,25 @@ def written_words(line, spoken, lex):
     return out
 
 
-def assemble(film_dir, gap=0.35, seam=0.7, end=2.0, cap=0.28):
+def rate(film_dir, fps=None):
+    """The film's frame rate: the one asked for, else the one its clock already runs at, else 30. A cut plan film_plan wrote
+    at another rate is taken away (film_frames writes it again): every tool reads the rate from the plan first."""
+    old = 30
+    p, plan = (os.path.join(film_dir, n) for n in ("timeline.json", "_plan.json"))
+    if os.path.isfile(p):
+        old = json.load(open(p, encoding="utf-8")).get("fps") or 30
+    if fps is None:
+        return old
+    if fps not in (24, 25, 30, 50, 60):
+        raise AssembleError("--fps %g: a film runs at 24, 25, 30, 50 or 60" % fps)
+    if os.path.isfile(plan):
+        q = json.load(open(plan, encoding="utf-8"))
+        if q.get("by") == "film_plan" and q.get("fps") != fps:
+            os.remove(plan)
+    return int(fps)
+
+
+def assemble(film_dir, gap=0.35, seam=0.7, end=2.0, cap=0.28, fps=None):
     s = json.load(open(os.path.join(film_dir, "script.json"), encoding="utf-8"))
     lp = os.path.join(film_dir, "lexicon.json")
     lex = json.load(open(lp, encoding="utf-8")) if os.path.isfile(lp) else {}
@@ -225,7 +244,7 @@ def assemble(film_dir, gap=0.35, seam=0.7, end=2.0, cap=0.28):
     os.makedirs(os.path.join(film_dir, "audio"), exist_ok=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-",
                     os.path.join(film_dir, "audio", "voice.wav")], input=out.tobytes(), check=True)
-    tl = {"fps": 30, "duration": dur, "lines": lines, "seams": seams,
+    tl = {"fps": rate(film_dir, fps), "duration": dur, "lines": lines, "seams": seams,
           "holds": [{"after": lines[-1]["id"], "start": lines[-1]["end"], "end": dur}]}
     with open(os.path.join(film_dir, "timeline.json"), "w", encoding="utf-8") as f:
         json.dump(tl, f, indent=1, ensure_ascii=False)
@@ -237,8 +256,8 @@ def assemble(film_dir, gap=0.35, seam=0.7, end=2.0, cap=0.28):
 
 
 def main(argv):
-    _c.refuse_unknown(argv, valued=("gap", "seam", "end", "cap"), usage=_USAGE)
-    vals = {k: _c.argflag(argv, k, None) for k in ("gap", "seam", "end", "cap")}
+    _c.refuse_unknown(argv, valued=("gap", "seam", "end", "cap", "fps"), usage=_USAGE)
+    vals = {k: _c.argflag(argv, k, None) for k in ("gap", "seam", "end", "cap", "fps")}
     pos = [a for a in argv if not a.startswith("--") and a not in vals.values()]
     if len(pos) != 1 or not os.path.isfile(os.path.join(pos[0], "script.json")):
         print(_USAGE, file=sys.stderr)

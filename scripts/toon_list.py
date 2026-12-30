@@ -110,7 +110,8 @@ def define():
 
 def sounds():
     import toon_foley
-    return {k: v[0] for k, v in toon_foley.SOUNDS.items()}
+    import soundlib
+    return dict({k: v[0] for k, v in toon_foley.SOUNDS.items()}, **soundlib.foley_names())
 
 
 def since(name):
