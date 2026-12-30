@@ -116,3 +116,24 @@ def test_a_head_shaken_is_not_a_rewind_and_a_push_that_returns_still_is(monkeypa
     acting = rq.acting_of("film")
     assert rq.returns(head, 0, 70) and not rq.returns(head, 0, 70, acting)
     assert rq.returns(push, 0, 70, acting)
+
+
+GAITS = """<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c" width="960" height="540"></canvas>
+<script src="toon/pen.js"></script><script src="toon/people.js"></script><script src="toon/stage.js"></script><script src="toon/places.js"></script><script>
+(() => { const T = Toon, s = new T.Stage(document.getElementById('c').getContext('2d'), {W: 960, H: 540}), ids = Object.keys(T.GAITS), FAR = [.2, .5, 1.1, 2.3, 4, 7.7], L = 14;
+const who = FAR.map((d, i) => ['adult', 'child'].map((b) => T.person({id: b + ' ' + d, build: b})));
+window.filmShots = ids.map((id, i) => ({id, start: i * L, end: i * L + L}));
+window.filmReady = Promise.resolve('ok');
+window.seek = (t) => { const i = Math.min(ids.length - 1, Math.floor(t / L + 1e-9)), u = t - i * L; s.begin(u, {cam: {tall: .2}}); T.places.ground(s, {});
+  FAR.forEach((d, j) => [1.7, 1.1].forEach((tall, k) => { const x0 = j - 3, g = T.go({x0, x1: x0 + (k ? -d : d), t0: .5, gait: ids[i], tall, t1: k ? .5 + Math.max(1, d) : null}); s.person(who[j][k], (t) => g.apply(T.P('stand'), t), {x: g.x(u), z: j, tall, flip: k === 1}); })); s.end(); };
+})();
+</script>"""
+
+
+@needs_chrome
+def test_no_gait_drags_a_planted_foot_at_any_distance_or_height(tmp_path):
+    shutil.copytree(os.path.join(ROOT, "assets", "html", "toon"), tmp_path / "toon")
+    (tmp_path / "film.html").write_text(GAITS)
+    (tmp_path / "timeline.json").write_text(json.dumps({"fps": 15, "duration": 14 * 6, "lines": []}))
+    code, out = _run(str(tmp_path))
+    assert not [f for f in out if "SLIDE" in str(f)], json.dumps(out, indent=1)[:1500]

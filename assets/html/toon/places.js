@@ -1,6 +1,6 @@
 /* toon/places.js — where it happens: parts of drawn places, a picture as a place, a map as a place. After stage.js.
  *
- * Toon.places.<name>(stage, {...}), in METRES on the stage's own ground. Backdrops (sky, ridge, ground, water, room, plate,
+ * Toon.places.<name>(stage, {...}), in METRES on the stage's own ground. Backdrops (sky, ridge, ground, patch, water, room, plate,
  * map) are drawn at once, far to near, right after stage.begin(); things that stand (trees, house, hall, wall, tent, table,
  * fire ...) are PUT, so the stage sorts them among the figures and gives them their light, haze and shadow.
  * They are parts, not scenes: a place is composed for its shot from the few things that say WHERE and WHEN, one near, one
@@ -65,6 +65,11 @@
     if (o.road) { const w = (o.road.w || 2) / 2, zs = o.road.z || [400, 120, 50, 24, 12, 6, 2, 0, -.2, -.35, -.5, -.65, -.8, -.9].map((z) => z < 0 ? z * s.dist : z), f = o.road.x || (() => 0), l = [], r = []; for (const z of zs) { if (s.dist + z < .3) continue; l.push(s.at(f(z) - w, 0, z)); r.push(s.at(f(z) + w, 0, z)); } const pen = new Pen(g, {px: 1, K: 1, tint: tm}); pen.shape(sample(l, 30, 40).concat(sample(r, 30, 40).reverse()), {fill: o.road.col || blend(col, '#efe0bd', .62), ink: 0, shade: 0}); }
   }
   // water between z0 (this shore) and z1 (the far one): bands of light, short strokes that travel, a wet edge
+  // an area painted on the ground, in metres: a company's square, a lane, a border, a field. {x0, x1, z0, z1} or {pts: [[x, z], ...]}; col, a: strength, ink: 0 for no edge, dash
+  function patch(s, o = {}) {
+    if (T.dry) return; const zn = -s.dist * .8, P0 = o.pts || [[o.x0, o.z0], [o.x1, o.z0], [o.x1, o.z1], [o.x0, o.z1]], q = [], n = P0.length; for (let i = 0; i < n; i++) { const a = P0[i], b = P0[(i + 1) % n], m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)); for (let j = 0; j < m; j++) q.push(s.at(lerp(a[0], b[0], j / m), 0, Math.max(zn, lerp(a[1], b[1], j / m)))); }
+    const g = s.g, z = P0.reduce((v, p) => v + p[1], 0) / n, pen = new Pen(g, {px: 1, K: 1, tint: s.tint(s.cam.x, Math.max(0, z)), ink: s.L.ink || T.INK}); g.save(); g.globalAlpha *= o.a == null ? .5 : o.a; pen.shape([q], {fill: o.col || '#c23b30', ink: 0, shade: 0, r: 0}); g.restore(); if (o.ink !== 0) (o.dash ? pen.dash : pen.line).call(pen, [...q, q[0]], Object.assign({w: 2.6, even: 1, r: 0, col: times(o.col || '#c23b30', '#a89a96')}, o.dash ? {dash: [16, 12]} : {}));
+  }
   function water(s, o = {}) {
     s.waters.push({z0: o.z0 == null ? 2 : o.z0, z1: o.z1 || 2000}); if (T.dry) return;
     const g = s.g, z0 = o.z0 == null ? 2 : o.z0, z1 = o.z1 || 2000, y1 = s.Y(0, z1), y0 = Math.min(s.Y(0, Math.max(z0, -s.dist * .7)), s.H * 1.5), W = s.W, col = o.col || '#6f9fb0', a = s.tint(s.cam.x, Math.min(z1, s.L.reach)), b = s.tint(s.cam.x, Math.max(0, z0)); g.fillStyle = vgrad(g, y1, y0, [a(blend(col, s.L.sky ? s.L.sky[2] : col, .55)), b(col)]); const e = []; for (let i = 0; i <= 40; i++) e.push([lerp(-W * .05, W * 1.05, i / 40), y0 + (z0 > -s.dist * .6 ? 5 * noise(i * .5 + (o.seed || 0), 3) + 2.5 * Math.sin(s.t * 1.4 + i * .6) : 0)]);
@@ -184,5 +189,5 @@
   function plateLight(img, o = {}) { const c = document.createElement('canvas'); c.width = 16; c.height = 9; const q = c.getContext('2d', {willReadFrequently: true}); q.drawImage(img, 0, 0, 16, 9); const d = q.getImageData(0, 0, 16, 9).data; let r = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) r[j] += d[i + j] / (d.length / 4); const m = Math.max(...r, 1), hue = r.map((v) => v / m * 255), l = luma(r); return {from: 'day', sky: null, sun: null, dir: o.dir || [-.6, -.8], amb: mix([255, 255, 255], mix(hue, mul3(hue, .55 + .6 * l), .6), o.tone == null ? .45 : o.tone), haze: r, reach: o.reach || 400, shade: .55, shadow: r.map((v) => v * .28), cast: o.cast || [.5, .2, .34], halo: o.halo == null ? .011 : o.halo, edge: o.edge || '#fbf7ec'}; }
   const mul3 = (a, k) => a.map((v) => v * k);
 
-  Object.assign(T, {places: {sky, birds, ridge, skyline, ground, water, tree, trees, house, hall, wall, tent, fire, smoke, boat, cart, room, window: window_, onWall, picture, board, table, chair, shelf, lampstand, weather, mist, plate, plateCam, plateLight, block, loc, rect}});
+  Object.assign(T, {places: {sky, birds, ridge, skyline, ground, patch, water, tree, trees, house, hall, wall, tent, fire, smoke, boat, cart, room, window: window_, onWall, picture, board, table, chair, shelf, lampstand, weather, mist, plate, plateCam, plateLight, block, loc, rect}});
 })(typeof window !== 'undefined' ? window : globalThis);

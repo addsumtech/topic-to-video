@@ -1,0 +1,45 @@
+/* toon/film.js — a toon film's clock, cuts and captions. Last of the kit; starter.html is a whole page that uses it.
+ *
+ *   Toon.film({font: 'Baloo', shots: [
+ *     {id: 'beach', from: 'l01', draw(t, F) { s.begin(t, ...); ...; s.end(); }},      // cuts in just before line l01 is spoken
+ *     {id: 'skull', from: ['l03', 'skull'], draw(t, F) {...}},                        // ...or just before that word of it
+ *     {id: 'end', from: 41.5, draw(t, F) {...}}]});                                    // ...or at a second
+ *   F.cue('l03', 'skull')      the second the word begins (a word the line does not have is an error)
+ *   F.cue('l03', 'skull', 1)   the second it ends          F.line('l03') -> {start, end, text, words}
+ *   F.start, F.end             this shot's own              F.on(t, at, d = .3) 0 -> 1 from `at` over d seconds
+ * It reads timeline.json (voice_assemble.py), sets window.seek, filmShots and filmReady, and shows the captions of the spoken
+ * lines in ONE home, phrase by phrase, in ink or in paper by what lies behind them in that shot (a shot may say
+ * caption: 'paper' | 'ink' | 0). Nothing is laid under them: keep the ground quiet there (ground's and water's `quiet`).
+ */
+(function (root) {
+  'use strict';
+  const T = root.Toon, {clamp, smooth} = T, LEAD = .13;
+  // a line in phrases a viewer reads at a glance: at its punctuation, then in halves; a phrase is up to `max` characters
+  function phrases(l, max) {
+    const W = (l.words || []).map((w) => ({s: w.w, t: w.t})); if (!W.length) return [{t: l.start, s: l.text}];
+    let at = 0; for (const w of W) { const i = l.text.indexOf(w.s, at); w.i = i < 0 ? at : i; at = w.i + w.s.length; }
+    const cut = (a, b) => { const s = l.text.slice(W[a].i, b < W.length ? W[b].i : undefined).trim(); if (s.length <= max || b - a < 2) return [{t: W[a].t, s}]; let best = 0, k = a + 1; for (let j = a + 1; j < b; j++) { const L = l.text.slice(W[a].i, W[j].i), u = L.trim().length / s.length, v = (/[.!?;:\u2014\u3002\uff01\uff1f\uff1b\uff1a]\s*$/.test(L) ? 3 : /[,\uff0c\u3001]\s*$/.test(L) ? 2.4 : 1) - 2.6 * Math.abs(u - .5); if (v > best) { best = v; k = j; } } return [...cut(a, k), ...cut(k, b)]; };
+    const q = cut(0, W.length); q[0].t = l.start; return q;
+  }
+  function film(o) {
+    const cv = o.canvas || document.querySelector('canvas'), W = cv.width, H = cv.height, u = Math.min(W, H) / 1080, tall = H > W, L = {}, F = {W, H, line: (id) => { if (!L[id]) throw new Error('Toon.film: no line "' + id + '" in timeline.json; there are ' + Object.keys(L).join(' ')); return L[id]; }, on: T.on};
+    F.cue = (id, word, end) => { const l = F.line(id); let n = 0; const k = l.text.toLowerCase().indexOf(String(word).toLowerCase()); if (k < 0) throw new Error('Toon.film: line ' + id + ' does not say "' + word + '": ' + l.text); const last = k + word.length; let hit = null; for (let i = 0; i < l.words.length; i++) { const w = l.words[i], j = l.text.indexOf(w.w, n), a = j < 0 ? n : j; n = a + w.w.length; if (!hit && k < n) { hit = w; if (!end) return w.t; } if (hit && last <= n) return i + 1 < l.words.length ? l.words[i + 1].t : l.end; } return l.start; };
+    const cap = document.createElement('div'); cap.setAttribute('data-caption', ''); const px = (o.capSize || 56) * u, foot = (o.capY || (tall ? .656 : .979)) * H;      // the skill's one home (references/captions.md): its last line ends here
+    Object.assign(cap.style, {position: 'absolute', left: W * (tall ? .176 : .15) + 'px', width: W * (tall ? .648 : .70) + 'px', top: foot + 'px', transform: 'translateY(-100%)', textAlign: 'center', whiteSpace: 'pre-line', textWrap: 'balance', font: `700 ${px}px/1.18 ${o.font || 'sans-serif'}`, letterSpacing: o.capSpacing || 'normal'}); document.body.style.margin = 0; document.body.appendChild(cap);
+    let shots = [], cues = [];
+    const shotAt = (t) => { let k = 0; for (let i = 0; i < shots.length; i++) if (t >= shots[i].start - 1e-6) k = i; return shots[k]; };
+    const seek = (t) => { const s = shotAt(t); F.start = s.start; F.end = s.end; F.id = s.id; s.draw(t, F); if (o.after) o.after(t, F); const c = cues.find((q) => t >= q.a && t < q.b); cap.textContent = c && s.caption !== 0 ? c.s : ''; if (c) { const dark = s.caption ? s.caption === 'paper' : s.dark; cap.style.color = dark ? '#fdf8ec' : T.INK; const e = dark ? 'rgba(18,16,24,.80)' : 'rgba(253,249,238,.92)', r = (px * .035).toFixed(1); cap.style.textShadow = [[1, 1], [-1, 1], [1, -1], [-1, -1], [0, 1.4], [0, -1.4], [1.4, 0], [-1.4, 0]].map(([x, y]) => `${x * r}px ${y * r}px 0 ${e}`).join(','); cap.style.opacity = Math.min(clamp((t - c.a) / .08 + .2), 1); } };
+    // ink or paper: how light the caption's home is in the middle of the shot, asked once
+    const tone = (s) => { if (s.caption != null) return; const m = lerpMid(s); seek(m); const h = Math.round(px * 1.6), y = Math.round(foot - h), d = cv.getContext('2d').getImageData(Math.round(W * .2), clamp(y, 0, H - h), Math.round(W * .6), h).data; let v = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 37) { v += .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]; n++; } s.dark = v / n < 118; }, lerpMid = (s) => s.start + (s.end - s.start) * .6;
+    root.seek = seek;
+    root.filmReady = (async () => {
+      const tl = o.timeline || await (await fetch('timeline.json')).json(); for (const l of tl.lines) L[l.id] = l; F.duration = tl.duration;
+      const fam = (o.font || '').split(',').map((f) => f.trim()).filter((f) => f && !/^(sans-serif|serif)$/.test(f)); for (const f of fam) await document.fonts.load(`700 40px ${f}`, 'Aa0' + tl.lines.map((l) => l.text).join('').slice(0, 400)); await document.fonts.ready; if (o.ready) await o.ready(F);
+      shots = o.shots.map((s) => { const f = s.from == null ? 0 : s.from, t = typeof f === 'number' ? f : Array.isArray(f) ? F.cue(f[0], f[1]) - LEAD + (f[2] || 0) : F.line(f).start - LEAD; return Object.assign({}, s, {start: Math.max(0, t)}); }); shots[0].start = 0; shots.forEach((s, i) => { s.end = i + 1 < shots.length ? shots[i + 1].start : tl.duration; if (s.end <= s.start) throw new Error('Toon.film: shot ' + s.id + ' ends before it begins: is the order of `from` right?'); });
+      const max = o.capMax || (tl.lines.some((l) => /[\u3040-\u9fff]/.test(l.text)) ? (tall ? 13 : 20) : tall ? 40 : 46); cues = []; for (const l of tl.lines) { const q = phrases(l, max); q.forEach((c, i) => cues.push({s: c.s.replace(/[,\uff0c\u3002\u3001;\uff1b:\uff1a]$/, '').replace(/([^.])\.$/, '$1'), a: c.t - (i ? .02 : .06), b: i + 1 < q.length ? q[i + 1].t - .02 : l.end + .25})); } cues.forEach((c, i) => { if (cues[i + 1]) c.b = Math.min(c.b, cues[i + 1].a); });
+      root.filmShots = shots.map((s) => ({id: s.id, start: s.start, end: s.end})); for (const s of shots) tone(s); return 'ok';
+    })();
+    return F;
+  }
+  T.film = film; T.phrases = phrases;
+})(typeof window !== 'undefined' ? window : globalThis);

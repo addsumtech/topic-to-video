@@ -102,14 +102,16 @@
   // from x0 to x1 (metres) for a person `tall` metres high, leaving at t0 at that gait's own pace (or arriving at t1):
   //   const g = Toon.go({x0: -4, x1: 1, t0: 2, tall: 1.7}); g.x(t) metres, g.apply(p, t), g.t1 when they are there
   // The footprints are laid first and the body travels over them, so no planted foot slides: not at the first step, not
-  // at the last, not at an odd pace. m steps cover the ground, one more brings the feet together.
+  // at the last, not at an odd pace.
   function go(o) {
     const G = GAITS[o.gait || 'walk']; if (!G) throw new Error('Toon: no gait "' + o.gait + '"; there are ' + Object.keys(GAITS).join(' ')); const tall = o.tall || 1.7, D = Math.abs(o.x1 - o.x0) / tall, dir = Math.sign(o.x1 - o.x0) || 1;
-    let m = Math.max(1, Math.round(D / (travel(o.gait) / 2))); if (o.t1 != null) m = Math.max(m, Math.round((o.t1 - o.t0) / (G.step * 1.6)) - 1); const t1 = o.t1 == null ? o.t0 + (m + 1) * G.step : o.t1, T0 = t1 - o.t0, e = T0 / (m + 1), V = D / (T0 - e);
-    const s = (t) => { const x = clamp(t - o.t0, 0, T0); return V * (x < e ? x * x / (2 * e) : x < T0 - e ? x - e / 2 : T0 - e - (T0 - x) * (T0 - x) / (2 * e)); };      // heights covered at t: a step to get going, a step to stop
-    const c0 = G.duty - .02, ce = c0 + (m + 1) / 2, cyc = (t) => c0 + clamp((t - o.t0) / T0) * (m + 1) / 2, when = (c) => o.t0 + (c - c0) / ((m + 1) / 2) * T0;
+    // a leg reaches half a stride: getting going and stopping take as many steps (ka, kd) as keep the standing foot under it. A walk needs one; a run brakes over four
+    const L = travel(o.gait) / 2, c0 = G.duty - .02, steps = (rem) => { let k = 1; while ((rem < k ? rem * rem / (2 * k) : rem - k / 2) * L > G.stride / 2 + .015) k++; return k; }, ka = steps(1.04), kd = steps(2 * (1 - (Math.floor(2 * c0 + 1e-6) + 1) / 2 + c0));
+    const n = Math.max(ka + kd, Math.round(D / L + (ka + kd) / 2), o.t1 == null ? 0 : Math.round((o.t1 - o.t0) / (G.step * 1.6))), t1 = o.t1 == null ? o.t0 + n * G.step : o.t1, T0 = t1 - o.t0, e = T0 / n, a0 = ka * e, a1 = kd * e, V = D / (T0 - (a0 + a1) / 2);
+    const s = (t) => { const x = clamp(t - o.t0, 0, T0); return V * (x < a0 ? x * x / (2 * a0) : x < T0 - a1 ? x - a0 / 2 : T0 - (a0 + a1) / 2 - (T0 - x) * (T0 - x) / (2 * a1)); };      // heights covered at t
+    const ce = c0 + n / 2, cyc = (t) => c0 + clamp((t - o.t0) / T0) * n / 2, when = (c) => o.t0 + (c - c0) / (n / 2) * T0;
     // the foot whose stances begin at n - off: where it is at cycle c, relative to the body. st: its place in the standing pose
-    const foot = (c, off, st, q) => { const n = Math.floor(c + off), print = (n) => { const a = n - off, b = a + G.duty; return a <= c0 || b - 1 < c0 - 1e-9 ? st : a + 1 > ce ? D + st : clamp(s(when((a + b) / 2)), st, D + st); }, ph = c + off - n, A = print(n), B = print(n + 1); if (ph < G.duty || c >= ce) return [A - q, 0, 0]; const u = (ph - G.duty) / (1 - G.duty), k = clamp(Math.abs(B - A) / (travel(o.gait) * .6)); return [lerp(A, B, smooth(u)) - q, -G.lift * Math.sin(Math.PI * Math.pow(u, .85)) * k, (.75 * Math.sin(u * Math.PI) * (1 - u) - .28 * u * (1 - u)) * k]; };
+    const foot = (c, off, st, q) => { const n = Math.floor(c + off), print = (n) => { const a = n - off, b = a + G.duty; return a <= c0 || b - 1 < c0 - 1e-9 ? st : a + 1 > ce + 1e-9 ? D + st : clamp(s(when((a + b) / 2)), st, D + st); }, ph = c + off - n, A = print(n), B = print(n + 1); if (ph < G.duty || c >= ce) return [A - q, 0, 0]; const u = (ph - G.duty) / (1 - G.duty), d = Math.abs(B - A), k = Math.max(clamp(d / (travel(o.gait) * .6)), .35 * clamp(d / .05)); return [lerp(A, B, smooth(u)) - q, -G.lift * Math.sin(Math.PI * Math.pow(u, .85)) * k, (.75 * Math.sin(u * Math.PI) * (1 - u) - .28 * u * (1 - u)) * k]; };
     return {t1, dir, x: (t) => o.x0 + dir * s(t) * tall, w: (t) => T.on(t, o.t0, e) * (1 - T.on(t, t1 - e, e)), apply(p, t) {
       const c = cyc(t), q = s(t), sr = p.fr[0], sl = p.fl[0], going = t > o.t0 && t < t1, r = gait(p, c, this.w(t), o.gait); if (!going) return r; const a = foot(c, 0, sr, q), b = foot(c, .5, sl, q); r.fr = [a[0], a[1]]; r.fl = [b[0], b[1]]; r.ar = a[2]; r.al = b[2]; return r; }};
   }
@@ -285,6 +287,8 @@
   // ---------------------------------------------------------------- things in the hand: 0,0 = the grip, up = the way it points
   const bladed = (pen, q, col = '#c9d1d6') => pen.shape(q, {fill: col, ink: .0085, r: .004, depth: .006});
   const PROPS = {
+    trumpet(pen) { pen.line([[-.110, 0], [.300, 0]], {w: .015, even: 1, col: '#c49a3c'}); pen.shape([[.285, -.010], [.365, -.052], [.375, 0], [.365, .052], [.285, .010]], {fill: '#d9b45b', ink: .008, r: .02}); },      // held level, the mouthpiece .11 behind the hand
+    horn(pen) { pen.shape(pen.tube([[-.075, .020], [.030, .060], [.125, .010], [.150, -.110]], (u) => lerp(.012, .062, u), {curve: 1}), {fill: '#e6d3ad', ink: .008, depth: .01}); pen.line([[.045, .062], [.070, .046]], {w: .010, col: '#8a5a34'}); },
     sword(pen) { bladed(pen, [[-.012, -.03], [-.011, -.36], [0, -.40], [.011, -.36], [.012, -.03]]); pen.line([[-.036, -.03], [.036, -.03]], {w: .014, col: '#a8812f'}); pen.line([[0, -.03], [0, .048]], {w: .014, col: '#5b3a28'}); },
     dao(pen) { bladed(pen, [[-.013, -.03], [-.013, -.34], [.004, -.40], [.018, -.33], [.013, -.03]]); pen.line([[0, -.02], [0, .06]], {w: .014, col: '#5b3a28'}); pen.shape(pen.oval(0, .078, .017, .017, 0, 12), {fill: null, ink: .008, smooth: 1}); },      // the Han ring-pommel sabre
     gladius(pen) { bladed(pen, [[-.016, -.03], [-.016, -.24], [0, -.29], [.016, -.24], [.016, -.03]]); pen.line([[-.030, -.026], [.030, -.026]], {w: .014, col: '#a8812f'}); pen.line([[0, -.02], [0, .045]], {w: .015, col: '#8a5a34'}); pen.dot(0, .054, .012, '#a8812f', .006); },

@@ -144,7 +144,7 @@ def judge_shot(frames, fps, name="", first=0):
             for i in at:
                 p = tr[i]
                 down = p["lift"][foot] < PLANTED and p["y"] < .02 and not p["on"]
-                if down and start is not None and last == i - 1 and abs(p["step"][foot] - tr[last]["step"][foot]) < JUMP_M:      # further in one frame: JUMP's
+                if down and start is not None and last == i - 1 and p["flip"] == tr[last]["flip"] and abs(p["step"][foot] - tr[last]["step"][foot]) < JUMP_M:      # turned round, or further in one frame (JUMP's): a new stance
                     if abs(p["step"][foot] - tr[start]["step"][foot]) > SLIDE_M:
                         slides += 1
                         if not p["crowd"] or slides < 3:
