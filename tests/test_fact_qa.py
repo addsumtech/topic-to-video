@@ -178,3 +178,20 @@ def test_a_declared_demo_value_the_page_shows_is_not_called_unchecked(tmp_path):
     json.dump({"film.html": ["US$100.00", "Net sales doubled"]}, open(tmp_path / "_copy_seen.json", "w"))
     r = _run(tmp_path)
     assert r.returncode == 1 and "US$100.00" not in r.stdout and "Net sales doubled" in r.stdout
+
+
+def test_a_picture_marked_wrong_is_red_until_somebody_says_what_they_changed_and_saw(tmp_path):
+    """drawn films, 2026-12-30: three pictures were marked `fix` (a Roman in armour 150 years early) and the gate said OK"""
+    _film(tmp_path)
+    line = "Neon sits between Hydrogen and Carbon."
+    pic = {"id": "p2", "where": "picture", "text": "shot plan: his left eye closed", "verdict": "fix", "fix": "close the right eye", "claims": []}
+    _check(tmp_path, [_ok(line), pic])
+    r = _run(tmp_path)
+    assert r.returncode == 1 and "close the right eye" in r.stdout
+    _check(tmp_path, [_ok(line), dict(pic, where="screen", text="[picture, shot plan] his left eye closed")])
+    assert _run(tmp_path).returncode == 1                                     # the way the first checkers wrote it
+    _check(tmp_path, [_ok(line), dict(pic, fixed="the right eye, frame 90")])
+    r = _run(tmp_path)
+    assert r.returncode == 0 and "not by the checker again" in r.stdout
+    _check(tmp_path, [_ok(line), dict(pic, verdict="ok")])
+    assert _run(tmp_path).returncode == 0

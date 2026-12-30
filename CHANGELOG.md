@@ -22,6 +22,8 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
   read the source is closed: `toon_list.py` prints each part and its options, a hand is put on a point with `Toon.reach`, the inside of anything is a
   place (`hollow`), a stream pours, a shelf holds goods, somebody eats or blows. Children, babies and round bodies sit, kneel and lie ON the floor, no
   longer in it, and two hands hold one thing whatever the body.
+- **A wrong picture stops the film as a wrong sentence does** (`fact_qa.py`, `agents/fact-checker.md`). In the first three films every number was right and
+  the pictures were not: armour 150 years early, a skull still in the cliff a year after it was dug out. The checker marked them and the gate said OK.
 - **Its sound makes itself** (`toon_foley.py`): a step for each foot that lands, hooves, and each place's own air; nothing recorded, nothing licensed.
 - **Captions change at every sentence**, so the next one is not given away, and a phrase does not end on "the" or "your".
 

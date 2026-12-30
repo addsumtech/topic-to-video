@@ -86,7 +86,7 @@ Write `<film_dir>/fact_check.json` (with a texts file, add its items to the same
  "mental_model": ["<what a viewer believes after watching>", "..."],
  "model_vs_sources": "<where that belief departs from the sources, or 'matches'>",
  "items": [
-  {"id": "l04", "where": "voice|screen|post", "text": "<the exact text checked, character for character>",
+  {"id": "l04", "where": "voice|screen|post|picture", "text": "<the exact text checked, character for character; for a picture: which shot and what it shows>",
    "claims": [{"claim": "<one claim, in your words>", "kind": "framing",
                "verdict": "supported|overreach|unsupported|wrong|contradiction",
                "source_ref": "<sid>#<verbatim quote from sources/<sid>.txt>",
@@ -98,7 +98,8 @@ Write `<film_dir>/fact_check.json` (with a texts file, add its items to the same
 }
 ```
 Every item's `text` is copied exactly from the script, `copy_ok.json` key or texts file: `scripts/fact_qa.py`
-matches on it, and a line edited after your check reads as unchecked. Quotes in `source_ref` are verbatim substrings
+matches on it, and a line edited after your check reads as unchecked. A picture that is wrong (a costume of another century, a
+part too many, the wrong eye) is an item with `where: "picture"`: the gate stays red until it is right. Quotes in `source_ref` are verbatim substrings
 of the captured extract (`python3 <skill>/scripts/sources.py verify <film_dir> --ref "<sid>#<quote>"` must say OK).
 
 Then reply to the director with: the mental model and where it departs from the sources, the items marked `fix`

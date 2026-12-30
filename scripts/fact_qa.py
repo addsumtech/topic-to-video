@@ -14,7 +14,10 @@ film says now:
   - with `--texts FILE`, every non-empty line of FILE (a post's title, description, pinned comment, reply drafts, a
     recompose's titles: anything else the viewer reads);
   - each checked item's verdict is "ok", and each of its claims is "supported" with a `source_ref` that resolves in
-    the captured sources (`scripts/sources.py`): a claim the checker passed on a quote nobody captured is not passed.
+    the captured sources (`scripts/sources.py`): a claim the checker passed on a quote nobody captured is not passed;
+  - every PICTURE the checker marked `fix` (`where: "picture"`): what a drawing or a clip shows is not in the page's text, so
+    it cannot be matched and used to pass unseen. Fixed: the checker looks again and says ok, or the maker writes
+    `"fixed": "<what changed, seen on which frame>"` in that item, and the gate says who looked.
 
 WHY. The Gemini 4 explainer (2026-12-11) passed every gate and said "What changes is how deep they think" and "each
 has a dial, from low to extra high". Neither is what Google says: the three are separate models of different strength
@@ -135,6 +138,13 @@ def evaluate(film_dir, texts=None):
                     ok, detail = _src.resolve(film_dir, r)
                     if not ok:
                         errors.append("%s claim's source_ref does not resolve (%s): %s" % (where, detail, r[:80]))
+    for it in fc.get("items") or []:
+        text = _norm(it.get("text"))
+        if (it.get("where") == "picture" or text.lower().startswith("[picture")) and it.get("verdict") != "ok":
+            if _norm(it.get("fixed")):
+                notes.append("picture fixed, seen by its maker and not by the checker again: %s (%s)" % (text[:80], _norm(it["fixed"])[:90]))
+            else:
+                errors.append("picture verdict %r: \"%s\"%s" % (it.get("verdict"), text[:90], " -> fix: " + _norm(it.get("fix"))[:120] if it.get("fix") else ""))
     notes.append("%d item(s) checked against fact_check.json (%s)" % (len(want), fc.get("checked", "undated")))
     return errors, notes
 
