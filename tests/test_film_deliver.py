@@ -127,6 +127,27 @@ def test_missing_inputs_are_refused(tmp_path):
     assert r.returncode == 2 and "no video at" in r.stderr     # no plan and no timeline: a stand-alone shot, unencoded
 
 
+def test_a_frame_is_as_good_at_60_as_at_30(tmp_path):
+    """x264 spends by the second: twice the frames, and each was coarser; a night sky banded"""
+    import numpy as np
+    assert fd.crf_at(17, 30) == fd.crf_at(17, 24) == "17" and fd.crf_at(17, 60) == "14.6"      # a film at 30 is made as it always was
+    fr = tmp_path / "work" / "frames"
+    fr.mkdir(parents=True)
+    y, x = np.mgrid[0:180, 0:320]
+    rng = np.random.default_rng(1)
+    for i in range(60):
+        im = 20 + 25 * y / 180 + 60 * (np.hypot(x - 40 - 3 * i, y - 90) < 25) + rng.normal(0, 1.2, (180, 320))
+        Image.fromarray(np.dstack([im, im, im * 1.3]).clip(0, 255).astype("uint8")).save(fr / ("f_%05d.jpg" % i), quality=95)
+    size = {}
+    for fps in (30, 60):
+        (tmp_path / "timeline.json").write_text(json.dumps({"fps": fps, "duration": 60 / fps, "lines": []}))
+        out = tmp_path / ("v%d.mp4" % fps)
+        fd.encode(str(tmp_path), str(fr), None, str(out), 3)
+        size[fps] = out.stat().st_size
+        assert fd.video_fps(str(out)) == fps
+    assert abs(size[60] / size[30] - 1) < .08, size
+
+
 def test_a_share_copy_is_made_beside_the_master_and_capped(tmp_path):
     import film_deliver as fd
     d = _film(tmp_path)

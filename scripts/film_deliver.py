@@ -45,6 +45,7 @@ Exit 0 done, 1 a step failed (named), 2 usage error / missing inputs.
 """
 import functools
 import json
+import math
 import os
 import subprocess
 import sys
@@ -268,6 +269,13 @@ def aac_args():
     return ("-c:a", "aac_at", "-b:a", "256k") if has else ("-c:a", "aac", "-b:a", "%dk" % AAC_KBPS)
 
 
+def crf_at(crf, fps):
+    """The x264 quality that gives every frame of a film faster than 30 fps what a frame has at 30. x264 spends by the second:
+    it scales a frame's quantiser by (0.04 s / its duration) ** 0.4, so at 60 fps each frame lost 2.4 steps, the grain that keeps
+    a dark sky from banding went with them, and a flat night sky banded (CAMBI 12.9). 30 fps and under: as given."""
+    return "%g" % (crf if fps <= 30 else round(crf - 2.4 * math.log2(fps / 30.0), 1))
+
+
 def encode(d, frames, audio, video, grain, start=0, count=None):
     """`start` / `count`: a stretch of the frames only (film_qc --frames encodes a builder's shots the way the film is)."""
     pat, first = next(((p, f) for p, f in FRAME_PATTERNS if os.path.isfile(os.path.join(frames, p % (f + start)))),
@@ -281,7 +289,7 @@ def encode(d, frames, audio, video, grain, start=0, count=None):
         if audio:   # the picture sets the length: with -shortest a mix that ended early cut the film with it
             cmd += ["-af", "apad=whole_dur=%.4f" % (count / fps), "-t", "%.4f" % (count / fps)]
     cmd += ["-vf", _c.BT709_VF + (",noise=c0s=%d:c0f=t+u" % grain if grain > 0 else "")]
-    cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", "17", "-x264-params", "aq-mode=3", "-pix_fmt", "yuv420p"]
+    cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", crf_at(17, fps), "-x264-params", "aq-mode=3", "-pix_fmt", "yuv420p"]
     if audio:
         cmd += [*aac_args(), *([] if count else ["-shortest"])]
     # written beside the video and moved into place when complete: a check reading the video while it was being
@@ -395,6 +403,12 @@ SHARE_CRF = 19         # at 23 the copy people watch had lost 8-17 % of the mast
 SHARE_CAP_MB = 95      # under GitHub's 100 MB file limit and most chat apps' video limits
 
 
+def video_fps(video):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", video],
+                       capture_output=True, text=True).stdout.strip().split("/")
+    return float(r[0]) / float(r[1])
+
+
 def share(video, cap_mb=SHARE_CAP_MB):
     """`<video stem>.share.mp4`: the same film small enough to send or host (CRF 19, the master's own sound, faststart), re-encoded
     to a bitrate under `cap_mb` when that is still larger. Kept while it was made of this very film. Returns its path.
@@ -411,7 +425,7 @@ def share(video, cap_mb=SHARE_CAP_MB):
             "-profile:v", "high", "-vf", _c.BT709_VF, "-c:a", "copy",      # a second lossy pass gains nothing
             "-movflags", "+faststart"]
     try:
-        subprocess.run(base[:8] + ["-crf", str(SHARE_CRF)] + base[8:] + [tmp], check=True)
+        subprocess.run(base[:8] + ["-crf", crf_at(SHARE_CRF, video_fps(video))] + base[8:] + [tmp], check=True)
         if os.path.getsize(tmp) > cap_mb * 1e6:
             dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video],
                                        capture_output=True, text=True).stdout.strip())

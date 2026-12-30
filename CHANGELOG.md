@@ -32,6 +32,8 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
   between two frames, a thrown man lying down in one. Trembling is slow now, a fall turns in the air, a film with fast movers is made at 60 frames a
   second (`voice_assemble.py --fps 60`), and `toon_qa.py` names each of these. Every pair of poses, gait, turn, object and place was then measured
   frame by frame: windows, bushes, furrows and lettering no longer switch on or jump to the next pixel as the camera moves.
+- **A film at 60 frames a second is encoded as well as one at 30** (`film_deliver.py`): x264 spends by the second, each frame was coarser, and a night
+  sky banded. A film at 30 or under is encoded exactly as before.
 - **People have a back** (`{back: 1}`): hair, hats, armour, capes. Turning round no longer passes through half a face.
 - **A word stays on the picture** whatever its length and the frame's shape, and one laid over a face, a bubble or another word is red.
 - **The guide's examples are run as written, by a test.** One of them, a rider, stopped the film. Any outfit in any pose, on foot, from behind and on an animal, is

@@ -1358,7 +1358,7 @@ agent on the beats it points at.
 - `scripts/film_deliver.py <film_dir> --encode --from A --to B` encodes frames A..B-1 with the voice to
   `work/range_A-B.mp4` (a sequence to watch before assembly); `film_qc --frames A-B` works before assembly from
   shot_plan.json + timeline.json.
-- `scripts/film_deliver.py <film_dir> [--encode] [--grain 3] [--no-copy]` — the final encode (CRF 17, aq-mode 3, a
+- `scripts/film_deliver.py <film_dir> [--encode] [--grain 3] [--no-copy]` — the final encode (CRF 17, above 30 fps lowered so that a frame keeps its quality; aq-mode 3, a
   fine temporal grain against banding: the Grok Bot night sky CAMBI 8.0 -> 4.1), `final.srt` = the captions the page's
   `data-caption` shows (else the classic chunker on the timeline's words), `out.cover.png` (the final film's hero shot, `data-caption` hidden), the Desktop copy.
 - `scripts/word_align.py <clip> --text "<the words it says>" [--lang en] [--out …]` — when each word of a clip is
