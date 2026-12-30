@@ -138,3 +138,36 @@ def test_every_foley_take_is_of_a_sound_the_catalog_has():
             assert sid in have and 0 <= a < b, (name, sid)
     for e in cat["sfx_files"]:
         assert e.get("source", "mixkit") in cat["sources"] and len(e["sha256"] or "") == 64, e["id"]
+
+
+def test_a_foley_sound_that_cannot_be_had_takes_nothing_else_with_it(fake_sources):
+    """the recorded voices are the drawn figures' own: a product film's clicks and music never wait on them"""
+    _tmp, cat = fake_sources
+    call = _wav_bytes(np.sin(np.arange(44100) * .05), 44100)
+    inner = soundlib._get
+    cat["sources"]["mixkit"] = {"licence": "Mixkit", "licence_url": "m"}
+    cat["sources"]["freesound"] = {"licence": "CC0 1.0", "licence_url": "f"}
+    gone = {"name": "x", "sha256": None}
+    cat["sfx_files"] = [dict(gone, id="voice/gone", source="freesound", page="https://f/1", url="https://f/gone"),
+                        dict(gone, id="voice/changed", url="https://m/changed", sha256="0" * 64),
+                        dict(gone, id="mixkit/pop", url="https://m/pop")]
+    cat["foley_map"] = {"beast": {"what": "a beast", "takes": [["voice/gone", 0, 1.0]]}, "drum": {"what": "a drum", "takes": [["voice/changed", 0, 1.0]]}}
+    cat["music"] = [{"id": "7", "url": "https://m/7", "sha256": soundlib._sha(call)}]
+
+    def get(url, headers=None):
+        if url == "https://f/gone":
+            raise OSError("404")
+        return (call, url) if url.startswith("https://m/") else inner(url, headers)
+    said = []
+    soundlib._get = get
+    try:
+        soundlib.fetch(log=said.append)
+        man = soundlib.manifest()
+        assert "7" in man["music"] and "mixkit/pop" in man["sfx"] and not {"voice/gone", "voice/changed"} & set(man["sfx"])
+        assert sum("WARN" in m and ("voice/gone" in m or "voice/changed" in m) for m in said) == 2
+        assert soundlib.foley("beast") is None and soundlib.foley("drum") is None
+        cat["sfx_files"][2] = dict(gone, id="mixkit/other", url="https://m/other", sha256="0" * 64)      # one every film uses still stops
+        with pytest.raises(soundlib.LibraryError, match="sha256"):
+            soundlib.fetch(log=said.append)
+    finally:
+        soundlib._get = inner

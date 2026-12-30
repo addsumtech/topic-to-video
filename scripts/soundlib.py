@@ -178,10 +178,11 @@ def fetch(log=print):
         raise LibraryError("catalog.json has sounds and no `mixkit` source")
     if not mk or not (cat.get("sfx_files") or cat.get("music")):
         return man
-    for e in cat.get("sfx_files", []):
+
+    def one(e):
         wp = os.path.join(d, "sfx", e["id"] + ".wav")
         if e["id"] in man["sfx"] and os.path.isfile(wp):
-            continue
+            return
         data, _ = _get(e["url"])
         _pinned(data, e["sha256"], e["url"])
         os.makedirs(os.path.dirname(wp), exist_ok=True)
@@ -196,6 +197,13 @@ def fetch(log=print):
                                "source": e.get("page") or e["url"], "author": e.get("author") or "Mixkit",
                                "pack_title": e["name"] if own else "Mixkit free sound effects",
                                "licence": src["licence"], "licence_url": src["licence_url"]}
+
+    # the recorded voices only the drawn figures play (`foley_map`) come last: one that cannot be had is left out and named,
+    # and takes no click and no music with it
+    foley_ids = {t[0] for q in cat.get("foley_map", {}).values() for t in q["takes"]}
+    for e in cat.get("sfx_files", []):
+        if e["id"] not in foley_ids:
+            one(e)
     man.setdefault("music", {})
     for t in cat.get("music", []):
         mp3 = os.path.join(d, "music", "mixkit-%s.mp3" % t["id"])
@@ -207,7 +215,14 @@ def fetch(log=print):
         man["music"][t["id"]] = {"file": os.path.relpath(mp3, d), "sha256": t["sha256"], "source": t["url"],
                                  "licence": mk["licence"], "licence_url": mk["licence_url"]}
     save()
-    log("[soundlib] mixkit: %d sounds, %d tracks" % (len(cat.get("sfx_files", [])), len(cat.get("music", []))))
+    for e in cat.get("sfx_files", []):
+        if e["id"] in foley_ids:
+            try:
+                one(e)
+            except (OSError, LibraryError, subprocess.CalledProcessError) as x:
+                log("[soundlib] WARN %s could not be had, films that name it stay silent there: %s" % (e["id"], x))
+    save()
+    log("[soundlib] mixkit: %d sounds, %d tracks" % (sum(e["id"] in man["sfx"] for e in cat.get("sfx_files", [])), len(cat.get("music", []))))
     return man
 
 
