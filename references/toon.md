@@ -83,12 +83,19 @@ const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: '
   Fields: lean tilt yaw (-1..1 the head turns) pitch prof (the body side-on) hx hy hl hr (hands from the chest, [x, y]) ml mr (0..1: that
   hand at the mouth) fl fr, smile open wide brow browA eye squeeze calm tear sweat puff. `l` and `r` are the VIEWER's left and right: a right eye lost
   on somebody facing us is `blind: 'l'`.
+- **A face on any pose**: `P('sit', T.face('grief'))`; `T.face('angry', .5)` is half of it. `T.FACES`: calm glad joy fond relief sad grief worried sorry
+  angry rage stern resolved surprised afraid startled disgust scorn sly doubt pain sleepy bored. What a feeling moves: joy the cheeks as well as the
+  lips; sorrow and fear lift the INNER brows; surprise lifts them whole and is gone in a second; contempt is one-sided.
+- **A body bends as bodies do.** Side-on (`prof` over .5) an elbow points behind and a knee in front whatever the pose asks. The rest is yours: a figure
+  that looks or reaches the other way is turned whole (`flip: 1`), not by its head; a hand hangs at .32 below the chest, not at .20, or the arm
+  stands out like a wing; an idle hand rests on something (a hip, a knee, the table). `T.anatomy` lists what no body does; toon_qa's JOINT is red for it.
 - **A hand on a point of the stage**: `P('push', {hrA: T.reach({x, tall, flip}, X, Y), wr: 1})`, X and Y in metres, Y up; `hlA`, `wl` the other.
 - **React on the word, a tenth early**; one strong pose per idea, held until it is read. Snap into surprise, ease into sadness.
   Everybody who hears something reacts, one after another, not together.
 - `A.alive` on everybody (breath, blinks); `A.talk` for the speaker; `laugh cry nod no wave write type cheer ride look hit shiver eat blow`.
 - **Walking**: `const g = T.go({x0, x1, t0, gait, tall})`; `s.person(who, (t) => g.apply('stand', t), {x: g.x(t)})`. Footprints come first,
-  so no foot slides. Gaits walk stroll march sneak run limp; `back: 1` steps backwards. Never slide a figure with `x: lerp(...)`;
+  so no foot slides. Gaits walk stroll march sneak run limp; `back: 1` steps backwards. A child's steps are their
+  own length with `who` in place of `tall`. Somebody goes for a reason the viewer sees: a run there and back is a riddle. Never slide a figure with `x: lerp(...)`;
   one that is carried says by what: `{on: 'cart'}`.
 - **From behind** is `P('stand', {back: 1})`: hair, hat and clothes have their backs drawn, so a leader can look at an army with us. Turn somebody round in
   `T.act` (.3 s or more).
@@ -131,7 +138,7 @@ last line at .98 of a landscape frame's height, a second line above it. Below .8
 
 ## 7. Before anyone sees it
 1. `python3 scripts/toon_qa.py <film_dir>` (seconds): sliding, floating, jumping, trembling, a pose or a label that changes in one frame, too fast for
-   the frame rate, cut or covered faces, a hand short of what it holds, a word or a caption over a face, a bubble or an edge;
+   the frame rate, cut or covered faces, a body bent as none bends, a hand short of what it holds, a word or a caption over a face, a bubble or an edge;
    `film_qc.py` runs it too. A LOOK is opened on the frame, and played: a still shows no jitter.
 2. A sheet of every shot at its turn and at its end, then five full-size frames. Ask of each: who, where, what just happened, without the words?
    Is a hand over a face, a bubble over the one who speaks, a caption over a window?

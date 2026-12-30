@@ -14,10 +14,10 @@
   const T = root.Toon, {TAU, clamp, lerp, smooth, out, noise, add, sub, mul, len, rot, mix, sample, EASE, INK, FACE} = T;
   // ---------------------------------------------------------------- poses
   // hands (hl, hr) are measured from the chest, feet (fl, fr) from the root on the ground; el er kl kr bend elbows and knees
-  // (sign = which way); hlA / hrA with wl / wr = 1 put a hand on a place in the figure's own frame; gl / gr = the angle of
+  // (sign = which way; an elbow's own is worked out from the hand, a knee's side-on); hlA / hrA with wl / wr = 1 put a hand on a place in the figure's own frame; gl / gr = the angle of
   // what it holds (0 up, + clockwise). prof 0 = front, 1 = side on.
-  const STAND = {x: 0, hx: 0, hy: 0, lean: 0, tilt: 0, yaw: .35, pitch: 0, hl: [-.115, .285], hr: [.115, .285], el: .8, er: -.8, fl: [-.055, 0], fr: [.055, 0], kl: .5, kr: -.5, al: 0, ar: 0,
-    eye: 1, wide: 0, squeeze: 0, calm: 0, brow: 0, browA: 0, smile: .35, open: 0, spread: .15, prof: 0, back: 0, tear: 0, sweat: 0, hlA: [0, 0], hrA: [0, 0], wl: 0, wr: 0, gl: 0, gr: 0, wigl: 0, wigr: 0, laugh: 0, astride: 0, cross: 0, ml: 0, mr: 0, puff: 0};
+  const STAND = {x: 0, hx: 0, hy: 0, lean: 0, tilt: 0, yaw: .35, pitch: 0, hl: [-.100, .318], hr: [.100, .318], el: .8, er: -.8, fl: [-.055, 0], fr: [.055, 0], kl: .5, kr: -.5, al: 0, ar: 0,
+    eye: 1, wide: 0, squeeze: 0, calm: 0, brow: 0, browA: 0, smile: .35, open: 0, spread: .15, prof: 0, back: 0, tear: 0, sweat: 0, hlA: [0, 0], hrA: [0, 0], wl: 0, wr: 0, gl: 0, gr: 0, wigl: 0, wigr: 0, laugh: 0, astride: 0, cross: 0, ml: 0, mr: 0, puff: 0, sw: 0, smirk: 0, browD: 0, grit: 0};
   // a pose: names of poses and fields over them, left to right: P('sit', {smile: 1}). A name or a field that does not exist is an error, not a quiet nothing
   const P = (...o) => Object.assign({}, STAND, ...o.map((q) => { if (typeof q === 'string') { if (!POSES[q]) throw new Error('Toon: no pose "' + q + '"; there are ' + Object.keys(POSES).join(' ')); return POSES[q]; } for (const k in q) if (!(k in STAND)) throw new Error('Toon: a pose has no "' + k + '"; it has ' + Object.keys(STAND).join(' ')); return q; }));
   const side = {prof: .9, yaw: .85, kl: -.9, kr: -.9};
@@ -36,21 +36,21 @@
     present: P({yaw: .7, tilt: .05, hr: [.285, .050], er: .7, hl: [-.10, .26], smile: .6, brow: .3, spread: .8}),
     cheer: P({hy: -.004, lean: -.04, tilt: -.10, pitch: -.4, hl: [-.200, -.270], hr: [.200, -.270], el: -.9, er: .9, fl: [-.085, 0], fr: [.085, 0], smile: 1, open: .8, brow: .7, spread: 1}),
     facepalm: P({lean: .10, tilt: .30, pitch: .5, hr: [.075, -.100], er: 1, hl: [-.10, .27], calm: 1, smile: -.4, spread: .5}),
-    plead: P(side, {hy: .206, hx: -.02, lean: .10, tilt: -.14, pitch: -.4, fl: [-.200, 0], fr: [-.140, 0], kl: -1, kr: -1, al: 1.4, ar: 1.4, hl: [.190, .010], hr: [.215, .035], el: 1, er: 1, brow: .7, browA: -.8, smile: -.4, spread: .8}),
-    kneel: P(side, {hy: .188, hx: -.03, lean: .02, tilt: .16, pitch: .4, fl: [-.180, 0], fr: [.120, 0], kl: -1, kr: -1, al: 1.3, hl: [.090, .210], hr: [.155, .125], el: 1, er: .6}),
-    prostrate: P(side, {hy: .245, hx: -.10, lean: 1.28, tilt: .12, pitch: .6, fl: [-.205, 0], fr: [-.165, 0], kl: -1, kr: -1, al: 1.5, ar: 1.5, wl: 1, wr: 1, hlA: [.300, -.012], hrA: [.330, -.012], el: -1, er: -1, calm: 1, spread: .7}),
+    plead: P(side, {hy: .206, hx: -.02, lean: .10, tilt: -.14, pitch: -.4, fl: [-.200, -.042], fr: [-.140, -.042], kl: -1, kr: -1, al: 1.4, ar: 1.4, hl: [.190, .010], hr: [.215, .035], el: 1, er: 1, brow: .7, browA: -.8, smile: -.4, spread: .8}),
+    kneel: P(side, {hy: .188, hx: -.03, lean: .02, tilt: .16, pitch: .4, fl: [-.180, -.042], fr: [.120, 0], kl: -1, kr: -1, al: 1.3, hl: [.030, .300], hr: [.140, .238], el: .7, er: .8}),
+    prostrate: P(side, {hy: .262, hx: -.10, lean: 1.70, tilt: .50, pitch: .5, fl: [-.125, -.042], fr: [-.105, -.042], kl: -1, kr: -1, al: 1.5, ar: 1.5, wl: 1, wr: 1, hlA: [.430, -.012], hrA: [.465, -.012], el: .3, er: .3, calm: 1, spread: .7}),
     bow: P(side, {lean: .62, tilt: .28, pitch: .5, hx: -.05, hl: [.205, .070], hr: [.215, .078], el: 1, er: 1, calm: 1, smile: .1, spread: 0}),
     clasp: P({yaw: .6, tilt: .06, hl: [.128, .078], hr: [.140, .076], el: 1, er: 1, smile: .15, spread: 0}),          // one hand round the other fist, at the chest: the Chinese salute
-    salute: P({yaw: .5, hr: [.075, -.110], er: 1, smile: 0, brow: -.1, spread: 0, hl: [-.060, .30], el: .3, fl: [-.03, 0], fr: [.03, 0]}),
+    salute: P({yaw: .5, hr: [.100, -.150], er: 1, smile: 0, brow: -.1, spread: 0, hl: [-.060, .30], el: .3, fl: [-.03, 0], fr: [.03, 0]}),
     sit: P(side, {hy: .146, lean: .03, fl: [.170, 0], fr: [.120, 0], kl: -1, kr: -1, hl: [.135, .190], hr: [.150, .185], el: .8, er: .8, al: 0, ar: 0}),
-    sitFloor: P({hy: .366, lean: .03, yaw: .4, cross: 1, fl: [.055, -.012], fr: [-.055, -.004], kl: 1.0, kr: -1.0, hl: [-.120, .195], hr: [.120, .195], el: .9, er: -.9}),       // cross-legged
-    lie: P({hx: -.10, hy: .356, lean: -1.50, tilt: -.05, yaw: .3, pitch: -.2, fl: [.290, -.020], fr: [.275, -.022], kl: -.5, kr: -.5, hl: [.06, .27], hr: [.10, .16], el: 1, er: -1, calm: 1, smile: 0}),
-    dead: P({hx: -.10, hy: .356, lean: -1.52, tilt: -.12, yaw: .1, pitch: -.4, fl: [.285, -.020], fr: [.250, -.060], kl: -1, kr: -1, hl: [-.10, -.26], hr: [.12, .22], el: 1, er: -1, eye: -1, smile: -.3, spread: .6}),
-    angry: P({lean: .10, tilt: .06, yaw: .8, hl: [-.120, .200], hr: [.150, .160], el: 1, er: -1, fl: [-.09, 0], fr: [.09, 0], brow: -.5, browA: 1, smile: -.7, spread: 0}),
-    shout: P({lean: .14, tilt: -.06, yaw: .9, pitch: -.1, hl: [-.120, .200], hr: [.165, -.010], el: 1, er: 1, fl: [-.10, 0], fr: [.10, 0], brow: -.4, browA: 1, smile: -.3, open: 1, spread: .3}),
+    sitFloor: P({hy: .366, lean: .03, yaw: .4, cross: 1, fl: [.055, -.012], fr: [-.055, -.004], kl: 1.0, kr: -1.0, hl: [-.125, .205], hr: [.125, .205], el: .45, er: -.45}),       // cross-legged
+    lie: P({hx: -.10, hy: .356, lean: -1.50, tilt: -.05, yaw: .3, pitch: -.2, fl: [.290, -.020], fr: [.275, -.022], kl: -.5, kr: -.5, hl: [.216, .259], hr: [.140, .090], el: .1, er: -.2, calm: 1, smile: 0}),
+    dead: P({hx: -.10, hy: .356, lean: -1.52, tilt: -.12, yaw: .1, pitch: -.4, fl: [.285, -.020], fr: [.250, -.060], kl: -1, kr: -1, hl: [-.10, -.26], hr: [.225, .235], el: .5, er: .1, eye: -1, smile: -.3, spread: .6}),
+    angry: P({lean: .10, tilt: .06, yaw: .8, hl: [-.140, .262], hr: [.155, .245], el: 1, er: -1, fl: [-.09, 0], fr: [.09, 0], brow: -.5, browA: 1, smile: -.7, spread: 0}),
+    shout: P({lean: .14, tilt: -.06, yaw: .9, pitch: -.1, hl: [-.140, .262], hr: [.165, -.010], el: 1, er: 1, fl: [-.10, 0], fr: [.10, 0], brow: -.4, browA: 1, smile: -.3, open: 1, spread: .3}),
     sad: P({hy: .012, lean: .12, tilt: .26, pitch: .6, hl: [-.060, .300], hr: [.075, .300], el: .4, er: -.4, brow: .1, browA: -.9, smile: -.75, eye: .7, spread: 0}),
     scared: P({hy: .03, lean: -.10, tilt: -.06, yaw: .8, hl: [.060, .020], hr: [.125, .012], el: 1, er: 1, fl: [-.03, 0], fr: [.04, 0], kl: .6, kr: -.6, wide: 1, brow: .8, browA: -.9, smile: -.6, open: .25, spread: .7, sweat: 1}),
-    tired: P({hy: .05, lean: .42, tilt: .22, pitch: .4, yaw: .7, hl: [.030, .235], hr: [.080, .235], el: .9, er: -.9, fl: [-.085, 0], fr: [.06, 0], kl: .9, kr: -.9, calm: 1, open: .35, smile: -.1, sweat: 1}),
+    tired: P(side, {hx: -.05, hy: .035, lean: .80, tilt: -.10, pitch: .3, hl: [.050, .335], hr: [.072, .337], el: .8, er: .8, fl: [.010, 0], fr: [.060, 0], calm: 1, open: .35, smile: -.1, sweat: 1}),
     hold: P(side, {lean: -.03, hl: [.170, .125], hr: [.195, .130], el: 1, er: 1, fl: [-.05, 0], fr: [.055, 0], spread: .4}),       // both hands under something
     read: P({prof: .2, yaw: .6, tilt: .20, pitch: .8, hl: [.080, .110], hr: [.185, .110], el: 1, er: 1, smile: .05, spread: .1, gl: .25, gr: .25}),
     write: P(side, {hy: .146, lean: .16, tilt: .20, pitch: .8, fl: [.170, 0], fr: [.120, 0], hl: [.200, .125], hr: [.235, .115], el: 1, er: 1, smile: 0, gr: .45}),
@@ -58,13 +58,30 @@
     pull: P(side, {hx: -.02, hy: .040, lean: -.36, tilt: .10, hl: [.250, .080], hr: [.285, .070], el: 1, er: 1, fl: [.110, 0], fr: [.180, 0], kl: -1, kr: -1, browA: .7, smile: -.3, spread: 0}),
     guard: P({hy: .030, lean: .06, yaw: .9, prof: .5, hl: [.090, .110], hr: [.175, .100], el: 1, er: 1, fl: [-.130, 0], fr: [.115, 0], kl: .9, kr: -.9, brow: -.3, browA: .8, smile: -.2, spread: 0, gr: .75, gl: .75}),
     raise: P({lean: -.10, tilt: -.06, yaw: .85, prof: .4, hl: [.030, .150], hr: [.185, -.265], el: 1, er: 1, fl: [-.115, 0], fr: [.095, 0], browA: .9, brow: -.2, open: .6, smile: -.1, spread: 0, gr: -.65}),
-    strike: P({hx: .03, hy: .035, lean: .34, tilt: -.04, yaw: .95, prof: .5, hl: [-.120, .140], hr: [.330, .080], el: 1, er: .4, fl: [-.190, 0], fr: [.135, 0], al: .5, browA: 1, brow: -.3, open: .8, smile: -.2, spread: 0, gr: 1.95}),
+    strike: P({hx: .03, hy: .035, lean: .34, tilt: -.04, yaw: .95, prof: .5, hl: [.020, .185], hr: [.330, .080], el: 1, er: .4, fl: [-.190, 0], fr: [.135, 0], al: .5, browA: 1, brow: -.3, open: .8, smile: -.2, spread: 0, gr: 1.95}),
     thrust: P(side, {hx: .03, hy: .030, lean: .26, tilt: -.06, hl: [.060, .110], hr: [.330, .045], el: 1, er: 1, fl: [-.200, 0], fr: [.140, 0], al: .5, browA: 1, open: .7, smile: -.2, spread: 0, gr: 1.50, gl: 1.50}),
-    aim: P({yaw: 1, prof: .3, lean: -.03, hl: [.335, -.030], hr: [.045, -.040], el: .2, er: -1, fl: [-.095, 0], fr: [.085, 0], brow: -.2, browA: .6, smile: -.1, eye: .8, spread: 0}),
+    aim: P({yaw: 1, prof: .3, lean: -.03, hl: [.335, -.030], hr: [.016, -.030], el: .2, er: -1.1,  fl: [-.095, 0], fr: [.085, 0], brow: -.2, browA: .6, smile: -.1, eye: .8, spread: 0}),
     ride: P({hx: 0, hy: .02, lean: .04, prof: .75, yaw: .9, fl: [.060, -.180], fr: [.075, -.170], kl: -1, kr: -1, al: .1, ar: .1, hl: [.190, .150], hr: [.200, .155], el: .8, er: .8, smile: .1, spread: 0}),
     climb: P(side, {lean: .16, hl: [.150, -.250], hr: [.170, -.120], el: 1, er: 1, fl: [.080, -.040], fr: [.110, -.170], kl: -1, kr: -1, pitch: -.6, spread: .2}),
-    sleep: P({hy: .366, lean: .12, tilt: .42, pitch: .4, cross: 1, fl: [.055, -.012], fr: [-.055, -.004], kl: 1, kr: -1, hl: [-.085, .205], hr: [.095, .205], el: .9, er: -.9, calm: 1, smile: .1, spread: 0}),      // nodded off where they sit
+    sitHeels: P(side, {hx: -.06, hy: .270, lean: .03, fl: [-.078, -.042], fr: [-.062, -.042], kl: -1, kr: -1, al: 1.5, ar: 1.5, hl: [.085, .255], hr: [.105, .255], el: .8, er: .8, spread: 0}),      // on the heels, on a mat: how a guest sat in Han China and sits in Japan
+    armsCrossed: P({yaw: .5, tilt: -.04, hl: [.060, .105], hr: [-.060, .125], el: 1, er: -1, smile: 0, brow: -.1, browA: .2, spread: 0}),
+    handsBehind: P(side, {lean: -.04, pitch: -.15, hl: [-.070, .225], hr: [-.085, .235], el: .3, er: .3, fl: [-.030, 0], fr: [.040, 0], smile: .1, spread: 0}),
+    stumble: P(side, {hx: .03, hy: .045, lean: .55, tilt: -.20, hl: [.190, -.010], hr: [.240, .040], el: .6, er: .5, fl: [-.260, -.060], fr: [.090, 0], al: .7, wide: 1, brow: .8, browA: -.5, open: .6, smile: -.3, spread: 1}),
+    weep: P({hy: .012, lean: .08, tilt: .16, pitch: .6, hl: [-.035, -.085], hr: [.045, -.080], el: -.5, er: .5, browA: -1, smile: -.8, squeeze: 1, spread: .3}),
+    sleep: P({hy: .366, lean: .12, tilt: .42, pitch: .4, cross: 1, fl: [.055, -.012], fr: [-.055, -.004], kl: 1, kr: -1, hl: [-.085, .205], hr: [.095, .205], el: .45, er: -.45, calm: 1, smile: .1, spread: 0}),      // nodded off where they sit
   };
+  // faces, to put on any pose: P('sit', T.face('grief')). Which muscles move together is the Facial Action Coding System's
+  // (joy lifts the cheeks as well as the lips; sorrow and fear lift the INNER brows; surprise lifts them whole, and lasts a moment)
+  const F0 = {eye: 1, wide: 0, squeeze: 0, calm: 0, brow: 0, browA: 0, browD: 0, smile: 0, smirk: 0, open: 0, grit: 0};
+  const FACES = {
+    calm: {smile: .1}, glad: {smile: .75, brow: .25}, joy: {smile: 1, open: .75, squeeze: 1, brow: .5}, fond: {smile: .6, calm: 1, brow: .2}, relief: {calm: 1, smile: .45, open: .22, brow: .3},
+    sad: {smile: -.75, browA: -.9, brow: .25, eye: .75}, grief: {smile: -1, open: .85, squeeze: 1, browA: -1, brow: .15}, worried: {smile: -.35, browA: -.7, brow: .35}, sorry: {smile: -.3, browA: -.8, brow: .2, eye: .6},
+    angry: {smile: -.7, browA: 1, brow: -.55, eye: .72}, rage: {grit: 1, smile: -.6, browA: 1.15, brow: -.7, eye: .85}, stern: {smile: -.25, browA: .6, brow: -.45, eye: .8}, resolved: {smile: .05, browA: .55, brow: -.35},
+    surprised: {wide: 1, brow: 1, open: .55}, afraid: {wide: 1, brow: .75, browA: -.85, grit: .8, smile: -.5}, startled: {wide: .7, brow: .8, open: .25},
+    disgust: {eye: .45, brow: -.4, browA: .45, smile: -.9, smirk: -.4}, scorn: {smirk: 1, eye: .6, brow: -.15, browD: .35}, sly: {smirk: .8, smile: .35, eye: .55, browA: .5, brow: -.1}, doubt: {brow: .20, browD: .70, browA: .25, smile: -.3, smirk: -.3},
+    pain: {grit: 1, squeeze: 1, browA: .7, brow: -.3, smile: -.4}, sleepy: {eye: .28, brow: .1, open: .12}, bored: {eye: .42, smile: -.25, brow: -.1},
+  };
+  const faceOf = (name, k = 1) => { if (!FACES[name]) throw new Error('Toon: no face "' + name + '"; there are ' + Object.keys(FACES).join(' ')); const f = Object.assign({}, F0, FACES[name]); if (k !== 1) for (const q in f) f[q] = lerp(F0[q], f[q], k); return f; };
   const poseOf = (q) => { if (typeof q !== 'string') return q; if (!POSES[q]) throw new Error('Toon: no pose "' + q + '"; there are ' + Object.keys(POSES).join(' ')); return POSES[q]; };
   // [[from this second, pose or its name, seconds it takes, ease], ...] -> the pose at t. A big change winds up first and
   // settles after: 'snap' (default over .12 s) goes a little against the move, through it, and past it.
@@ -77,41 +94,52 @@
       p = r; }
     return Object.assign({}, p);
   }
-  const mirror = (p) => { const n = (v) => [-v[0], v[1]]; return Object.assign({}, p, {hx: -p.hx, lean: -p.lean, tilt: -p.tilt, yaw: -p.yaw, hl: n(p.hr), hr: n(p.hl), el: -p.er, er: -p.el, fl: n(p.fr), fr: n(p.fl), kl: -p.kr, kr: -p.kl, al: p.ar, ar: p.al, wl: p.wr, wr: p.wl, hlA: n(p.hrA), hrA: n(p.hlA), gl: -p.gr, gr: -p.gl}); };
 
   // ---------------------------------------------------------------- going somewhere: the feet hold the ground by construction
-  // stride: how far a planted foot travels under the body; duty: the share of a cycle it is planted
+  // stride: how far a planted foot travels under the body; duty: the share of a cycle it is planted; roll: the heel comes down
+  // first and leaves first (radians). arms: [the upper arm's middle, its swing, the elbow's bend, its swing], from the shoulder,
+  // each against the leg of its own side. Walking arms hang nearly straight, running arms are bent (Yegian et al. 2019,
+  // doi 10.1242/jeb.197228); a walker is highest over the standing foot, a runner lowest (dip: where in a cycle that is)
   const GAITS = {
-    walk: {stride: .30, duty: .54, lift: .070, bob: .015, sink: .014, lean: .06, swing: .165, arm: .27, step: .46},
-    stroll: {stride: .24, duty: .60, lift: .050, bob: .010, sink: .010, lean: .02, swing: .10, arm: .275, step: .60},
-    march: {stride: .30, duty: .52, lift: .130, bob: .012, sink: .006, lean: 0, swing: .20, arm: .23, step: .48},
-    sneak: {stride: .24, duty: .60, lift: .110, bob: .010, sink: .060, lean: .30, swing: .06, arm: .16, step: .70},
-    run: {stride: .34, duty: .36, lift: .150, bob: .035, sink: .030, lean: .22, swing: .20, arm: .13, step: .30},
-    limp: {stride: .20, duty: .60, lift: .030, bob: .030, sink: .030, lean: .14, swing: .05, arm: .26, step: .68},
+    walk: {stride: .30, duty: .54, lift: .070, bob: .015, sink: .014, lean: .05, roll: .50, arms: [.03, .40, .30, .16], step: .46},
+    stroll: {stride: .24, duty: .60, lift: .050, bob: .010, sink: .010, lean: .02, roll: .36, arms: [.03, .25, .26, .10], step: .60},
+    march: {stride: .30, duty: .52, lift: .130, bob: .012, sink: .010, lean: 0, roll: .34, arms: [.04, .58, .16, .06], step: .48},
+    sneak: {stride: .24, duty: .60, lift: .110, bob: .010, sink: .060, lean: .30, roll: .20, arms: [.40, .16, 1.45, .14], step: .70},
+    run: {stride: .34, duty: .36, lift: .185, bob: .026, sink: .050, dip: .18, lean: .18, roll: .60, arms: [-.18, .74, 1.62, .24], step: .30},
+    limp: {stride: .20, duty: .60, lift: .030, bob: .030, sink: .030, lean: .14, roll: .14, arms: [.03, .15, .42, .06], step: .68},
   };
   const travel = (name) => { const G = GAITS[name || 'walk']; return G.stride / G.duty; };            // metres per cycle, in heights
+  const TOE = .052;      // ankle to toe
+  // a foot through its stance (v 0..1): heel, sole, toe -> [forward, up, turn]; kp, kn: how much of a step came before and comes after
+  const rollOf = (G, v, kp, kn) => { const r = -.55 * G.roll * kp * (1 - smooth(v / .18)) + G.roll * kn * smooth((v - .60) / .40); return r > 0 ? [TOE * (1 - Math.cos(r)), -TOE * Math.sin(r), r] : [0, 0, r]; };
+  // and through the air (u 0..1), from the toe it left to the heel it lands on
+  const swingOf = (G, u, k) => { const off = 1 - smooth(u / .45), r = G.roll * off - .55 * G.roll * smooth((u - .55) / .45); return [TOE * (1 - Math.cos(G.roll)) * off * k, -G.lift * Math.sin(Math.PI * Math.pow(u, G.duty < .5 ? .68 : .85)) * k - TOE * Math.sin(G.roll) * off * k, r * k]; };
+  const armAt = (G, v) => { const [m, a, e, f] = G.arms, th = m + a * v, q = th + e + f * v, l = .18; return [(Math.sin(th) + Math.sin(q)) * l, (Math.cos(th) + Math.cos(q)) * l + .018]; };
   function gait(p, phase, w, name) {
-    const G = GAITS[name || 'walk'], c = phase - Math.floor(phase), foot = (ph) => { ph -= Math.floor(ph); if (ph < G.duty) return [lerp(G.stride / 2, -G.stride / 2, ph / G.duty), 0, 0]; const u = (ph - G.duty) / (1 - G.duty), v = smooth(u); return [lerp(-G.stride / 2, G.stride / 2, v), -G.lift * Math.sin(Math.PI * Math.pow(u, .85)), .75 * Math.sin(u * Math.PI) * (1 - u) - .28 * u * (1 - u)]; };
-    const a = foot(c), b = foot(c + .5), s = Math.sin(c * TAU + .6);
+    const G = GAITS[name || 'walk'], c = phase - Math.floor(phase), foot = (ph) => { ph -= Math.floor(ph); if (ph < G.duty) { const v = ph / G.duty, r = rollOf(G, v, 1, 1); return [lerp(G.stride / 2, -G.stride / 2, v) + r[0], r[1], r[2]]; } const u = (ph - G.duty) / (1 - G.duty), r = swingOf(G, u, 1); return [lerp(-G.stride / 2, G.stride / 2, smooth(u)) + r[0], r[1], r[2]]; };
+    const a = foot(c), b = foot(c + .5), s = Math.cos(c * TAU - .25);      // the right foot is in front at c = 0, and so is the left hand
     p.prof = Math.max(p.prof, w * .9); p.fr = mix(p.fr, [a[0], a[1]], w); p.fl = mix(p.fl, [b[0], b[1]], w); p.ar = lerp(p.ar, a[2], w); p.al = lerp(p.al, b[2], w); p.kl = lerp(p.kl, -.9, w); p.kr = lerp(p.kr, -.9, w);
-    p.hy += w * (G.sink + G.bob * Math.cos(c * TAU * 2 - .3)); p.lean += G.lean * w; p.yaw = lerp(p.yaw, .85, w);
-    const run = name === 'run' ? .8 : 0;
-    if (!p.wl && !p.holdl) { p.el = lerp(p.el, run ? -1 : .9, w); p.hl = mix(p.hl, [G.swing * s + run * .07, G.arm - .035 * Math.abs(s)], w); } if (!p.wr && !p.holdr) { p.er = lerp(p.er, run ? -1 : .9, w); p.hr = mix(p.hr, [-G.swing * s + run * .07, G.arm - .035 * Math.abs(s)], w); }
+    p.hy += w * (G.sink + G.bob * Math.cos(TAU * 2 * (c - (G.dip == null ? .024 : G.dip)))); p.lean += G.lean * w; p.yaw = lerp(p.yaw, .85, w); p.sw = Math.max(p.sw, w);
+    if (!p.wl) { p.el = lerp(p.el, 1, w); p.hl = mix(p.hl, armAt(G, s), w); p.hl.swung = w; } if (!p.wr) { p.er = lerp(p.er, 1, w); p.hr = mix(p.hr, armAt(G, -s), w); p.hr.swung = w; }
     return p;
   }
+  // a hand with something in it keeps it before the body: bent, and swinging little
+  const carry = (p, props) => { if (props) for (const k of ['l', 'r']) { const h = p['h' + k]; if (props[k] && h.swung && !p['w' + k]) p = Object.assign({}, p, {['h' + k]: mix(h, [.095 + .30 * h[0], .165], h.swung * .92)}); } return p; };
   // from x0 to x1 (metres) for a person `tall` metres high, leaving at t0 at that gait's own pace (or arriving at t1):
-  //   const g = Toon.go({x0: -4, x1: 1, t0: 2, tall: 1.7}); g.x(t) metres, g.apply(p, t), g.t1 when they are there
+  //   const g = Toon.go({x0: -4, x1: 1, t0: 2, tall: 1.7});  who: their own height and legs (a child's steps are short)
+  //   g.x(t) metres, g.apply(p, t), g.t1 when they are there
   // The footprints are laid first and the body travels over them, so no planted foot slides: not at the first step, not
   // at the last, not at an odd pace. back: 1 = stepping backwards, still facing the other way (fear, a fencer).
   function go(o) {
-    T.need(o, 'go', 'x0', 'x1', 't0'); const G = GAITS[o.gait || 'walk']; if (!G) throw new Error('Toon: no gait "' + o.gait + '"; there are ' + Object.keys(GAITS).join(' ')); const tall = o.tall || 1.7, D = Math.abs(o.x1 - o.x0) / tall, dir = Math.sign(o.x1 - o.x0) || 1;
+    T.need(o, 'go', 'x0', 'x1', 't0'); const G0 = GAITS[o.gait || 'walk'], legs = o.who ? o.who.b.leg / BUILD.leg : 1, G = G0 && Object.assign({}, G0, {stride: G0.stride * legs, lift: G0.lift * legs, step: G0.step * Math.sqrt(legs)}), way = G && G.stride / G.duty; if (!G) throw new Error('Toon: no gait "' + o.gait + '"; there are ' + Object.keys(GAITS).join(' ')); const tall = o.tall || (o.who && o.who.tall) || 1.7, D = Math.abs(o.x1 - o.x0) / tall, dir = Math.sign(o.x1 - o.x0) || 1;
     // a leg reaches half a stride: getting going and stopping take as many steps (ka, kd) as keep the standing foot under it. A walk needs one; a run brakes over four
-    const L = travel(o.gait) / 2, c0 = G.duty - .02, steps = (rem) => { let k = 1; while ((rem < k ? rem * rem / (2 * k) : rem - k / 2) * L > G.stride / 2 + .015) k++; return k; }, ka = steps(1.04), kd = steps(2 * (1 - (Math.floor(2 * c0 + 1e-6) + 1) / 2 + c0));
+    const L = way / 2, c0 = G.duty - .02, steps = (rem) => { let k = 1; while ((rem < k ? rem * rem / (2 * k) : rem - k / 2) * L > G.stride / 2 + .015) k++; return k; }, ka = steps(1.04), kd = steps(2 * (1 - (Math.floor(2 * c0 + 1e-6) + 1) / 2 + c0));
     const n = Math.max(ka + kd, Math.round(D / L + (ka + kd) / 2), o.t1 == null ? 0 : Math.round((o.t1 - o.t0) / (G.step * 1.6))), t1 = o.t1 == null ? o.t0 + n * G.step : o.t1, T0 = t1 - o.t0, e = T0 / n, a0 = ka * e, a1 = kd * e, V = D / (T0 - (a0 + a1) / 2);
     const s = (t) => { const x = clamp(t - o.t0, 0, T0); return V * (x < a0 ? x * x / (2 * a0) : x < T0 - a1 ? x - a0 / 2 : T0 - (a0 + a1) / 2 - (T0 - x) * (T0 - x) / (2 * a1)); };      // heights covered at t
     const ce = c0 + n / 2, cyc = (t) => c0 + clamp((t - o.t0) / T0) * n / 2, when = (c) => o.t0 + (c - c0) / (n / 2) * T0;
     // the foot whose stances begin at n - off: where it is at cycle c, relative to the body. st: its place in the standing pose
-    const foot = (c, off, st, q) => { const n = Math.floor(c + off), print = (n) => { const a = n - off, b = a + G.duty; return a <= c0 || b - 1 < c0 - 1e-9 ? st : a + 1 > ce + 1e-9 ? D + st : clamp(s(when((a + b) / 2)), st, D + st); }, ph = c + off - n, A = print(n), B = print(n + 1); if (ph < G.duty || c >= ce) return [A - q, 0, 0]; const u = (ph - G.duty) / (1 - G.duty), d = Math.abs(B - A), k = Math.max(clamp(d / (travel(o.gait) * .6)), .35 * clamp(d / .05)); return [lerp(A, B, smooth(u)) - q, -G.lift * Math.sin(Math.PI * Math.pow(u, .85)) * k, (.75 * Math.sin(u * Math.PI) * (1 - u) - .28 * u * (1 - u)) * k]; };
+    const foot = (c, off, st, q) => { const n = Math.floor(c + off), print = (n) => { const a = n - off, b = a + G.duty; return a <= c0 || b - 1 < c0 - 1e-9 ? st : a + 1 > ce + 1e-9 ? D + st : clamp(s(when((a + b) / 2)), st, D + st); }, ph = c + off - n, A = print(n), B = print(n + 1), big = (d) => Math.max(clamp(Math.abs(d) / (way * .6)), .35 * clamp(Math.abs(d) / .05)); if (c >= ce) return [A - q, 0, 0];
+      const live = smooth((c - c0) / .12) * smooth((ce - c) / .12) * (o.back ? .3 : 1); if (ph < G.duty) { const r = rollOf(G, ph / G.duty, big(A - print(n - 1)) * live, big(B - A) * live); return [A - q + r[0], r[1], r[2]]; } const u = (ph - G.duty) / (1 - G.duty), k = big(B - A), r = swingOf(Object.assign({}, G, {roll: G.roll * live}), u, k); return [lerp(A, B, smooth(u)) - q + r[0], r[1], r[2]]; };
     return {t1, dir, x: (t) => o.x0 + dir * s(t) * tall, w: (t) => T.on(t, o.t0, e) * (1 - T.on(t, t1 - e, e)), apply(p, t) { if (typeof p === 'string') p = P(p);
       const c = cyc(t), q = s(t), sr = p.fr[0], sl = p.fl[0], p0 = p.lean, going = t > o.t0 && t < t1, r = gait(p, c, this.w(t), o.gait); if (!going) return r; const f = o.back ? -1 : 1, a = foot(c, 0, f * sr, q), b = foot(c, .5, f * sl, q); r.fr = [f * a[0], a[1]]; r.fl = [f * b[0], b[1]]; r.ar = f * a[2]; r.al = f * b[2]; if (o.back) r.lean = 2 * p0 - r.lean; return r; }};
   }
@@ -136,7 +164,7 @@
     cheer: (p, t, w = 1) => { const s = Math.abs(Math.sin(t * TAU * 1.15)); p.hy -= w * .045 * s; p.fl = add(p.fl, [0, -w * .045 * s]); p.fr = add(p.fr, [0, -w * .045 * s]); p.hl = add(p.hl, [0, w * .06 * (s - .5)]); p.hr = add(p.hr, [0, -w * .06 * (s - .5)]); return p; },
     ride: (p, t, w = 1, hz = 1.7) => { p.hy += w * .020 * Math.sin(t * TAU * hz); p.lean += w * .05 * Math.sin(t * TAU * hz + 1); return p; },
     look: (p, dx, dy, w = 1) => { p.yaw = lerp(p.yaw, clamp(dx, -1, 1), w); p.pitch = lerp(p.pitch, clamp(dy, -1, 1), w); p.tilt = lerp(p.tilt, .16 * clamp(dy, -1, 1) * Math.sign(dx || 1), w); return p; },
-    hit: (p, t, at, hz = 1.4) => { const c = ((t - at) * hz) % 1, u = c < .55 ? smooth(c / .55) : 1 - Math.pow((c - .55) / .2, 2) * (c < .75 ? 1 : 0) - (c >= .75 ? 1 : 0); p.wr = 0; p.hr = mix([.230, .130], [.060, -.250], clamp(u)); p.er = 1; p.gr = lerp(1.75, -.45, clamp(u)); p.lean += lerp(.16, -.06, clamp(u)); return p; },     // hammer, axe, hoe: the blow lands at `at`, then every 1/hz s
+    hit: (p, t, at, hz = 1.4) => { const c = ((t - at) * hz) % 1, u = c < .55 ? smooth(c / .55) : 1 - Math.pow((c - .55) / .2, 2) * (c < .75 ? 1 : 0) - (c >= .75 ? 1 : 0); p.wr = 0; p.hr = mix([.230, .130], [.200, -.205], clamp(u)); p.er = 1; p.gr = lerp(1.75, -.45, clamp(u)); p.lean += lerp(.16, -.06, clamp(u)); return p; },     // hammer, axe, hoe: the blow lands at `at`, then every 1/hz s
   };
 
   // ---------------------------------------------------------------- the skeleton
@@ -146,17 +174,37 @@
     let d = sub(b, a), D = len(d); const m = (l1 + l2) * .999, over = Math.max(0, D - m); if (D > m) { b = add(a, mul(d, m / D)); d = sub(b, a); D = m; }
     const x = (D * D + l1 * l1 - l2 * l2) / (2 * D || 1), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), u = mul(d, 1 / (D || 1)); return [add(add(a, mul(u, x)), mul([-u[1], u[0]], h * bend)), b, over];
   }
+  // an elbow opens only forwards and a knee only backwards: side-on that is one way, and no pose can ask for the other
+  // Facing us it follows from where the hand is: a hanging arm's elbow points out, one held out or up points down. el, er say how much
+  // it is seen to bend (0..1); a sign counts only over 1 (an archer's elbow, drawn back at the height of the shoulder).
+  const knee = (p, k) => p.cross > .5 || p.astride ? p[k] : lerp(p[k], -Math.abs(p[k]), smooth((p.prof - .30) / .30));
+  const elbow = (p, k, s, d) => { const m = Math.abs(p[k]), v = rot(d, -p.lean), a = Math.atan2(v[1], v[0] * s) * 57.3, front = m > 1 ? Math.sign(p[k]) : s * clamp(Math.min((45 - a) / 14, (a + 157) / 14), -1, 1) * m; return lerp(front, Math.min(m, 1), smooth((p.prof - .30) / .30)); };
   function skeleton(p, b) {
-    const lean = p.lean + (b.stoop || 0) * (1 - Math.min(1, Math.abs(p.lean))), hip = [p.x + p.hx, -(b.leg * .985) + (p.hy > 0 && !p.astride ? p.hy * b.leg / BUILD.leg : p.hy)], up = rot([0, -1], lean); if (b.face) hip[1] = Math.min(hip[1], .8 * b.torso * Math.abs(Math.cos(lean)) - b.sh / .92 * Math.abs(Math.sin(lean)));      // a wide body laid down rests on its side, not on its middle
+    const lean = p.lean + (b.stoop || 0) * (1 - Math.min(1, Math.abs(p.lean))), hip = [p.x + p.hx, -(b.leg * .985) + (p.hy > 0 && !p.astride ? p.hy * b.leg / BUILD.leg : p.hy)], up = rot([0, -1], lean); if (b.face) hip[1] = Math.min(hip[1], .8 * b.torso * Math.cos(lean) - b.sh / .92 * Math.abs(Math.sin(lean)));      // a wide body laid down rests on its side, not on its middle
     const chest = add(hip, mul(up, b.torso)), side = rot([1, 0], lean), neck = add(chest, mul(up, b.neck));
     const ha = lean * .55 + p.tilt, hd = rot([0, -1], ha), head = add(neck, mul(hd, b.head)), J = {hip, chest, neck, head, up, side, ha, R: b.head, over: 0}; if (b.face) { J.head = add(add(hip, mul(side, b.face[0])), mul(up, b.face[1])); J.ha = lean + p.tilt * .4; }
     const tx = (k) => lerp(p['h' + k][0], p['h' + k + 'A'][0] - chest[0], p['w' + k]), fwd = b.face ? smooth(clamp(Math.min(tx('l'), tx('r')) / .06)) * p.prof : 0, mth = add(J.head, rot([p.yaw * .26 * J.R, (.40 + p.pitch * .19) * J.R], J.ha));      // fwd: a wide body side-on with both hands out in front: both arms start from its front
     for (const [s, k] of [[-1, 'l'], [1, 'r']]) {
-      const sb = b.face ? lerp(s, s < 0 ? .55 : 1, fwd) : s * (1 - .72 * p.prof), sh = add(add(chest, mul(side, b.sh * sb)), mul(up, -b.shDrop)), hp = add(hip, mul(side, s * b.hp * (1 - .6 * p.prof))), rel = add(chest, rot(b.face ? add(p['h' + k], [lerp(s, 1, fwd) * b.sh * .85, 0]) : p['h' + k], lean * .5)), hold = p['w' + k] ? mix(rel, p['h' + k + 'A'], p['w' + k]) : rel, hand = p['m' + k] ? mix(hold, add(mth, [s * .025, .012]), p['m' + k]) : hold, ft = add([p.x, -b.ankle], p['f' + k]);
-      const [e, h2, o1] = ik(sh, hand, b.arm / 2, b.arm / 2, p['e' + k]), [kn, f2] = ik(hp, ft, b.leg / 2, b.leg / 2, p['k' + k]), mascot = b.face && p.cross, knee = mascot ? mix(kn, [hp[0] + s * .085, hip[1] - .062], p.cross) : p.cross ? mix(kn, [hp[0] + s * .135, -b.ankle - .035], p.cross) : kn;      // crossed legs come toward the viewer: the knees go out, not down. A body with no waist sits with its legs out in front of it
-      if (p['w' + k] > .5) J.over = Math.max(J.over, o1); J['s' + k] = sh; J['e' + k] = e; J['h' + k] = h2; J['p' + k] = add(hp, [0, -(mascot ? .040 : .022) * p.cross]); J['k' + k] = knee; J['f' + k] = mascot ? mix(f2, [hp[0] + s * .150, -b.ankle], p.cross) : f2; J['a' + k] = mascot ? lerp(p['a' + k], -1.15, p.cross) : p['a' + k];
+      const sb = b.face ? lerp(s, s < 0 ? .55 : 1, fwd) : s * (1 - .72 * p.prof), sh = add(add(chest, mul(side, b.sh * sb)), mul(up, -b.shDrop)), hp = add(hip, mul(side, s * b.hp * (1 - .6 * p.prof))), ph = p.sw ? mul(p['h' + k], lerp(1, b.arm / BUILD.arm, p.sw)) : p['h' + k], rel = add(chest, rot(b.face ? add(ph, [lerp(s, 1, fwd) * b.sh * .85, 0]) : ph, lean * .5)), hold = p['w' + k] ? mix(rel, p['h' + k + 'A'], p['w' + k]) : rel, hand = p['m' + k] ? mix(hold, add(mth, [s * .025, .012]), p['m' + k]) : hold, ft = add([p.x, -b.ankle], p['f' + k]);
+      const [e, h2, o1] = ik(sh, hand, b.arm / 2, b.arm / 2, elbow(p, 'e' + k, s, sub(hand, sh))), [kn, f2] = ik(hp, ft, b.leg / 2, b.leg / 2, knee(p, 'k' + k)), mascot = b.face && p.cross, kne = mascot ? mix(kn, [hp[0] + s * .085, hip[1] - .062], p.cross) : p.cross ? mix(kn, [hp[0] + s * .135, -b.ankle - .035], p.cross) : kn;      // crossed legs come toward the viewer: the knees go out, not down. A body with no waist sits with its legs out in front of it
+      if (p['w' + k] > .5) J.over = Math.max(J.over, o1); J['s' + k] = sh; J['e' + k] = e; J['h' + k] = h2; J['p' + k] = add(hp, [0, -(mascot ? .040 : .022) * p.cross]); J['k' + k] = kne; J['f' + k] = mascot ? mix(f2, [hp[0] + s * .150, -b.ankle], p.cross) : f2; J['a' + k] = mascot ? lerp(p['a' + k], -1.15, p.cross) : p['a' + k];
     }
     return J;
+  }
+
+  // what no body does, read off the joints as drawn: [] when it is right (scripts/toon_qa.py, JOINT, asks it of every frame).
+  // air: 1 = nothing is said about the floor (riding, floating, on a step)
+  function anatomy(J, air) {
+    const p = J.p || STAND, out = [], turn = (a, b) => Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]), down = mul(J.up, -1), side = p.prof >= .5 && p.cross < .5 && !p.astride;
+    for (const [k, s] of [['l', -1], ['r', 1]]) {
+      const S = J['s' + k], E = J['e' + k], H = J['h' + k], K = J['k' + k], up = sub(E, S), fo = sub(H, E), across = (q) => s * ((E[0] - q[0]) * J.side[0] + (E[1] - q[1]) * J.side[1]), th = sub(K, J['p' + k]), sh = sub(J['f' + k], K), say = (w) => out.push(w);
+      if (side) { if (turn(up, fo) > .17) say('an elbow bends forwards'); if (turn(th, sh) < -.17) say('a knee bends backwards'); if (turn(down, th) > .80) say('a leg is too far behind the hip'); if (turn(down, up) > 1.45) say('an arm is too far behind the shoulder'); }
+      else if (p.cross < .5 && !p.astride && Math.abs(p.lean) < 1 && H[1] > S[1] && across(S) < -.10 && across(H) < -.04) say('an elbow goes through the chest');
+      if (E[1] < S[1] + .015 && fo[1] > .10 && Math.abs(fo[0]) < fo[1] * .7) say('an arm is held out like a wing, the forearm hanging');
+      if (!air && !p.astride && p.cross < .5) { if (Math.max(E[1], H[1], K[1]) > .03) say('a hand or a knee is under the floor'); if (J['f' + k][1] + TOE * Math.sin(J['a' + k]) > .03) say('a foot is under the floor'); }
+    }
+    if (side && p.yaw < -.5 && p.back < .5) out.push('the head looks backwards over a body that is side-on (turn the whole figure: flip)');
+    return [...new Set(out)];
   }
 
   // ---------------------------------------------------------------- heads. A frame of its own: 0,0 = the middle of the head, 1 = its radius
@@ -166,16 +214,16 @@
   const tail = (pen, a, b, w, col, L) => pen.shape(pen.tube([a, add(mix(a, b, .5), mul(L, .4)), add(b, L)], (u) => w * (1 - .75 * u) * (1 + .5 * Math.sin(u * 3)), {curve: 1}), {fill: col, ink: .009});
   const HAIR = {      // (pen, {yaw, lag, col, t}); .back is drawn behind the head
     bald: {}, cowlick: {front(pen, o) { const sad = clamp(-o.p.smile * 1.6), up = clamp(o.p.wide * 1.2 + o.p.laugh * .5), L = o.lag; for (const [dx, l, cv] of [[0, .72, .46], [-.14, .49, -.25]]) { const r = [.10, -1], tip = add(r, [dx * 1.6 + cv * (1 - up) * (1 + sad * .9) + L[0], -l * (1 - sad * .62) - up * .16 + L[1]]); pen.line([add(r, [dx, .03]), add(mix(add(r, [dx, 0]), tip, .5), [-cv * .45, -.10 - sad * .16]), tip], {w: .015, w1: .0035, r: .4, col: o.accent || o.col}); } }},
-    short: {front(pen, o) { pen.shape(cap(o.yaw, -.52, .05), {fill: o.col, ink: .010, r: .12}); }},
+    short: {front(pen, o) { pen.shape(cap(o.yaw, -.66, .05), {fill: o.col, ink: .010, r: .12}); }},
     side: {front(pen, o) { const s = o.yaw * .3; pen.shape([...arcPts(Math.PI - .1, TAU + .15, 1.06, 1.09, 14), [.70 + s * .4, -.30], [.30 + s, -.62], [-.46 + s, -.36], [-.78 + s * .4, -.12]], {fill: o.col, ink: .010, r: .14}); pen.line([[-.34 + s, -1.02], [-.40 + s, -.46]], {w: .005, col: T.blend(o.col, '#ffffff', .35)}); }},
     spiky: {front(pen, o) { const q = []; for (let i = 0; i <= 8; i++) { const a = lerp(Math.PI - .15, TAU + .15, i / 8); q.push([Math.cos(a) * 1.02, Math.sin(a) * 1.02]); if (i < 8) { const m = a + .19; q.push([Math.cos(m) * 1.42 + o.lag[0] * .5, Math.sin(m) * 1.42 + o.lag[1] * .5]); } } const s = o.yaw * .3; pen.shape([...q, [.5 + s, -.40], [.1 + s, -.60], [-.3 + s, -.42]], {fill: o.col, ink: .010, r: .04}); }},
     curly: {back(pen, o) { for (const [i, n, k, r] of [[0, 9, 1.02, .30], [1, 7, 1.22, .25]]) for (let j = 0; j < n; j++) { const a = lerp(-3.34 + i * .32, .20 - i * .32, j / (n - 1)), e = [Math.cos(a) * k + o.lag[0] * .4, Math.sin(a) * k + o.lag[1] * .5], rr = r + .04 * noise(j * 1.7, i + 3); pen.shape(pen.oval(e[0], e[1], rr, rr, 0, 12), {fill: o.col, ink: .0085, smooth: 1, shade: .6, inkCol: o.ink}); } }},
     afro: {back(pen, o) { const q = []; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; q.push([Math.cos(a) * (1.52 + .05 * Math.sin(i * 2.4)) + o.lag[0] * .3, -.22 + Math.sin(a) * (1.44 + .05 * Math.cos(i * 3.1))]); } pen.shape(q, {fill: o.col, ink: .010, smooth: 1}); }},
-    bob: {back(pen, o) { pen.shape([[-1.16, -.1], [-1.10, .78], [-.72, 1.02], [.72, 1.02], [1.10, .78], [1.16, -.1], [.6, -1.05], [-.6, -1.05]].map((v) => add(v, mul(o.lag, clamp(v[1] + .2) * .7))), {fill: o.col, ink: .010, r: .35}); }, front(pen, o) { pen.shape(cap(o.yaw, -.40, .42, 1.09), {fill: o.col, ink: .010, r: .10}); }},
-    long: {back(pen, o) { pen.shape([[-1.12, -.2], [-1.20, .9], [-1.06, 2.05], [-.35, 2.25], [.35, 2.25], [1.06, 2.05], [1.20, .9], [1.12, -.2], [.55, -1.08], [-.55, -1.08]].map((v) => add(v, mul(o.lag, clamp(v[1] * .6) * 1.6))), {fill: o.col, ink: .010, r: .4}); }, front(pen, o) { pen.shape(cap(o.yaw, -.44, .35, 1.08), {fill: o.col, ink: .010, r: .12}); }},
-    bun: {back(pen, o) { pen.shape(pen.oval(-.35 * Math.sign(o.yaw || 1), -1.20, .42, .38, 0, 14), {fill: o.col, ink: .010, smooth: 1}); }, front(pen, o) { pen.shape(cap(o.yaw, -.50, .22), {fill: o.col, ink: .010, r: .12}); }},
-    ponytail: {back(pen, o) { const s = -Math.sign(o.yaw || 1); tail(pen, [s * .70, -.62], [s * 1.35, .85], .42, o.col, mul(o.lag, 1.6)); }, front(pen, o) { pen.shape(cap(o.yaw, -.48, .16), {fill: o.col, ink: .010, r: .12}); }},
-    braids: {back(pen, o) { for (const s of [-1, 1]) tail(pen, [s * .92, .30], [s * 1.12, 1.75], .30, o.col, mul(o.lag, 1.4)); }, front(pen, o) { pen.shape(cap(o.yaw, -.46, .30), {fill: o.col, ink: .010, r: .12}); }},
+    bob: {back(pen, o) { pen.shape([[-1.16, -.1], [-1.10, .78], [-.72, 1.02], [.72, 1.02], [1.10, .78], [1.16, -.1], [.6, -1.05], [-.6, -1.05]].map((v) => add(v, mul(o.lag, clamp(v[1] + .2) * .7))), {fill: o.col, ink: .010, r: .35}); }, front(pen, o) { pen.shape(cap(o.yaw, -.60, .42, 1.09), {fill: o.col, ink: .010, r: .10}); }},
+    long: {back(pen, o) { pen.shape([[-1.12, -.2], [-1.20, .9], [-1.06, 2.05], [-.35, 2.25], [.35, 2.25], [1.06, 2.05], [1.20, .9], [1.12, -.2], [.55, -1.08], [-.55, -1.08]].map((v) => add(v, mul(o.lag, clamp(v[1] * .6) * 1.6))), {fill: o.col, ink: .010, r: .4}); }, front(pen, o) { pen.shape(cap(o.yaw, -.62, .35, 1.08), {fill: o.col, ink: .010, r: .12}); }},
+    bun: {back(pen, o) { pen.shape(pen.oval(-.35 * Math.sign(o.yaw || 1), -1.20, .42, .38, 0, 14), {fill: o.col, ink: .010, smooth: 1}); }, front(pen, o) { pen.shape(cap(o.yaw, -.64, .22), {fill: o.col, ink: .010, r: .12}); }},
+    ponytail: {back(pen, o) { const s = -Math.sign(o.yaw || 1); tail(pen, [s * .70, -.62], [s * 1.35, .85], .42, o.col, mul(o.lag, 1.6)); }, front(pen, o) { pen.shape(cap(o.yaw, -.64, .16), {fill: o.col, ink: .010, r: .12}); }},
+    braids: {back(pen, o) { for (const s of [-1, 1]) tail(pen, [s * .92, .30], [s * 1.12, 1.75], .30, o.col, mul(o.lag, 1.4)); }, front(pen, o) { pen.shape(cap(o.yaw, -.64, .30), {fill: o.col, ink: .010, r: .12}); }},
     queue: {back(pen, o) { const s = -Math.sign(o.yaw || 1); tail(pen, [s * .75, .10], [s * 1.05, 2.4], .22, o.col, mul(o.lag, 1.6)); }, front(pen, o) { const s = -Math.sign(o.yaw || 1); pen.shape(arcPts(s > 0 ? -.95 : Math.PI + .05, s > 0 ? -.05 : Math.PI + .95, 1.04, 1.05, 8), {fill: o.col, ink: .009, r: .1}); }},
     tonsure: {front(pen, o) { pen.shape([...arcPts(Math.PI + .32, Math.PI - .30, 1.10, 1.08, 6), [-.86, .10], [-.80, -.30]], {fill: o.col, ink: .009, r: .1}); pen.shape([...arcPts(-.32, .30, 1.10, 1.08, 6), [.86, .10], [.80, -.30]], {fill: o.col, ink: .009, r: .1}); }},
     topknot: {back(pen, o) { pen.shape(pen.oval(o.lag[0] * .3, -1.26, .26, .27, 0, 12), {fill: o.col, ink: .010, smooth: 1}); }, front(pen, o) { pen.shape(cap(o.yaw, -.56, .04), {fill: o.col, ink: .010, r: .14}); pen.line([[-.20, -1.06], [.20, -1.06]], {w: .012, col: o.band || '#b5443a'}); pen.line([[-.46, -1.22], [.46, -1.30]], {w: .008, col: '#c9a227'}); }},
@@ -279,7 +327,7 @@
     bushy: (pen, o) => { const q = []; for (let i = 0; i <= 14; i++) { const a = lerp(Math.PI - .02, .02, i / 14); q.push([Math.cos(a) * (i % 2 ? 1.02 : 1.34), .10 + Math.sin(a) * (i % 2 ? 1.08 : 1.50)]); } pen.shape([...q, ...cheek(o.yaw * .24)], {fill: o.col, ink: .010, r: .03}); lips(pen, o); },
   };
   function face(pen, p, who, o) {
-    const at = (x, y) => [x + p.yaw * .26, y + p.pitch * .19], dark = pen.ink, gl = who.glasses, wide = p.wide;
+    const at = (x, y) => [x + p.yaw * .26, y + p.pitch * .19 + (o.low || 0)], dark = pen.ink, gl = who.glasses, wide = p.wide;
     for (const s of [-1, 1]) {
       const x = s * .305 * (1 - .12 * Math.abs(p.yaw)) * (gl ? 1.12 : 1), y = -.05, e = at(x + (gl ? p.yaw * .05 : 0), y);
       if (who.blind === (s < 0 ? 'l' : 'r')) pen.line([at(x - .15, y + .02), at(x, y + .06), at(x + .15, y + .02)], {w: .0085, r: .12, even: 1});      // an eye lost
@@ -289,7 +337,7 @@
       else { const rx = (.089 + .017 * wide) * (who.eyes || 1), ry = (.140 + .050 * wide) * clamp(p.eye, .10) * (who.eyes || 1); if (wide > .75 || (who.eyes || 1) > 1.25) { pen.shape(pen.oval(e[0], e[1], rx * 1.75, ry * 1.35, 0, 14), {fill: '#fffdf6', ink: .0065, smooth: 1, shade: 0}); pen.shape(pen.oval(e[0] + p.yaw * .05, e[1] + p.pitch * .03, rx * .72, ry * .60, 0, 10), {fill: dark, ink: 0, smooth: 1, shade: 0}); } else pen.shape(pen.oval(e[0], e[1], rx, ry, 0, 12), {fill: dark, ink: 0, smooth: 1, shade: 0}); }
       if (gl) { const c = at(x, y); if (gl === 'square') pen.shape([[c[0] - .26, c[1] - .20], [c[0] + .26, c[1] - .20], [c[0] + .24, c[1] + .22], [c[0] - .24, c[1] + .22]], {fill: null, ink: .0065, r: .07}); else pen.shape(pen.oval(c[0], c[1], .262, .262, 0, 16), {fill: null, ink: .0058, smooth: 1}); }
       if (who.patch === (s < 0 ? 'l' : 'r')) { pen.shape(pen.oval(e[0], e[1], .24, .22, 0, 12), {fill: '#26242c', ink: .006, smooth: 1}); pen.line([[-.96, -.40], [.96, .10 * s - .1]], {w: .006}); }
-      const by = -.34 - .145 * p.brow - (gl ? .10 : 0), a = (p.browA + (who.stern || 0)) * -s; pen.line([at(x - .155, by - a * .12), at(x + .155, by + a * .12)], {w: who.brows === 'thick' ? .0165 : .0078, even: 1, col: who.brows === 'thick' ? o.hairCol : undefined});
+      const by = Math.max(-.34 - .145 * (p.brow + s * p.browD) - (gl ? .10 : 0), o.brim), a = (p.browA + (who.stern || 0)) * -s; pen.line([at(x - .155, by - a * .12), at(x + .155, by + a * .12)], {w: who.brows === 'thick' ? .0165 : .0078, even: 1, col: who.brows === 'thick' ? o.hairCol : undefined});
     }
     if (gl) pen.line([at(-.342 + .26, -.05), at(.342 - .26, -.05)], {w: .006, even: 1});
     if (who.old) for (const s of [-1, 1]) { pen.line([at(s * .50, .10), at(s * .60, .22)], {w: .0045, even: 1}); pen.line([at(s * .20, .20), at(s * .36, .42)], {w: .0045, even: 1}); }
@@ -299,27 +347,32 @@
   function mouth(pen, p, who) {
     const at = (x, y) => [x + p.yaw * .26, y + p.pitch * .19], w = .29 + .10 * clamp(p.smile), y = who.glasses ? .42 : .38, k = p.smile * .17;
     if (p.puff > .3) { const m = at(.02, .42); for (const s of [-1, 1]) { const r = .22 + .10 * p.puff, c = at(s * .44, .36), q = []; for (let i = 0; i <= 8; i++) { const b = lerp(-.95, .95, i / 8); q.push([c[0] + s * Math.cos(b) * r, c[1] + Math.sin(b) * r]); } pen.shape(pen.oval(c[0], c[1], r * .92, r * .86, 0, 16), {fill: '#e8806c', ink: 0, smooth: 1, shade: 0, a: .38}); pen.line(q, {w: .0075, r: .2}); } pen.shape(pen.oval(m[0], m[1], .085, .075, 0, 12), {fill: pen.ink, ink: 0, smooth: 1, shade: 0}); }      // cheeks full, lips round
-    else if (p.open > .06) {
+    else if (p.grit > .3) {      // teeth: fear draws the lips wide, rage and pain bare them
+      const W = w * 1.08, h = .05 + .11 * p.grit, y0 = y + .03, q = [at(-W, y0 - h * .5 - k * .4), at(0, y0 - h * .75 + k * .3), at(W, y0 - h * .5 - k * .4), at(W * .92, y0 + h * .8 - k * .4), at(0, y0 + h + k * .3), at(-W * .92, y0 + h * .8 - k * .4)];
+      pen.shape(q, {fill: '#fffdf6', ink: .0070, r: .07, shade: 0}); pen.line([at(-W * .9, y0 + h * .12 - k * .4), at(0, y0 + h * .12 + k * .3), at(W * .9, y0 + h * .12 - k * .4)], {w: .0042, r: .3, even: 1}); for (const v of [-.55, 0, .55]) pen.line([at(W * v, y0 - h * .55 + k * .3 * (1 - Math.abs(v))), at(W * v, y0 + h * .8 + k * .3 * (1 - Math.abs(v)))], {w: .0036, even: 1});
+    } else if (p.open > .06) {
       const o = p.open * .37, q = [at(-w, y - k * .45), at(0, y - k * .1 - (p.smile < .3 ? o * .55 : 0)), at(w, y - k * .45), at(w * .72, y + o * .85), at(0, y + o * 1.12 + k * .3), at(-w * .72, y + o * .85)];
       pen.shape(q, {fill: pen.ink, ink: 0, r: .12, shade: 0}); if (o > .12) pen.inside(q, () => { const m = at(.03, y + o * 1.08 + k * .3); pen.shape(pen.oval(m[0], m[1], .19, .13, 0, 10), {fill: '#c9604f', ink: 0, smooth: 1, shade: 0}); }, {r: .12});
-    } else pen.line([at(-w * .8, y - k * .5), at(0, y + k), at(w * .8, y - k * .5)], {w: .0070, w1: .0070, belly: .55, r: .42});
+    } else pen.line([at(-w * .8, y - k * .5 - .13 * Math.max(0, -p.smirk)), at(-.05 * p.smirk, y + k), at(w * .8, y - k * .5 - .13 * Math.max(0, p.smirk))], {w: .0070, w1: .0070, belly: .55, r: .42});
   }
   const UP = new Set(['bun', 'topknot', 'cowlick', 'spiky']), BARE = new Set(['laurel', 'headband', 'headphones', 'crown', 'topknot', 'mortarboard']);      // hair that stands up goes under a hat that covers the head
+  const HIGHER = {tinhat: -.13, peaked: -.15, douli: -.15, hardhat: -.14, cap: -.05};
+  const OPEN = new Set([...BARE].filter((h) => h !== 'headband').concat(['hood', 'bonnet', 'space', 'headscarf', 'beret', 'wimple']));      // a brim comes down to the brows: under any other hat the eyes and the brows sit a little lower, or worry and surprise are hidden
   function head(pen, J, p, who, lag, t, accent) {
     const R = J.R, hat = who.hat && HATS[who.hat], hair = HAIR[(hat && !BARE.has(who.hat) && UP.has(who.hair)) || (who.hat === 'space' && who.hair && who.hair !== 'bald') ? 'short' : who.hair || (hat ? 'short' : 'cowlick')], hc = who.hatCol ? (Array.isArray(who.hatCol) ? who.hatCol : [who.hatCol, who.hatCol2 || (HATCOL[who.hat] || [])[1] || who.hatCol]) : HATCOL[who.hat] || ['#555555', '#333333'];
     if (who.hat && !hat) throw new Error('Toon: no hat "' + who.hat + '"; there are ' + Object.keys(HATS).join(' ')); if (!hair) throw new Error('Toon: no hair "' + who.hair + '"; there are ' + Object.keys(HAIR).join(' ')); if (who.beard && !BEARDS[who.beard]) throw new Error('Toon: no beard "' + who.beard + '"; there are ' + Object.keys(BEARDS).join(' '));
-    const rear = p.back > .5, hairCol = who.hairCol || HAIRCOL, o = {yaw: rear ? 0 : p.yaw, lag: rot(mul(lag, 1 / R), -J.ha), hairCol, p, t, skin: who.skin || FACE}, H = Object.assign({}, o, {col: hairCol, accent}), C = Object.assign({}, o, {col: hc[0], col2: hc[1], plume: who.plume}), small = R * pen.px < 7;
+    const rear = p.back > .5, hairCol = who.hairCol || HAIRCOL, o = {yaw: rear ? 0 : p.yaw, lag: rot(mul(lag, 1 / R), -J.ha), hairCol, p, t, skin: who.skin || FACE}, H = Object.assign({}, o, {col: hairCol, accent}), C = Object.assign({}, o, {col: hc[0], col2: hc[1], plume: who.plume}), small = R * pen.px < 7; o.brim = hat && !OPEN.has(who.hat) ? -.29 : -.50; o.low = hat && !OPEN.has(who.hat) ? .07 : 0;
     pen.at(J.head[0], J.head[1], R, J.ha, () => {
       if (rear && who.as) return;
       if (rear) {
         const ring = []; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; ring.push([Math.cos(a) * .97, Math.sin(a) * 1.03]); } pen.shape(ring, {fill: who.skin || FACE, ink: .0145, smooth: 1, shade: .55, depth: .16}); const name = Object.keys(HAIR).find((k) => HAIR[k] === hair), grown = name in HAIR_REAR ? HAIR_REAR[name] : (q, h) => q.shape(nape(.72), {fill: h.col, ink: .010, r: .12});
         const HR = HAT_REAR[who.hat]; if (grown && !(hat && hat.tuck && name !== 'long')) grown(pen, H); else if (hair === HAIR.cowlick && !hat && hair.front) hair.front(pen, H); if (HR) HR(pen, C); else if (hat) { if (hat.back) hat.back(pen, C); hat.front(pen, C); } return; }
       if (who.as) { if (who.as.plate) pen.shape(pen.oval(0, .1, 1, 1.02, 0, 20), {fill: who.as.plate, ink: .010, smooth: 1, shade: .3}); if (!small) { face(pen, p, who, o); mouth(pen, p, who); } else for (const s of [-1, 1]) pen.dot(s * .32 + p.yaw * .26, -.05, .14, pen.ink, 0); if (hat && hat.front) pen.at(0, (who.as.top || 0), who.as.hatK || 1, 0, () => { if (hat.back) hat.back(pen, C); hat.front(pen, C); }); return; }
-      if (hat && hat.back) hat.back(pen, C); if (hair.back && !(hat && hat.tuck && who.hair !== 'long')) hair.back(pen, H);
+      if (hat && hat.back) pen.at(0, HIGHER[who.hat] || 0, 1, 0, () => hat.back(pen, C)); if (hair.back && !(hat && hat.tuck && who.hair !== 'long')) hair.back(pen, H);
       const ring = []; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; ring.push([Math.cos(a) * .97 * (1 + .012 * noise(i * .7, 2)), Math.sin(a) * 1.03 * (1 + .012 * noise(i * .7, 6))]); }
       pen.shape(ring, {fill: who.skin || FACE, ink: .0145, smooth: 1, shade: .55, depth: .16});
       if (!hat || hat.face !== 0) { if (!small) { if (who.beard) BEARDS[who.beard](pen, H); face(pen, p, who, o); mouth(pen, p, who); } else { for (const s of [-1, 1]) pen.dot(s * .32 + p.yaw * .26, -.05, .14, pen.ink, 0); if (who.beard) BEARDS[who.beard](pen, H); } }
-      if (hair.front && !(hat && hat.tuck)) hair.front(pen, H); if (hat && hat.front) hat.front(pen, C);
+      if (hair.front && !(hat && hat.tuck)) hair.front(pen, H); if (hat && hat.front) pen.at(0, HIGHER[who.hat] || 0, 1, 0, () => hat.front(pen, C));
       if (p.sweat > .3 && !small) for (const [x, y, s] of [[-.92, -.62, .8], [-1.16, -.18, .6]]) pen.shape([[x, y - .20 * s], [x + .11 * s, y + .05 * s], [x, y + .14 * s], [x - .11 * s, y + .05 * s]], {fill: '#a9d3e6', ink: .005, r: .05, shade: 0});
       if (p.tear > .3) for (const s of [-1, 1]) { const u = ((t || 0) * 1.3 + (s > 0 ? .5 : 0)) % 1, x = s * .36 + p.yaw * .26; pen.shape(pen.oval(x + s * u * .16, .10 + u * .8, .075, .11, 0, 10), {fill: '#9ccbe2', ink: .005, smooth: 1, shade: 0, a: 1 - u * u}); }
     });
@@ -451,9 +504,9 @@
     });
   }
   function leg(pen, J, p, who, k, s) {
-    const f = who.fit, F = J['f' + k], dir = s > 0 ? 1 : lerp(-1, 1, smooth((p.prof - .22) / .36)), a = J['a' + k], toe = add(F, rot([.052 * dir, .004], a * dir)), th = f.thick || 1;
+    const f = who.fit, F = J['f' + k], dir = s > 0 ? 1 : lerp(-1, 1, smooth((p.prof - .22) / .36)), a = J['a' + k], flat = lerp(.004, -.001, smooth(p.prof * 1.6)), toe = add(F, rot([TOE * dir, flat], a * dir)), th = f.thick || 1;
     if (f.legs) { pen.shape([pen.tube([J['p' + k], J['k' + k], mix(J['k' + k], F, .93)], (u) => lerp(.056, .037, u) * who.b.wide * th, {r: .05})], {fill: f.legs, ink: .0105, depth: .012}); } else if (who.limb) pen.cord([J['p' + k], J['k' + k], F, toe], .030, .024, {fill: who.limb, r: .055}); else pen.line([J['p' + k], J['k' + k], F, toe], {w: .0215, w1: .017, r: .055, seed: s + 3, belly: .12});
-    if (f.shoes) pen.shape(pen.tube([add(F, rot([-.010 * dir, -.012], a * dir)), toe], (u) => lerp(.036, .026, u) * th, {r: .01}), {fill: f.shoes, ink: .009, depth: .008}); else if (f.legs) pen.line([F, toe], {w: .020, w1: .016});
+    if (f.shoes) pen.shape(pen.tube([add(F, rot([-.010 * dir, lerp(-.012, -.006, smooth(p.prof * 1.6))], a * dir)), toe], (u) => lerp(.036, .026, u) * th, {r: .01}), {fill: f.shoes, ink: .009, depth: .008}); else if (f.legs) pen.line([F, toe], {w: .020, w1: .016});
   }
   const ARMED = {shield: 1, scutum: 1, kite: 1};
   // which hand of the drawing ('l' | 'r', the viewer's sides) is this person's own right hand: facing us it is on the left; side on, the near arm is 'r'
@@ -487,7 +540,7 @@
   // what a performance is at a time: a function of t, a pose, or a pose's name
   const acts = (perf) => { const one = (q) => typeof q === 'string' ? P(q) : q; if (typeof perf !== 'function') { const q = one(perf); if (!q || !q.hl) throw new Error('Toon: how a person stands is a pose, its name or a function of t that returns one; got ' + JSON.stringify(perf)); return () => q; } return (t) => { const q = one(perf(t)); if (!q || !q.hl) throw new Error('Toon: a performance returned ' + JSON.stringify(q) + ' at ' + t + ' s, not a pose: P(\'stand\', {...}) or T.act(...)'); return q; }; };
   function figure(pen, who, perf, t, o = {}) {
-    if (!who || !who.b) throw new Error('Toon.figure: the second argument is a Toon.person({...})'); const f = acts(perf); o = Object.assign({t}, o); SEED = seedOf(who); if (T.used) { if (who.hat) T.used.add('hat:' + who.hat); if (who.fit.armour === OUTFITS[who.fit.kind].armour) T.used.add('outfit:' + who.fit.kind); }
+    if (!who || !who.b) throw new Error('Toon.figure: the second argument is a Toon.person({...})'); o = Object.assign({t}, o); SEED = seedOf(who); const f1 = acts(perf), f = (t) => carry(f1(t), o.props); if (T.used) { if (who.hat) T.used.add('hat:' + who.hat); if (who.fit.armour === OUTFITS[who.fit.kind].armour) T.used.add('outfit:' + who.fit.kind); }
     const p = f(t), q = f(t - .08), r = f(t - .17), vx = (a) => a.x + a.hx + Math.sin(a.lean) * .3, vy = (a) => a.hy, cl = (v, m) => clamp(v, -m, m), J = skeleton(p, who.b);
     const lag = [cl((vx(q) - vx(p)) * .55 + (vx(r) - vx(p)) * .30, .09) + (o.wind || 0) * (.030 + .016 * Math.sin(t * 3.1 + (who.seed || 0)) + .008 * Math.sin(t * 7.3)), cl((vy(q) - vy(p)) * .5, .05)];
     const pass = (p) => {
@@ -504,8 +557,8 @@
       half(e - .004, 9, {back: 0, yaw: clamp(p.yaw + d * 1.1 * T.smooth(b * 1.6), -1.1, 1.1)}); half(-9, e, {back: 1}); };
     if (o.flip) pen.flip(draw); else draw(); J.p = p; return J;
   }
-  const figurePose = (who, perf, t) => { SEED = seedOf(who); const p = acts(perf)(t), J = skeleton(p, who.b); J.p = p; return J; };
+  const figurePose = (who, perf, t, props) => { SEED = seedOf(who); const p = carry(acts(perf)(t), props), J = skeleton(p, who.b); J.p = p; return J; };
   // the point (X, Y metres up) of the stage as hlA / hrA of somebody drawn with {x, y, tall, flip}: P('push', {hrA: T.reach({x: 1, tall: 1.7}, 1.8, 1.1), wr: 1})
   const reach = (o, X, Y) => [(o.flip ? -1 : 1) * (X - (o.x || 0)) / (o.tall || 1.7), -(Y - (o.y || 0)) / (o.tall || 1.7)];
-  Object.assign(T, {arms, rightHand, ARMED, reach, figurePose, STAND, P, POSES, act, mirror, GAITS, gait, go, travel, A, BUILDS, skeleton, ik, HAIR, HATS, BEARDS, HANDS, PROPS, OUTFITS, person, figure, strip, along, arcPts});
+  Object.assign(T, {FACES, face: faceOf, anatomy, arms, rightHand, ARMED, reach, figurePose, STAND, P, POSES, act, GAITS, gait, go, travel, A, BUILDS, skeleton, ik, HAIR, HATS, BEARDS, HANDS, PROPS, OUTFITS, person, figure, strip, along, arcPts});
 })(typeof window !== 'undefined' ? window : globalThis);

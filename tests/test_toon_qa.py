@@ -161,6 +161,15 @@ def test_a_caption_over_a_bubble_or_a_face_is_red_and_over_an_edge_is_a_look():
     assert not kinds(_cap(home, notes=[[500, 300, 800, 460]], other=.01))
 
 
+def test_a_joint_that_stays_wrong_is_red_and_one_passed_through_is_not():
+    def film(n):
+        out = [_cap([0, 0, 1, 1]) for _ in range(30)]
+        for f in out[5:5 + n]:
+            f["people"][0]["joints"] = ["an elbow bends forwards"]
+        return [(k, r) for k, r, *_ in tq.judge_shot(out, 30) if k == "JOINT"]
+    assert film(12) == [("JOINT", True)] and film(3) == [] and film(0) == []
+
+
 def test_the_pages_own_shots_beat_a_cut_plan_left_from_an_older_voice(tmp_path):
     """a line voiced again moves every cut; read with the old plan, people "jump" at the new ones"""
     d = str(tmp_path)

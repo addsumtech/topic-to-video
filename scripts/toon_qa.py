@@ -24,6 +24,8 @@ RED, what a viewer cannot forgive:
   CUT      a face is cut by the frame's edge and stays there.
   HIDDEN   a face is covered by a nearer person, an animal or a bubble, and stays covered.
   CAPTION  a caption's words lie over a bubble, a card or a face.
+  JOINT    a body does what no body can (Toon.anatomy): an elbow or a knee bent the wrong way, an arm held out like a wing with
+           the forearm hanging, a hand or a foot under the floor, a leg too far behind the hip.
   REACH    a hand is asked for a point the arm cannot reach (`hlA`, `hrA`): it stops in the air short of the thing.
 LOOK, a place to look, never red: FROZEN (somebody in view does not move at all for FROZEN_S: Toon.A.alive), TINY (the
 largest face of a shot is under FACE_PX, so no expression can be read), BUSY (a face over a ground as contrasty as the
@@ -60,6 +62,7 @@ HOLD_S = 0.5             # a fault shorter than this is a passage
 REACH = 0.030            # body heights a hand may stop short (a fist's own size)
 FROZEN_S = 2.5
 FACE_PX = 15             # the radius of a head at a 1080 short side under which eyes and mouth are specks
+JOINT_S = 0.25           # a joint is judged when it stays wrong this long: on the way from one pose to the next an arm passes odd angles
 CAP_OTHER = 0.04         # share of a caption's ground that may be of another tone (three films: 0-0.01 on clean ground, 0.04-0.41 across an edge)
 _SMOOTHER = "the eye sees a row of outlines (60 frames a second: voice_assemble.py --fps 60; or the camera goes along; or slower)"
 BUSY = 0.26              # spread of luma behind a figure (0-1): as strong as ink on paper
@@ -266,6 +269,13 @@ def judge_shot(frames, fps, name="", first=0):
         fast = _strides(frames, {i: (tr[i]["head"][0], tr[i]["head"][1], tr[i]["headR"]) for i in at}, fps)
         if fast:
             add("STROBE", True, fast[0], fast[1], "%s moves %.0f px a frame: %s" % (who(p0), fast[2], _SMOOTHER))
+        odd = {}
+        for i in at:
+            for what in tr[i].get("joints") or []:
+                odd.setdefault(what, [False] * len(frames))[i] = True
+        for what, flags in odd.items():
+            for a, b in _runs(flags, max(2, int(JOINT_S * fps)))[:1]:
+                add("JOINT", True, a, b, "%s: %s. Take a pose of the kit (Toon.POSES) or move the hand; a child's steps: Toon.go({who})" % (who(p0), what))
         air = [i in tr and tr[i]["y"] > .05 and not tr[i]["on"] for i in range(len(frames))]
         for a, b in _runs(air, int(FLOAT_S * fps))[:1]:
             add("FLOATS", True, a, b, "%s hangs %.2f m above the ground: say what they stand on ({on: 'steps'}) or put them down" % (who(p0), tr[a]["y"]))

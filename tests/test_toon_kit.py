@@ -397,3 +397,40 @@ def test_the_words_change_with_the_picture(page):
       T.film({canvas: cv, timeline: {duration: 6, lines: [L('a', 'The first line', .2, 1.9), L('b', 'Then the next', 2.2, 4), L('c', 'and the last', 4.6, 5.6)]}, shots: [{id: 'x', from: 0, draw() {}}, {id: 'y', from: 'b', draw() {}}, {id: 'z', from: 4.1, draw() {}}]}); await filmReady;
       const c = [...document.querySelectorAll('[data-caption]')].pop(), says = (t) => { seek(t); return c.textContent; }, [, y, z] = filmShots, out = [says(y.start - .034), says(y.start + .001), says(z.start - .034), says(z.start + .001)]; cv.remove(); c.remove(); return out;""")
     assert q == ["The first line", "Then the next", "Then the next", ""], q
+
+
+@needs_chrome
+def test_no_pose_and_no_step_asks_a_body_for_what_it_cannot_do(page):
+    """the user saw a girl run with her elbows bent forwards (2026-12-30); every pose, gait and build is held to Toon.anatomy"""
+    q = page("""const bad = {}, who = (b) => T.person({id: 'a', build: b, outfit: {kind: 'tee'}}), note = (k, a) => a.forEach((m) => { bad[k + ': ' + m] = 1; });
+      for (const n of Object.keys(T.POSES)) note(n, T.anatomy(T.figurePose(who('adult'), n, 0)));
+      for (let i = 0; i < 24; i++) for (const r of [.10, .18, .26, .33]) for (const prof of [0, .9]) { const a = i / 24 * 6.283, h = [Math.cos(a) * r, .018 + Math.sin(a) * r]; if (!prof || h[0] > 0) note('a hand at ' + prof + ' ' + h.map((v) => v.toFixed(2)), T.anatomy(T.figurePose(who('adult'), T.P('stand', {prof, hr: h, hl: [prof ? h[0] : -h[0], h[1]]}), 0))); }      // wherever a hand is put (side-on: before the body)
+      for (const b of Object.keys(T.BUILDS)) for (const n of Object.keys(T.GAITS)) for (const props of [undefined, {r: 'hammer'}]) { const w = who(b), g = T.go({x0: 0, x1: 7, t0: 0, gait: n, who: w}); for (let t = 0; t < g.t1 + .2; t += 1 / 24) note(b + ' ' + n, T.anatomy(T.figurePose(w, (q) => g.apply('stand', q), t, props))); }
+      const say = (p) => T.anatomy(T.figurePose(who('adult'), p, 0)).join(' | '), P = T.P;
+      return {bad: Object.keys(bad), back: say(P('hold', {yaw: -.9})), floor: say(P('prostrate', {hrA: [.35, .12]})), chest: say(P('stand', {hr: [.02, .16], er: 1.1})), asked: say(P('hold', {el: -1, er: -1, kl: 1, kr: 1}))}""")
+    assert q["bad"] == []
+    assert "looks backwards" in q["back"] and "under the floor" in q["floor"] and "through the chest" in q["chest"]
+    assert q["asked"] == ""                    # side-on, a pose that asks for a joint the wrong way still gets it the right way
+
+
+@needs_chrome
+def test_people_walk_with_straight_arms_and_run_with_bent_ones_each_against_its_leg(page):
+    q = page("""const who = T.person({id: 'a'}), out = {}, bend = (J, k) => { const a = T.sub(J['e' + k], J['s' + k]), b = T.sub(J['h' + k], J['e' + k]); return Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1]) / (T.len(a) * T.len(b))))) * 57.3; };
+      for (const n of Object.keys(T.GAITS)) { const o = {against: 0, flex: 0, hip: [], n: 0}; for (let i = 0; i < 40; i++) { const J = T.figurePose(who, () => T.gait(T.P('stand'), i / 40, 1, n), 0); o.against += (J.hr[0] - J.hl[0]) * (J.fr[0] - J.fl[0]) < 0 ? 1 : 0; o.flex += (bend(J, 'l') + bend(J, 'r')) / 80; o.hip.push(-J.hip[1]); } o.low = o.hip.indexOf(Math.min(...o.hip)) % 20 / 40; out[n] = {against: o.against / 40, flex: o.flex, low: o.low}; }
+      return out;""")
+    assert all(v["against"] >= .75 for v in q.values()), q
+    assert q["walk"]["flex"] < 25 and q["march"]["flex"] < 20 and 75 < q["run"]["flex"] < 110
+    assert .12 < q["run"]["low"] < .24 and (q["walk"]["low"] < .08 or q["walk"]["low"] > .42)      # a runner is lowest over the foot, a walker between two
+
+
+@needs_chrome
+def test_a_face_goes_on_any_pose_and_shows_under_any_hat(page):
+    q = page("""const g = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); g.canvas.width = g.canvas.height = 220; const pen = new T.Pen(g, {px: 700});
+      const shot = (who, p) => { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, 220, 220); g.setTransform(1, 0, 0, 1, 110, 660); pen.px = 700; pen.s = 1; pen.K = 1; pen.at(0, 0, 700, 0, () => { pen.px = 700; pen.s = 1; T.figure(pen, who, p, 1, {}); }); return g.getImageData(0, 0, 220, 220).data; };
+      const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 60) n++; return n; }, base = T.P('stand', {eye: 1, smile: 0}), dull = [], same = [];
+      for (const h of Object.keys(T.HATS)) if (!['greathelm', 'helmet_greek'].includes(h)) { const who = T.person({id: 'h', hat: h}), n = diff(shot(who, base), shot(who, T.P(base, {browA: -.9}))); if (n < 120) dull.push(h + ' ' + n); }
+      const F = Object.keys(T.FACES), bare = T.person({id: 'b', hair: 'short'}), pics = F.map((f) => shot(bare, T.P('sit', T.face(f), {hy: 0, fl: [-.05, 0], fr: [.05, 0]}))); F.forEach((a, i) => F.forEach((b, j) => { if (i < j && diff(pics[i], pics[j]) < 90) same.push(a + '=' + b); }));
+      let err = ''; try { T.face('hapy'); } catch (e) { err = e.message; } return {dull, same, err, n: F.length, sits: T.P('sit', T.face('grief')).hy === T.POSES.sit.hy};""")
+    assert q["dull"] == [] and q["same"] == [] and q["n"] >= 20 and q["sits"]
+    assert "hapy" in q["err"] and "grief" in q["err"]
+
