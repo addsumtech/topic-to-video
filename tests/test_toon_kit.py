@@ -262,7 +262,9 @@ def test_the_list_tells_every_place_and_what_it_takes(page):
     assert set(P) == have
     assert {"wall", "wainscot", "boards"} <= set(P["room"][0]) and {"from", "to", "t0", "t1"} <= set(P["pour"][0]) and "cave" in P["hollow"][1]
     H = tl.things()
-    assert len(H) > 200 and "text" in H["sack"][2]
+    real = page("return Object.fromEntries(Object.entries(T.THINGS).map(([n, q]) => [n, [q.h, q.group]]))")
+    assert set(H) == set(real) and {n: q for n, q in real.items() if H[n][3] != q[1] or abs(H[n][0] - q[0]) > .02} == {}
+    assert "text" in H["sack"][2] and "oval" in H["scutum"][2]
     kit = page("return {hat: Object.keys(T.HATS), hair: Object.keys(T.HAIR), beard: Object.keys(T.BEARDS), outfit: Object.keys(T.OUTFITS), build: Object.keys(T.BUILDS), pose: Object.keys(T.POSES), prop: Object.keys(T.PROPS), light: Object.keys(T.LIGHT)}")
     mine = dict(tl.person(), light=tl.table("stage", "LIGHT"))
     assert {k: set(v) for k, v in kit.items() if set(v) != set(mine[k])} == {}

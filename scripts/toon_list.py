@@ -63,6 +63,21 @@ def things():
         if m:
             out[m.group(1)] = (float(m.group(2)), float(m.group(3)), [o for o in _opts(m.group(4)) if o != "t"], group, note)
         note = c.group(1) if c else ""
+    src = _src("things")
+    part = lambda name: src.split("const %s = {" % name)[1].split("\n  for (const n in %s)" % name)[0]             # noqa: E731
+    for n, h, w, g, place, o in re.findall(r"(\w+): \[([\d.]+), ([\d.]+), '(\w+)', '(\w+)', \{([^}]*)\}\]", part("FROM")):
+        out[n] = (float(h), float(w), ["col", "roofCol", "sailCol", "lit", "oars"] if place in ("house", "boat", "hall") else ["col"], g, "the place %s, {%s}, as a thing" % (place, o))
+    body = _src("people").split("const PROPS = {")[1].split("\n  };")[0]
+    cut = list(re.finditer(r"(?<![\w.])(\w+)\(pen(?:, \w+)?\) \{", body))
+    prop = {m.group(1): _opts(body[m.start():(cut[i + 1].start() if i + 1 < len(cut) else len(body))]) for i, m in enumerate(cut)}
+    for n, x0, x1, y0, y1 in re.findall(r"(\w+): \[(-?[\d.]+), (-?[\d.]+), (-?[\d.]+), (-?[\d.]+)\]", part("HELD")):
+        if n not in out:
+            H = float(y1) - float(y0)
+            out[n] = (round(H * 1.7, 2), (float(x1) - float(x0)) / H, [o for o in prop.get(n, []) if o not in ("t", "lag", "kind", "h", "x", "y")], "hand", "in a hand: props: {r: '%s'} or {r: {kind: '%s', ...}}" % (n, n))
+    beast = {n: float(h) for n, h in re.findall(r"(\w+): \{[^{}]*?\bh: ([\d.]+)", _src("stage"))}
+    for n, k in re.findall(r"(\w+): ([\d.]+)", part("TOP")):
+        if n not in out:
+            out[n] = (round(beast.get(n, 1) * float(k), 2), 1.95 / float(k), ["gait", "phase", "col"], "animal", "alive: s.beast('%s', Toon.goBeast({...}).perf, {x, rider})" % n)
     return out
 
 
