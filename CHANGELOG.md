@@ -18,7 +18,7 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
 - **Nobody slides.** A walk is made from its footprints, with the steps a runner needs to stop.
 - **Bodies bend as bodies do.** A user saw a girl run with her elbows bent forwards. Every pose, gait and build was drawn large and compared with
   how people move: elbows and knees now have one way to bend side-on whatever a pose asks, walking arms hang nearly straight and running arms are bent,
-  each against its leg, a foot comes down on the heel and leaves by the toe, a runner is lowest over the standing foot. 24 faces go on any pose
+  each against its leg, a foot comes down on the heel and leaves by the toe, a runner is lowest over the standing foot. 23 faces go on any pose
   (`T.face`), brows show under every hat, and `toon_qa.py` is red for a joint no body has (JOINT).
 - **A check that reads the poses** (`toon_qa.py`): sliding, floating, jumping, covered or cut faces, a hand that misses what it holds, a
   caption over a bubble or across an edge, in seconds for a whole film. Bubbles and floor lines keep out of the caption's way by themselves.
