@@ -63,7 +63,11 @@ const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: '
 - **Clothes and objects are claims.** Period and rank are checked like a fact (closing side of a robe, stirrups, armour, crops, a
   weapon a novel gave someone). A preset is ONE period's cut: `legion` is the Empire's banded plate (the Republic: `armour: 'mail'` and the
   shield `{kind: 'scutum', oval: 1}`), `hoplite` classical Greece, `knight` a tabard over mail, about 1200-1300, `soldier` East Asian lamellar.
-  Say in `NOTES.md` which source each costume rests on. A drawn person claims nothing about a real face.
+  Say in `NOTES.md` which source each costume rests on. Give the film its year, `Toon.film({year: 208, where: 'cn', ...})` or a shot its own
+  (`year: 2026`; before Christ negative): the check then names every hat, object and chair that is younger (`cap` is a baseball cap; China sat on
+  mats until about 900). Rough dates: they say where to look, a source decides.
+- **Whose hand**: `l` `r` are the viewer's sides, so somebody facing us has the RIGHT hand at `l`. `props: T.arms('spear', 'shield', {side, flip})` gives
+  the weapon to the right hand and the shield to the left arm however they stand (`side: 1` walking past or on guard). A drawn person claims nothing about a real face.
 - **Things that act**: `T.person({as: 'smartphone'})`, or `{as: {thing: 'alarm_clock', face: [x, y, r], plate, live: (t) => ({time}), legs: 0},
   limb: '#e9e4d6'}`: any library object with limbs and a face; every pose, gait and act below works on it. What changes while it plays (a clock's hands, how
   full it is) goes in `live`, never into a new `T.person` each frame, which is a new actor each frame. On a dark ground give `limb`.

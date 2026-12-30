@@ -113,17 +113,24 @@ def sounds():
     return {k: v[0] for k, v in toon_foley.SOUNDS.items()}
 
 
+def since(name):
+    """the line about the year a thing can first be seen, from the kit's own rough table, or ''"""
+    m = re.search(r"\b%s: (?:(-?\d+)|\{any: (-?\d+), cn: (-?\d+)\})" % re.escape(name), _src("things").split("const SINCE = {")[1].split("\n  };")[0])
+    y = lambda v: "%s BC" % v[1:] if v.startswith("-") else v                                              # noqa: E731
+    return "\n    not before about %s%s" % (y(m.group(1) or m.group(2)), ", in China %s" % y(m.group(3)) if m.group(3) else "") if m else ""
+
+
 def show(name, P, H):
     """the full entry of one name, or None"""
     out = []
     if name in P:
         o, note = P[name]
-        out.append("N.%s(s, {%s})%s" % (name, ", ".join(o), "\n    " + note if note else ""))
+        out.append("N.%s(s, {%s})%s" % (name, ", ".join(o), "\n    " + note if note else "") + since(name))
     if name in H:
         h, w, o, g, note = H[name]
         also = [k for k, v in re.findall(r"(\w+): '([a-z_ ]+)'", _src("things").split("const ALSO = {")[1].split("};")[0]) if name in v.split()]
         out.append("s.thing('%s', {x, z%s})   %s, %g m high, %g m wide%s%s" % (
-            name, "".join(", " + x for x in o), g, h, round(h * w, 2), "\n    " + note if note else "", "\n    found by: " + " ".join(also) if also else ""))
+            name, "".join(", " + x for x in o), g, h, round(h * w, 2), "\n    " + note if note else "", "\n    found by: " + " ".join(also) if also else "") + since(name))
     return "\n".join(out) or None
 
 

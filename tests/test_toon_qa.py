@@ -181,3 +181,22 @@ def test_a_crowd_the_camera_backs_away_from_does_not_slide_and_one_who_jumps_sti
     assert [f for f in tq.judge_shot(crowd, 30) if f[0] in ("SLIDE", "JUMP")] == []
     jump = [_row([0, 1, 2 if i < 12 else 5]) for i in range(24)]
     assert [f[0] for f in tq.judge_shot(jump, 30) if f[1]] == ["JUMP"]
+
+
+HISTORY = """<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c" width="960" height="540"></canvas>
+<script src="toon/pen.js"></script><script src="toon/people.js"></script><script src="toon/stage.js"></script><script src="toon/places.js"></script><script src="toon/things.js"></script><script>
+const T = Toon, s = new T.Stage(c.getContext('2d'), {W: 960, H: 540}), BAD = %s, man = T.person({id: 'man', hat: BAD ? 'cap' : 'straw', outfit: {kind: 'legion', armour: 'mail'}});
+window.filmShots = [{id: 'camp', start: 0, end: 3}]; window.filmReady = Promise.resolve('ok');
+window.seek = (t) => { T.year = -202; s.begin(t); T.places.ground(s, {}); s.person(man, (t) => T.A.alive(T.P('stand', {yaw: t > 2 ? .9 : 0}), t), {x: 0, props: BAD ? {l: 'shield', r: 'spear'} : T.arms('spear', 'shield')}); s.end(); };
+</script>"""
+
+
+@needs_chrome
+@pytest.mark.parametrize("bad", [True, False])
+def test_a_young_hat_and_a_shield_on_the_wrong_arm_are_pointed_at(tmp_path, bad):
+    shutil.copytree(os.path.join(ROOT, "assets", "html", "toon"), tmp_path / "toon")
+    (tmp_path / "film.html").write_text(HISTORY % ("true" if bad else "false"))
+    (tmp_path / "timeline.json").write_text(json.dumps({"fps": 30, "duration": 3, "lines": []}))
+    code, out = _run(str(tmp_path))
+    assert code == 0 and {x["kind"] for x in out} == ({"HAND", "LATE"} if bad else set()), out
+    assert not bad or any("cap was first seen about 1900, and the shot is in 202 BC" in x["msg"] for x in out)

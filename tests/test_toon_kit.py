@@ -297,3 +297,34 @@ def test_an_elephant_never_has_all_four_feet_in_the_air(page):
       return {least, gait: g.perf(1).gait, kmh: (g.x(3) - g.x(2)) * 3.6, run: err(() => T.goBeast({kind: 'elephant', gait: 'gallop', x0: 0, x1: 9, t0: 0})), drawn: err(() => T.beast(pen, 'elephant', {gait: 'gallop', w: 1}, 0)), horse: err(() => T.goBeast({gait: 'gallop', x0: 0, x1: 9, t0: 0}))};""")
     assert q["least"] >= 1 and q["gait"] == "amble" and 18 <= q["kmh"] <= 27
     assert "walk amble" in q["run"] and "walk amble" in q["drawn"] and q["horse"] == ""
+
+
+@needs_chrome
+def test_a_shield_covers_the_hand_that_holds_it(page):
+    q = page("""const cv = document.createElement('canvas'); cv.width = cv.height = 600; const g = cv.getContext('2d'), pen = new T.Pen(g, {px: 500, light: [-.6, -.8]}), who = T.person({id: 'a', skin: '#00ff00', outfit: {kind: 'legion', armour: 'mail'}}), out = {};
+      for (const kind of ['scutum', 'shield', 'kite', 'spear']) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 600, 600); g.translate(300, 580); g.scale(1, 1); pen.at(0, 0, 500, 0, () => { pen.s = 1; pen.K = 1; const J = T.figure(pen, who, T.P('stand'), 0, {props: {r: {kind, col: '#0000ff', col2: '#0000ff'}}}); out[kind] = J.hr; });
+        const h = out[kind], d = g.getImageData(300 + h[0] * 500 - 8, 580 + h[1] * 500 - 8, 16, 16).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i + 1] > 150 && d[i] < 90 && d[i + 2] < 90; out[kind] = n; }
+      return out;""")
+    assert q["spear"] > 20 and [q[k] for k in ("scutum", "shield", "kite")] == [0, 0, 0], q
+
+
+@needs_chrome
+def test_the_weapon_is_in_the_persons_own_right_hand_however_they_stand(page):
+    q = page("return [{}, {flip: 1}, {side: 1}, {side: 1, flip: 1}].map((o) => T.arms('sword', 'shield', o))")
+    assert [x["l"] for x in q] == ["sword", "shield", "shield", "sword"] and all(set(x.values()) == {"sword", "shield"} for x in q)
+
+
+@needs_chrome
+def test_every_date_is_of_something_the_kit_has_and_is_told_for_the_place(page):
+    q = page("""const has = {hat: T.HATS, outfit: T.OUTFITS, prop: T.PROPS, thing: T.THINGS, place: T.places}, missing = []; for (const g in T.SINCE) for (const n in T.SINCE[g]) if (!(n in has[g])) missing.push(g + ':' + n);
+      T.used = new Set(['hat:cap', 'thing:book', 'place:chair', 'thing:apple']); const names = (y, w) => T.late(y, w).map((x) => x[0]).sort();
+      return {missing, none: names(null), rome: names(-44), han: names(208, 'cn'), town: names(1812), now: names(2026)};""")
+    assert q == {"missing": [], "none": [], "rome": ["book", "cap"], "han": ["book", "cap", "chair"], "town": ["cap"], "now": []}
+
+
+@needs_chrome
+def test_the_words_change_with_the_picture(page):
+    q = page("""const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080; document.body.appendChild(cv); const L = (id, text, start, end) => ({id, text, start, end, words: text.split(' ').map((w, i, a) => ({w, t: start + i * (end - start) / a.length}))});
+      T.film({canvas: cv, timeline: {duration: 6, lines: [L('a', 'The first line', .2, 1.9), L('b', 'Then the next', 2.2, 4), L('c', 'and the last', 4.6, 5.6)]}, shots: [{id: 'x', from: 0, draw() {}}, {id: 'y', from: 'b', draw() {}}, {id: 'z', from: 4.1, draw() {}}]}); await filmReady;
+      const c = [...document.querySelectorAll('[data-caption]')].pop(), says = (t) => { seek(t); return c.textContent; }, [, y, z] = filmShots, out = [says(y.start - .034), says(y.start + .001), says(z.start - .034), says(z.start + .001)]; cv.remove(); c.remove(); return out;""")
+    assert q == ["The first line", "Then the next", "Then the next", ""], q

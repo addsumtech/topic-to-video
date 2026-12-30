@@ -235,6 +235,7 @@
     short: (pen, o) => { pen.shape(jaw(.04), {fill: o.col, ink: .009, r: .10}); lips(pen, o); }, full: (pen, o) => { pen.shape(jaw(.48, 1.05), {fill: o.col, ink: .010, r: .14}); lips(pen, o); },
     long: (pen, o) => { const L = o.lag, q = [[-.98, .16], [-1.0, .62], [-.74 + L[0] * .5, 1.40], [-.10 + L[0] * 1.6, 2.75 + L[1]], [.16 + L[0] * 1.6, 2.72 + L[1]], [.74 + L[0] * .5, 1.40], [1.0, .62], [.98, .16], [.62, .30], [.34, .24], [0, .20], [-.34, .24], [-.62, .30]]; pen.shape(q, {fill: o.col, ink: .010, r: .20}); pen.inside(q, () => { for (const x of [-.45, -.15, .15, .45]) pen.line([[x, .8], [x * .5 + L[0], 2.5]], {w: .0045, col: T.blend(o.col, '#ffffff', .28)}); }); lips(pen, o); },
     goatee: (pen, o) => pen.shape([[-.24 + o.yaw * .2, .74], [.24 + o.yaw * .2, .74], [.12 + o.yaw * .2 + o.lag[0], 1.36], [-.10 + o.yaw * .2 + o.lag[0], 1.36]], {fill: o.col, ink: .009, r: .08}),
+    whiskers: (pen, o) => { for (const k of [-1, 1]) { const w = 1 - .30 * o.yaw * k; pen.shape([[k * 1.0, -.28], [k * 1.02, .22], [k * .80, .66], [k * (1 - .46 * w), .58], [k * (1 - .32 * w), .16], [k * (1 - .20 * w), -.26]], {fill: o.col, ink: .008, r: .10}); } },
     moustache: (pen, o) => { const s = o.yaw * .26; pen.shape([[-.44 + s, .36], [-.20 + s, .18], [s, .24], [.20 + s, .18], [.44 + s, .36], [.14 + s, .34], [-.14 + s, .34]], {fill: o.col, ink: .007, r: .07}); },
     handlebar: (pen, o) => { const s = o.yaw * .26; for (const k of [-1, 1]) pen.line([[s, .25], [s + k * .34, .34], [s + k * .60, .10]], {w: .017, w1: .004, r: .3, col: o.col}); },
     fu: (pen, o) => { const s = o.yaw * .26; for (const k of [-1, 1]) pen.line([[s + k * .06, .26], [s + k * .46, .40], [s + k * .58 + o.lag[0], 1.45]], {w: .013, w1: .004, r: .3, col: o.col}); },
@@ -409,10 +410,16 @@
     if (f.legs) { pen.shape([pen.tube([J['p' + k], J['k' + k], mix(J['k' + k], F, .93)], (u) => lerp(.056, .037, u) * who.b.wide * th, {r: .05})], {fill: f.legs, ink: .0105, depth: .012}); } else if (who.limb) pen.cord([J['p' + k], J['k' + k], F, toe], .030, .024, {fill: who.limb, r: .055}); else pen.line([J['p' + k], J['k' + k], F, toe], {w: .0215, w1: .017, r: .055, seed: s + 3, belly: .12});
     if (f.shoes) pen.shape(pen.tube([add(F, rot([-.010 * dir, -.012], a * dir)), toe], (u) => lerp(.036, .026, u) * th, {r: .01}), {fill: f.shoes, ink: .009, depth: .008}); else if (f.legs) pen.line([F, toe], {w: .020, w1: .016});
   }
+  const ARMED = {shield: 1, scutum: 1, kite: 1};
+  // which hand of the drawing ('l' | 'r', the viewer's sides) is this person's own right hand: facing us it is on the left; side on, the near arm is 'r'
+  const rightHand = (p, flip) => { const side = p.prof > .42 || Math.abs(p.yaw) > .7, east = p.yaw * (flip ? -1 : 1) >= 0; return side ? (east ? 'r' : 'l') : flip ? 'r' : 'l'; };
+  // props from the person's own hands: {props: T.arms('spear', SHIELD, {flip})}, the weapon right, the shield or the reins left; side: they stand side on to us (walking past, ride)
+  const arms = (right, left, o = {}) => { const k = rightHand({prof: 0, yaw: o.side ? 1 : 0}, o.flip), m = k === 'r' ? 'l' : 'r', q = {}; if (right) q[k] = right; if (left) q[m] = left; return q; };
   function arm(pen, J, p, who, k, s, o, lag) {
     const f = who.fit, sh = J['s' + k], e = J['e' + k], h = J['h' + k], fa = Math.atan2(h[1] - e[1], h[0] - e[0]), W = who.b.wide, prop = o.props && o.props[k], kind = (o.hands && o.hands[k]) || (prop ? 'fist' : 'open'), a = o.angle && o.angle[k] != null ? o.angle[k] : fa;
     const cloth = f.kind !== 'none' && f.sleeve !== 0, shp = cloth ? add(sh, mul(J.side, s * .030 * W * (1 - .5 * p.prof))) : sh, th = f.thick || 1;
-    if (prop) { const q = typeof prop === 'string' ? {kind: prop} : typeof prop === 'function' ? {kind: prop} : prop, fn = typeof q.kind === 'function' ? q.kind : PROPS[q.kind]; if (!fn) throw new Error('Toon: no prop "' + q.kind + '"; there are ' + Object.keys(PROPS).join(' ')); pen.at(h[0] + Math.cos(a) * .010, h[1] + Math.sin(a) * .010, q.k || 1, p['g' + k] + (q.turn || 0), () => { if (q.flip) pen.flip(() => fn(pen, Object.assign({t: o.t, lag}, q))); else fn(pen, Object.assign({t: o.t, lag}, q)); }); }
+    if (prop) { const q = typeof prop === 'string' ? {kind: prop} : typeof prop === 'function' ? {kind: prop} : prop, fn = typeof q.kind === 'function' ? q.kind : PROPS[q.kind]; if (!fn) throw new Error('Toon: no prop "' + q.kind + '"; there are ' + Object.keys(PROPS).join(' ')); if (T.used && typeof q.kind === 'string') T.used.add('prop:' + q.kind); if (ARMED[q.kind] && p.back < .5) { const rest = Object.assign({}, o, {props: Object.assign({}, o.props, {[k]: () => {}})}); arm(pen, J, p, who, k, s, rest, lag); }      // a shield is in front of the hand and the forearm it hangs on
+      pen.at(h[0] + Math.cos(a) * .010, h[1] + Math.sin(a) * .010, q.k || 1, p['g' + k] + (q.turn || 0), () => { if (q.flip) pen.flip(() => fn(pen, Object.assign({t: o.t, lag}, q))); else fn(pen, Object.assign({t: o.t, lag}, q)); }); if (ARMED[q.kind] && p.back < .5) return; }
     if (who.limb) pen.cord([shp, e, h], .028, .022, {fill: who.limb, r: .075}); else pen.line([shp, e, h], {w: .019, w1: .0145, r: .075, seed: s + 7, belly: .12});
     if (cloth) {
       if (f.sleeve === 'short') { pen.shape(pen.tube([shp, mix(shp, e, .62)], (u) => lerp(.050, .054, u) * W, {r: .02}), {fill: f.col, ink: .0105, depth: .012}); }
@@ -433,7 +440,7 @@
   const seedOf = (who) => who.seed == null ? T.hash((who.id || '').split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7)) * 40 : who.seed;
   // who, perf(t) -> a pose; o: {flip, props: {l, r}, hands: {l, r}, angle, accent, between(pen, J), over(pen, J), front: 'l' puts the far arm in front}
   function figure(pen, who, perf, t, o = {}) {
-    if (!who || !who.b) throw new Error('Toon.figure: the second argument is a Toon.person({...})'); const f = typeof perf === 'function' ? perf : () => perf; o = Object.assign({t}, o); SEED = seedOf(who);
+    if (!who || !who.b) throw new Error('Toon.figure: the second argument is a Toon.person({...})'); const f = typeof perf === 'function' ? perf : () => perf; o = Object.assign({t}, o); SEED = seedOf(who); if (T.used) { if (who.hat) T.used.add('hat:' + who.hat); if (who.fit.armour === OUTFITS[who.fit.kind].armour) T.used.add('outfit:' + who.fit.kind); }
     const p = f(t), q = f(t - .08), r = f(t - .17), vx = (a) => a.x + a.hx + Math.sin(a.lean) * .3, vy = (a) => a.hy, cl = (v, m) => clamp(v, -m, m), J = skeleton(p, who.b);
     const lag = [cl((vx(q) - vx(p)) * .55 + (vx(r) - vx(p)) * .30, .09) + (o.wind || 0) * (.030 + .016 * Math.sin(t * 3.1 + (who.seed || 0)) + .008 * Math.sin(t * 7.3)), cl((vy(q) - vy(p)) * .5, .05)];
     const draw = () => {
@@ -449,5 +456,5 @@
   const figurePose = (who, perf, t) => { SEED = seedOf(who); const p = typeof perf === 'function' ? perf(t) : perf, J = skeleton(p, who.b); J.p = p; return J; };
   // the point (X, Y metres up) of the stage as hlA / hrA of somebody drawn with {x, y, tall, flip}: P('push', {hrA: T.reach({x: 1, tall: 1.7}, 1.8, 1.1), wr: 1})
   const reach = (o, X, Y) => [(o.flip ? -1 : 1) * (X - (o.x || 0)) / (o.tall || 1.7), -(Y - (o.y || 0)) / (o.tall || 1.7)];
-  Object.assign(T, {reach, figurePose, STAND, P, POSES, act, mirror, GAITS, gait, go, travel, A, BUILDS, skeleton, ik, HAIR, HATS, BEARDS, HANDS, PROPS, OUTFITS, person, figure, strip, along, arcPts});
+  Object.assign(T, {arms, rightHand, ARMED, reach, figurePose, STAND, P, POSES, act, mirror, GAITS, gait, go, travel, A, BUILDS, skeleton, ik, HAIR, HATS, BEARDS, HANDS, PROPS, OUTFITS, person, figure, strip, along, arcPts});
 })(typeof window !== 'undefined' ? window : globalThis);

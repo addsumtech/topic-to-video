@@ -19,7 +19,9 @@ RED, what a viewer cannot forgive:
   REACH    a hand is asked for a point the arm cannot reach (`hlA`, `hrA`): it stops in the air short of the thing.
 LOOK, a place to look, never red: FROZEN (somebody in view does not move at all for FROZEN_S: Toon.A.alive), TINY (the
 largest face of a shot is under FACE_PX, so no expression can be read), BUSY (a face over a ground as contrasty as the
-drawing, with no paper halo), VANISH (somebody is gone from the middle of the frame inside a shot), CAPTION (part of what
+drawing, with no paper halo), HAND (a shield hangs on somebody's own right arm: T.arms(weapon, shield) puts them right),
+LATE (a hat, a dress, an object or a piece of furniture is younger than the shot's year: Toon.film({year: 208, where: 'cn'}),
+or a shot's own `year`; no year, no check; the kit's dates are rough: look it up), VANISH (somebody is gone from the middle of the frame inside a shot), CAPTION (part of what
 lies behind a caption is of another tone: an edge, a sign, a window; its home is quiet ground, so move the thing).
 Crowds are judged for nothing but SLIDE and WATER. A film without the kit prints that and passes.
 
@@ -250,6 +252,22 @@ def judge_shot(frames, fps, name="", first=0):
         busy = [i for i in at if tr[i].get("bg") and tr[i]["bg"][1] > BUSY and not tr[i]["halo"]]
         if busy:
             add("BUSY", False, busy[0], busy[-1], "%s stands before a ground as contrasty as the drawing: quieten it there, or give a halo" % who(p0))
+    arm = {}
+    for i, f in enumerate(frames):
+        for p in (f or {}).get("people", []):
+            if p.get("shieldRight") is not None:
+                arm.setdefault(p["key"], []).append((i, p["shieldRight"], p["id"] or "somebody"))
+    wrong = {k: v for k, v in arm.items() if sum(x[1] for x in v) > len(v) / 2 and len({x[0] for x in v}) >= hold}      # most of the shot: a turn is not a fault
+    if wrong:
+        names = sorted({x[2] for v in wrong.values() for x in v})
+        at = [x[0] for v in wrong.values() for x in v]
+        add("HAND", False, min(at), max(at), "the shield hangs on the right arm of %s: {props: T.arms(weapon, shield, {flip})}" % ", ".join(names[:4]))
+    young = {}
+    for i, f in enumerate(frames):
+        for what, y in (f or {}).get("late") or []:
+            young.setdefault(what, (i, y, f["year"]))
+    for what, (i, y, year) in sorted(young.items()):
+        add("LATE", False, i, i, "%s was first seen about %s, and the shot is in %s: look it up, or take another" % (what, _year(y), _year(year)))
     under = []
     for f in frames:
         c, hit = (f or {}).get("caption"), ""
@@ -275,6 +293,10 @@ def judge_shot(frames, fps, name="", first=0):
         add("TINY", False, 0, len(frames) - 1, "no face in the shot is larger than %.0f px: an expression cannot be read (a wide shot needs no "
             "acting; one that acts comes closer)" % (2 * max(faces)))
     return out
+
+
+def _year(y):
+    return "%d BC" % -y if y < 0 else str(y)
 
 
 def _off_ground(f, p):
@@ -327,6 +349,8 @@ def main(argv):
         for f, r in zip(look, read(d, page, [f / fps for f in look], dry=False, step=10)[0] or []):
             for p, q in zip((got[f - a] or {}).get("people", []), (r or {}).get("people", [])):
                 p["bg"] = q["bg"]
+            if got[f - a] and r:
+                got[f - a]["late"] = r.get("late")
             if got[f - a] and (r or {}).get("caption"):
                 got[f - a]["caption"] = r["caption"]
     except fp.PageError as e:

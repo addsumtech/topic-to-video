@@ -25,6 +25,9 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
 - **A wrong picture stops the film as a wrong sentence does** (`fact_qa.py`, `agents/fact-checker.md`). In the first three films every number was right and
   the pictures were not: armour 150 years early, a skull still in the cliff a year after it was dug out. The checker marked them and the gate said OK.
 - **Its sound makes itself** (`toon_foley.py`): a step for each foot that lands, hooves, and each place's own air; nothing recorded, nothing licensed.
+- **A film can say its year** (`Toon.film({year, where})`), and the check names every hat, object and piece of furniture that is younger. It found a baseball
+  cap in a town of 1812. It also names a shield hung on the right arm (`T.arms` gives each hand its own), and a shield now covers the hand behind it.
+- **A caption changes on the cut**, no longer two or three frames into the next picture.
 - **An animal moves as its kind can.** An elephant keeps a foot on the ground and does about 24 km/h; asked to gallop, the kit says so. It had galloped at 56.
 - **Captions change at every sentence**, so the next one is not given away, and a phrase does not end on "the" or "your".
 - **A caption is sized by how tall its letters are**, not by the number in the font: a round face at 56 px stood 50 px tall and was red after the render.
