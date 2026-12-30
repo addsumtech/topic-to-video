@@ -84,6 +84,28 @@ def test_every_thing_draws_at_its_own_size_and_can_act(page):
 
 
 @needs_chrome
+def test_what_a_viewer_of_stories_looks_for_is_found_and_every_word_leads_to_a_thing(page):
+    got = page("""const out = {}; for (const w of %s) out[w] = T.findThing(w); return out;""" % json.dumps(
+        "ship horse horses house tree sword wine soldier king letter money map fire mountain river computer medicine time".split() + ["Sailing ship", "nosuchthing"]))
+    assert got.pop("nosuchthing") == []
+    assert not [w for w, names in got.items() if not names]
+    assert got["ship"][0] == "sailing_ship" and got["horses"] == ["horse"] and got["Sailing ship"][0] == "sailing_ship" and got["house"][0] == "house"
+    src = open(os.path.join(KIT, "things.js"), encoding="utf-8").read()
+    names = set(page("return Object.keys(T.THINGS)"))
+    lists = re.findall(r"(\w+): '([a-z_ ]+)'", re.search(r"const ALSO = \{(.*?)\};", src).group(1))
+    assert len(lists) > 60 and not [(w, n) for w, v in lists for n in v.split() if n not in names]
+
+
+@needs_chrome
+def test_somebody_can_be_the_picture_in_a_bubble(page):
+    """the same person, drawn in a bubble by handing them over; a name that is no thing is an error, not an empty bubble"""
+    ink, err = page("""const cv = document.createElement('canvas'); cv.width = 960; cv.height = 540; const g = cv.getContext('2d'), s = new T.Stage(g, {W: 960, H: 540}), who = T.person({id: 'k', outfit: {kind: 'robe', col: '#ff0000'}});
+      const red = (what) => { s.begin(0, {light: 'paper'}); s.end(); T.explain(s, {t: 0}).say([300, 420], what, {w: 500, h: 360}); const d = g.getImageData(0, 0, 960, 540).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] > 150 && d[i + 1] < 90 && d[i + 2] < 90; return n; };
+      let e = ''; try { red(['nosuchthing']); } catch (q) { e = String(q.message); } return [[red([who]), red([{who, full: 1}]), red(['horse'])], e];""")
+    assert ink[0] > 300 and ink[1] > 300 and ink[2] == 0 and "no thing" in err
+
+
+@needs_chrome
 def test_a_wrong_name_or_field_is_an_error_that_lists_the_right_ones(page):
     got = page("""const f = (fn) => { try { fn(); return ''; } catch (e) { return String(e.message); } };
       return [f(() => T.person({outfit: {kind: 'robe', sash: 1}})), f(() => T.person({outfit: 'kimono'})), f(() => T.person({as: 'dragonfly'})), f(() => T.P('flying'))];""")
@@ -103,6 +125,17 @@ def test_a_caption_ends_with_its_sentence_and_never_on_a_word_that_leans(page):
     assert cut("In 202 B.C. Hannibal has a plan.") == ["In 202 B.C. Hannibal has a plan."]
     for s in cut("How late the message arrives tells the phone how far away that satellite is.") + cut("And a fourth corrects your phone's cheap little clock."):
         assert s.split()[-1].lower().strip(".") not in ("the", "your", "a", "that", "how", "phone's"), s
+
+
+@needs_chrome
+def test_a_picture_becomes_the_place_as_the_guide_writes_it(page):
+    calls = [re.sub(r"\s+", " ", c) for c in re.findall(r"`((?:const C = )?N\.plate[^`]*|s\.begin\(t, \{light: N\.plateLight[^`]*)`", DOC)]
+    assert len(calls) == 3
+    box = page("""const cv = document.createElement('canvas'); cv.width = 960; cv.height = 540; const s = new T.Stage(cv.getContext('2d'), {W: 960, H: 540}), N = T.places, t = 0;
+      const img = document.createElement('canvas'); img.width = 1200; img.height = 800; const q = img.getContext('2d'); q.fillStyle = '#7799bb'; q.fillRect(0, 0, 1200, 800); const o = {hor: .5, feet: .8, tall: .3};
+      %s; const m = s.person(T.person({id: 'a'}), () => T.P('stand'), {x: 0, z: 0}); s.end(); const f = T.stage.frame().people[0]; return [f.feet[0][1], f.head[1] - f.headR];""" % "; ".join(calls))
+    # drawn to cover 960x540: 640 high, 50 cut off above and below. The feet on the line .8 down it, the person .3 of its height
+    assert abs(box[0] - (.8 * 640 - 50)) < 12 and abs((box[0] - box[1]) - .3 * 640) < 25
 
 
 def _starter(tmp_path, size=None):

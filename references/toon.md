@@ -39,8 +39,9 @@ const X = T.explain(s, {t}); X.name(rec, 'Mary Anning', {u});
 - **places** (`N = T.places`): sky birds ridge skyline ground patch water cliff deep space tree trees house hall wall tent fire smoke
   boat cart room window onWall picture board table chair shelf lampstand weather mist. They are parts, not scenes: say WHERE and WHEN with
   one thing near, one with the subject, one far. What is missing: `s.put({x, z}, (pen) => ...)`, metres, y down from the ground.
-- **A photograph, painting or render as the place**: `N.plate(s, {img, hor, feet, tall})` and `N.plateLight`. The figures take its
-  light and keep a paper edge: they are drawn ON it and say so. Move over it with `view`, never by moving the figures' world. Where
+- **A photograph, painting or render as the place**: `const o = {hor, feet, tall}` (shares of the picture's height: its horizon, the line
+  the figures stand on, the size of a 1.7 m person there), `const C = N.plateCam(s, img, o)`, `s.begin(t, {light: N.plateLight(img), cam: C.cam})`,
+  `N.plate(s, img, o)`. The figures take its light and keep a paper edge: they are drawn ON it and say so. Move over it with `view`, never by moving the figures' world. Where
   the picture's floor is water or a slope, draw a quay or a ledge to stand on.
 - **A map**: `T.map(geojson, {box, width})` makes a country the ground (`scripts/geo.py` fetches the outline); people and forts stand at
   `m.at(lon, lat)`.
@@ -77,12 +78,14 @@ const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: '
 - **Many**: `s.crowd(...)`: drawn small, no faces, still marching in step. A crowd's leader is a real person in front.
 
 ## 5. Things and explaining
-- `T.THINGS` (over 200, in groups home study city war nature animal idea), `T.findThing('ship')`. Each has a real height; a thing is the same drawing
+- `T.THINGS` (over 280, in groups home study city war nature animal idea hand), `T.findThing('ship')` (everyday words: wine, army, letter, time).
+  Houses, ships, trees, animals and what hands hold are in it too. Each has a real height; a thing is the same drawing
   on the ground, in a hand (`props: {r: T.held('candle', {h: .3})}`), in a bubble, on a board, on a map.
 - **Missing: add it to the film**, `T.define('sampan', {h: 1.2, w: 3, draw(d, o) {...}})` on a grid where the thing is 100 high; or give a
   vector file: `T.define('lute', {h: .9, svg: text})` redraws any openly licensed SVG in this ink and light (record its licence).
   Look at a reference of the real thing first and count its parts.
-- **Bubbles hold pictures** (`X.say(rec, ['wheat', 'cross'], {kind: 'say' | 'think' | 'shout'})`). Words in a bubble are a sourced quotation. No line is
+- **Bubbles hold pictures** (`X.say(rec, ['wheat', 'cross'], {kind: 'say' | 'think' | 'shout'})`), and people: `X.say(rec, [cao, 'question'])`,
+  `{who: cao, pose: 'angry'}`, `full: 1` for the whole figure. Words in a bubble are a sourced quotation. No line is
   ever invented for a real person.
 - `X.name label arrow ring under strike number card dim`, and `s.k`/`s.at(x, y, z)` for pixels on the stage. Text ≥ 32 px on a 1080 short
   side; its ink or paper is chosen from what lies behind; over a moving ground fix it with `col` and `on`.

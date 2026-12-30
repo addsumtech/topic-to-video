@@ -13,7 +13,7 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
   a new figure.
 - **Any person:** 37 kinds of hat and helmet, hair, beards, builds and 15 outfits from a toga to a spacesuit, told apart by a hat, a colour and an object. A field or a
   name that does not exist is an error that lists the right ones.
-- **A library of over 200 things and 13 animals**, each with its real height, the same on the ground, in a hand, in a speech bubble or on a map; an openly licensed
+- **A library of over 280 things**, ships, houses, animals and weapons among them, found by everyday words, each with its real height, the same on the ground, in a hand, in a speech bubble or on a map; an openly licensed
   vector file joins it in one line. **Any of them can act:** a phone, a clock or a satellite gets limbs and a face, and every pose and walk works on it.
 - **Nobody slides.** A walk is made from its footprints, with the steps a runner needs to stop.
 - **A check that reads the poses** (`toon_qa.py`): sliding, floating, jumping, covered or cut faces, a hand that misses what it holds, a
