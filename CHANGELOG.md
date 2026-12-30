@@ -26,6 +26,7 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
   the pictures were not: armour 150 years early, a skull still in the cliff a year after it was dug out. The checker marked them and the gate said OK.
 - **Its sound makes itself** (`toon_foley.py`): a step for each foot that lands, hooves, and each place's own air; nothing recorded, nothing licensed.
 - **Captions change at every sentence**, so the next one is not given away, and a phrase does not end on "the" or "your".
+- **A caption is sized by how tall its letters are**, not by the number in the font: a round face at 56 px stood 50 px tall and was red after the render.
 
 ### From an independent check of the whole skill
 A delivered film was copied, nine faults were put into it, and five were named; the instructions were read as a newcomer would. What was found:

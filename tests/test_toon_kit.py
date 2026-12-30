@@ -35,6 +35,7 @@ def page(tmp_path_factory):
     import _filmpage as fp
     d = tmp_path_factory.mktemp("kit")
     shutil.copytree(KIT, d / "toon")
+    shutil.copy(os.path.join(ROOT, "assets", "fonts", "Baloo2-VF.ttf"), d)
     (d / "film.html").write_text(PAGE)
     port, srv = fp.serve(str(d))
     pg = fp.FilmPage(port, "film.html")
@@ -274,3 +275,15 @@ def test_the_list_refuses_a_name_it_does_not_know(capsys):
     import toon_list as tl
     assert tl.main(["rooom"]) == 1 and "room" in capsys.readouterr().out
     assert tl.main(["room"]) == 0 and "wainscot" in capsys.readouterr().out
+
+
+@needs_chrome
+def test_a_small_looking_face_is_set_larger_until_its_words_read_on_a_phone(page):
+    """the caption of a vertical film in a round face stood 50 px tall at 56 px and was red at the end of the render"""
+    q = page("""const line = 'So you need the time from three of them';
+      const one = async (font, text, capSize) => { const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080; document.body.appendChild(cv); const words = text.split(' ').map((w, i) => ({w, t: i * .3})); T.film({canvas: cv, font, capSize, timeline: {duration: 4, lines: [{id: 'a', text, start: 0, end: 4, words}]}, shots: [{id: 's', from: 0, draw() { const g = cv.getContext('2d'); g.fillStyle = '#eee'; g.fillRect(0, 0, 1920, 1080); }}]}); await filmReady; const c = [...document.querySelectorAll('[data-caption]')].pop(), px = parseFloat(getComputedStyle(c).fontSize), g = cv.getContext('2d'); g.font = `700 ${px}px ${font}`; const m = g.measureText(text); cv.remove(); c.remove(); return [px, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent]; };
+      const st = document.createElement('style'); st.textContent = '@font-face { font-family: Baloo; font-weight: 400 800; src: url(Baloo2-VF.ttf); }'; document.head.appendChild(st);
+      return {plain: await one('sans-serif', line), round: await one('Baloo', line), fixed: await one('Baloo', line, 50)};""")
+    assert 56 <= q["plain"][0] <= 72 and q["plain"][1] >= 51
+    assert 57 < q["round"][0] < 72 and q["round"][1] >= 51
+    assert q["fixed"][0] == 50                                                 # a size the film names is the size it gets
