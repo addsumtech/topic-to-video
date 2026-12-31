@@ -24,7 +24,7 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
   caption over a bubble or across an edge, in seconds for a whole film. Bubbles and floor lines keep out of the caption's way by themselves.
 - **Things keep off each other.** A user saw a name plate lying half over a window; every check read people and none read things. `toon_qa.py` now
   looks at the silhouettes of everything on the stage: red for one thing over part of another (CLASH, bubbles and cards too), for writing half
-  hidden (SIGN) and for anything drawn over the picture that touches a caption; it points at a thing cut by the frame's side and at one that
+  hidden (SIGN), for a caption over the edge of a thing and for anything drawn over the picture that touches it; it points at a thing cut by the frame's side and at one that
   grows out of a head. A building's outside is a wall to hang things on (`N.front`), a spear's butt rests on the ground whoever holds it, and
   a door's panels close up as it opens. An archer's elbow no longer jumps to its other side in one frame.
 - **Somebody new can use it.** A fresh agent given only the guide and a script about bread made a 13-shot film; every place where the guide had left it to

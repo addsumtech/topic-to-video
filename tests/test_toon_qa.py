@@ -196,6 +196,12 @@ def test_something_far_that_grows_out_of_a_head_is_pointed_at(tmp_path):
     assert q == [1, 0]
 
 
+def test_a_caption_over_the_edge_of_a_thing_is_seen_and_one_wholly_on_it_or_beside_it_is_not(tmp_path):
+    q = _solids(tmp_path, "([x0, x1]) => { s.begin(1); N.ground(s, {}); s.put({x: 0, z: .5, what: 'crate'}, (pen) => pen.shape([[-1, 0], [1, 0], [1, -1.4], [-1, -1.4]], {fill: '#a9744a', ink: .012})); s.end(); const y = s.Y(.7, .5); T.caption = () => ({s: 'one two', lines: [[x0, y - 14, x1, y + 14]]}); return s.solids().under.length; }",
+                "[[300, 660], [440, 520], [20, 160]]")
+    assert q == [1, 0, 0]
+
+
 def test_a_joint_that_stays_wrong_is_red_and_one_passed_through_is_not():
     def film(n):
         out = [_cap([0, 0, 1, 1]) for _ in range(30)]

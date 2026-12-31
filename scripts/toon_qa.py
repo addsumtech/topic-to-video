@@ -24,7 +24,7 @@ RED, what a viewer cannot forgive:
   CUT      a face is cut by the frame's edge and stays there.
   HIDDEN   a face is covered by a nearer person, an animal or a bubble, and stays covered.
   CAPTION  a caption's words lie over a bubble, a card or a face, or something drawn over the picture (an arrow, a letter in
-           flight, a word) touches them.
+           flight, a word) touches them, or the edge of a thing (a post, half a sign, a rocket's side) runs behind them.
   CLASH    two things on one wall, or as near as each other, of which one covers PART of the other: a sign over the edge of a
            window, a bookcase before half a picture, a jar half off its table; two bubbles or cards that overlap. Move one;
            what is really fixed to the other says so: {on: 'the house'}.
@@ -73,6 +73,7 @@ JOINT_S = 0.25           # a joint is judged when it stays wrong this long: on t
 CAP_OTHER = 0.04         # share of a caption's ground that may be of another tone (three films: 0-0.01 on clean ground, 0.04-0.41 across an edge)
 _SMOOTHER = "the eye sees a row of outlines (60 frames a second: voice_assemble.py --fps 60; or the camera goes along; or slower)"
 TOUCH_S = 0.1            # a caption touched this long is seen
+HARD = ("CLASH", "SIGN", "CAPTION")      # red when it stays; the rest is to look at
 BUSY = 0.26              # spread of luma behind a figure (0-1): as strong as ink on paper
 
 _DRY = r"""(async (T) => { if (typeof window.seek !== 'function') return {error: 'no window.seek'};
@@ -404,13 +405,15 @@ def judge_shot(frames, fps, name="", first=0):
             seen_at.setdefault(("EDGE", "the %s is cut by the side of the frame" % name), {})[i] = ""
         for c in q["behind"]:
             seen_at.setdefault(("BEHIND", "the %s ends right behind %s's head, as if it grew there" % (c["a"], c["who"])), {})[i] = ""
+        for c in q["under"]:
+            seen_at.setdefault(("CAPTION", "the words lie over the edge of %s" % c["a"]), {})[i] = " (%.0f %% of a line): move it, or the picture" % (100 * c["part"])
         for c in q["words"]:
             seen_at.setdefault(("SIGN", "the words '%s' are partly %s" % (c["s"], "out of the frame" if "frame" in c["by"] else "behind " + c["by"])), {})[i] = \
                 " (%.0f %%)" % (100 * c["part"])
     for (kind, words), at in seen_at.items():
         i = sorted(at)
-        if len(i) > 1 or len(looks) < 3 or kind in ("CLASH", "SIGN"):
-            add(kind, kind in ("CLASH", "SIGN") and (len(i) > 1 or len(looks) < 3), i[0], i[-1], words + at[i[0]])
+        if len(i) > 1 or len(looks) < 3 or kind in HARD:
+            add(kind, kind in HARD and (len(i) > 1 or len(looks) < 3), i[0], i[-1], words + at[i[0]])
     pairs = [_two_notes(f) for f in frames]
     for a, b in _runs(pairs, hold)[:1]:
         add("CLASH", True, a, b, pairs[a])
