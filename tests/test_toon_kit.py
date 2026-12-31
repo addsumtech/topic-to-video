@@ -434,3 +434,22 @@ def test_a_face_goes_on_any_pose_and_shows_under_any_hat(page):
     assert q["dull"] == [] and q["same"] == [] and q["n"] >= 20 and q["sits"]
     assert "hapy" in q["err"] and "grief" in q["err"]
 
+
+@needs_chrome
+def test_the_butt_of_a_pole_rests_on_the_ground_and_never_goes_into_it(page):
+    """a spear was drawn a fixed length below the hand, so whoever held it low stood it in the earth"""
+    q = page("""const cv = document.createElement('canvas'); cv.width = cv.height = 900; const g = cv.getContext('2d'), pen = new T.Pen(g, {px: 500}), LOW = {spear: .42, ji: .42, glaive: .40, pike: .42, hoe: .22}, keep = {}, out = [], who = T.person({id: 'a'});
+      for (const k in LOW) { keep[k] = T.PROPS[k]; T.PROPS[k] = (p) => { const m = p.g.getTransform(); out.push([k, (m.d * LOW[k] + m.f - 700) / 400, m.d > .35 * 400]); }; }
+      try { for (const k in LOW) for (const pose of ['stand', 'proud', 'guard', 'hold', 'kneel', 'crouch', 'point']) for (const s of ['l', 'r']) { g.setTransform(1, 0, 0, 1, 450, 700); pen.at(0, 0, 400, 0, () => T.figure(pen, who, T.P(pose), 0, {props: {[s]: k}})); } } finally { Object.assign(T.PROPS, keep); }
+      return out;""")
+    upright = [(k, y) for k, y, up in q if up]
+    assert len(upright) > 40 and {k for k, y in upright if y > .006} == set(), max(upright, key=lambda r: r[1])
+
+
+@needs_chrome
+def test_a_front_is_a_wall_to_hang_things_on_in_every_style(page):
+    q = page("""const cv = document.createElement('canvas'); cv.width = 960; cv.height = 540; const s = new T.Stage(cv.getContext('2d'), {W: 960, H: 540}), N = T.places, out = {};
+      for (const style of ['brick', 'stone', 'plaster', 'boards']) { s.begin(0); N.ground(s, {}); N.front(s, {z: 2, style}); const z = s.wallZ; N.window(s, {x: -1, y: 1.6}); N.onWall(s, {x: 1, y: 1.5}, (pen) => pen.shape([[-.3, -.2], [.3, -.2], [.3, .2], [-.3, .2]], {fill: '#fff'})); s.thing('door', {x: 2.2, z: z - .04}); s.end(); out[style] = [z, s.solids().clash.length]; }
+      try { N.front(s, {style: 'glass'}); } catch (e) { out.err = e.message; } return out;""")
+    assert "brick stone plaster boards" in q.pop("err")
+    assert all(abs(z - 1.98) < 1e-6 and n == 0 for z, n in q.values()), q

@@ -178,7 +178,7 @@
   // Facing us it follows from where the hand is: a hanging arm's elbow points out, one held out or up points down. el, er say how much
   // it is seen to bend (0..1); a sign counts only over 1 (an archer's elbow, drawn back at the height of the shoulder).
   const knee = (p, k) => p.cross > .5 || p.astride ? p[k] : lerp(p[k], -Math.abs(p[k]), smooth((p.prof - .30) / .30));
-  const elbow = (p, k, s, d) => { const m = Math.abs(p[k]), v = rot(d, -p.lean), a = Math.atan2(v[1], v[0] * s) * 57.3, front = m > 1 ? Math.sign(p[k]) : s * clamp(Math.min((45 - a) / 14, (a + 157) / 14), -1, 1) * m; return lerp(front, Math.min(m, 1), smooth((p.prof - .30) / .30)); };
+  const elbow = (p, k, s, d) => { const m = Math.abs(p[k]), v = rot(d, -p.lean), a = Math.atan2(v[1], v[0] * s) * 57.3, front = lerp(s * clamp(Math.min((45 - a) / 14, (a + 157) / 14), -1, 1) * Math.min(m, 1), Math.sign(p[k]), smooth((m - 1) / .1)); return lerp(front, Math.min(m, 1), smooth((p.prof - .30) / .30)); };
   function skeleton(p, b) {
     const lean = p.lean + (b.stoop || 0) * (1 - Math.min(1, Math.abs(p.lean))), hip = [p.x + p.hx, -(b.leg * .985) + (p.hy > 0 && !p.astride ? p.hy * b.leg / BUILD.leg : p.hy)], up = rot([0, -1], lean); if (b.face) hip[1] = Math.min(hip[1], .8 * b.torso * Math.cos(lean) - b.sh / .92 * Math.abs(Math.sin(lean)));      // a wide body laid down rests on its side, not on its middle
     const chest = add(hip, mul(up, b.torso)), side = rot([1, 0], lean), neck = add(chest, mul(up, b.neck));
@@ -428,6 +428,8 @@
     reins(pen, o) {}, oar(pen) { pen.line([[0, -.30], [0, .52]], {w: .013, col: '#8a5a34', even: 1}); pen.shape([[-.024, .50], [.024, .50], [.030, .72], [-.030, .72]], {fill: '#a9774a', ink: .009, r: .012}); }, mic(pen) { pen.line([[0, .05], [0, -.03]], {w: .015}); pen.dot(0, -.052, .024, '#8d949c', .008); }, telescope(pen) { pen.shape([[-.014, .07], [.014, .07], [.018, -.06], [.024, -.06], [.026, -.20], [-.026, -.20], [-.024, -.06], [-.018, -.06]], {fill: '#a8812f', ink: .008, r: .004}); }, flower(pen, o) { pen.line([[0, .06], [.006, -.08]], {w: .006, col: '#4f7a45'}); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; pen.dot(.006 + Math.cos(a) * .017, -.095 + Math.sin(a) * .017, .013, o.col || '#e58fa3', .005); } pen.dot(.006, -.095, .009, '#f2c14e', 0); },
   };
 
+  const POLE = {spear: .42, ji: .42, glaive: .40, pike: .42, hoe: .22};      // how far each reaches below the hand
+
   // ---------------------------------------------------------------- clothes
   // {kind, col, trim, belt, len 0 hip .. 1 ankle, flare, sleeve: cuff width | 0 none | 'short', collar, legs: colour | none, shoes, armour, armourCol, cape, capeLen, apron, tie, shirt, bib, open, thick}; a name it does not have is an error
   const OUTFITS = {
@@ -517,7 +519,9 @@
     const f = who.fit, sh = J['s' + k], e = J['e' + k], h = J['h' + k], fa = Math.atan2(h[1] - e[1], h[0] - e[0]), W = who.b.wide, prop = o.props && o.props[k], kind = (o.hands && o.hands[k]) || (prop ? 'fist' : 'open'), a = o.angle && o.angle[k] != null ? o.angle[k] : fa;
     const cloth = f.kind !== 'none' && f.sleeve !== 0, shp = cloth ? add(sh, mul(J.side, s * .030 * W * (1 - .5 * p.prof))) : sh, th = f.thick || 1;
     if (prop) { const q = typeof prop === 'string' ? {kind: prop} : typeof prop === 'function' ? {kind: prop} : prop, fn = typeof q.kind === 'function' ? q.kind : PROPS[q.kind]; if (!fn) throw new Error('Toon: no prop "' + q.kind + '"; there are ' + Object.keys(PROPS).join(' ')); if (T.used && typeof q.kind === 'string') T.used.add('prop:' + q.kind); if (ARMED[q.kind] && p.back < .5) { const rest = Object.assign({}, o, {props: Object.assign({}, o.props, {[k]: () => {}})}); arm(pen, J, p, who, k, s, rest, lag); }      // a shield is in front of the hand and the forearm it hangs on
-      pen.at(h[0] + Math.cos(a) * .010, h[1] + Math.sin(a) * .010, q.k || 1, p['g' + k] + (q.turn || 0), () => { if (q.flip) pen.flip(() => fn(pen, Object.assign({t: o.t, lag}, q))); else fn(pen, Object.assign({t: o.t, lag}, q)); }); if (ARMED[q.kind] && p.back < .5) return; }
+      // a pole's butt rests on the ground and never goes into it: the hand holds it that much lower
+      const g = p['g' + k] + (q.turn || 0), c = Math.cos(g), low = p.astride ? 0 : (POLE[q.kind] || 0) * (q.k || 1), y = h[1] + Math.sin(a) * .010, sunk = c > .35 && low ? Math.max(0, (y + low * c - .004) / c) : 0;
+      pen.at(h[0] + Math.cos(a) * .010 + Math.sin(g) * sunk, y - c * sunk, q.k || 1, g, () => { if (q.flip) pen.flip(() => fn(pen, Object.assign({t: o.t, lag}, q))); else fn(pen, Object.assign({t: o.t, lag}, q)); }); if (ARMED[q.kind] && p.back < .5) return; }
     if (who.limb) pen.cord([shp, e, h], .028, .022, {fill: who.limb, r: .075}); else pen.line([shp, e, h], {w: .019, w1: .0145, r: .075, seed: s + 7, belly: .12});
     if (cloth) {
       if (f.sleeve === 'short') { pen.shape(pen.tube([shp, mix(shp, e, .62)], (u) => lerp(.050, .054, u) * W, {r: .02}), {fill: f.col, ink: .0105, depth: .012}); }

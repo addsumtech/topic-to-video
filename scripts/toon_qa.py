@@ -23,7 +23,12 @@ RED, what a viewer cannot forgive:
            Say the ground's colour: X.text(..., {on: '#8a7a5c'}).
   CUT      a face is cut by the frame's edge and stays there.
   HIDDEN   a face is covered by a nearer person, an animal or a bubble, and stays covered.
-  CAPTION  a caption's words lie over a bubble, a card or a face.
+  CAPTION  a caption's words lie over a bubble, a card or a face, or something drawn over the picture (an arrow, a letter in
+           flight, a word) touches them.
+  CLASH    two things on one wall, or as near as each other, of which one covers PART of the other: a sign over the edge of a
+           window, a bookcase before half a picture, a jar half off its table; two bubbles or cards that overlap. Move one;
+           what is really fixed to the other says so: {on: 'the house'}.
+  SIGN     writing in the picture (a sign, a board) is partly behind somebody or something, or partly out of frame.
   JOINT    a body does what no body can (Toon.anatomy): an elbow or a knee bent the wrong way, an arm held out like a wing with
            the forearm hanging, a hand or a foot under the floor, a leg too far behind the hip.
   REACH    a hand is asked for a point the arm cannot reach (`hlA`, `hrA`): it stops in the air short of the thing.
@@ -32,13 +37,15 @@ largest face of a shot is under FACE_PX, so no expression can be read), BUSY (a 
 drawing, with no paper halo), HAND (a shield hangs on somebody's own right arm: T.arms(weapon, shield) puts them right),
 LATE (a hat, a dress, an object or a piece of furniture is younger than the shot's year: Toon.film({year: 208, where: 'cn'}),
 or a shot's own `year`; no year, no check; the kit's dates are rough: look it up), VANISH (somebody is gone from the middle of the frame inside a shot), CAPTION (part of what
-lies behind a caption is of another tone: an edge, a sign, a window; its home is quiet ground, so move the thing).
+lies behind a caption is of another tone: an edge, a sign, a window; its home is quiet ground, so move the thing), EDGE (a thing of the
+library is cut by the side of the frame), BEHIND (something far away ends right behind a head, as if it grew there).
 Crowds are judged for nothing but SLIDE and WATER. A film without the kit prints that and passes.
 
 WHY. A figure this simple has only its body to act with, so the faults are those of a puppet: it glides, floats, points
 at nothing, hides its face. They are invisible to every pixel check (nothing flashes, nothing is blurred) and plain to
 any viewer. The first toon film (2026-12-30) also turned rewind_qa red for a man shaking his head: `boxes()` gives that
 check the places where somebody is acting, so it judges the picture round them.
+CLASH and SIGN (2026-12-31): the user saw a name plate lying half over a window; every check read people, none read things.
 SHAKE, STROBE and SNAP (2026-12-30): the user saw jitter in a war film every check had passed: soldiers trembling nine times
 a second, elephants 35 px further on every frame, thrown men lying down between two frames.
 Exit 0 clean, 1 a RED, 2 usage error or a page that cannot be read.
@@ -65,11 +72,12 @@ FACE_PX = 15             # the radius of a head at a 1080 short side under which
 JOINT_S = 0.25           # a joint is judged when it stays wrong this long: on the way from one pose to the next an arm passes odd angles
 CAP_OTHER = 0.04         # share of a caption's ground that may be of another tone (three films: 0-0.01 on clean ground, 0.04-0.41 across an edge)
 _SMOOTHER = "the eye sees a row of outlines (60 frames a second: voice_assemble.py --fps 60; or the camera goes along; or slower)"
+TOUCH_S = 0.1            # a caption touched this long is seen
 BUSY = 0.26              # spread of luma behind a figure (0-1): as strong as ink on paper
 
 _DRY = r"""(async (T) => { if (typeof window.seek !== 'function') return {error: 'no window.seek'};
   if (!window.Toon || !Toon.frame) return {none: true};
-  const out = []; Toon.dry = %DRY%; try { for (const t of T) { Toon.stage = null; await window.seek(t); const s = Toon.stage; if (s && !Toon.dry && !s.report) { s.report = 1; await window.seek(t); } const f = Toon.frame(); if (f) { f.t = t; f.caption = Toon.caption ? Toon.caption(!Toon.dry) : null; } out.push(f); } } finally { Toon.dry = false; } return {frames: out}; })(%T%)"""
+  const out = []; Toon.dry = %DRY%; try { for (const t of T) { Toon.stage = null; await window.seek(t); const s = Toon.stage; if (s && !Toon.dry && !s.report) { s.report = 1; await window.seek(t); } const f = Toon.frame(); if (f) { f.t = t; f.caption = Toon.caption ? Toon.caption(!Toon.dry) : null; if (!Toon.dry && s.solids) f.solids = s.solids(); } out.push(f); } } finally { Toon.dry = false; } return {frames: out}; })(%T%)"""
 
 
 def read(page_dir, page, times, dry=True, step=150):
@@ -384,6 +392,28 @@ def judge_shot(frames, fps, name="", first=0):
         under.append(hit)
     for a, b in _runs(under, int(.2 * fps))[:1]:
         add("CAPTION", True, a, b, "the caption lies over %s: move that away from the caption's home" % under[a])
+    for a, b in _runs([_crossed(f) for f in frames], TOUCH_S * fps)[:2]:
+        add("CAPTION", True, a, b, "%s touches the caption's words: lead it past them" % _crossed(frames[a]))
+    looks = [(i, f["solids"]) for i, f in enumerate(frames) if f and f.get("solids")]
+    seen_at = {}
+    for i, q in looks:
+        for c in q["clash"]:
+            seen_at.setdefault(("CLASH", "%s and %s: one lies over part of the other" % (c["a"], c["b"])), {})[i] = \
+                " (%.2f x %.2f m): move one of them, or say what it is fixed to (on: '...')" % (c["dx"], c["dy"])
+        for name in q["edge"]:
+            seen_at.setdefault(("EDGE", "the %s is cut by the side of the frame" % name), {})[i] = ""
+        for c in q["behind"]:
+            seen_at.setdefault(("BEHIND", "the %s ends right behind %s's head, as if it grew there" % (c["a"], c["who"])), {})[i] = ""
+        for c in q["words"]:
+            seen_at.setdefault(("SIGN", "the words '%s' are partly %s" % (c["s"], "out of the frame" if "frame" in c["by"] else "behind " + c["by"])), {})[i] = \
+                " (%.0f %%)" % (100 * c["part"])
+    for (kind, words), at in seen_at.items():
+        i = sorted(at)
+        if len(i) > 1 or len(looks) < 3 or kind in ("CLASH", "SIGN"):
+            add(kind, kind in ("CLASH", "SIGN") and (len(i) > 1 or len(looks) < 3), i[0], i[-1], words + at[i[0]])
+    pairs = [_two_notes(f) for f in frames]
+    for a, b in _runs(pairs, hold)[:1]:
+        add("CLASH", True, a, b, pairs[a])
     seen = set()
     for i, f in enumerate(frames):
         c = (f or {}).get("caption")
@@ -395,6 +425,30 @@ def judge_shot(frames, fps, name="", first=0):
         add("TINY", False, 0, len(frames) - 1, "no face in the shot is larger than %.0f px: an expression cannot be read (a wide shot needs no "
             "acting; one that acts comes closer)" % (2 * max(faces)))
     return out
+
+
+def _over(a, b, by=6):
+    return min(a[2], b[2]) - max(a[0], b[0]) > by and min(a[3], b[3]) - max(a[1], b[1]) > by
+
+
+def _crossed(f):
+    """what is drawn over the picture and enters the caption's letters, or ''"""
+    c = (f or {}).get("caption")
+    if not c:
+        return ""
+    return next(("the word %r" % q["s"] for q in f["labels"] if _over(q["box"], c["box"], 0)), "something drawn over the picture" if c.get("touch") else "")
+
+
+def _two_notes(f):
+    """two bubbles or cards that lie partly over each other, or ''"""
+    n = (f or {}).get("notes") or []
+    for i, p in enumerate(n):
+        for q in n[i + 1:]:
+            a, b = p["box"], q["box"]
+            inside = any(x[0] <= y[0] and x[1] <= y[1] and x[2] >= y[2] and x[3] >= y[3] for x, y in ((a, b), (b, a)))
+            if _over(a, b) and not inside:
+                return "a %s and a %s lie over each other" % (p["kind"], q["kind"])
+    return ""
 
 
 def _year(y):
@@ -447,21 +501,23 @@ def main(argv):
         if got is None:
             print("[toon_qa] OK  the page does not use the toon kit: nothing to judge")
             return 0
-        look = sorted({min(z - 1, a + int((k + .5) * fps)) for k in range(int((z - a) / fps) + 1)})
+        shots = [(q[0], max(q[1], a), min(q[2], z)) for q in cuts_of(d, n, fps, *own)]
+        look = sorted({min(z - 1, a + int((k + .5) * fps)) for k in range(int((z - a) / fps) + 1)}
+                      | {s + int((e - s) * u) for _, s, e in shots for u in (.25, .55, .85) if e > s})
         for f, r in zip(look, read(d, page, [f / fps for f in look], dry=False, step=10)[0] or []):
             for p, q in zip((got[f - a] or {}).get("people", []), (r or {}).get("people", [])):
                 p["bg"] = q["bg"]
             if got[f - a] and r:
                 got[f - a]["late"] = r.get("late")
                 got[f - a]["drawn"] = r.get("labels")
+                got[f - a]["solids"] = r.get("solids")
             if got[f - a] and (r or {}).get("caption"):
                 got[f - a]["caption"] = r["caption"]
     except fp.PageError as e:
         print("toon_qa: %s" % e, file=sys.stderr)
         return 2
     found = []
-    for name, s, e in cuts_of(d, n, fps, *own):
-        s, e = max(s, a), min(e, z)
+    for name, s, e in shots:
         if e > s:
             found += [(name,) + x for x in judge_shot(got[s - a:e - a], fps, name, s)]
     red = [x for x in found if x[2]]

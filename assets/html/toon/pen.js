@@ -93,19 +93,21 @@
     steps(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += len(sub(pts[i], pts[i - 1])); return Math.round(clamp(L * this.px / 7, 6, 96)); }
     halo(w, col, fn) { if (w <= 0) return; this.mode = 'halo'; this.haloW = w; this.flat = css(this.tint(col)); fn(); this.mode = 'draw'; }
     tube(pts, w, o = {}) { const f = typeof w === 'function' ? w : () => w; return outline(o.curve ? this.curve(pts) : sample(pts, o.r == null ? .04 / this.s : o.r, Math.min(48, Math.max(10, this.steps(pts)))), f); }
-    line(pts, o = {}) { if (root.Toon.dry) return;
+    line(pts, o = {}) { if (root.Toon.dry) return this.over && this.over.touch(this.g, [pts]);
       const kk = this.K / this.s, w = (o.w || .016) * kk, w1 = (o.w1 == null ? o.w || .016 : o.w1) * kk, s = o.seed || 0, u7 = o.even ? 0 : .07, bel = o.belly == null ? .10 : o.belly, h = this.mode === 'halo' ? this.haloW * 2 / this.s : 0;
       const R = o.curve ? this.curve(pts) : sample(pts, o.r == null ? .03 / this.s : o.r, this.steps(pts)), g = this.g;
       const q = outline(R, (u) => Math.max(1.1 / this.px, lerp(w, w1, u) * (1 + bel * Math.sin(u * Math.PI)) * (1 + u7 * noise(u * 5 + s * 9, s))) + h);
       g.fillStyle = this.col(o.col || this.ink, o.a); g.beginPath(); g.moveTo(...q[0]); for (let i = 1; i < q.length; i++) g.lineTo(...q[i]); g.closePath(); g.fill();
     }
-    dash(pts, o = {}) { if (root.Toon.dry) return;
+    dash(pts, o = {}) { if (root.Toon.dry) return this.over && this.over.touch(this.g, [pts]);
       if (this.mode !== 'draw') return; const g = this.g, q = sample(pts, o.r == null ? .03 / this.s : o.r, this.steps(pts)); g.save(); g.strokeStyle = this.col(o.col || this.ink, o.a); g.lineWidth = Math.max(1.2 / this.px, (o.w || .01) * this.K / this.s); g.lineCap = 'round';
       g.setLineDash((o.dash || [.02, .016]).map((v) => v)); g.lineDashOffset = -(o.shift || 0); g.beginPath(); q.forEach((v, i) => i ? g.lineTo(...v) : g.moveTo(...v)); g.stroke(); g.restore();
     }
-    path(parts, r, sm) { const P = new Path2D(); for (const p of (typeof parts[0][0] === 'number' ? [parts] : parts)) trace(P, sm ? curve(p, 8, true) : p, sm ? 0 : r); return P; }
+    path(parts, r, sm) { const P = new Path2D(); for (const p of (typeof parts[0][0] === 'number' ? [parts] : parts)) trace(P, sm ? curve(p, 8, true) : p, sm ? 0 : r); P.parts = parts; return P; }
     // o: {fill, ink: contour width (0 none), inkCol, r: corner radius, smooth, shade: 0..1, depth: how far the shade reaches in, a}
-    shape(parts, o = {}) { if (root.Toon.dry) return;
+    // over: the stage, on a pen that draws over the finished picture: what it touches is told to the caption (Stage.touch). mass: a pen that
+    // leaves silhouettes for Stage.solids: a shape without ink is paint on something, not a thing
+    shape(parts, o = {}) { if (root.Toon.dry) { const q = parts.parts || parts; if (this.over && !(q instanceof Path2D)) this.over.touch(this.g, typeof q[0][0] === 'number' ? [q] : q, 1); return; } if (this.mass && o.ink === 0) return;
       const g = this.g, P = parts instanceof Path2D ? parts : this.path(parts, o.r || 0, o.smooth), w = (o.ink == null ? .0125 : o.ink) * this.K / this.s, pw = w ? Math.max(1.1 / this.px, w) : 0;
       g.lineJoin = g.lineCap = 'round';
       if (this.mode !== 'draw') { g.fillStyle = g.strokeStyle = this.flat; const e = pw * 1.6 + (this.mode === 'halo' ? this.haloW * 2 / this.s : 0); if (e) { g.lineWidth = e; g.stroke(P); } if (o.fill !== null || this.mode === 'shadow') g.fill(P); return P; }
@@ -120,10 +122,10 @@
     }
     // the light round a lamp or a flame: seen as far as the hour is dark. (x, y) and r in the drawing's own units
     glow(x, y, r, c, a = .5) { if (this.mode !== 'draw' || root.Toon.dry) return; const w = rgb(this.tint('#ffffff')), k = a * clamp((.86 - (w[0] * .3 + w[1] * .59 + w[2] * .11) / 255) / .34); if (k < .02) return; const g = this.g, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, css(c, k)); q.addColorStop(.35, css(c, k * .42)); q.addColorStop(1, css(c, 0)); g.save(); g.globalCompositeOperation = 'screen'; g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); }
-    inside(parts, fn, o = {}) { if (this.mode !== 'draw' || root.Toon.dry) return; const g = this.g; g.save(); g.clip(parts instanceof Path2D ? parts : this.path(parts, o.r || 0, o.smooth)); fn(this); g.restore(); }
+    inside(parts, fn, o = {}) { if (this.mass) { const g = this.g; g.save(); g.beginPath(); g.clip(); fn(this); g.restore(); return; } if (this.mode !== 'draw' || root.Toon.dry) return; const g = this.g; g.save(); g.clip(parts instanceof Path2D ? parts : this.path(parts, o.r || 0, o.smooth)); fn(this); g.restore(); }
     oval(x, y, rx, ry, a = 0, n = 20) { const p = []; for (let i = 0; i < n; i++) { const q = i / n * TAU; p.push(add([x, y], rot([Math.cos(q) * rx, Math.sin(q) * ry], a))); } return p; }
     dot(x, y, r, fill, ink = 0) { this.shape(this.oval(x, y, r, r, 0, 14), {fill: fill || this.ink, ink, smooth: 1, shade: 0}); }
-    text(s, x, y, size, o = {}) { if (root.Toon.dry) return;      // max: the width it may take; a longer word is set smaller. The hair of a turn: Chrome sets level type on whole pixels, so on a slow camera the words hopped while the drawing glided (the smaller the type, the more it takes)
+    text(s, x, y, size, o = {}) { if (this.mass || root.Toon.dry) { if (!this.mass && !this.over) return; const g = this.g; g.save(); g.font = `${o.weight || ''} 100px ${o.font || this.font || 'sans-serif'}`.trim(); let w = g.measureText(s).width / 100; g.restore(); size = o.max ? Math.min(size, o.max / w) : size; w *= size; const L = o.align === 'left' ? 0 : o.align === 'right' ? 1 : .5, q = [[x - w * L, y - size * .4], [x + w * (1 - L), y - size * .4], [x + w * (1 - L), y + size * .4], [x - w * L, y + size * .4]].map((p) => add([x, y], rot(sub(p, [x, y]), o.rot || 0))); if (this.mass) this.mass.word(g, String(s), q); else this.over.touch(g, [q], 1); return; }      // max: the width it may take; a longer word is set smaller. The hair of a turn: Chrome sets level type on whole pixels, so on a slow camera the words hopped while the drawing glided (the smaller the type, the more it takes)
       if (this.mode === 'shadow') return; const g = this.g; g.save(); if (o.max) { g.font = `${o.weight || ''} 100px ${o.font || this.font || 'sans-serif'}`.trim(); size = Math.min(size, o.max / g.measureText(s).width * 100); } g.translate(x, y); if (this.flipped) g.scale(-1, 1); g.rotate((o.rot || 0) + clamp(.075 / (size * this.px), .0009, .0045)); const k = 100; g.scale(size / k, size / k); g.font = `${o.weight || ''} ${k}px ${o.font || this.font || 'sans-serif'}`.trim(); g.textAlign = o.align || 'center'; g.textBaseline = o.base || 'middle';
       if (this.mode === 'halo') { g.strokeStyle = this.flat; g.lineJoin = 'round'; g.lineWidth = this.haloW * 2 / this.s * k / size; g.strokeText(s, 0, 0); } else { g.fillStyle = this.col(o.col || this.ink, o.a); g.fillText(s, 0, 0); } g.restore();
     }

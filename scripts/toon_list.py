@@ -32,7 +32,7 @@ def _opts(body, var="o"):
 def places():
     """{name: (options, note)}: a place's own comment stands above it or at the end of its first line"""
     lines, out = _src("places").split("\n"), {}
-    names = re.search(r"places: \{([^}]*)\}", "\n".join(lines)).group(1)
+    names = re.search(r"places: (?:named\()?\{([^}]*)\}", "\n".join(lines)).group(1)
     want = {(p.split(":") + [p])[1].strip(): p.split(":")[0].strip() for p in names.split(",")}
     head = re.compile(r"  (?:function|const) (\w+)(?:\(| = \()")
     for i, ln in enumerate(lines):

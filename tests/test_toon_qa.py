@@ -26,6 +26,8 @@ PAGE = """<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id
 const T = Toon, N = T.places, A = T.A, s = new T.Stage(c.getContext('2d'), {W: 960, H: 540}), BAD = %(bad)s;
 const ann = T.person({id: 'ann', hair: 'bun', outfit: {kind: 'tee', col: '#d9a441'}}), bo = T.person({id: 'bo', hair: 'short'});
 const alive = (pose, i = 0) => (t) => A.alive(T.P(pose), t, i), base = (t, o) => { s.begin(t, o); N.sky(s); N.ground(s, {col: '#a9b56e'}); };
+const street = (t) => { s.begin(t); N.ground(s, {col: '#8f8c86'}); N.front(s, {z: 1.8}); N.window(s, {x: 0, y: 1.6, w: 1.0, h: 1.2}); };
+const plate = (x) => N.onWall(s, {x, y: 1.5, what: 'plate'}, (pen) => { pen.shape([[-.45, -.2], [.45, -.2], [.45, .2], [-.45, .2]], {fill: '#d9b45b', ink: .012}); pen.text('Bakery', 0, 0, .2, {weight: 700}); });
 const SHOTS = {
   slide: (t) => { base(t); const g = T.go({x0: -2, x1: 2, t0: 0, t1: 2.6}); s.person(ann, BAD ? alive('stand') : (t) => g.apply(alive('stand')(t), t), {x: g.x(t)}); s.end(); },
   jump: (t) => { base(t); s.person(ann, alive('stand'), {x: BAD && t > 4.4 ? 1.5 : -.5}); s.end(); },
@@ -41,6 +43,10 @@ const SHOTS = {
   strobe: (t) => { base(t, {cam: {tall: .5, x: 0}}); s.person(ann, alive('stand'), {x: -2.4 + (BAD ? 3.4 : 1.6) * Math.min(t, 1.4), on: 'a cart'}); s.end(); },
   flip: (t) => { s.begin(t); N.sky(s); N.ground(s, {col: BAD && t > 1.6 ? '#2a2c30' : '#e8e2d0'}); s.end(); T.explain(s, {t}).text('Rome', 480, 420, 60); },
   label: (t) => { base(t); const a = s.person(ann, alive('stand'), {x: 0}); s.end(); const X = T.explain(s, {t}); X.text('Ann', BAD ? a.head[0] : a.head[0] + 180, a.head[1], 60, {on: '#ffffff'}); },
+  plate: (t) => { street(t); plate(BAD ? .55 : 1.4); s.thing('jar', {x: -2.2, z: .5, y: .9, h: .3}); N.table(s, {x: -2.2, z: .5, w: 1.2}); s.end(); },      // the name plate half over the window
+  words: (t) => { street(t); plate(1.6); s.thing('barrel', {x: BAD ? 1.32 : 3.2, z: 1.0, h: 1.5}); s.end(); },
+  post: (t) => { s.begin(t, {light: 'indoor'}); N.room(s, {w: 6, h: 2.8, d: 2, beams: 1}); N.window(s, {x: BAD ? 0 : .5, y: 1.6, w: .6, h: .8}); s.end(); },
+  cards: (t) => { base(t); s.end(); const X = T.explain(s, {t}); X.card({x: 300, y: 200, w: 260, h: 200}, ['apple']); X.card({x: BAD ? 480 : 640, y: 210, w: 260, h: 200}, ['crown']); },
 };
 const ids = Object.keys(SHOTS);
 window.filmShots = ids.map((id, i) => ({id, start: i * 3, end: i * 3 + 3}));
@@ -48,7 +54,8 @@ window.filmReady = Promise.resolve('ok');
 window.seek = (t) => { const i = Math.min(ids.length - 1, Math.floor(t / 3 + 1e-9)), u = t - i * 3; SHOTS[ids[i]](ids[i] === 'jump' ? u + 3 : u); };
 </script>"""
 KIND = {"slide": "SLIDE", "jump": "JUMP", "floats": "FLOATS", "water": "WATER", "cut": "CUT", "hidden": "HIDDEN", "bubble": "HIDDEN",
-        "reach": "REACH", "snap": "SNAP", "shake": "SHAKE", "strobe": "STROBE", "flip": "FLIP", "label": "LABEL"}
+        "reach": "REACH", "snap": "SNAP", "shake": "SHAKE", "strobe": "STROBE", "flip": "FLIP", "label": "LABEL",
+        "plate": "CLASH", "words": "SIGN", "post": "CLASH", "cards": "CLASH"}
 
 
 def _film(tmp_path, bad):
@@ -62,6 +69,20 @@ def _run(d, *extra):
     r = subprocess.run([sys.executable, SCRIPT, d, "--json", *extra], capture_output=True, text=True)
     assert r.stdout.strip().startswith("["), r.stdout + r.stderr
     return r.returncode, json.loads(r.stdout)
+
+
+def _solids(tmp_path, fn, args):
+    """fn(arg) for each of args, on the page's own stage"""
+    if not CHROME:
+        pytest.skip("needs Chrome")
+    import _filmpage as fp
+    port, srv = fp.serve(_film(tmp_path, False))
+    pg = fp.FilmPage(port, "film.html")
+    try:
+        return pg.ev("%s.map(%s)" % (args, fn), True)
+    finally:
+        pg.close()
+        srv.shutdown()
 
 
 @needs_chrome
@@ -144,11 +165,11 @@ def test_no_gait_drags_a_planted_foot_at_any_distance_height_or_way_round(tmp_pa
     assert not [f for f in out if "SLIDE" in str(f)], json.dumps(out, indent=1)[:1500]
 
 
-def _cap(box, other=0.0, notes=(), head=(400, 300)):
+def _cap(box, other=0.0, notes=(), head=(400, 300), touch=False, labels=()):
     person = {"key": "a", "id": "ann", "x": 0, "z": 0, "y": 0, "on": "", "crowd": False, "flip": False, "tall": 1.7, "px": 300, "head": list(head), "headR": 40, "lift": [0, 0], "hands": [[380, 450], [420, 450]],
               "step": [0, 0], "feet": [[380, 600], [420, 600]], "over": 0, "face": [], "pose": [0, -.9], "halo": False, "box": [300, 200, 500, 600]}
-    return {"W": 960, "H": 540, "people": [person], "beasts": [], "floors": [], "waters": [], "notes": [{"kind": "bubble", "box": list(b)} for b in notes],
-            "caption": {"s": "one two", "box": list(box), "other": other}}
+    return {"W": 960, "H": 540, "people": [person], "beasts": [], "floors": [], "waters": [], "labels": [{"s": "Ann", "box": list(b)} for b in labels], "notes": [{"kind": "bubble", "box": list(b)} for b in notes],
+            "caption": {"s": "one two", "box": list(box), "other": other, "touch": touch}}
 
 
 def test_a_caption_over_a_bubble_or_a_face_is_red_and_over_an_edge_is_a_look():
@@ -159,6 +180,20 @@ def test_a_caption_over_a_bubble_or_a_face_is_red_and_over_an_edge_is_a_look():
     assert kinds(_cap(home, head=(400, 480))) == {("CAPTION", True)}
     assert kinds(_cap(home, other=.12)) == {("CAPTION", False)}
     assert not kinds(_cap(home, notes=[[500, 300, 800, 460]], other=.01))
+    assert kinds(_cap(home, touch=True)) == {("CAPTION", True)}                       # an arrow, a wave, a letter in flight
+    assert kinds(_cap(home, labels=[[600, 440, 760, 490]])) == {("CAPTION", True)}
+    assert not kinds(_cap(home, labels=[[600, 400, 760, 460]]))
+
+
+def test_what_is_fixed_to_a_thing_may_lie_over_its_edge_and_a_lamp_that_is_on_is_not_fixed(tmp_path):
+    q = _solids(tmp_path, "(on) => { s.begin(1); N.ground(s, {}); s.thing('crate', {x: 0, z: 1, h: 1.2}); s.thing('lantern', {x: .55, z: .95, y: .5, h: .5, on}); s.end(); return s.solids().clash.length; }",
+                "['the crate', 1, undefined]")
+    assert q[0] == 0 and q[1] > 0 and q[2] > 0
+
+
+def test_something_far_that_grows_out_of_a_head_is_pointed_at(tmp_path):
+    q = _solids(tmp_path, "(x) => { s.begin(1); N.ground(s, {}); s.person(ann, alive('stand'), {x: 0}); s.thing('signpost', {x, z: 4, h: 2.6}); s.end(); return s.solids().behind.length; }", "[0, 2.2]")
+    assert q == [1, 0]
 
 
 def test_a_joint_that_stays_wrong_is_red_and_one_passed_through_is_not():

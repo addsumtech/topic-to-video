@@ -40,11 +40,15 @@ const X = T.explain(s, {t}); X.name(rec, 'Mary Anning', {u});
 - **light**: day noon dawn dusk overcast storm night snow desert indoor lamplit sea space paper. At night a lamp in `lamps` lights
   who stands near; lamps, flames, screens and lit windows shine by themselves. A light of your own: `{from: 'indoor', amb: '#ffe9cf', haze: '#cdb48c'}`.
 - **places** (`N = T.places`): sky birds ridge skyline ground patch water cliff deep space tree trees house hall wall tent fire smoke
-  boat cart hollow pour room window onWall picture board plank table chair shelf lampstand weather mist. They are parts, not scenes: say WHERE and WHEN with
+  boat cart hollow pour room front window onWall picture board plank table chair shelf lampstand weather mist. They are parts, not scenes: say WHERE and WHEN with
   one thing near, one with the subject, one far. `hollow` is the inside of anything (a cave, dough, a cell, a hull). What is missing:
   `s.put({x, z}, (pen) => ...)`, metres, y down from the ground.
 - **What touches shares its depth**: a wall pushed, a stream poured, a table leaned on stand within .1 of the figure's `z`; half a metre
   apart, a hand visibly misses.
+- **Hang things on a wall, never draw them into it.** A building seen close is `N.front(s, {style})`, a room `N.room`; its door
+  (`s.thing('door', {z: s.wallZ - .04})`), each window, picture, plate and shelf is its own thing on it, because only then can toon_qa see
+  that a name plate lies half over a window. Leave a hand's breadth between two of them; a timbered wall takes a window between its posts
+  (`s.posts`). What is really fixed to the other says so: `{on: 'the house'}`.
 - A city gate is `N.wall(s, {z, style, gate: 0, tower: 1})`; a ship or a roof on fire is `N.fire(s, {x, z, y, h, logs: 0})`. Snow, desert, the sea floor and
   the moon bring their own ground; `col` changes it.
 - **A photograph, painting or render as the place**: `const o = {hor, feet, tall}` (shares of the picture's height: its horizon, the line
@@ -138,10 +142,12 @@ last line at .98 of a landscape frame's height, a second line above it. Below .8
 
 ## 7. Before anyone sees it
 1. `python3 scripts/toon_qa.py <film_dir>` (seconds): sliding, floating, jumping, trembling, a pose or a label that changes in one frame, too fast for
-   the frame rate, cut or covered faces, a body bent as none bends, a hand short of what it holds, a word or a caption over a face, a bubble or an edge;
+   the frame rate, cut or covered faces, a body bent as none bends, a hand short of what it holds, a word or a caption over a face, a bubble or an edge,
+   one thing lying over part of another, writing half hidden;
    `film_qc.py` runs it too. A LOOK is opened on the frame, and played: a still shows no jitter.
-2. A sheet of every shot at its turn and at its end, then five full-size frames. Ask of each: who, where, what just happened, without the words?
-   Is a hand over a face, a bubble over the one who speaks, a caption over a window?
+2. A sheet of every shot at its turn and at its end, then the settled frame of EVERY shot at full size: on a sheet a plate over a window does not show,
+   and a user finds it in the first viewing. Ask of each: who, where, what just happened, without the words? Which thing covers PART of another? What
+   does the frame's side cut? What far away grows out of a head? What touches the words? What is under or behind a card that came up?
 3. Counted and dated: parts of every object, side of a robe, number of men, order of events. Give `agents/fact-checker.md` the sheet and
    `film.js`, not only the words: in the first three films every number was right and the faults were in the pictures (armour 150 years
    early, a skull still in the cliff a year after it was dug out, a bookcase in a poor family's room).

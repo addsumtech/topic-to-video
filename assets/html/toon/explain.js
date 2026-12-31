@@ -16,7 +16,7 @@
 
   class Explain {
     constructor(s, o = {}) { this.s = s; this.t = o.t == null ? s.t : o.t; this.k = Math.min(s.W, s.H) / 1080; this.font = o.font || s.font; this.col = o.col || {hot: '#c23b30', cool: '#3f77b5', ok: '#5f8f5a', paper: '#fdfbf4', ink: T.INK}; this.words = []; s.g.setTransform(1, 0, 0, 1, 0, 0); }
-    pen(k = 1) { return new Pen(this.s.g, {px: 1, K: 330 * this.k * k, light: [-.6, -.8], shade: .45, shadeCol: '#a59db4', tint: rgb, font: this.font}); }
+    pen(k = 1) { return new Pen(this.s.g, {over: this.s, px: 1, K: 330 * this.k * k, light: [-.6, -.8], shade: .45, shadeCol: '#a59db4', tint: rgb, font: this.font}); }
     // a word, readable on whatever it lies on: ink on a light place, paper on a dark one, with an edge of the other tone
     text(str, x, y, size, o = {}) { const g = this.s.g; let px = size * this.k; if (o.u != null && o.u <= .01) return; g.save(); g.globalAlpha = o.u == null ? 1 : clamp(o.u * 1.4); const al = o.align || 'center', face = () => { g.font = `${o.weight || 700} ${px}px ${this.font}`; return g.measureText(str).width; }; g.textAlign = al; g.textBaseline = 'middle'; let w = face(), box = null, dark = o.on == null ? 0 : luma(o.on) < .45;
       const M = g.getTransform(); if (M.a === 1 && !M.e && !M.f) {      // on the frame itself: a word too long for it is set smaller, one that would run off its edge comes in
