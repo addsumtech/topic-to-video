@@ -438,7 +438,7 @@ def test_a_face_goes_on_any_pose_and_shows_under_any_hat(page):
 @needs_chrome
 def test_the_butt_of_a_pole_rests_on_the_ground_and_never_goes_into_it(page):
     """a spear was drawn a fixed length below the hand, so whoever held it low stood it in the earth"""
-    q = page("""const cv = document.createElement('canvas'); cv.width = cv.height = 900; const g = cv.getContext('2d'), pen = new T.Pen(g, {px: 500}), LOW = {spear: .42, ji: .42, glaive: .40, pike: .42, hoe: .22}, keep = {}, out = [], who = T.person({id: 'a'});
+    q = page("""const cv = document.createElement('canvas'); cv.width = cv.height = 900; const g = cv.getContext('2d'), pen = new T.Pen(g, {px: 500}), LOW = {spear: .42, ji: .42, glaive: .40, guandao: .40, pike: .42, hoe: .22}, keep = {}, out = [], who = T.person({id: 'a'});
       for (const k in LOW) { keep[k] = T.PROPS[k]; T.PROPS[k] = (p) => { const m = p.g.getTransform(); out.push([k, (m.d * LOW[k] + m.f - 700) / 400, m.d > .35 * 400]); }; }
       try { for (const k in LOW) for (const pose of ['stand', 'proud', 'guard', 'hold', 'kneel', 'crouch', 'point']) for (const s of ['l', 'r']) { g.setTransform(1, 0, 0, 1, 450, 700); pen.at(0, 0, 400, 0, () => T.figure(pen, who, T.P(pose), 0, {props: {[s]: k}})); } } finally { Object.assign(T.PROPS, keep); }
       return out;""")
@@ -453,3 +453,30 @@ def test_a_front_is_a_wall_to_hang_things_on_in_every_style(page):
       try { N.front(s, {style: 'glass'}); } catch (e) { out.err = e.message; } return out;""")
     assert "brick stone plaster boards" in q.pop("err")
     assert all(abs(z - 1.98) < 1e-6 and n == 0 for z, n in q.values()), q
+
+
+@needs_chrome
+def test_a_beard_has_its_own_colour_and_the_emperor_twelve_strings(page):
+    """`beardCol` was taken without a word and never drawn, so an old man could not have a white beard under a dark
+    hat; and the crown had nine strings of beads, which were a crown prince's"""
+    n = page("""const cv = document.createElement('canvas'); cv.width = cv.height = 500; const g = cv.getContext('2d'), pen = new T.Pen(g, {px: 400}), RED = '#ff0000';
+      const red = (who) => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 500, 500); g.setTransform(400, 0, 0, 400, 250, 480); pen.at(0, 0, 1, 0, () => T.figure(pen, T.person(who), T.P('stand'), 0, {})); const d = g.getImageData(0, 0, 500, 500).data; let k = 0; for (let i = 0; i < d.length; i += 4) k += d[i] - d[i + 1] > 90; return k; };
+      const out = Object.keys(T.BEARDS).map((beard) => [beard, red({id: 'a', beard}), red({id: 'b', beard, beardCol: RED})]);
+      let strings = 0; const line = T.Pen.prototype.line; T.Pen.prototype.line = function (q, o) { if (o && o.w === .0032) strings++; return line.call(this, q, o); }; try { red({id: 'c', hat: 'mianliu'}); } finally { T.Pen.prototype.line = line; }
+      return [out, strings];""")
+    assert [b for b in n[0] if b[2] <= b[1] + 5] == []
+    assert n[1] == 12
+
+
+@needs_chrome
+def test_water_is_blue_under_a_red_sky_and_an_old_door_has_no_knob(page):
+    """a river at dusk took the horizon's colour alone and read as sand; a thatched house of the third century had a
+    panelled door with a brass knob"""
+    q = page("""const cv = document.createElement('canvas'); cv.width = 960; cv.height = 540; const g = cv.getContext('2d'), s = new T.Stage(g, {W: 960, H: 540}), N = T.places, out = {};
+      for (const light of Object.keys(T.LIGHT || {noon: 1, dusk: 1, dawn: 1, night: 1})) { try { s.begin(0, {light, cam: {x: 0, tall: .3, y: .7, at: 0}}); } catch (e) { continue; } if (!s.L.sky) continue; N.sky(s, {seed: 1}); N.water(s, {z0: -50}); s.end(); const near = g.getImageData(480, 530, 1, 1).data; g.fillStyle = s.L.sky[2]; g.fillRect(0, 0, 4, 4); const sky = g.getImageData(1, 1, 1, 1).data; out[light] = [near[2] - near[0], sky[2] - sky[0]]; }
+      const knob = (o) => { let n = 0; const dot = T.Pen.prototype.dot; T.Pen.prototype.dot = function (x, y, r, c, w) { if (c === '#d9b45b') n++; return dot.call(this, x, y, r, c, w); }; try { s.begin(0, {light: 'noon', cam: {x: 0, tall: .3, y: .7, at: 0}}); N.house(s, Object.assign({style: 'thatch', x: 0, z: 4}, o)); s.end(); } finally { T.Pen.prototype.dot = dot; } return n; };
+      return [out, knob({}), knob({door: 'planks'})];""")
+    warm = {k: v for k, v in q[0].items() if v[1] < -40}
+    assert warm, q[0]
+    assert all(near > sky + 40 for near, sky in warm.values()), warm
+    assert q[1] >= 1 and q[2] == 0

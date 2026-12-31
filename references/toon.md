@@ -41,7 +41,7 @@ const X = T.explain(s, {t}); X.name(rec, 'Mary Anning', {u});
   who stands near; lamps, flames, screens and lit windows shine by themselves. A light of your own: `{from: 'indoor', amb: '#ffe9cf', haze: '#cdb48c'}`.
 - **places** (`N = T.places`): sky birds ridge skyline ground patch water cliff deep space tree trees house hall wall tent fire smoke
   boat cart hollow pour room front window onWall picture board plank table chair shelf lampstand weather mist. They are parts, not scenes: say WHERE and WHEN with
-  one thing near, one with the subject, one far. `hollow` is the inside of anything (a cave, dough, a cell, a hull). What is missing:
+  one thing near, one with the subject, one far. `hollow` is the inside of anything (a cave, dough, a cell, a hull). A house before panelled doors: `N.house(s, {door: 'planks'})`. What is missing:
   `s.put({x, z}, (pen) => ...)`, metres, y down from the ground.
 - **What touches shares its depth**: a wall pushed, a stream poured, a table leaned on stand within .1 of the figure's `z`; half a metre
   apart, a hand visibly misses.
@@ -66,6 +66,7 @@ const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: '
 - **Told apart by three things visible when small**: what is on the head, ONE colour, one object. Same signals in every shot. Check
   with a line-up of the whole cast at the size of the widest shot; two that can be confused get a different head, not a detail.
 - Lists: `T.HATS HAIR BEARDS OUTFITS PROPS POSES BUILDS`. A wrong name or field is an error that prints the right ones.
+  Somebody seen young and old is two people (`hairCol`, `beardCol`, `tall`): over forty years a face that stays the same is wrong.
 - **Clothes and objects are claims.** Period and rank are checked like a fact (closing side of a robe, stirrups, armour, crops, a
   weapon a novel gave someone). A preset is ONE period's cut: `legion` is the Empire's banded plate (the Republic: `armour: 'mail'` and the
   shield `{kind: 'scutum', oval: 1}`), `hoplite` classical Greece, `knight` a tabard over mail, about 1200-1300, `soldier` East Asian lamellar.

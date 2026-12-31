@@ -121,9 +121,9 @@ SOUNDS = {
     "signal": ("a radio message", lambda r: seq([(k * .10, glide(r, .06, 1500, 1540, 20, 1)) for k in range(4)])),
 }
 # what is walked on: (the tone's pitch, its share, the grit's band)
-FLOORS = {"earth": (118, .8, 300, 2200), "stone": (190, .7, 900, 5200), "wood": (150, 1.0, 400, 2400), "sand": (90, .25, 700, 4200), "grass": (100, .35, 1200, 5600), "snow": (95, .2, 1600, 7000), "water": (120, .2, 400, 3400)}
+FLOORS = {"earth": (118, .8, 300, 2200), "stone": (190, .7, 900, 5200), "wood": (150, 1.0, 400, 2400), "sand": (90, .25, 700, 4200), "grass": (100, .35, 1200, 5600), "snow": (95, .2, 1600, 7000), "mud": (84, .5, 220, 1700), "water": (120, .2, 400, 3400)}
 # the air of a place: (what it is, band, how it moves: swell seconds, depth)
-BEDS = {"room": ("a quiet room", (70, 420), 9, .15), "wind": ("open country", (160, 900), 5, .6), "sea": ("waves on a shore", (180, 2600), 6.5, .85), "rain": ("rain", (900, 8000), 7, .15), "street": ("a town, far", (90, 900), 4, .3),
+BEDS = {"room": ("a quiet room", (70, 420), 9, .15), "wind": ("open country", (160, 900), 5, .6), "sea": ("waves on a shore", (180, 2600), 6.5, .85), "rain": ("rain", (900, 8000), 7, .15), "river": ("a wide river, slow", (240, 1700), 3.4, .3), "street": ("a town, far", (90, 900), 4, .3),
         "night": ("night, crickets", (120, 500), 8, .3), "deep": ("under water", (40, 260), 5, .5), "space": ("no air: a low hum", (45, 160), 11, .3), "crowd": ("many people, far", (250, 1500), 3, .35), "fire": ("a fire", (120, 1600), 1.1, .4)}
 
 

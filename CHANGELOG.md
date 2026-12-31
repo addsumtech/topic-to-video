@@ -58,6 +58,10 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
 - **An animal moves as its kind can.** An elephant keeps a foot on the ground and does about 24 km/h; asked to gallop, the kit says so. It had galloped at 56.
 - **Captions change at every sentence**, so the next one is not given away, and a phrase does not end on "the" or "your".
 - **A caption is sized by how tall its letters are**, not by the number in the font: a round face at 56 px stood 50 px tall and was red after the render.
+- **From making the first long one, 11 minutes on the Three Kingdoms.** A beard takes its own colour (`beardCol` was accepted and never drawn, so an old man
+  kept a black one), the emperor's crown has its twelve strings of beads, a thatched house can have a plank door, there is a `guandao` for the temple statue,
+  and water is the colour of the sky overhead near the viewer: a river under a red sky was sand.
+  A river has its own air and mud its own step (`bed: 'river'`, `floor: 'mud'`).
 
 ### From an independent check of the whole skill
 A delivered film was copied, nine faults were put into it, and five were named; the instructions were read as a newcomer would. What was found:
