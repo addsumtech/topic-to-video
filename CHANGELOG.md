@@ -44,6 +44,8 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
   hidden (SIGN), for a caption over the edge of a thing or hard against it, and for anything drawn over the picture that touches it; it points at a thing cut by the frame's side and at one that
   grows out of a head. A building's outside is a wall to hang things on (`N.front`), a spear's butt rests on the ground whoever holds it, and
   a door's panels close up as it opens. An archer's elbow no longer jumps to its other side in one frame.
+- **The copy to send is encoded once, not twice.** For a long film the first pass ran to its end only to find it was too large (ten minutes of an eleven-minute film's
+  delivery); it now stops at the limit, and a copy that is not the whole film is an error.
 - **Sources can be captured side by side.** Several `sources.py fetch` at once wrote over each other's lines and left an index that could not be
   read, which every later step took for "nothing captured". One writer at a time now, and a damaged index is an error.
 - **Delivery no longer times out on a heavy film.** `film_deliver.py` read a whole film's captions from the page in one call; it now asks for a few

@@ -183,6 +183,7 @@ def test_a_share_copy_is_made_beside_the_master_and_capped(tmp_path):
     sh.unlink()
     out = fd.share(str(d / "final.mp4"), cap_mb=0.01)
     assert os.path.getsize(out) < os.path.getsize(d / "final.mp4") * 4      # it ran the capped encode and finished
+    assert abs(fd.video_seconds(out) - fd.video_seconds(str(d / "final.mp4"))) < .2      # the first pass stops at the cap; what is delivered is whole
 
 
 def test_deliver_hands_over_the_share_copy_and_the_credits_when_the_film_has_them(tmp_path):

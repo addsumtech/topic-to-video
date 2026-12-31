@@ -414,6 +414,11 @@ def video_fps(video):
     return float(r[0]) / float(r[1])
 
 
+def video_seconds(video):
+    return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video],
+                                capture_output=True, text=True).stdout.strip())
+
+
 def share(video, cap_mb=SHARE_CAP_MB):
     """`<video stem>.share.mp4`: the same film small enough to send or host (CRF 19, the master's own sound, faststart), re-encoded
     to a bitrate under `cap_mb` when that is still larger. Kept while it was made of this very film. Returns its path.
@@ -430,13 +435,14 @@ def share(video, cap_mb=SHARE_CAP_MB):
             "-profile:v", "high", "-vf", _c.BT709_VF, "-c:a", "copy",      # a second lossy pass gains nothing
             "-movflags", "+faststart"]
     try:
-        subprocess.run(base[:8] + ["-crf", crf_at(SHARE_CRF, video_fps(video))] + base[8:] + [tmp], check=True)
-        if os.path.getsize(tmp) > cap_mb * 1e6:
-            dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video],
-                                       capture_output=True, text=True).stdout.strip())
+        subprocess.run(base[:8] + ["-crf", crf_at(SHARE_CRF, video_fps(video))] + base[8:] +
+                       ["-fs", str(int(cap_mb * 1e6)), tmp], check=True)      # over the cap it stops there: an eleven-minute film was encoded whole, ten minutes, to learn that
+        if os.path.getsize(tmp) > cap_mb * .97e6:
+            dur = video_seconds(video)
             kbps = max(300, int(cap_mb * 8e3 * 0.95 / dur) - AAC_KBPS)
             subprocess.run(base[:8] + ["-b:v", "%dk" % kbps, "-maxrate", "%dk" % kbps, "-bufsize", "%dk" % (2 * kbps)] + base[8:] + [tmp],
                            check=True)
+        assert abs(video_seconds(tmp) - video_seconds(video)) < .5, "the share copy is not the whole film"
         os.replace(tmp, out)
         made_from.note(d, os.path.basename(out), {vname: made_from.stamp(video)}, cap_mb=cap_mb)
     finally:
