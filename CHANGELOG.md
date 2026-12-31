@@ -29,6 +29,10 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
   reads a long film side by side.
 - **More faults are seen**: a post or a trunk that grows out of a head, feet on a thing that is not there, a letter the film's type lacks (a rare Chinese name was drawn in
   some other face without a word).
+- **What misled a newcomer is gone.** A fresh agent made a vertical Chinese film from the guide alone and listed every trap. A face given on the wrong scale, a person given as a
+  height and a miscounted word are now errors that say the right way; `toon_list.py stage | explain | pen | film` answers what it had read the source for; the guide
+  says where the words stand in a vertical frame and how to stage round them; feet follow a slope (`T.go({slope})`), hands go on pushing while the legs walk, a lantern
+  hangs from the hand, a sitting cat breathes and blinks.
 - **Captions keep to the light under them.** Their colour was asked once a shot, so in one that goes dark the last words stood black on black. It is now asked for each
   caption, when it is first drawn (a page of 143 shots no longer takes half a minute to open), and `toon_qa.py` is red for letters as dark or as light as their ground.
 - **Acting in one line** (`T.play`), a finished frame that becomes a plate in a book (`s.plate`), whole frames side by side (`s.plates`), farmed land behind a

@@ -4,6 +4,7 @@
     python3 scripts/toon_list.py                    # the names, by kind
     python3 scripts/toon_list.py room window plank  # everything about these: options, notes, size, the words that find a thing
     python3 scripts/toon_list.py place | thing | person | light | define | sound
+    python3 scripts/toon_list.py stage | explain | pen | film      # what s., X., a pen and F. can do, with their arguments
 
 Options are the ones the code really reads, so this cannot be out of date. An unknown name prints the nearest ones.
 WHY. The first newcomer to the kit spent most of the time reading its source to learn that a room has a `wainscot`.
@@ -15,7 +16,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 KIT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "html", "toon")
-KINDS = ("place", "thing", "person", "light", "define", "sound")
+KINDS = ("place", "thing", "person", "light", "define", "sound", "stage", "explain", "pen", "film")
+STAGE = ("begin", "put", "person", "beast", "crowd", "shadowOn", "end", "at", "span", "plate", "plates")          # what a film calls; the rest is the stage's own
+MARKS = ("say", "name", "label", "arrow", "ring", "under", "strike", "number", "card", "dim", "text")
+INKS = ("shape", "line", "cord", "dash", "oval", "dot", "text", "inside", "glow", "at", "flip")
 
 
 def _src(name):
@@ -100,6 +104,31 @@ def table(src, name):
     return list(dict.fromkeys(names))
 
 
+def methods(name, cls, want=None):
+    """[(method, its arguments with the options `o` stands for, the note above it)] of a class of the kit"""
+    lines = _src(name).split("\n")
+    a = next(i for i, x in enumerate(lines) if re.match(r"  class %s\b" % cls, x))
+    z = next(i for i in range(a, len(lines)) if lines[i] == "  }")
+    heads = [i for i in range(a + 1, z) if re.match(r"    \w+\(.*\) \{", lines[i])]
+    out = []
+    for i, j in zip(heads, heads[1:] + [z]):
+        m = re.match(r"    (\w+)\(((?:[^()]|\([^()]*\))*)\) \{", lines[i])
+        if not m or m.group(1) == "constructor" or (want and m.group(1) not in want):
+            continue
+        k = i
+        while lines[k - 1].startswith("    // ") and "----" not in lines[k - 1]:
+            k -= 1
+        o = _opts("\n".join(lines[i:j]))
+        args = [q.split("=")[0].strip() for q in re.sub(r"\{[^}]*\}", "{}", m.group(2)).split(",") if q.strip()]
+        out.append((m.group(1), ", ".join("{%s}" % ", ".join(o) if q == "o" else q for q in args), " ".join(x.strip()[3:] for x in lines[k:i])))
+    return out
+
+
+def head(name):
+    """the examples a file of the kit opens with"""
+    return "\n".join(x[3:] for x in _src(name).split("*/")[0].split("\n")[1:] if x.startswith(" *"))
+
+
 def person():
     return {"hat": table("people", "HATS"), "hair": table("people", "HAIR"), "beard": table("people", "BEARDS"), "outfit": table("people", "OUTFITS"),
             "build": table("people", "BUILDS"), "pose": table("people", "POSES"), "act (Toon.A)": table("people", "A"), "prop": table("people", "PROPS")}
@@ -107,7 +136,10 @@ def person():
 
 def define():
     m = re.search(r" \* o: \{h: another height.*?(?=\n \*/)", _src("things"), re.S)
-    return "\n".join(x.strip(" *") for x in m.group(0).split("\n"))
+    pens = {"a": "[x, y, x, y, ...]", "c": "colour", "w": "width", "k": "scale", "s": "'text'"}
+    return "\n".join([x.strip(" *") for x in m.group(0).split("\n")] + [
+        "  d.%s(%s)" % (n, ", ".join("{rad: corner, shade: 0 flat, ink: 0 no contour, inkCol, rot, curve, max}" if q.startswith("{") else "turned (radians)" if (n, q) == ("g", "a") else pens.get(q, q) for q in re.split(r", (?![^{]*\})", takes)))
+        for n, takes, _ in methods("things", "Draw") if n not in ("n", "dep")])
 
 
 def sounds():
@@ -168,6 +200,16 @@ def main(argv):
                   "the distance fades into, reach how many metres that takes")
         elif a == "define":
             print(define())
+        elif a in ("stage", "explain", "pen"):
+            cls, pre, want, src = {"stage": ("Stage", "s", STAGE, "stage"), "explain": ("Explain", "X", MARKS, "explain"), "pen": ("Pen", "pen", INKS, "pen")}[a]
+            print({"stage": "s = new Toon.Stage(ctx, {W, H, font}); s.thing(name, {x, z, y, h, on, lit, ...}) as `toon_list.py <name>` says; metres, x to the right, z away from us, y up. "
+                            "s.W s.H the frame, Toon.home the caption's box [x0, y0, x1, y1]",
+                   "explain": "X = Toon.explain(s, {t}) after s.end(); pixels of the frame; who = what s.person returned; u 0..1 as it arrives",
+                   "pen": "the pen of s.put({x, z}, (pen) => ...): metres, x to the right, y DOWN from the ground (so up is negative)"}[a])
+            for n, takes, note in methods(src, cls, want):
+                print("%s.%s(%s)%s" % (pre, n, takes, "\n    " + note if note else ""))
+        elif a == "film":
+            print(head("film"))
         elif a == "sound":
             print("\n".join("%-10s %s" % q for q in sounds().items()))
         elif show(a, P, H):

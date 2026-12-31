@@ -6,7 +6,7 @@ frame a function of `t`: `pen.js` the ink, `people.js`, `stage.js` one place wit
 library, `explain.js` bubbles and marks, `film.js` clock and captions. **Start with** `python3 scripts/toon_new.py <film_dir> [--size 1080x1920] [--from
 <series folder>]`: the film's own copy of the kit, a page that runs, the staging table with the script's lines. `assets/html/toon/starter.html` is a small
 film to read. **What there is and what each part takes**: `python3 scripts/toon_list.py` (all names), `toon_list.py room
-window tree` (their options), `place | person | light | define | sound`. Ask it, do not read the source.
+window tree` (their options), `place | person | light | define | sound | stage | explain | pen | film` (every function with its arguments). Ask it, do not read the source.
 
 **Why it works, and what it must therefore do.** The drawing is simple so the viewer reads the BODY: who wants what, who is
 afraid, what just went wrong. A figure that only stands beside a caption wastes the style. Every line of the script becomes
@@ -55,7 +55,7 @@ const X = T.explain(s, {t}); X.name(rec, 'Mary Anning', {u});
 - **cam**: `tall` = the share of the frame a 1.7 m person fills (.12 a landscape with people, .40 acting, .60 a face); `at` metres up
   is held at `y` of the frame; `eye` the eye's height (a high eye, 6 or more, is a plan). One metre is `k = tall * H / 1.7` px at z 0, so the
   feet stand at `y * H + at * k` and the horizon at the feet minus `eye * k`. **Simplest: `at: 0`, then `y` IS the line the feet stand on** (`{tall: .42, at: 0, y: .84}`
-  landscape, `y: .90` vertical). `T.Stage.mix(a, b, u)` moves between two.
+  landscape; vertical: §6). `T.Stage.mix(a, b, u)` moves between two.
 - **light**: day noon dawn dusk overcast storm night snow desert indoor lamplit sea space paper. At night a lamp in `lamps` lights
   who stands near; lamps, flames, screens and lit windows shine by themselves. A light of your own: `{from: 'indoor', amb: '#ffe9cf', haze: '#cdb48c'}`.
 - **places** (`N = T.places`): sky birds ridge skyline ground patch water cliff deep space tree trees house hall wall palisade ruin bluff tent fire smoke
@@ -71,7 +71,7 @@ const X = T.explain(s, {t}); X.name(rec, 'Mary Anning', {u});
 - **Hang things on a wall, never draw them into it.** A building seen close is `N.front(s, {style})`, a room `N.room`; its door
   (`s.thing('door', {z: s.wallZ - .04})`), each window, picture, plate and shelf is its own thing on it, because only then can toon_qa see
   that a name plate lies half over a window. Leave a hand's breadth between two of them; a timbered wall takes a window between its posts
-  (`s.posts`), and nobody stands where a post or a trunk runs up out of a head. What is really fixed to the other says so: `{on: 'the house'}`.
+  (`s.posts`), and nobody stands where a post or a trunk runs up out of a head. What is really fixed to the other says so: `{on: 'the house'}`; that a lamp or a screen shines is `lit: 1`.
 - A city gate is `N.wall(s, {z, style, gate: 0, tower: 1})`; a ship or a roof on fire is `N.fire(s, {x, z, y, h, logs: 0})`. Snow, desert, the sea floor and
   the moon bring their own ground; `col` changes it.
 - **A photograph, painting or render as the place**: `const o = {hor, feet, tall}` (shares of the picture's height: its horizon, the line
@@ -103,8 +103,8 @@ const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: '
   mats until about 900). Rough dates: they say where to look, a source decides.
 - **Whose hand**: `l` `r` are the viewer's sides, so somebody facing us has the RIGHT hand at `l`. `props: T.arms('spear', 'shield', {side, flip})` gives
   the weapon to the right hand and the shield to the left arm however they stand (`side: 1` walking past or on guard). A drawn person claims nothing about a real face.
-- **Things that act**: `T.person({as: 'smartphone'})`, or `{as: {thing: 'alarm_clock', face: [x, y, r], plate, live: (t) => ({time}), legs: 0},
-  limb: '#e9e4d6'}`: any library object with limbs and a face; every pose, gait and act below works on it. What changes while it plays (a clock's hands, how
+- **Things that act**: `T.person({as: 'smartphone'})`, or `{as: {thing: 'alarm_clock', face: [0, .5, .3], plate, live: (t) => ({time}), legs: 0},
+  limb: '#e9e4d6'}`: any library object with limbs and a face (`face`: x, y, radius in parts of its height, y up); every pose, gait and act below works on it. What changes while it plays (a clock's hands, how
   full it is) goes in `live`, never into a new `T.person` each frame, which is a new actor each frame. On a dark ground give `limb`.
 
 ## 4. Acting
@@ -124,10 +124,11 @@ s.person(who, T.play([[0, 'read'], [cue - .1, P('shock', {yaw: .8}), .16, 'snap'
   stands out like a wing; an idle hand rests on something (a hip, a knee, the table). `T.anatomy` lists what no body does; toon_qa's JOINT is red for it.
 - **A hand on a point of the stage**: `P('push', {hrA: T.reach({x, tall, flip}, X, Y), wr: 1})`, X and Y in metres, Y up; `hlA`, `wl` the other.
 - **React on the word, a tenth early**; one strong pose per idea, held until it is read. Snap into surprise, ease into sadness.
-  Everybody who hears something reacts, one after another, not together.
+  Everybody who hears something reacts, one after another, not together. A reaction needs over half a second before the cut, or it is not seen.
 - Without `T.play`: `A.alive` on everybody (breath, blinks); `A.talk` for the speaker; `laugh cry nod no wave write type cheer ride look hit shiver eat blow`.
 - **Walking**: `const g = T.go({x0, x1, t0, gait, tall})`; `s.person(who, (t) => g.apply('stand', t), {x: g.x(t)})`. Footprints come first,
-  so no foot slides. Gaits walk stroll march sneak run limp; `back: 1` steps backwards. A child's steps are their
+  so no foot slides. Gaits walk stroll march sneak run limp; `back: 1` steps backwards. Hands that push or carry keep their pose: `g.apply('push', t, {arms: 0})`. Uphill:
+  `T.go({..., slope: .3})` with `y: g.y(t), on: 'the ramp'`. Side-on everybody faces right; `flip: 1` turns them left. A child's steps are their
   own length with `who` in place of `tall`. Somebody goes for a reason the viewer sees: a run there and back is a riddle. Never slide a figure with `x: lerp(...)`;
   one that is carried says by what: `{on: 'cart'}`.
 - **From behind** is `P('stand', {back: 1})`: hair, hat and clothes have their backs drawn, so a leader can look at an army with us. Turn somebody round in
@@ -158,9 +159,12 @@ s.person(who, T.play([[0, 'read'], [cue - .1, P('shock', {yaw: .8}), .16, 'snap'
 `Toon.film({font, shots: [{id, from: 'l03' | ['l03', 'skull'] | 12.4, draw(t, F) {...}, bed: 'sea', floor: 'sand', sounds: (F) => [[F.cue('l03', 'skull'), 'crack', -15]]}]})`
 reads `timeline.json`, cuts just before the word, and sets the captions in their one home, sentence by sentence: across the middle, its
 last line at .98 of a landscape frame's height, a second line above it. Below .88 of the height keep one tone and no edges.
-- **Cues are words**, `F.cue(line, word)`, never typed seconds: a re-voiced line re-times itself.
-- **Another frame size** is composed again. Vertical: `<meta name="film-size" content="1080x1920">`, the actors under the caption (feet near
-  y 1650), the sky, a satellite, a board over it; the middle is quiet. A building met in the street stands behind the words: raise the eye
+- **Cues are words**, `F.cue(line, word)`, never typed seconds: a re-voiced line re-times itself. A word said twice: `'word#2'` is the second time; in Chinese give a
+  longer piece of the sentence.
+- **Another frame size** is composed again. Vertical (`toon_new.py --size 1080x1920`): the words stand in the middle, y 1130-1260 of 1920, and everything is staged round
+  them. **Actors above** (`cam: {tall: .26, at: 0, y: .57}`): most room; the ground runs on under the words, and something near that belongs fills the lower third (a rug, a
+  table's edge, water, a second row of people). **Actors below** (feet near `y: .86`, no taller than .18): the sky, a sign, a cross-section over the words. A square
+  has the landscape's home. A building met in the street stands behind the words: raise the eye
   (`eye: 5.6`) so the ground runs up behind them and the building stands above, or push it to a side.
 - **Another language**: `font: 'Baloo, Kai'` with an `@font-face` for each (`toon_new.py` does it for a Chinese script). The bundled Chinese faces hold about
   7,460 common simplified characters: a rare name or traditional writing needs a whole face, openly licensed, beside the page. LETTER is red for every letter the
@@ -180,6 +184,7 @@ last line at .98 of a landscape frame's height, a second line above it. Below .8
 2. A sheet of every shot at its turn and at its end (`film_frames.py <film_dir> --at all --out work/all`), then the settled frame of EVERY shot at full size: on a sheet a plate over a window does not show,
    and a user finds it in the first viewing. Ask of each: who, where, what just happened, without the words? Which thing covers PART of another? What
    does the frame's side cut? What far away grows out of a head? What touches the words? What is under or behind a card that came up?
+   Does every hand touch what it moves, every cord end in something? Somebody waiting unseen behind a wall is drawn only from the moment they come.
 3. Counted and dated: parts of every object, side of a robe, number of men, order of events. Give `agents/fact-checker.md` the sheet and
    `film.js`, not only the words: in the first three films every number was right and the faults were in the pictures (armour 150 years
    early, a skull still in the cliff a year after it was dug out, a bookcase in a poor family's room).

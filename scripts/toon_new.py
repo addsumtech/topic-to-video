@@ -55,7 +55,7 @@ const T = Toon, N = T.places, P = T.P, on = T.on, C = window.CAST, cv = document
 const s = new T.Stage(cv.getContext('2d'), {W, H, font: '%(font)s'});
 Toon.film({font: '%(font)s', shots: [
   {id: 'first', from: 0, draw(t, F) {
-    s.begin(t, {light: 'day', cam: {x: 0, tall: %(tall)s, at: 0, y: %(y)s, eye: 1.5}});      // feet at %(y)s of the height
+    s.begin(t, {light: 'day', cam: {x: 0, tall: %(tall)s, at: 0, y: %(y)s, eye: 1.5}});      // feet at %(y)s of the height%(why)s
     N.sky(s, {birds: 2}); N.ridge(s, {z: 300, h: 60}); N.ground(s, {marks: 'grass'});
     s.person(C.ana, T.play([[0, 'stand'], [F.start + 1, P('shock', {yaw: .8}), .16, 'snap']]), {x: 0}); s.end(); }},
 ]}); })();
@@ -164,7 +164,7 @@ def main(argv):
         '<script src="%s"></script>' % x for x in ["toon/%s.js" % p for p in PARTS] + js),
         "faces": "".join("@font-face{font-family:%s;src:url(%s)%s}" % (n, f, ";font-weight:400 800" if n == "Baloo" else "") for n, f in faces.items())})
     who = "ana" if "cast.js" not in shared else None
-    film = FILM % {"font": ", ".join(faces), "tall": ".42" if W >= H else ".26", "y": ".84" if W >= H else ".90"}
+    film = FILM % {"font": ", ".join(faces), "tall": ".42" if W >= H else ".26", "why": "" if W >= H else ", above the words", "y": ".84" if W >= H else ".57"}
     put("film.js", film if who else film.replace("C.ana", "Object.values(C).find((q) => q && q.b)"))
     put("design/treatment.md", TABLE % ("\n".join("| %s | %s |  |  |  |  |  |" % (i, t.replace("|", "/")) for i, t in lines) or "|  |  |  |  |  |  |  |"))
     print("[toon_new] %s: wrote %s%s" % (d, ", ".join(wrote) or "nothing", "; kept what was there: " + ", ".join(kept) if kept else ""))

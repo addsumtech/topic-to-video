@@ -188,7 +188,9 @@ def test_a_bubble_moves_off_the_captions_home(page, W, H):
 GUIDE = [      # (what the guide says, word for word; what is run with it)
     ("T.arms('spear', 'shield', {side, flip})", "draw(who, 'stand', {props: %s})"),
     ("T.person({as: 'smartphone'})", "draw(%s, 'cheer')"),
-    ("{as: {thing: 'alarm_clock', face: [x, y, r], plate, live: (t) => ({time}), legs: 0},\n  limb: '#e9e4d6'}", "{ const [x, y, r] = [0, .6, .3]; draw(T.person(%s), 'sad'); }"),
+    ("{as: {thing: 'alarm_clock', face: [0, .5, .3], plate, live: (t) => ({time}), legs: 0},\n  limb: '#e9e4d6'}", "draw(T.person(%s), 'sad');"),
+    ("g.apply('push', t, {arms: 0})", "{ const g = T.go({x0, x1, t0}); draw(who, (t) => %s, {x: g.x(t)}); }"),
+    ("`T.go({..., slope: .3})` with `y: g.y(t), on: 'the ramp'`", "{ const g = T.go({x0, x1, t0, slope: .3}); draw(who, (t) => g.apply('stand', t), {x: g.x(t), y: g.y(t), on: 'the ramp'}); }"),
     ("P('push', {hrA: T.reach({x, tall, flip}, X, Y), wr: 1})", "{ const X = 1, Y = 1; draw(who, %s); }"),
     ("T.go({x0, x1, t0, gait, tall})", "{ const g = %s; s.person(who, (t) => g.apply('stand', t), {x: g.x(t)}); }"),
     ("s.beast('horse', g.perf, {x: g.x(t), rider: T.rider(who, perf)})", "{ const g = T.goBeast({x0, x1, t0, gait: 'gallop'}); for (const o of Object.keys(T.OUTFITS)) { const who = T.person({outfit: {kind: o}}); %s; } }"),
@@ -651,3 +653,35 @@ def test_an_update_turns_a_link_into_a_copy_and_leaves_the_skill_alone(tmp_path)
     os.symlink(other, d / "toon")
     assert tn.main([str(d), "--update"]) == 0
     assert not (d / "toon").is_symlink() and (other / "pen.js").read_text() == "theirs" and (d / "toon" / "pen.js").read_text() != "theirs"
+
+
+@needs_chrome
+def test_what_misled_a_newcomer_is_refused_with_the_right_way(page):
+    """a fresh reader of the guide made a film from it (2026-12-31): faces given on the 0-100 grid were not drawn, a person given as `tall` broke far from the mistake,
+    a third argument to F.cue meant something else"""
+    err = lambda js: page("try { %s; return ''; } catch (e) { return e.message; }" % js)  # noqa: E731
+    assert "0-100 grid" in err("T.person({as: {thing: 'jar', face: [0, 50, 30]}})") and err("T.person({as: {thing: 'jar', face: [0, .5, .3]}})") == ""
+    assert "`who`" in err("T.go({x0: 0, x1: 1, t0: 0, tall: T.person({})})")
+    q = page("""const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080; document.body.appendChild(cv); let F; const w = (s) => s.split('').map((c, i) => ({w: c, t: i}));
+      T.film({canvas: cv, timeline: {duration: 9, lines: [{id: 'a', text: 'abcabd', start: 0, end: 6, words: w('abcabd')}]}, shots: [{id: 'x', from: 0, draw(t, f) { F = f; }}]}); await filmReady; seek(1);
+      const tries = (f) => { try { return f(); } catch (e) { return e.message; } }, out = [F.cue('a', 'ab'), F.cue('a', 'ab#2'), F.cue('a', 'ab', 1), tries(() => F.cue('a', 'ab', 2)), tries(() => F.cue('a', 'ab#3'))]; cv.remove(); [...document.querySelectorAll('[data-caption]')].pop().remove(); return out;""")
+    assert q[:3] == [0, 3, 2] and "ab#2" in q[3] and "does not say" in q[4]
+
+
+@needs_chrome
+def test_feet_follow_a_slope_and_hands_that_push_go_on_pushing(page):
+    q = page("""const out = {}; for (const [n, x0, x1, m] of [['up', 0, 3, .3], ['left', 3, 0, .3], ['down', 0, 3, -.4]]) { const g = T.go({x0, x1, t0: 0, slope: m}), f = T.go({x0, x1, t0: 0}); let worst = 0;
+        for (let t = 0; t < g.t1; t += .05) { const a = g.apply('stand', t), b = f.apply('stand', t); for (const k of ['fr', 'fl']) worst = Math.max(worst, Math.abs((a[k][1] - b[k][1]) + g.dir * m * b[k][0])); } out[n] = [worst, g.y(g.t1) - g.y(0)]; }
+      const g = T.go({x0: 0, x1: 3, t0: 0}), p = T.P('push'), a = g.apply('push', 1, {arms: 0}), b = g.apply('push', 1); out.kept = a.hr[0] === p.hr[0] && a.hl[1] === p.hl[1]; out.swung = b.hr[0] !== p.hr[0]; out.legs = a.fr[0] === b.fr[0]; return out;""")
+    assert q["up"][0] < 1e-9 and abs(q["up"][1] - .9) < 1e-6 and abs(q["left"][1] + .9) < 1e-6 and q["down"][0] < 1e-9 and abs(q["down"][1] + 1.2) < 1e-6
+    assert q["kept"] and q["swung"] and q["legs"]
+
+
+def test_the_list_answers_what_a_newcomer_read_the_source_for(capsys):
+    import toon_list as tl
+    assert tl.main(["explain", "stage", "pen", "film", "define"]) == 0
+    out = capsys.readouterr().out
+    for says in ("X.say(who, what, {", "X.arrow(a, b, {", "s.person(who, perf, {", "s.put({}, fn)", "pen.shape(parts, {", "F.cue('l03', 'skull#2')", "d.e(x, y, rx, ry, colour"):
+        assert says in out, says
+    for cls, name, want in (("Stage", "stage", tl.STAGE), ("Explain", "explain", tl.MARKS), ("Pen", "pen", tl.INKS)):
+        assert {n for n, *_ in tl.methods(name, cls, want)} == set(want), cls

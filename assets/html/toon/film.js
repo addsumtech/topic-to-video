@@ -6,10 +6,11 @@
  *     {id: 'end', from: 41.5, draw(t, F) {...}}]});                                    // ...or at a second
  *   F.cue('l03', 'skull')      the second the word begins (a word the line does not have is an error)
  *   F.cue('l03', 'skull', 1)   the second it ends          F.line('l03') -> {start, end, text, words}
+ *   F.cue('l03', 'skull#2')    the second time the line says it
  *   {id, from, draw, bed: 'sea', floor: 'sand', sounds: (F) => [[F.cue('l03', 'skull'), 'crack', -14], ...]}    // what is heard: scripts/toon_foley.py
  *   F.start, F.end             this shot's own              F.on(t, at, d = .3) 0 -> 1 from `at` over d seconds
  * It reads timeline.json (voice_assemble.py), sets window.seek, filmShots and filmReady, and shows the captions of the spoken
- * lines in ONE home, phrase by phrase, in ink or in paper by what lies behind them in that shot (a shot may say
+ * lines in ONE home, phrase by phrase, in ink or in paper by what lies behind them (a shot may say
  * caption: 'paper' | 'ink' | 0). Nothing is laid under them: keep the ground quiet there (ground's and water's `quiet`).
  */
 (function (root) {
@@ -28,7 +29,7 @@
     T.faces = o.font || '';      // the film's own faces, for scripts/toon_qa.py: a letter none of them has is drawn by some face of the machine
     const cv = o.canvas || document.querySelector('canvas'), W = cv.width, H = cv.height, u = Math.min(W, H) / 1080, tall = H > W, L = {}, F = {W, H, line: (id) => { if (!L[id]) throw new Error('Toon.film: no line "' + id + '" in timeline.json; there are ' + Object.keys(L).join(' ')); return L[id]; }, on: T.on};
     const ms = document.querySelector('meta[name="film-size"]'), size = ms ? ms.content : '1920x1080'; if (W + 'x' + H !== size) throw new Error(`Toon.film: the canvas is ${W}x${H} and the page is captured at ${size}: put <meta name="film-size" content="${W}x${H}"> in its head`);
-    F.cue = (id, word, end) => { const l = F.line(id); let n = 0; const k = l.text.toLowerCase().indexOf(String(word).toLowerCase()); if (k < 0) throw new Error('Toon.film: line ' + id + ' does not say "' + word + '": ' + l.text); const last = k + word.length; let hit = null; for (let i = 0; i < l.words.length; i++) { const w = l.words[i], j = l.text.indexOf(w.w, n), a = j < 0 ? n : j; n = a + w.w.length; if (!hit && k < n) { hit = w; if (!end) return w.t; } if (hit && last <= n) return i + 1 < l.words.length ? l.words[i + 1].t : l.end; } return l.start; };
+    F.cue = (id, word, end) => { if (end > 1) throw new Error('Toon.film: F.cue(line, word, 1) is where the word ends; the ' + end + 'th time it is said is F.cue(line, "' + word + '#' + end + '")'); const l = F.line(id); let n = 0; const low = l.text.toLowerCase(), m = /^(.+)#(\d+)$/.exec(String(word)); let k = low.indexOf(String(m ? m[1] : word).toLowerCase()); if (m) { for (let i = 1; i < +m[2] && k >= 0; i++) k = low.indexOf(m[1].toLowerCase(), k + 1); word = m[1]; } if (k < 0) throw new Error('Toon.film: line ' + id + ' does not say "' + word + '": ' + l.text); const last = k + word.length; let hit = null; for (let i = 0; i < l.words.length; i++) { const w = l.words[i], j = l.text.indexOf(w.w, n), a = j < 0 ? n : j; n = a + w.w.length; if (!hit && k < n) { hit = w; if (!end) return w.t; } if (hit && last <= n) return i + 1 < l.words.length ? l.words[i + 1].t : l.end; } return l.start; };
     const cap = document.createElement('div'); cap.setAttribute('data-caption', ''); let px = (o.capSize || 56) * u; const foot = (o.capY || (tall ? .656 : .979)) * H;      // the skill's one home (references/captions.md): its last line ends here
     Object.assign(cap.style, {position: 'absolute', left: W * (tall ? .176 : .15) + 'px', width: W * (tall ? .648 : .70) + 'px', top: foot + 'px', transform: 'translateY(-100%)', textAlign: 'center', whiteSpace: 'pre-line', textWrap: 'balance', font: `700 ${px}px/1.18 ${o.font || 'sans-serif'}`, letterSpacing: o.capSpacing || 'normal'}); document.body.style.margin = 0; document.body.appendChild(cap);
     let shots = [], cues = [];
