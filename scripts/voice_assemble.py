@@ -20,6 +20,11 @@ Chinese line (no spaces) takes say.py's words as they are, after checking they s
 written or as its reading). A clip whose words do not add up stops with the line's id:
 the clock is never guessed.
 
+ONE NARRATOR. A voice model says each line on its own, and a short one can come out as somebody else: in an 11-minute film
+"Go on, pick a winner." was 7 semitones above the rest and 8 dB louder, another line 8 dB softer, and the user heard it as "strange"
+(2026-12-31). Every line is brought to within LEVEL dB of the film's median, and a line more than REGISTER semitones off its median pitch is
+named to be voiced again (the other 78 of 80 lines lay within 2.7). Printed, not a stop: a line may be meant to stand out.
+
 Exit 0 written · 2 usage error, a missing clip, or words that do not match their line.
 """
 import json
@@ -32,9 +37,12 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
+import voice_cast  # noqa: E402
 
 SR = 48000
 WIN = int(0.01 * SR)
+LEVEL = 1.0         # dB a line may lie off the film's median loudness
+REGISTER = 3.0      # semitones a line's median pitch may lie off the film's
 _USAGE = "usage: voice_assemble.py <film_dir> [--gap S] [--seam S] [--end S] [--cap S] [--fps N]"
 
 
@@ -72,6 +80,17 @@ def edit(x, cap, thr=0.006):
     def remap(t):
         return max(0.0, t - a / SR - sum(r for s, r in cuts if s < t))
     return x[a:b][keep], remap
+
+
+def one_voice(clips):
+    """[(id, gain dB, semitones off the film's pitch or None)] of {id: samples}: what makes the lines one narrator"""
+    lv = {k: voice_cast.loudness(x, SR) for k, x in clips.items()}
+    f0 = {k: voice_cast.pitch_of(x[::3], sr=SR // 3) for k, x in clips.items()}
+    m = float(np.median(list(lv.values())))
+    known = [f for f in f0.values() if f]
+    mid = float(np.median(known)) if len(known) > 4 else None             # too few lines: no register to speak of
+    return [(k, float(np.clip(m - lv[k], -15, 15) - np.clip(m - lv[k], -LEVEL, LEVEL)),
+             12 * float(np.log2(f0[k] / mid)) if f0[k] and mid else None) for k in clips]
 
 
 def _norm(w):
@@ -234,9 +253,12 @@ def assemble(film_dir, gap=0.35, seam=0.7, end=2.0, cap=0.28, fps=None):
             t = stop + (gap if held is None else float(held))
     dur = round(stop + end, 3)
     out = np.zeros(int(dur * SR) + SR, np.float32)
-    for t0, x in pieces:
+    for (t0, x), (lid, gain, off) in zip(pieces, one_voice({ln["id"]: x for ln, (_, x) in zip(lines, pieces)})):
+        if off is not None and abs(off) > REGISTER:
+            print("LISTEN  %s: its voice lies %.1f semitones %s the rest of the film, as if somebody else said it. Voice it again "
+                  "(say.py --lines <film_dir>/script.json --only %s)" % (lid, abs(off), "above" if off > 0 else "below", lid))
         i = int(round(t0 * SR))
-        out[i:i + len(x)] += x
+        out[i:i + len(x)] += x * 10 ** (gain / 20)
     out = out[:int(dur * SR)]
     peak = float(np.max(np.abs(out)))
     if peak > 0.95:

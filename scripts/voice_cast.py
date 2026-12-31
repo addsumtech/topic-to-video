@@ -8,8 +8,8 @@ one: "A young man, lively and curious" came out at 113, 159, 196, 211, 157 and 1
 man's voice. A user was offered "a curious woman" and "a young man" and said neither sounded like its description.
 Nothing had measured them. Two things are measured now, the clip AND a line cloned from it, because the lines wander off
 the clip (a woman's clip at 201 Hz gave lines at 176).
-WHAT IT CANNOT SAY: only the pitch is judged (it agreed with Praat within half a semitone on 28 clips). Age, warmth and
-humour are the listener's: describe a voice to the user by what was asked for, and let them hear it.
+WHAT IT CANNOT SAY: only the pitch is judged (it agreed with Praat within half a semitone on 28 clips), and in a film each
+line's loudness beside the lines before it. Age, warmth and humour are the listener's: describe a voice to the user by what was asked for, and let them hear it.
 """
 import argparse
 import os
@@ -22,7 +22,10 @@ import numpy as np
 TRIES = 8
 # A LINE STAYS THE SAME PERSON. Cloned from one clip under one seed, nineteen lines of a film still ran from 172 to 281 Hz
 # (spread 2.3 semitones, two neighbours 8 apart); in the thirteen films their viewer accepted the spread is 0.7-1.6.
-LINE_SEMITONES, LINE_TRIES = 2.5, 4
+# A SHORT LINE STRAYS MOST, and by more than pitch: "Go on, pick a winner." came out 2.7 semitones up AND 8 dB louder, a
+# shout in a quiet story ("the voice sounds strange", 2026-12-31; ten more takes of it ran from 81 to 137 Hz and over
+# 9 dB). So a take is judged on both, and a short line, which costs a second or two, is spoken more often.
+LINE_SEMITONES, LINE_DB, LINE_TRIES, SHORT_LINE, SHORT_TRIES = 2.5, 5.0, 4, 60, 10
 # median pitch in Hz, (lowest, highest). Measured on finished films: men 83-119, women 167-258. The rejected pair stood
 # at 150 ("young man") and 178 ("bright" woman).
 BANDS = {("man", ""): (80, 145), ("man", "low"): (70, 115), ("man", "high"): (100, 145),
@@ -42,11 +45,29 @@ def asked(description):
     return (who[0],) + BANDS[(who[0], how[0] if len(how) == 1 else "")]
 
 
-def pitch(path, lo=65, hi=400, sr=16000):
-    """Median pitch of the voiced parts, in Hz; None when nothing in the clip is voiced."""
+def _read(path, sr=16000):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"],
                          capture_output=True, check=True).stdout
-    x = np.frombuffer(raw, "<i2").astype(float) / 32768
+    return np.frombuffer(raw, "<i2").astype(float) / 32768
+
+
+def loudness(x, sr=16000):
+    """dB of the parts of a clip where the voice sounds; None for a silent one"""
+    n = int(.02 * sr)
+    if len(x) < n:
+        return None
+    e = np.sqrt((x[:len(x) // n * n].reshape(-1, n) ** 2).mean(1))
+    e = e[e > .12 * np.percentile(e, 95)]
+    return float(10 * np.log10((e ** 2).mean())) if len(e) and e.max() > 1e-4 else None
+
+
+def pitch(path, lo=65, hi=400):
+    """Median pitch of a file's voiced parts, in Hz; None when nothing in it is voiced."""
+    return pitch_of(_read(path), lo, hi)
+
+
+def pitch_of(x, lo=65, hi=400, sr=16000):
+    """the same of samples at `sr`"""
     n, hop = int(.05 * sr), int(.01 * sr)
     if len(x) < n:
         return None
@@ -55,7 +76,8 @@ def pitch(path, lo=65, hi=400, sr=16000):
     loud = np.sqrt((fr ** 2).mean(1))
     if loud.max() < 1e-4:
         return None
-    fr, w = fr[loud > .1 * np.percentile(loud, 95)], np.hanning(n)
+    said = loud[loud > .05 * loud.max()]                        # the silence round a short line must not lower the bar for its voice
+    fr, w = fr[loud > .2 * np.percentile(said, 95)], np.hanning(n)
     ac = np.fft.irfft(np.abs(np.fft.rfft(fr * w, 2 * n)) ** 2, 2 * n)[:, :n]
     win = np.fft.irfft(np.abs(np.fft.rfft(w, 2 * n)) ** 2, 2 * n)[:n]
     ac = ac / np.maximum(ac[:, :1], 1e-12) / (win / win[0] + 1e-9)
@@ -115,27 +137,57 @@ def cast(design, said, line, out, generate, seed, tries=TRIES, log=print):
                 os.remove(p)
 
 
+_LEVELS = {}
+
+
+def _level_of_the_others(out):
+    """the median loudness of the lines voiced before this one, beside it; None under four. (Not the clip's own: a user's
+    recording may be far quieter than what the model makes of it.)"""
+    d, ext, got = os.path.dirname(out) or ".", os.path.splitext(out)[1], []
+    for f in sorted(os.listdir(d)):
+        p = os.path.join(d, f)
+        if f.endswith(ext) and ".take" not in f and os.path.abspath(p) != os.path.abspath(out):
+            k = (p, os.path.getmtime(p))
+            if k not in _LEVELS:
+                _LEVELS[k] = loudness(_read(p))
+            got.append(_LEVELS[k])
+        if len(got) == 12:
+            break
+    got = [g for g in got if g is not None]
+    return float(np.median(got)) if len(got) > 3 else None
+
+
 def steady(text, out, ref, generate, seed):
-    """Speak one line from the film's clip; when it comes out further than LINE_SEMITONES from that clip's pitch, speak it
-    again (the next seeds) and keep the nearest. A clip or a line with no pitch to compare is taken as it is."""
+    """Speak one line from the film's clip; when it comes out further than LINE_SEMITONES from that clip's pitch or LINE_DB
+    from the loudness of the film's other lines, speak it again (the next seeds) and keep the nearest. Nothing to compare: it
+    is taken as it is."""
     generate(text, out, ref_audio=ref, seed=seed)
-    home, hz = pitch(ref), pitch(out)
-    if home is None or hz is None:
+    home, level = pitch(ref), _level_of_the_others(out)
+
+    def off(path):
+        x = _read(path)
+        hz, db = pitch_of(x), loudness(x)
+        return (12 * np.log2(hz / home), 0 if level is None or db is None else db - level) if hz and home else None
+
+    def far(d):
+        return max(abs(d[0]) / LINE_SEMITONES, abs(d[1]) / LINE_DB)
+    best = off(out)
+    if best is None:
         return
     base, ext = os.path.splitext(out)
-    take, best = base + ".take" + ext, abs(12 * np.log2(hz / home))
+    take, tries = base + ".take" + ext, SHORT_TRIES if len(text) < SHORT_LINE else LINE_TRIES
     try:
-        for i in range(1, LINE_TRIES):
-            if best <= LINE_SEMITONES:
+        for i in range(1, tries):
+            if far(best) <= 1:
                 return
             generate(text, take, ref_audio=ref, seed=seed + i)
-            hz = pitch(take)
-            if hz and abs(12 * np.log2(hz / home)) < best:
-                best = abs(12 * np.log2(hz / home))
+            d = off(take)
+            if d and far(d) < far(best):
+                best = d
                 os.replace(take, out)
-        if best > LINE_SEMITONES:
-            print("[voice] %s: %.1f semitones from the film's voice after %d takes (the nearest kept): listen to it"
-                  % (os.path.basename(out), best, LINE_TRIES))
+        if far(best) > 1:
+            print("[voice] %s: %+.1f semitones and %+.0f dB from the film's voice after %d takes (the nearest kept): "
+                  "listen to it" % (os.path.basename(out), best[0], best[1], tries))
     finally:
         if os.path.exists(take):
             os.remove(take)

@@ -156,8 +156,9 @@ and do not offer that voice under that description. What a description should be
 or three words of manner. The manner moves the pitch: "warm and friendly, relaxed storyteller" gave a man in 7 draws
 of 7, "lively and curious" or "playful" in 7 of 47 (it pulls a man's voice up into a woman's range). A voice you
 describe is designed on the film's own first lines, whose manner every line then copies. Every line is then held to
-the clip: one that comes out more than 2.5 semitones away is spoken again, up to 4 takes (cloned under one seed, a
-film's lines still ran from 172 to 281 Hz). Only pitch is judged: age, warmth and humour are for the user's ear.
+the film: one that comes out more than 2.5 semitones off the clip, or 5 dB off the lines voiced before it, is spoken
+again, up to 4 takes, 10 for a short line, which strays most (cloned under one seed, a film's lines still ran from 172 to
+281 Hz; a four-word line came out as a shout). Age, warmth and humour are for the user's ear.
 `voice_cast.py <clip> --want "<description>"` measures any clip, whichever engine made it.
 
 **A reference voice** — offered at the same checkpoint: a voice designed from a description (the default) or "use my

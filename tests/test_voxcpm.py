@@ -506,9 +506,35 @@ def test_a_line_far_from_the_films_voice_is_spoken_again(engine, tmp_path, monke
 def test_a_line_that_never_comes_near_keeps_the_nearest_and_says_so(engine, tmp_path, monkeypatch, capsys):
     sp = _script(tmp_path)
     monkeypatch.setenv("FAKE_VOXCPM_HZ", "216")
-    monkeypatch.setenv("FAKE_VOXCPM_DRIFT", "1,1.4,1.3,1.2,1.35,1")
+    monkeypatch.setenv("FAKE_VOXCPM_DRIFT", "1,1.4,1.3,1.2,1.35,1.4,1.4,1.4,1.4,1.4,1.4,1")
     say.main(["--lines", str(sp), "--out-dir", str(tmp_path / "voice")])
     assert abs(voice_cast.pitch(str(tmp_path / "voice" / "L01.mp3")) - 216 * 1.2) < 5
     said = capsys.readouterr().out
     print(said)
-    assert "L01.mp3: " in said and "semitones from the film's voice after 4 takes" in said
+    assert "L01.mp3: " in said and "semitones" in said and "from the film's voice after 10 takes" in said        # a short line is tried oftener than a long one
+
+
+def test_a_line_shouted_among_quiet_ones_is_spoken_again(tmp_path):
+    """the right pitch, 8 dB louder: "the voice sounds strange" (2026-12-31)"""
+    import wave
+    said = []
+
+    def write(p, hz, amp):
+        t = np.arange(24000) / 16000
+        with wave.open(str(p), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(16000)
+            w.writeframes((32767 * amp * sum(np.sin(2 * np.pi * hz * k * t) / k for k in (1, 2, 3)) / 2).astype("<i2").tobytes())
+
+    def generate(text, out, ref_audio, seed):
+        said.append(seed)
+        write(out, 101, .5 if len(said) < 3 else .2)
+    write(tmp_path / "clip.wav", 100, .02)                                            # a quiet recording: no measure of the lines
+    v = tmp_path / "voice"
+    v.mkdir()
+    voice_cast.steady("Go on, pick a winner.", str(v / "L0.wav"), str(tmp_path / "clip.wav"), generate, 0)
+    assert len(said) == 1                                                             # the first line has none to be compared with
+    for i in range(1, 5):
+        write(v / ("L%d.wav" % i), 100, .2)
+    said.clear()
+    voice_cast.steady("Go on, pick a winner.", str(v / "L9.wav"), str(tmp_path / "clip.wav"), generate, 0)
+    assert said == [0, 1, 2] and sorted(os.listdir(v)) == ["L%d.wav" % i for i in (0, 1, 2, 3, 4, 9)]

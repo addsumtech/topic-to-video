@@ -169,3 +169,17 @@ def test_the_films_frame_rate_is_set_once_and_kept(tmp_path):
     assert va.assemble(str(d))["fps"] == 60 and (d / "_plan.json").exists()                  # timed again: the same rate, the same plan
     with pytest.raises(va.AssembleError, match="24, 25, 30, 50 or 60"):
         va.assemble(str(d), fps=48)
+
+
+def test_the_lines_are_one_narrator(tmp_path, capsys):
+    """a voice model says each line on its own: one came out 7 semitones up and 8 dB louder (three_kingdoms, 2026-12-31)"""
+    def voice(f, a, seconds=1.6):
+        t = np.arange(int(seconds * SR)) / SR
+        return (a * sum(np.sin(2 * np.pi * f * k * t) / k for k in range(1, 6)) * (np.sin(2 * np.pi * 2 * t) > -.8)).astype(np.float32)
+    clips = {"l%d" % i: voice(100 + 2 * i, .1) for i in range(6)}
+    clips.update(up=voice(155, .26), soft=voice(98, .04), tiny=voice(100, .1, .1))
+    got = {k: (g, off) for k, g, off in va.one_voice(clips)}
+    lv = {k: va.voice_cast.loudness(x, SR) + got[k][0] for k, x in clips.items()}
+    assert max(lv.values()) - min(lv.values()) <= 2 * va.LEVEL + .1 and abs(got["l3"][0]) < .5
+    assert got["up"][1] > 6 and abs(got["l0"][1]) < 1.5 and abs(got["tiny"][1]) < 1.5
+    assert all(off is None for _, _, off in va.one_voice({k: clips[k] for k in ("l0", "up")}))      # two lines have no register
