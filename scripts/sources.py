@@ -71,12 +71,15 @@ def _index_path(out_dir):
 
 
 def load(out_dir):
-    """→ {sid: meta}; {} when nothing has been captured."""
+    """→ {sid: meta}; {} when nothing has been captured. An index that will not parse is an error: read as "nothing
+    captured", the next `add` wrote a new one over every source it still held (2026-12-31)."""
     try:
         with open(_index_path(out_dir), encoding="utf-8") as fh:
             return json.load(fh)
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
+    except ValueError as e:
+        raise ValueError(f"{_index_path(out_dir)} is damaged ({e}); capture the sources again, or mend it by hand")
 
 
 def text_of(out_dir, sid):
@@ -104,12 +107,11 @@ def add(out_dir, sid, text, origin, kind="web", title="", extra=None, fetched=No
         raise ValueError("sid must be a short lowercase slug (a-z 0-9 . _ -)")
     if not (text or "").strip():
         raise ValueError("refusing to record an empty extract — capture what you actually read")
+    if tier not in TIERS:
+        raise ValueError(f"tier must be one of {TIERS} — it records WHERE the support comes from")
     os.makedirs(_dir(out_dir), exist_ok=True)
     with open(os.path.join(_dir(out_dir), sid + ".txt"), "w", encoding="utf-8") as fh:
         fh.write(text)
-    idx = load(out_dir)
-    if tier not in TIERS:
-        raise ValueError(f"tier must be one of {TIERS} — it records WHERE the support comes from")
     meta = {"origin": origin, "kind": kind, "tier": tier, "title": title, "chars": len(text)}
     if as_of:
         meta["as_of"] = as_of
@@ -117,9 +119,17 @@ def add(out_dir, sid, text, origin, kind="web", title="", extra=None, fetched=No
         meta["fetched"] = fetched
     if extra:
         meta.update(extra)
-    idx[sid] = meta
-    with open(_index_path(out_dir), "w", encoding="utf-8") as fh:
-        json.dump(idx, fh, ensure_ascii=False, indent=1, sort_keys=True)
+    # one writer at a time, and the new index put in place whole: twelve pages fetched side by side each read the index,
+    # added their own line and wrote it back, and it lost most of them and ended as no JSON at all (2026-12-31)
+    import fcntl
+    with open(os.path.join(_dir(out_dir), ".index.lock"), "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        idx = load(out_dir)
+        idx[sid] = meta
+        tmp = _index_path(out_dir) + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(idx, fh, ensure_ascii=False, indent=1, sort_keys=True)
+        os.replace(tmp, _index_path(out_dir))
     return meta
 
 

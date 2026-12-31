@@ -105,3 +105,27 @@ def test_a_page_that_says_forbidden_or_not_found_is_never_a_source(tmp_path, mon
         with pytest.raises(RuntimeError, match="%d %s" % (code, reason)):
             sources.fetch(str(tmp_path), "s1", "https://example.org/paper")
     assert not (tmp_path / "sources").exists() or not list((tmp_path / "sources").glob("s1*"))
+
+
+def test_sources_captured_side_by_side_are_all_in_the_index(tmp_path):
+    import sources
+    # a film's twelve pages fetched at once: the index lost most of them and was no JSON at the end (2026-12-31)
+    import os, subprocess, sys
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "sources.py")
+    (tmp_path / "x.txt").write_text("what the page says " * 20)
+    ps = [subprocess.Popen([sys.executable, here, "add", str(tmp_path), "--sid", "s%02d" % i, "--origin", "x", "--kind", "web",
+                            "--title", "t" * (i * 40), "--tier", "primary", "--fetched", "2026-12-31", "--text-file",
+                            str(tmp_path / "x.txt")], stdout=subprocess.DEVNULL) for i in range(12)]
+    assert [p.wait() for p in ps] == [0] * 12
+    assert sorted(sources.load(str(tmp_path))) == ["s%02d" % i for i in range(12)]
+
+
+def test_a_damaged_index_is_said_and_never_written_over(tmp_path):
+    import pytest
+    import sources
+    sources.add(str(tmp_path), "a", "what the page says", "x")
+    idx = tmp_path / "sources" / "index.json"
+    idx.write_text(idx.read_text() + "}")
+    with pytest.raises(ValueError, match="damaged"):
+        sources.add(str(tmp_path), "b", "more", "x")
+    assert idx.read_text().endswith("}}")
