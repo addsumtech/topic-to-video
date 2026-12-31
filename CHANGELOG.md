@@ -37,7 +37,8 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
   longer in it, and two hands hold one thing whatever the body.
 - **A wrong picture stops the film as a wrong sentence does** (`fact_qa.py`, `agents/fact-checker.md`). In the first three films every number was right and
   the pictures were not: armour 150 years early, a skull still in the cliff a year after it was dug out. The checker marked them and the gate said OK.
-- **Its sound makes itself** (`toon_foley.py`): a step for each foot that lands, hooves, and each place's own air. What is alive or blown is a recording, an
+- **Its sound makes itself** (`toon_foley.py`): bubbles, cards and each place's own air. Steps and hooves are asked for with `--steps`: in an 11-minute history
+  told by a voice the user asked for them to go. What is alive or blown is a recording, an
   elephant, a horse, horns, drums, marching, with its credit written; without the library it is silent and named. It was synthesised at first, and the user
   heard at once that somebody was imitating an elephant. These recordings are fetched last, and one that cannot be had leaves every other film's
   clicks and music in place.
@@ -57,6 +58,11 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
 - **A caption changes on the cut**, no longer two or three frames into the next picture.
 - **An animal moves as its kind can.** An elephant keeps a foot on the ground and does about 24 km/h; asked to gallop, the kit says so. It had galloped at 56.
 - **Captions change at every sentence**, so the next one is not given away, and a phrase does not end on "the" or "your".
+- **People look as the sources describe them.** Ears, a square jaw, a wide mouth, bright eyes, hair to the ground, long arms, a long body on short legs
+  are options of a person now. Eyes opened wide no longer have a white ring, which read as spectacles.
+- **Old China has its own insides and tents**: a hall of red posts, bracket sets, painted beams, barred windows and brick floor (`timber`), curtains tied up
+  between the posts, the inside of an officer's tent (`marquee`) and its outside (`tent {kind: 'frame'}`). Thatch is straw, a beaten-earth wall is
+  layers of earth, a rock face (`bluff`), a broken wall (`ruin`) and a stockade (`palisade`) are parts of their own, a map has its coast and its mountain ranges where they run (`map.ranges`), and somebody's shadow can fall on a wall (`shadowOn`).
 - **A caption is sized by how tall its letters are**, not by the number in the font: a round face at 56 px stood 50 px tall and was red after the render.
 - **From making the first long one, 11 minutes on the Three Kingdoms.** A beard takes its own colour (`beardCol` was accepted and never drawn, so an old man
   kept a black one), the emperor's crown has its twelve strings of beads, a thatched house can have a plank door, there is a `guandao` for the temple statue,
@@ -139,6 +145,11 @@ A delivered film was copied, nine faults were put into it, and five were named; 
 - **Captions of a vertical film stay clear of the feed's own words and buttons.** The default place was at the very bottom, under the description; it is now inside the area a feed leaves free, and `animatic.py` is red on a caption outside it.
 - **The rough cut of a vertical film is vertical.** It was always cut 16:9, the film a sliver in the middle.
 - **The README says how long a film really takes**, measured: 8 to 23 hours, not "a few hours".
+
+### One narrator in every line
+- **A line is judged by its loudness as well as its pitch** (`scripts/voice_cast.py`), against the lines voiced before it, and a short one gets ten takes instead of
+  four. The first words of an 11-minute film, four of them, had come out as a shout: right by the only thing measured, and heard at once. The silence round a short line
+  no longer lowers its pitch reading. `voice_assemble.py` brings every line to one level and names one that still lies out of the narrator's register.
 
 ### Every voice is timed on your machine
 - **The words of a MiniMax, OpenAI or macOS `say` voice are no longer read out by the online edge voice** to find out when each is spoken (issue #3). Every voice but edge, which reports its own times, is timed from its own recording on this machine: an online voice's text goes only to the service you picked, and `say` and VoxCPM2 work with no network at all.

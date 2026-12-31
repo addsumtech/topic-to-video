@@ -39,9 +39,12 @@ const X = T.explain(s, {t}); X.name(rec, 'Mary Anning', {u});
   feet stand at `y * H + at * k` and the horizon at the feet minus `eye * k`: work it out once and the floor is where you want it. `T.Stage.mix(a, b, u)` moves between two.
 - **light**: day noon dawn dusk overcast storm night snow desert indoor lamplit sea space paper. At night a lamp in `lamps` lights
   who stands near; lamps, flames, screens and lit windows shine by themselves. A light of your own: `{from: 'indoor', amb: '#ffe9cf', haze: '#cdb48c'}`.
-- **places** (`N = T.places`): sky birds ridge skyline ground patch water cliff deep space tree trees house hall wall tent fire smoke
-  boat cart hollow pour room front window onWall picture board plank table chair shelf lampstand weather mist. They are parts, not scenes: say WHERE and WHEN with
-  one thing near, one with the subject, one far. `hollow` is the inside of anything (a cave, dough, a cell, a hull). A house before panelled doors: `N.house(s, {door: 'planks'})`. What is missing:
+- **places** (`N = T.places`): sky birds ridge skyline ground patch water cliff deep space tree trees house hall wall palisade ruin bluff tent fire smoke
+  boat cart hollow pour room timber drapes marquee front window onWall picture board plank table chair shelf lampstand weather mist. They are parts, not scenes: say WHERE and WHEN with
+  one thing near, one with the subject, one far. `hollow` is the inside of anything (a cave, dough, a cell, a hull). A house before panelled doors: `N.house(s, {door: 'planks'})`.
+  `room` is any modern or plain room; `timber` the inside of a hall of posts, beams and brackets (old China, Korea, Japan; `brackets: 0, tiles: 0`
+  a plain house), `marquee` the inside of a big tent, `tent {kind: 'frame'}` its outside. Bare walls and one plank floor for every inside make a film
+  look cheap: give each kind of place its own (a palace, a home, a camp), and the same place the same one every time. What is missing:
   `s.put({x, z}, (pen) => ...)`, metres, y down from the ground.
 - **What touches shares its depth**: a wall pushed, a stream poured, a table leaned on stand within .1 of the figure's `z`; half a metre
   apart, a hand visibly misses.
@@ -65,6 +68,9 @@ const cao = T.person({id: 'cao', tall: 1.62, build: 'big', hat: 'guan', beard: '
 ```
 - **Told apart by three things visible when small**: what is on the head, ONE colour, one object. Same signals in every shot. Check
   with a line-up of the whole cast at the size of the widest shot; two that can be confused get a different head, not a detail.
+- **Somebody the sources describe looks as they say**: height (`tall`), a long body on short legs or arms to the knee (`build: {leg, torso, arm}`), big
+  `ears`, a square `jaw`, a wide `mouth`, bright eyes (`glint`), hair to the ground (`fall`), a beard's colour. Search the sources for each person's looks before
+  the cast is drawn, and write down which passage each feature comes from; what is not recorded is your design, and is noted as that.
 - Lists: `T.HATS HAIR BEARDS OUTFITS PROPS POSES BUILDS`. A wrong name or field is an error that prints the right ones.
   Somebody seen young and old is two people (`hairCol`, `beardCol`, `tall`): over forty years a face that stays the same is wrong.
 - **Clothes and objects are claims.** Period and rank are checked like a fact (closing side of a robe, stirrups, armour, crops, a
@@ -136,8 +142,8 @@ last line at .98 of a landscape frame's height, a second line above it. Below .8
   (`eye: 5.6`) so the ground runs up behind them and the building stands above, or push it to a side.
 - **Frame rate**: people who talk and walk are fine at 30. Where something runs, rides, flies or crosses the frame fast, make the film at 60:
   `voice_assemble.py <film_dir> --fps 60`. At 30 an animal at full speed moves 60 px or more between two frames and is seen as a row of pictures.
-- **Sound**: `python3 scripts/toon_foley.py <film_dir>` makes `audio/sfx.wav`: steps and hooves from the poses, bubbles, cards, each shot's
-  `bed` and `floor`, and its `sounds` (`--list` names them). Then `mix.py`. A sound for what happens, not for every word.
+- **Sound**: `python3 scripts/toon_foley.py <film_dir>` makes `audio/sfx.wav`: bubbles, cards, each shot's `bed` and its `sounds`
+  (`--list` names them). Steps and hooves only with `--steps` (on the shot's `floor`): for a scene without a voice; under a narrator they are noise. Then `mix.py`. A sound for what happens, not for every word.
   A voice, a horn, a drum, an army is a RECORDING (`soundlib.py fetch` once; credits in `audio/sfx.credits.json`) or it is left out: an
   imitation is heard as one at once. One cry, once or twice in a scene; the third is a toy.
 

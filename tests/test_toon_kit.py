@@ -157,9 +157,10 @@ def test_the_starter_page_is_a_film_without_a_fault_and_with_its_sound(tmp_path)
     frames, fps, seconds, sounds = tf.read(d, "film.html")
     assert len(frames) == 150 and len(sounds["shots"]) == 2 and sounds["shots"][0]["bed"] == "street"
     assert not [q for q in tq.judge_shot(frames[:60], fps, "street") if q[1]]
-    x, seen, _, _ = tf.render(frames, fps, seconds, sounds)
+    assert "steps" not in tf.render(frames, fps, seconds, sounds)[1]                 # under a voice they are noise: asked for, never by themselves
+    x, seen, _, _ = tf.render(frames, fps, seconds, sounds, steps=True)
     assert seen["steps"] >= 2 and seen["pop"] >= 2 and "bed room" in seen and .001 < abs(x).max() <= .9
-    y = tf.render(frames, fps, seconds, sounds)[0]
+    y = tf.render(frames, fps, seconds, sounds, steps=True)[0]
     assert (x == y).all()
 
 
@@ -325,6 +326,58 @@ def test_a_long_word_stays_on_its_sack(page):
     w = page("""const c2 = document.createElement('canvas'); c2.width = 600; c2.height = 300; const g = c2.getContext('2d', {willReadFrequently: true}); g.translate(300, 150); const pen = new T.Pen(g, {px: 1, K: 1, ink: '#000000'}), out = [];
       for (const s of ['TEA', 'FERTILISERS AND SEED']) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 600, 300); g.restore(); pen.text(s, 0, 0, 60, {max: 200}); const d = g.getImageData(0, 0, 600, 300).data; let a = 600, b = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) { const x = (i >> 2) % 600; a = Math.min(a, x); b = Math.max(b, x); } out.push(b - a); } return out""")
     assert 60 < w[0] < 200 and 150 < w[1] <= 204
+
+
+INK = """const cv = document.createElement('canvas'); cv.width = 960; cv.height = 540; const g = cv.getContext('2d', {willReadFrequently: true}), s = new T.Stage(g, {W: 960, H: 540, font: 'Baloo'}), N = T.places;
+  const shot = (light, fn, o = {}) => { s.begin(o.t || 0, {light, cam: Object.assign({x: 0, at: 0, tall: .44, y: .78, eye: 1.4}, o.cam)}); fn(); s.end(); return g.getImageData(0, 0, 960, 540).data; };
+  const far = (a, b, box = [0, 0, 960, 540]) => { let n = 0; for (let y = box[1]; y < box[3]; y++) for (let x = box[0]; x < box[2]; x++) { const i = (y * 960 + x) * 4; if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) n++; } return n; };"""
+
+
+@needs_chrome
+def test_a_person_can_look_as_a_source_says(page):
+    """long ears, a square jaw, arms to the knee, hair to the ground: each is seen; a field that does not exist is an error"""
+    q = page(INK + """const base = {id: 'a', outfit: {kind: 'robe', col: '#3f8254'}}, one = (o, yaw = 0) => shot('paper', () => s.person(T.person(Object.assign({}, base, o)), () => T.P('stand', {yaw}), {x: 0})), plain = one({}), out = {};
+      for (const [k, o] of Object.entries({ears: {ears: 1.1}, jaw: {jaw: .9}, mouth: {mouth: 1.7}, glint: {glint: 1}, fall: {fall: 1}, arms: {build: {arm: .47}}, trunk: {build: {torso: .30, leg: .355}}})) out[k] = far(plain, one(o)); out.same = far(plain, one({}));
+      const J = T.figurePose(T.person(Object.assign({}, base, {build: {arm: .47}})), () => T.P('stand'), 0), J0 = T.figurePose(T.person(base), () => T.P('stand'), 0); out.hand = [J0.hl[1], J.hl[1]]; try { T.person({bread: 'full'}); } catch (e) { out.err = String(e); } return out;""")
+    assert q["same"] == 0 and "bread" in q["err"] and "beard" in q["err"]
+    assert all(q[k] > n for k, n in {"ears": 60, "jaw": 60, "mouth": 8, "glint": 3, "fall": 800, "arms": 150, "trunk": 150}.items()), q
+    assert q["hand"][1] - q["hand"][0] > .06                                  # nearer the ground by a hand's length
+
+
+@needs_chrome
+def test_an_eye_opened_wide_is_no_pair_of_spectacles(page):
+    """a white ring round a surprised eye read as glasses at the size people are watched (2026-12-31)"""
+    n = page(INK + """const who = T.person({id: 'a', skin: '#a07050'}), d = shot('indoor', () => { N.room(s, {wall: '#5a4a4a', beams: 0}); s.person(who, () => T.P('stand', {wide: 1}), {x: 0}); }, {cam: {tall: .9, y: .96}}); let n = 0; for (let y = 60; y < 330; y++) for (let x = 330; x < 630; x++) { const i = (y * 960 + x) * 4; if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 225 && Math.hypot(x - 480, y - 180) < 70) n++; } return n;""")
+    assert n < 60                                                              # two small lights, no rings
+
+
+@needs_chrome
+def test_old_china_has_its_own_insides_and_they_differ(page):
+    q = page(INK + """const hall = shot('indoor', () => N.timber(s, {drape: '#3f6f9f', windows: [0]})), wall = s.wallZ, posts = s.posts.length, house = shot('indoor', () => N.timber(s, {brackets: 0, tiles: 0})), room = shot('indoor', () => N.room(s, {})), tent = shot('indoor', () => N.marquee(s, {open: [2, 1.6]})), wall2 = s.wallZ, out = shot('day', () => { N.ground(s, {}); N.tent(s, {kind: 'frame', z: 4, w: 5, h: 3.4}); }), ridge = shot('day', () => { N.ground(s, {}); N.tent(s, {z: 4, w: 5, h: 3.4}); });
+      return {wall, posts, wall2, d: [far(hall, house), far(hall, room), far(house, room), far(tent, room), far(out, ridge)]};""")
+    assert q["wall"] > 2 and q["wall2"] > 2 and q["posts"] == 4 and min(q["d"]) > 15000, q
+
+
+@needs_chrome
+def test_a_rock_a_ruin_and_a_stockade_stand_where_they_are_put_and_no_two_are_alike(page):
+    """each on its own feet: nothing drawn left or right of what was asked, taller when asked, another seed another shape"""
+    q = page(INK + """const land = () => N.ground(s, {marks: 'none'}), off = shot('day', land), box = (d) => { let a = 960, b = 0, top = 540; for (let y = 0; y < 540; y++) for (let x = 0; x < 960; x++) { const i = (y * 960 + x) * 4; if (Math.abs(d[i] - off[i]) + Math.abs(d[i + 1] - off[i + 1]) + Math.abs(d[i + 2] - off[i + 2]) > 60) { a = Math.min(a, x); b = Math.max(b, x); top = Math.min(top, y); } } return [a, b, top]; }, cam = {tall: .10}, base = shot('day', land, {cam}); off.set(base); const out = {};
+      for (const [n, o] of Object.entries({bluff: {w: 12, h: 8}, ruin: {w: 8, h: 3}, palisade: {x0: -4, x1: 4, h: 2.4}})) { const one = (p) => shot('day', () => { land(); N[n](s, Object.assign({z: 6, seed: 2, shadow: 0}, o, p)); }, {cam}), a = one({}), k = s.k(6), W = (o.w || 8) * k; out[n] = [box(a)[0] - (480 - W / 2), box(a)[1] - (480 + W / 2), box(a)[2] - box(one({h: o.h * 1.5}))[2], far(a, one(n === 'palisade' ? {log: .5} : {seed: 5})), k]; } return out;""")
+    for name, (left, right, taller, other, k) in q.items():
+        assert abs(left) < 1.6 * k and abs(right) < 1.6 * k and taller > .5 * k and other > 200, (name, q)
+
+
+@needs_chrome
+def test_a_shadow_on_a_wall_is_one_flat_form(page):
+    q = page(INK + """const who = T.person({id: 'a', hat: 'guan', outfit: {kind: 'robe', col: '#c23b30'}}), room = () => N.room(s, {beams: 0, wall: '#e8e0d0'}), off = shot('indoor', room), on = shot('indoor', () => { room(); s.shadowOn(who, () => T.P('stand'), {x: 0, a: .5}); }), tones = {}; let n = 0;
+      for (let i = 0; i < on.length; i += 4) if (Math.abs(on[i] - off[i]) > 25) { n++; const k = [on[i], on[i + 1], on[i + 2]].map((v) => v >> 3).join(); tones[k] = (tones[k] || 0) + 1; } return [n, Math.max(...Object.values(tones)) / n];""")
+    assert q[0] > 3000 and q[1] > .4, q                                       # no face, no folds, no ink round it
+
+
+@needs_chrome
+def test_mountains_stand_along_their_range(page):
+    q = page("""const M = T.map({features: [{geometry: {type: 'Polygon', coordinates: [[[0, 0], [20, 0], [20, 10], [0, 10], [0, 0]]]}}]}, {box: [0, 0, 20, 10], width: 14}), s = new T.Stage(c.getContext('2d'), {W: 960, H: 540}); s.begin(0, {light: 'paper', cam: M.cam()}); M.draw(s, {}); const n0 = s.q.length; M.ranges(s, [{pts: [[3, 5], [15, 5]], h: 1, snow: 1}]); const q = s.q.slice(n0).map((e) => [e.x, e.z]); s.end(); const a = M.at(3, 5), b = M.at(15, 5); return [q.length, Math.min(...q.map((v) => v[0])) - a.x, b.x - Math.max(...q.map((v) => v[0])), Math.max(...q.map((v) => Math.abs(v[1] - a.z)))];""")
+    assert q[0] > 12 and abs(q[1]) < .6 and abs(q[2]) < .6 and q[3] < .3, q
 
 
 @needs_chrome

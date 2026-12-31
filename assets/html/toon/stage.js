@@ -46,7 +46,7 @@
     begin(t, o = {}) {
       const g = this.g, H = this.H, C = Object.assign({x: 0, at: .95, y: .50, eye: 1.15, tall: .45, lens: 1.6}, o.cam); this.t = t; T.used = new Set();
       const name = o.light || 'day', L = typeof name === 'string' ? LIGHT[name] : Object.assign({}, LIGHT[name.from || 'day'], name); if (!L) throw new Error('Toon: no light "' + name + '"; there are ' + Object.keys(LIGHT).join(' '));
-      this.L = L; this.cam = C; this.lamps = o.lamps || []; this.q = []; this.k0 = C.tall * H / 1.7; this.D0 = C.lens * H / this.k0; this.dist = this.D0 - (C.z || 0); this.feet = C.y * H + C.at * this.k0; this.hor = this.feet - C.eye * this.k0; this.eye = C.eye; this.view = Object.assign({x: 0, y: 0, zoom: 1}, o.view); this.people = []; this.beasts = []; this.floors = []; this.waters = []; this.notes = []; this.labels = []; this.strokes = []; this.posts = []; this.wind = o.wind || 0; T.stage = this; if (T.dry) return;
+      this.L = L; this.lightName = typeof name === 'string' ? name : name.from || 'day'; this.cam = C; this.lamps = o.lamps || []; this.q = []; this.k0 = C.tall * H / 1.7; this.D0 = C.lens * H / this.k0; this.dist = this.D0 - (C.z || 0); this.feet = C.y * H + C.at * this.k0; this.hor = this.feet - C.eye * this.k0; this.eye = C.eye; this.view = Object.assign({x: 0, y: 0, zoom: 1}, o.view); this.people = []; this.beasts = []; this.floors = []; this.waters = []; this.notes = []; this.labels = []; this.strokes = []; this.posts = []; this.wind = o.wind || 0; T.stage = this; if (T.dry) return;
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = css(L.sky ? L.sky[2] : this.paper); g.fillRect(0, 0, this.W, H); this.base(g); this.sg.setTransform(1, 0, 0, 1, 0, 0); this.sg.clearRect(0, 0, this.W, H);
     }
     base(g, k = 1) { const v = this.view, z = v.zoom; g.setTransform(z * k, 0, 0, z * k, k * (this.W / 2 - z * (this.W / 2 + v.x)), k * (this.H / 2 - z * (this.H / 2 + v.y))); }
@@ -74,6 +74,12 @@
         pen.at(0, 0, tall, 0, () => { const h = pen.px; pen.s = 1; pen.K = Math.pow(620 / h, .45); pen.fine = h > 105; const J = T.figure(pen, who, perf, t, Object.assign({wind: this.wind}, o, {flip: o.flip})); if (pen.mode === 'draw') { rec.J = J; rec.h = h; } });
       });
       return rec;
+    }
+    // the shadow somebody throws on a wall or a tent's cloth: one flat form. {x, z: just before the wall, y, tall, scale: bigger as they near the light, a, col, flip, props}
+    shadowOn(who, perf, o = {}) {
+      const x = o.x || 0, z = o.z == null ? (this.wallZ || 0) - .02 : o.z, a = o.a == null ? .45 : o.a; if (a < .02 || T.dry) return;
+      this.put({x, z, y: o.y || 0, h: 2, shadow: 0, order: o.order == null ? -3 : o.order, what: 'shadow'}, (pen) => { if (pen.mode !== 'draw') return; const q = this.sg, k = this.k(z), clear = () => { q.save(); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, this.W, this.H); q.restore(); }; clear(); q.save(); this.base(q); q.translate(this.X(x, z), this.Y(o.y || 0, z)); q.scale(k, k);
+        const p = new Pen(q, {px: k, K: 1, mode: 'shadow', flat: css(o.col || '#3a2a2a'), font: this.font}); p.at(0, 0, (o.tall || who.tall || 1.7) * (o.scale || 1), 0, () => T.figure(p, who, perf, this.t, {flip: o.flip, props: o.props})); q.restore(); const g = this.g; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = a; g.drawImage(this.sh, 0, 0); g.restore(); clear(); });
     }
     beast(kind, perf, o = {}) { const t = this.t, x = typeof o.x === 'function' ? o.x(t) : o.x || 0; const q = typeof perf === 'function' ? perf(t) : perf || {}, G = FOURS[q.gait]; this.beasts.push({kind, x, z: o.z || 0, y: o.y || 0, h: o.h || (BEASTS[kind] || {}).h || 1, id: o.id || '', falls: G && (q.w == null ? 1 : q.w) > .3 ? G.ph.reduce((v, p) => v + Math.floor((q.phase || 0) + p + 1e-6), 0) : null}); this.put(Object.assign({what: kind}, o, {x, beast: 1}), (pen) => T.beast(pen, kind, perf, t, o)); }
     // many of them: rows with a little disorder. o: {x: [a, b], z: [a, b], gap (m), who(i), perf(i, t), flip, props(i), move: metres walked at t}

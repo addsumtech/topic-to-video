@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 """toon_foley — the sound of a toon film (assets/html/toon), made from what the page itself knows.
 
-    python3 scripts/toon_foley.py <film_dir> [--page film.html] [--out audio/sfx.wav] [--list]
+    python3 scripts/toon_foley.py <film_dir> [--page film.html] [--out audio/sfx.wav] [--steps] [--list]
 
-By itself: a step for every foot that lands and a hoof for every hoof (the kit knows where each one is), as loud as the
-walker is big in the frame and from the side they are on; a pop for each bubble, paper for each card. From the page: each
+By itself: a pop for each bubble, paper for each card; with --steps also a step for every foot that lands and a hoof for
+every hoof (the kit knows where each one is), as loud as the walker is big in the frame and from their side. From the page: each
 shot's `bed` (the air of the place) and `floor` (what is walked on), and its `sounds: (F) => [[second, name, dB], ...]` for
 what visibly happens. Knocks, steps, cloth, air and water are synthesised here, the same every time. Animals, horns, drums
 and crowds are RECORDINGS (scripts/soundlib.py `foley_map`, fetched once with `soundlib.py fetch`, free licences), another
 take at each use; without the library they are LEFT OUT and named, and what was used is in audio/sfx.credits.json.
 Then `mix.py --voice ... --sfx audio/sfx.wav`. Listen before delivery: no check here has ears.
 
-WHY. Hand-written cue lists drift from the picture at every re-time, and a walk without steps is a puppet's. Steps read from
-the poses cannot drift. A crowd is one rustle, not two hundred feet; a sound every film has too many of is a step, so they
-stay under the voice. An elephant, a horse and trumpets built from sine waves were heard at once for what they were
+WHY. Hand-written cue lists drift from the picture at every re-time; what is read from the page cannot. Steps are asked for
+(--steps): they were on in every film until a listener asked for them, and the hooves, to go from an 11-minute history told
+by a voice (2026-12-31): under a narrator hundreds of small knocks are only noise. They serve a scene without a voice, where a
+walk is what happens; a crowd is then one rustle, not two hundred feet. An elephant, a horse and trumpets built from sine waves were heard at once for what they were
 ("is it imitating an elephant?", 2026-12-30, eight of them in 47 s): a living voice is a recording or it is silence, and once
 or twice in a scene.
 """
@@ -32,7 +33,7 @@ except ImportError as e:
     raise SystemExit("toon_foley: needs numpy and scipy (%s)" % e)
 
 SR = 48000
-USAGE = "usage: toon_foley.py <film_dir> [--page film.html] [--out audio/sfx.wav] [--list]"
+USAGE = "usage: toon_foley.py <film_dir> [--page film.html] [--out audio/sfx.wav] [--steps] [--list]"
 STEP_DB, HOOF_DB, POP_DB, CARD_DB, BED_DB = -27, -22, -21, -24, -38
 GAP = 0.055              # seconds between two steps heard apart: a squad falls together, not as a rattle
 
@@ -205,7 +206,7 @@ def check(sounds, seconds):
         raise SystemExit("toon_foley: " + "\n  ".join(dict.fromkeys(bad)))
 
 
-def render(frames, fps, seconds, sounds):
+def render(frames, fps, seconds, sounds, steps=False):
     """the stereo track (n, 2), what went into it, the recordings used, and the names left out (no library here)"""
     N = int(seconds * SR)
     out = np.zeros((N, 2))
@@ -234,7 +235,7 @@ def render(frames, fps, seconds, sounds):
             e = np.minimum(1, np.minimum(np.arange(n), n - np.arange(n)) / (.18 * SR))
             put(a, bed(shots[i]["bed"], n, np.random.default_rng(11 + i)) * e, BED_DB + 9, 0, "bed " + shots[i]["bed"])
         i = j + 1
-    for k, (t, w, db, pan) in enumerate(falls(frames, fps)):
+    for k, (t, w, db, pan) in enumerate(falls(frames, fps) if steps else ()):
         put(t, footstep(np.random.default_rng(1000 + k), at(t).get("floor") or "earth", w), (HOOF_DB if w > .3 else STEP_DB) + db, pan, "hooves" if w > .3 else "steps")
     for kind, name, db in (("bubble", "pop", POP_DB), ("card", "paper", CARD_DB)):
         for k in arrivals(frames, kind):
@@ -290,7 +291,7 @@ def main(argv):
         print(USAGE, file=sys.stderr)
         return 2
     d = os.path.abspath(args[0])
-    x, seen, ids, silent = render(*read(d, page))
+    x, seen, ids, silent = render(*read(d, page), steps="--steps" in argv)
     dst = os.path.join(d, dst)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     from scipy.io import wavfile
