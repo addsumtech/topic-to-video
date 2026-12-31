@@ -98,6 +98,7 @@ SOUNDS = {
     "swish": ("a sleeve, a sword through air", lambda r: sweep(r, .20, 900, 5200)),
     "drop": ("a thing falls out of the air", lambda r: glide(r, .42, 900, 240, 3.4, 1.2)),
     "scratch": ("a pen, a brush on stone", lambda r: norm(band(_noise(r, .16) * (.35 + np.repeat(r.random(161), 48)[:int(.16 * SR)] ** 2), 1400, 6200) * np.sin(np.linspace(0, np.pi, int(.16 * SR))))),
+    "scrape": ("a heavy thing dragged over a floor", lambda r: norm(band(_noise(r, .8) * (.3 + np.repeat(r.random(801), 48)[:int(.8 * SR)] ** 3), 180, 1500) * np.sin(np.linspace(0, np.pi, int(.8 * SR))) ** .5)),
     "paper": ("a sheet, a card, a page", lambda r: norm(band(_noise(r, .22) * np.repeat(r.random(221) ** 2, 48)[:int(.22 * SR)], 1800, 8000) * np.sin(np.linspace(0, np.pi, int(.22 * SR))) ** .6)),
     "dig": ("a pick, a hammer on rock", lambda r: norm(tone(r, .18, r.uniform(1700, 2100), 42, .55, 1, 1200, 6000, 60)[:int(.18 * SR)])),
     "crack": ("wood or stone breaks", lambda r: seq([(k * .035, tone(r, .20, r.uniform(300, 900), 60, .4, 1, 500, 5000, 80) * .9 ** k) for k in range(5)])),
@@ -190,12 +191,27 @@ def arrivals(frames, kind):
     return [i for i in range(1, len(n)) if n[i] > n[i - 1]]
 
 
+def check(sounds, seconds):
+    """stop on a name or a second the film cannot have, all of them at once and before the film is read: an 11-minute one takes 6 minutes"""
+    names, bad = [*SOUNDS, *soundlib.foley_names()], []
+    for s in sounds.get("shots") or []:
+        bad += ["no %s %r; there are %s" % (k, s[k], " ".join(table)) for k, table in (("bed", BEDS), ("floor", FLOORS)) if s.get(k) and s[k] not in table]
+    for c in sounds.get("cues") or []:
+        if c[1] not in names:
+            bad.append("no sound %r; there are %s" % (c[1], " ".join(names)))
+        if not 0 <= c[0] < seconds:
+            bad.append("%s at %.2f s lies outside the film (%.2f s)" % (c[1], c[0], seconds))
+    if bad:
+        raise SystemExit("toon_foley: " + "\n  ".join(dict.fromkeys(bad)))
+
+
 def render(frames, fps, seconds, sounds):
     """the stereo track (n, 2), what went into it, the recordings used, and the names left out (no library here)"""
     N = int(seconds * SR)
     out = np.zeros((N, 2))
     seen, ids, silent, nth = {}, [], [], {}
     recorded = soundlib.foley_names()
+    check(sounds, seconds)
     shots = sounds.get("shots") or [{"start": 0, "end": seconds}]
 
     def put(t, x, db, pan=0.0, what=""):
@@ -207,10 +223,6 @@ def render(frames, fps, seconds, sounds):
         out[a:a + len(x), 1] += x * np.sqrt((1 + g) / 2) * 1.414
         seen[what] = seen.get(what, 0) + 1
     at = lambda t: next((s for s in reversed(shots) if t >= s["start"] - 1e-6), shots[0])                                     # noqa: E731
-    for s in shots:
-        for k, table in (("bed", BEDS), ("floor", FLOORS)):
-            if s.get(k) and s[k] not in table:
-                raise SystemExit("toon_foley: no %s %r; there are %s" % (k, s[k], " ".join(table)))
     i = 0
     while i < len(shots):                                # the same air runs on over a cut
         j = i
@@ -229,10 +241,6 @@ def render(frames, fps, seconds, sounds):
             put(k / fps, SOUNDS[name][1](np.random.default_rng(k)), db, 0, name)
     for k, c in enumerate(sounds.get("cues") or []):
         t, name, db = c[0], c[1], c[2] if len(c) > 2 and c[2] is not None else -18
-        if name not in SOUNDS and name not in recorded:
-            raise SystemExit("toon_foley: no sound %r; there are %s" % (name, " ".join([*SOUNDS, *recorded])))
-        if not 0 <= t < seconds:
-            raise SystemExit("toon_foley: %s at %.2f s lies outside the film (%.2f s)" % (name, t, seconds))
         if name in recorded:
             got = soundlib.foley(name, nth.get(name, 0), SR)
             nth[name] = nth.get(name, 0) + 1
@@ -249,23 +257,25 @@ def render(frames, fps, seconds, sounds):
 
 
 def read(d, page):
-    """(frames, fps, seconds, the page's filmSounds)"""
+    """(frames, fps, seconds, the page's filmSounds); the sounds first, so that a wrong name is told in seconds"""
     import _filmpage as fp
     import toon_qa
     tl = json.load(open(os.path.join(d, "timeline.json"), encoding="utf-8"))
     fps, seconds = _c.plan_fps(d), tl["duration"]
-    frames, _ = toon_qa.read(d, page, [round(i / fps, 5) for i in range(int(seconds * fps))])
-    if frames is None:
-        raise SystemExit("toon_foley: %s does not use the toon kit" % page)
     port, srv = fp.serve(d)
     try:
         pg = fp.FilmPage(port, page)
         try:
-            return frames, fps, seconds, pg.ev("window.filmSounds || {}", False) or {}
+            sounds = pg.ev("window.filmSounds || {}", False) or {}
         finally:
             pg.close()
     finally:
         srv.shutdown()
+    check(sounds, seconds)
+    frames, _ = toon_qa.read(d, page, [round(i / fps, 5) for i in range(int(seconds * fps))])
+    if frames is None:
+        raise SystemExit("toon_foley: %s does not use the toon kit" % page)
+    return frames, fps, seconds, sounds
 
 
 def main(argv):

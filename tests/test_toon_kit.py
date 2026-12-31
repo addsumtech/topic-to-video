@@ -284,6 +284,9 @@ def test_an_unknown_sound_place_or_second_is_refused():
                       ({"shots": [{"start": 0, "end": 3, "floor": "lava"}]}, "no floor")):
         with pytest.raises(SystemExit, match=word):
             tf.render(_walk(), 30, 3.0, bad)
+    with pytest.raises(SystemExit) as e:                    # every wrong name in one answer: each run over a long film takes minutes
+        tf.check({"cues": [[1, "kazoo"], [2, "ocarina"]], "shots": [{"start": 0, "end": 3, "bed": "moon"}]}, 3.0)
+    assert all(w in str(e.value) for w in ("kazoo", "ocarina", "moon"))
 
 
 @needs_chrome

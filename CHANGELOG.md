@@ -62,6 +62,7 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
   kept a black one), the emperor's crown has its twelve strings of beads, a thatched house can have a plank door, there is a `guandao` for the temple statue,
   and water is the colour of the sky overhead near the viewer: a river under a red sky was sand.
   A river has its own air and mud its own step (`bed: 'river'`, `floor: 'mud'`).
+  The sound maker names every wrong sound at once and before it reads the film: it had said one after six minutes, and the next one six minutes later.
 
 ### From an independent check of the whole skill
 A delivered film was copied, nine faults were put into it, and five were named; the instructions were read as a newcomer would. What was found:
