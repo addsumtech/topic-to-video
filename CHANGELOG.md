@@ -2,7 +2,7 @@
 
 All notable changes to topic-to-video. Dates are commit dates. Releases are tagged `vX.Y.Z`.
 
-## Unreleased
+## 6.0.0 (2026-12-31), since v5.0.0 (2026-12-19)
 
 ### A new style: films acted by drawn figures
 Stick-figure films, as the animated-history and explainer channels make them, are now something the skill can do for any subject (`references/toon.md`,
@@ -230,7 +230,7 @@ A delivered film was copied, nine faults were put into it, and five were named; 
 - **SKILL.md** (rewritten, 9,400 to 3,400 words): five things bind, everything else is judgement. The operational detail moved to `references/build-rules.md`.
 - **Checks:** glide, shake and pan speed are now LOOK findings, not reds.
 
-### Ideas (巧思)
+### Ideas
 - The designer asks one film-scale question after the nine: what single thing (a shape, object, word, sound or running example) can run through the whole film, returning at the hook, the turn and the close with a new meaning each time; its appearances and their match seams go in the treatment.
 - Product films show the product working on one real example the viewer also learns from; when the product makes the same kind of thing as the film, the film can be its own proof.
 - Research looks for the authority's own visualization of a subject (NASA SVS, ESA, NOAA, USGS, museums, the maker) as the reference for what is true, fetched as credited footage where its licence allows.
