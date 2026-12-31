@@ -70,6 +70,8 @@ def test_excerpt_is_in_order_within_one_sentence_not_a_paraphrase():
     assert not fcq.excerpt(fcq.norm("review-ready outreach owns"), sents)          # order matters
     assert not fcq.excerpt(fcq.norm("Deny review-ready outreach"), sents)          # words from two sentences
     assert fcq.norm("Pipeline → drafts") == fcq.norm("pipeline drafts")
+    assert fcq.norm("220,000 to 240,000") == fcq.norm("220,000–240,000") and fcq.norm("$3 to $5") == fcq.norm("$3 - $5")
+    assert fcq.norm("184 to 280") != fcq.norm("184 to 208") and "to" in fcq.norm("from 3 to four")
 
 
 @pytest.mark.skipif(not CHROME, reason="Chrome not installed")

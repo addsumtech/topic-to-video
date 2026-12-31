@@ -66,6 +66,11 @@ THE REGISTER (2026-12-10). The content plan's `subject` and the plan's `register
 and a `real` subject (a real place, person or history) must show its real, sourced pictures over most of the film,
 measured at these same captures (scripts/register_qa.py). WHY: the Shenzhen film told a real city as a clay diorama.
 
+THE MOTION PREVIEW: `--motion` draws the page itself at 15 frames a second (into work/preview), lays the film's sound under it
+(audio/mix.wav, else the voice) and writes `design/motion_preview.mp4` at the film's own size: what the blind viewer and the user
+watch. Where the page is quick to draw (a film acted by drawn figures) it is the animatic itself. It needs no shot_plan.json, and says how long the
+full render will take, from what these frames took. (Until 2026-12-31 every film wrote its own ffmpeg line for this.)
+
 THE LEDGER. Each run is counted in <film_dir>/_renders.jsonl (scripts/render_ledger.py): its page captures as rendered
 frames, the pasted animatic frames apart (`composited`); film_status reads the last run as the approved cut.
 
@@ -84,6 +89,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
 
 _USAGE = ("usage: animatic.py <film_dir> [--out design/animatic.mp4] [--fps 12] [--width N] [--page film.html]\n"
+          "       animatic.py <film_dir> --motion [--fps 15] [--page film.html] [--out design/motion_preview.mp4]      (the page itself, moving)\n"
           "       animatic.py <film_dir> --objects      (design/objects.jpg alone, at the keyframes)\n"
           "       animatic.py <film_dir> --keyframes    (the script's own captions onto design/keyframes/clean/*.png)")
 STEPS = (0.2, 0.5, 0.85)
@@ -525,7 +531,63 @@ def objects_only(d):
     return 1 if probs else 0
 
 
+def motion(d, page="film.html", fps=15.0, out=None, workers=4):
+    """--motion: the page drawn at `fps`, with the film's sound: design/motion_preview.mp4. 0, or 2 with the reason said."""
+    import shutil
+    import time
+    import film_frames
+    import made_from
+    import render_ledger
+    import _filmpage as _fp
+    tp = os.path.join(d, "timeline.json")
+    if not (os.path.isfile(os.path.join(d, page)) and os.path.isfile(tp)):
+        print("animatic --motion: needs %s and timeline.json in %s" % (page, d), file=sys.stderr)
+        return 2
+    tl, full = json.load(open(tp, encoding="utf-8")), _c.plan_fps(d)
+    n = _fp.film_frames_count(d, fps)
+    if not n:
+        print("animatic --motion: timeline.json has no duration", file=sys.stderr)
+        return 2
+    n, folder = int(n), os.path.join(d, "work", "preview")
+    out = os.path.join(d, out or os.path.join("design", "motion_preview.mp4"))
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    port, srv = _fp.serve(d)
+    t0 = time.time()
+    try:
+        film_frames.draw(d, port, page, list(range(n)), fps, folder, workers, 90)
+    except _fp.PageError as e:
+        print("animatic --motion: %s" % e, file=sys.stderr)
+        return 2
+    finally:
+        srv.shutdown()
+    took = time.time() - t0
+    with tempfile.TemporaryDirectory(prefix="animatic_") as td:
+        mix = os.path.join(d, "audio", "mix.wav")
+        sound = mix if os.path.isfile(mix) else _voice(d, tl.get("lines") or [], n / fps, os.path.join(td, "voice.wav"))
+        cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(fps), "-i", os.path.join(folder, "f_%05d.jpg")]
+        cmd += ["-i", sound, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "192k"] if sound else []
+        subprocess.run(cmd + ["-vf", _c.BT709_VF, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "21", "-t", "%.3f" % (n / fps),
+                              "-movflags", "+faststart", out], check=True)
+    render_ledger.log(d, render_ledger.ANIMATIC_TOOL, n, _fp.page_size(os.path.join(d, page)), "motion preview at %g fps" % fps, seconds=round(took, 1))
+    made_from.note(d, os.path.relpath(out, d), {"timeline.json": made_from.stamp(tp)})
+    print("[animatic] %s  %.1f s at %g fps, drawn in %.0f min; its frames stay in work/preview%s" % (
+        os.path.relpath(out, d), n / fps, fps, took / 60, "" if sound else "  — NO SOUND (audio/mix.wav, audio/voice.wav or line clips)"))
+    print("[animatic] at this pace the full render (%d frames at %g fps) takes about %.0f min" % (round(n / fps * full), full, took * full / fps / 60))
+    return 0
+
+
 def main(argv):
+    if "--motion" in argv:
+        rest = [a for a in argv if a != "--motion"]
+        _c.refuse_unknown(rest, valued=("out", "fps", "page", "workers"), usage=_USAGE)
+        vals = {k: _c.argflag(rest, k, None) for k in ("out", "fps", "page", "workers")}
+        args = [a for a in rest if not a.startswith("--") and a not in vals.values()]
+        if len(args) != 1 or not os.path.isdir(args[0]):
+            print(_USAGE, file=sys.stderr)
+            return 2
+        return motion(os.path.abspath(args[0]), vals["page"] or "film.html", float(vals["fps"] or 15), vals["out"], int(vals["workers"] or 4))
     alone = {"--objects": objects_only, "--keyframes": keyframes}
     verb = next((a for a in argv if a in alone), None)
     if verb:

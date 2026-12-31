@@ -180,6 +180,19 @@ def test_a_declared_demo_value_the_page_shows_is_not_called_unchecked(tmp_path):
     assert r.returncode == 1 and "US$100.00" not in r.stdout and "Net sales doubled" in r.stdout
 
 
+def test_words_checked_with_their_picture_are_checked(tmp_path):
+    """Three Kingdoms (2026-12-31): a letter's "800,000" struck out over "220,000 to 240,000" had passed as a picture, and the
+    same words came back UNCHECKED as a label before the render"""
+    _film(tmp_path)
+    line, pic = _ok("Neon sits between Hydrogen and Carbon."), _ok('[picture] "800,000" struck out over \u201c220,000 to 240,000\u201d on the letter')
+    json.dump({"film.html": ["220,000 to 240,000", "Net sales doubled"]}, open(tmp_path / "_copy_seen.json", "w"))
+    _check(tmp_path, [line, pic])
+    r = _run(tmp_path)
+    assert r.returncode == 1 and "Net sales doubled" in r.stdout and "UNCHECKED" in r.stdout and "240,000" not in r.stdout
+    _check(tmp_path, [line, dict(pic, verdict="fix", fix="count again", fixed="counted")])      # what was changed since is not
+    assert '"220,000 to 240,000"' in _run(tmp_path).stdout
+
+
 def test_a_picture_marked_wrong_is_red_until_somebody_says_what_they_changed_and_saw(tmp_path):
     """drawn films, 2026-12-30: three pictures were marked `fix` (a Roman in armour 150 years early) and the gate said OK"""
     _film(tmp_path)

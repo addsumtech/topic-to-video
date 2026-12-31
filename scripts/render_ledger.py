@@ -62,6 +62,14 @@ def read(film_dir):
     return out
 
 
+def pace(entries, least=100):
+    """seconds a page frame of THIS film takes, pages side by side, from the last run of `least` frames or more; None when there is none"""
+    for e in reversed(entries):
+        if e.get("tool") in (PAGE_TOOL, ANIMATIC_TOOL) and not e.get("composited") and int(e.get("frames") or 0) >= least and e.get("seconds"):
+            return float(e["seconds"]) / int(e["frames"])
+    return None
+
+
 def summary(entries, film_frames):
     """{"rows": {stage: {...}}, "flags": [text], "animatic_runs": n, "film_frames": n} for the ledger's runs."""
     anim = [i for i, e in enumerate(entries) if e.get("tool") == ANIMATIC_TOOL]

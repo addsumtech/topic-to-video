@@ -25,16 +25,17 @@ def _src(name):
 
 def _opts(body, var="o"):
     """the option names a piece of code reads from `o`, in the order it reads them"""
-    found = re.findall(r"(?<![\w.])%s\.(\w+)" % var, body)
+    found = [n.split(":")[0].split("=")[0].strip() for g in re.findall(r"(?:const|let) \{([^}]*)\} = %s\b" % var, body) for n in g.split(",")]
+    found += re.findall(r"(?<![\w.])%s\.(\w+)" % var, body)
     return list(dict.fromkeys(x for x in found if x not in ("g",)))
 
 
 def places():
-    """{name: (options, note)}: a place's own comment stands above it or at the end of its first line"""
+    """{name: (options, note, what it takes)}: a place's own comment stands above it or at the end of its first line"""
     lines, out = _src("places").split("\n"), {}
     names = re.search(r"places: (?:named\()?\{([^}]*)\}", "\n".join(lines)).group(1)
     want = {(p.split(":") + [p])[1].strip(): p.split(":")[0].strip() for p in names.split(",")}
-    head = re.compile(r"  (?:function|const) (\w+)(?:\(| = \()")
+    head = re.compile(r"  (?:function|const) (\w+)(?: = )?\(((?:[^()]|\([^()]*\))*)\)")
     for i, ln in enumerate(lines):
         m = head.match(ln)
         if not m or m.group(1) not in want:
@@ -47,7 +48,8 @@ def places():
             k -= 1
         note = " ".join(x.strip()[3:] for x in lines[k:i])
         tail = re.search(r"\{      // (.*)$", ln)
-        out[want[m.group(1)]] = (_opts("\n".join(lines[i:j])), (note + " " + (tail.group(1) if tail else "")).strip())
+        takes = [q.split("=")[0].strip() for q in re.sub(r"\{[^}]*\}", "{}", m.group(2)).split(",")]
+        out[want[m.group(1)]] = (_opts("\n".join(lines[i:j])), (note + " " + (tail.group(1) if tail else "")).strip(), takes)
     return out
 
 
@@ -125,8 +127,9 @@ def show(name, P, H):
     """the full entry of one name, or None"""
     out = []
     if name in P:
-        o, note = P[name]
-        out.append("N.%s(s, {%s})%s" % (name, ", ".join(o), "\n    " + note if note else "") + since(name))
+        o, note, takes = P[name]
+        say = ", ".join("{%s}" % ", ".join(o) if q == "o" else q for q in takes)
+        out.append("N.%s(%s)%s" % (name, say, "\n    " + note if note else "") + since(name))
     if name in H:
         h, w, o, g, note = H[name]
         also = [k for k, v in re.findall(r"(\w+): '([a-z_ ]+)'", _src("things").split("const ALSO = {")[1].split("};")[0]) if name in v.split()]

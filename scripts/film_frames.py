@@ -4,14 +4,19 @@
     python3 scripts/film_frames.py <film_dir> [--page film.html] [--fps N, default the plan's] [--from A] [--to B] [--workers 4]
                                    [--out work/frames] [--probe 6] [--quality 95]    # A, B: FRAME numbers
     python3 scripts/film_frames.py <film_dir> --at 2.9,8.9,19.8 [--out work/look]    # just these moments (seconds)
+    python3 scripts/film_frames.py <film_dir> --at gate,duel:.4 [--sheet design/keyframes.jpg]    # shots by their id, and how far in
+    python3 scripts/film_frames.py <film_dir> --at all --out work/all    # every shot at its turn and at its end, on sheets
 
 Writes <out>/f_%05d.jpg for frames A..B-1 (default: the whole film, from _plan.json "frames" or timeline.json
 "duration"). EVERY frame in the range is written: an existing file is replaced, never skipped (a renderer that skipped
 existing frames re-rendered nothing after an edit, and the stale frames were judged as new, Grok Bot 2026-11-18).
 Workers take CONTIGUOUS blocks, each its own page (scripts/_filmpage.py: ready = filmReady ok + fonts loaded + seek).
-`--at` renders only the frames at the given seconds, in one page and without the probe, and tiles them into ONE
+`--at` renders only the given moments, in one page and without the probe, and tiles them into ONE
 labelled sheet (`<out>/sheet.jpg`, each cell its time and shot): look at the sheet once, then pull a full frame only
-for a cell that needs it. Measured on the Meta Muse run (2026-12-10): agents opened 151 images (126 distinct) and
+for a cell that needs it. A moment is a second of the film, or a shot of the page's window.filmShots by its id: `gate` its
+settled picture (85 % in), `gate:.4` that far in, `all` every shot at 35 and 85 %. Over 12 moments make sheet_01.jpg,
+sheet_02.jpg ...; `--sheet PATH` puts the sheet there too. The shots slowest to draw are named. (The Three Kingdoms film of
+2026-12 wrote five small scripts of its own to turn ids into seconds, tile a hundred shots and time them.) Measured on the Meta Muse run (2026-12-10): agents opened 151 images (126 distinct) and
 tiled frames with ad-hoc scripts; images were ~25-30 % of the context every later turn re-read. `--at` is the way to LOOK at chosen
 moments of a blocking or a build. On the v4.0.0 bench (2026-12-01) a designer rendered the whole 900-frame film twice
 before the animatic only to tile 28 stills of it.
@@ -46,8 +51,10 @@ MEASURED CAPTURE DECISIONS (2026-11-25, film_work/html_bench; keep them unless a
   document.fonts.ready).
 Exit 0 rendered (and probe clean), 1 the probe found a page-dependent frame, 2 usage error or the page failed to load.
 """
+import glob
 import json
 import os
+import shutil
 import sys
 import time
 from multiprocessing import Process, Queue
@@ -60,25 +67,30 @@ import made_from as _mf  # noqa: E402
 import render_ledger as _rl  # noqa: E402
 
 _USAGE = ("usage: film_frames.py <film_dir> [--page film.html] [--fps N, default the plan's] [--from A] [--to B] [--workers 4]"
-          " [--out work/frames] [--probe 6] [--quality 95] | --at T1,T2,...\n"
-          "  --from/--to take FRAME numbers (whole numbers; frame = seconds x fps); --at takes SECONDS")
+          " [--out work/frames] [--probe 6] [--quality 95] | --at T1,T2,... [--sheet PATH]\n"
+          "  --from/--to take FRAME numbers (whole numbers; frame = seconds x fps); --at takes SECONDS, a shot's id, id:.4 "
+          "(how far into it) or all")
+SLOW_S = .4                   # a frame that takes longer than this is named by --at: a full render pays it 60 times a second
+TURN, SETTLED = .35, .85      # where in a shot --at looks: something has happened, and its picture is held
 PROBE_LEVEL = 24        # a pixel differs when its RGB sum moves more than this (PNG: identical renders differ by 0)
 PROBE_SHARE = 0.0002    # and the frame differs when more than this share of pixels do (a glyph, a speck, a texture)
 
 
 def _worker(port, page, frames, fps, out, quality, q):
     try:
-        p = _fp.FilmPage(port, page)
+        p, took = _fp.FilmPage(port, page), {}
         try:
             for f in frames:
+                t0 = time.time()
                 p.seek(f / fps)
                 p.shot(os.path.join(out, "f_%05d.jpg" % f), "jpeg", quality)
+                took[f] = time.time() - t0
             shots = p.film_shots(), p.film_cuts()
         finally:
             p.close()
-        q.put(("ok", shots))
+        q.put(("ok", shots, took))
     except Exception as e:  # reported by the parent; a worker must not die silently
-        q.put(("err", "%s: %s" % (type(e).__name__, e)))
+        q.put(("err", "%s: %s" % (type(e).__name__, e), {}))
 
 
 # a picture drawn under half its own pixels: Chrome may decode it at a reduced scale, differently in each page (a
@@ -128,9 +140,10 @@ def probe(port, page, times, out):
     return bad
 
 
-def sheet(film_dir, out, frames, fps, page_shots=None, cell=640, cols=3):
+def sheet(film_dir, out, frames, fps, page_shots=None):
     """The rendered moments tiled in time order, each labelled with its time and the shot it falls in: the page's own
-    window.filmShots when it sets one (what is drawn), else shot_plan.json. Returns (path, where the shots came from)."""
+    window.filmShots when it sets one (what is drawn), else shot_plan.json. A sheet is about 1920 x 1540 whatever the film's
+    shape, so its cells are read as they are. Returns ([paths], where the shots came from)."""
     from PIL import Image, ImageDraw
     spans, src = [], None
     p = os.path.join(film_dir, "shot_plan.json")
@@ -140,27 +153,31 @@ def sheet(film_dir, out, frames, fps, page_shots=None, cell=640, cols=3):
         src = "shot_plan.json"
         spans = [(float(s["start"]), float(s["end"]), s["id"]) for s in json.load(open(p, encoding="utf-8")).get("shots", [])
                  if "start" in s and "end" in s]
-    ims = [Image.open(os.path.join(out, "f_%05d.jpg" % f)).convert("RGB") for f in frames]
-    h = round(cell * ims[0].height / ims[0].width)
-    cols = min(cols, len(ims))
-    rows = -(-len(ims) // cols)
-    lab = 26
-    sh = Image.new("RGB", (cols * cell, rows * (h + lab)), (18, 18, 18))
-    dr = ImageDraw.Draw(sh)
-    for i, (f, im) in enumerate(zip(frames, ims)):
-        x, y = (i % cols) * cell, (i // cols) * (h + lab)
-        sh.paste(im.resize((cell, h), Image.LANCZOS), (x, y + lab))
-        t = f / fps
-        shot = next((sid for s0, s1, sid in spans if s0 <= t < s1), "")
-        dr.text((x + 8, y + 6), "%.2f s  f%d  %s" % (t, f, shot), fill=(235, 235, 235))
-    path = os.path.join(out, "sheet.jpg")
-    sh.save(path, quality=88)
-    return path, src
+    w0, h0 = Image.open(os.path.join(out, "f_%05d.jpg" % frames[0])).size
+    cols = (2 if len(frames) <= 4 else 3) if w0 >= 1.2 * h0 else (4 if w0 >= .8 * h0 else 5)
+    cell, lab = 1920 // cols, 26
+    h = round(cell * h0 / w0)
+    per, cols = cols * max(1, 1560 // (h + lab)), min(cols, len(frames))
+    for old in glob.glob(os.path.join(glob.escape(out), "sheet*.jpg")):
+        os.remove(old)
+    paths = []
+    for k in range(0, len(frames), per):
+        part = frames[k:k + per]
+        sh = Image.new("RGB", (cols * cell, -(-len(part) // cols) * (h + lab)), (18, 18, 18))
+        dr = ImageDraw.Draw(sh)
+        for i, f in enumerate(part):
+            x, y, t = (i % cols) * cell, (i // cols) * (h + lab), f / fps
+            sh.paste(Image.open(os.path.join(out, "f_%05d.jpg" % f)).convert("RGB").resize((cell, h), Image.LANCZOS), (x, y + lab))
+            shot = next((sid for s0, s1, sid in spans if s0 <= t < s1), "")
+            dr.text((x + 8, y + 6), "%.2f s  f%d  %s" % (t, f, shot), fill=(235, 235, 235))
+        paths.append(os.path.join(out, "sheet.jpg" if len(frames) <= per else "sheet_%02d.jpg" % (k // per + 1)))
+        sh.save(paths[-1], quality=88)
+    return paths, src
 
 
-def draw(d, srv_port, page, frames, fps, out, workers=4, quality=95):
+def draw(d, srv_port, page, frames, fps, out, workers=4, quality=95, took=None):
     """Draw these frames of the page into the folder `out` with `workers` pages side by side. Returns the page's
-    (filmShots, filmCuts); PageError when a page fails."""
+    (filmShots, filmCuts); PageError when a page fails. took: a dict that gets {frame: seconds it took}."""
     nw = max(1, min(workers, len(frames)))
     size = -(-len(frames) // nw)
     blocks = [frames[i:i + size] for i in range(0, len(frames), size)]
@@ -171,16 +188,41 @@ def draw(d, srv_port, page, frames, fps, out, workers=4, quality=95):
     results = [q.get() for _ in ps]
     for p in ps:
         p.join()
-    errs = [m for s, m in results if s == "err"]
+    errs = [m for s, m, _ in results if s == "err"]
     if errs:
         raise _fp.PageError("a render page failed: %s" % errs[0])
+    for r in results if took is not None else []:
+        took.update(r[2])
     return results[0][1]
+
+
+def moments(asked, shots, fps):
+    """The frames --at asks for, in film order: seconds, a shot's id, id:.4 or all. ValueError says what is wrong."""
+    spans, out = {s["id"]: s for s in shots or []}, set()
+    if any(x == "all" for x in asked):
+        if not spans:
+            raise ValueError("'all' needs the page's shots, and it sets no window.filmShots")
+        asked = [x for x in asked if x != "all"] + ["%s:%s" % (i, u) for i in spans for u in (TURN, SETTLED)]
+    for x in asked:
+        name, _, u = x.rpartition(":") if ":" in x else (x, "", "")
+        try:
+            if name in spans:
+                u = float(u) if u else SETTLED
+                if not 0 <= u <= 1:
+                    raise ValueError
+                a, b = spans[name]["start"] * fps, spans[name]["end"] * fps
+                out.add(min(int(a + u * (b - a)), int(round(b)) - 1))
+            else:
+                out.add(int(round(float(x) * fps)))
+        except ValueError:
+            raise ValueError("--at takes seconds, a shot's id, id:.4 (0 to 1, how far into it) or all, comma-separated; got %r%s"
+                             % (x, "; the page's shots: " + " ".join(spans) if spans else ""))
+    return sorted(out)
 
 
 def redraw(d, page, frames, fps, folder, workers=4):
     """Draw these frames of <d>/<folder> again from the page as it is now and put them in place, recorded. Returns the
     numbers whose picture changed (a 16 px block by more than film_deliver.VERIFY_TOL grey levels)."""
-    import shutil
     from film_deliver import picture_moved
     out = os.path.join(d, folder)
     tmp = os.path.join(out, "_redraw")
@@ -208,8 +250,8 @@ def redraw(d, page, frames, fps, folder, workers=4):
 
 
 def main(argv):
-    _c.refuse_unknown(argv, valued=("page", "fps", "from", "to", "workers", "out", "probe", "quality", "at"), usage=_USAGE)
-    vals = {k: _c.argflag(argv, k, None) for k in ("page", "fps", "from", "to", "workers", "out", "probe", "quality", "at")}
+    _c.refuse_unknown(argv, valued=("page", "fps", "from", "to", "workers", "out", "probe", "quality", "at", "sheet"), usage=_USAGE)
+    vals = {k: _c.argflag(argv, k, None) for k in ("page", "fps", "from", "to", "workers", "out", "probe", "quality", "at", "sheet")}
     args = [a for a in argv if not a.startswith("--") and a not in vals.values()]
     if len(args) != 1 or not os.path.isdir(args[0]):
         print(_USAGE, file=sys.stderr)
@@ -253,10 +295,21 @@ def main(argv):
         return 2
     frames = list(range(a, b))
     if vals["at"]:
+        asked, shots = [x.strip() for x in vals["at"].split(",") if x.strip()], None
         try:
-            frames = sorted({int(round(float(x) * fps)) for x in vals["at"].split(",") if x.strip()})
-        except ValueError:
-            print("film_frames: --at takes seconds, comma-separated (got %r)" % vals["at"], file=sys.stderr)
+            try:
+                [float(x) for x in asked]
+            except ValueError:                      # a name: the page knows its shots
+                port, srv = _fp.serve(d)
+                try:
+                    p = _fp.FilmPage(port, page)
+                    shots = p.film_shots()
+                    p.close()
+                finally:
+                    srv.shutdown()
+            frames = moments(asked, shots, fps)
+        except (ValueError, _fp.PageError) as e:
+            print("film_frames: %s" % e, file=sys.stderr)
             return 2
         if not frames or frames[0] < 0 or (total and frames[-1] >= total):
             print("film_frames: --at moments must lie inside the film (0-%s s)" % (total and "%.2f" % (total / fps)),
@@ -275,7 +328,8 @@ def main(argv):
     try:
         if not vals["at"]:
             _mf.frames_begin(d, folder, frames)
-        shots, cuts = draw(d, port, page, frames, fps, out, nw, int(vals["quality"] or 95))
+        took = {}
+        shots, cuts = draw(d, port, page, frames, fps, out, nw, int(vals["quality"] or 95), took)
         print("[film_frames] rendered frames %d-%d (%d) in %.0f s with %d page(s) -> %s"
               % (a, b - 1, len(frames), time.time() - t0, nw, folder))
         if not vals["at"]:
@@ -292,9 +346,21 @@ def main(argv):
                     print("[film_frames] WARN %s (written by hand) has no cut where the page cuts to %s (frame %d): delete it "
                           "and it is written from the page" % (_plan.NAME, sid, f))
         if vals["at"]:
-            path, src = sheet(d, out, frames, fps, shots)
+            paths, src = sheet(d, out, frames, fps, shots)
             print("[film_frames] sheet -> %s (look at it once; open a full frame only for a cell that needs it)%s"
-                  % (os.path.relpath(path, d), "; shots from " + src if src else ""))
+                  % (" ".join(os.path.relpath(p, d) for p in paths), "; shots from " + src if src else ""))
+            if vals["sheet"]:
+                to = os.path.join(d, vals["sheet"])
+                os.makedirs(os.path.dirname(to), exist_ok=True)
+                for k, p in enumerate(paths):
+                    shutil.copyfile(p, to if len(paths) == 1 else "%s_%02d%s" % (os.path.splitext(to)[0], k + 1, os.path.splitext(to)[1]))
+            slow = {}
+            for f, v in took.items():
+                name = next((x["id"] for x in shots or [] if x["start"] <= f / fps < x["end"]), "%.2f s" % (f / fps))
+                slow[name] = max(v, slow.get(name, 0))
+            slow = sorted(((v, n) for n, v in slow.items() if v > SLOW_S), reverse=True)[:5]
+            if slow:
+                print("[film_frames] slowest to draw: %s a frame" % ", ".join("%s %.1f s" % (n, v) for v, n in slow))
         full = bool(total) and len(frames) >= _rl.FULL_SHARE * total
         _rl.log(d, _rl.PAGE_TOOL, len(frames), _fp.page_size(os.path.join(d, page)),
                 "%s %d-%d -> %s" % ("full film" if full else ("%d moments" % len(frames) if vals["at"] else "frames"),

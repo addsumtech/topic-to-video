@@ -67,6 +67,7 @@ def norm(s):
     s = re.sub(r"[‘’ʼ`]", "'", s)
     s = re.sub(r"[“”«»]", '"', s)
     s = re.sub(r"[‐-―−]", "-", s)
+    s = re.sub(r"(?<=\d)(?:\s*-\s*|\s+to\s+)(?=[$€£¥]?\d)", "-", s)      # "220,000 to 240,000" on screen is the source's "220,000-240,000"
     s = re.sub(r"[←-⇿⟶➔]|->", " ", s)        # arrows read as a separator
     s = re.sub(r"[*_#>|]", " ", s)                                # markdown/table marks in the docs
     s = re.sub(r"\s+", " ", s).strip()

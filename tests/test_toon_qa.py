@@ -196,6 +196,23 @@ def test_something_far_that_grows_out_of_a_head_is_pointed_at(tmp_path):
     assert q == [1, 0]
 
 
+def test_a_pole_a_post_or_a_trunk_that_runs_up_out_of_a_head_is_pointed_at(tmp_path):
+    """Three Kingdoms, 2026-12-31: a tent's middle pole stood right behind a head in three shots, found by eye: the tent draws its
+    poles itself, and only things of the library were read. [head's x, what stands at 0] -> seen or not"""
+    fn = """([x, what]) => { s.begin(1, {cam: {tall: .44}}); s.floors = []; if (what === 'tent') N.marquee(s, {w: 8, d: 3, poles: [.5]}); else if (what === 'open') N.marquee(s, {w: 8, d: 3, poles: [.5], open: [0, 2]});
+      else if (what === 'hall') N.timber(s, {w: 8, d: 3, bays: 4}); else { N.ground(s, {}); if (what === 'lamp') N.lampstand(s, {x: 0, z: 1, h: 2.4}); if (what === 'tree') N.tree(s, {x: 0, z: 3, h: 7, kind: 'palm'}); if (what === 'house') N.house(s, {x: 0, z: 6}); }
+      s.person(ann, alive('stand'), {x}); s.end(); return s.solids().stem.length; }"""
+    got = _solids(tmp_path, fn, "[[0, 'tent'], [.8, 'tent'], [0, 'open'], [0, 'hall'], [1, 'hall'], [0, 'lamp'], [.6, 'lamp'], [0, 'tree'], [1.2, 'tree'], [0, 'house'], [0, 'none']]")
+    assert got == [1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0], got
+
+
+def test_standing_on_a_thing_that_is_not_drawn_there_is_pointed_at(tmp_path):
+    """the same film: rows of men `on: 'cliff'` half way up a bare rock face"""
+    fn = """([y, on, block]) => { s.begin(1); N.ground(s, {}); if (block) s.put({x: 0, z: 0}, (pen) => pen.shape([[-1, 0], [-1, -1], [1, -1], [1, 0]], {fill: '#998877'})); s.person(ann, alive('stand'), {x: 0, y, on, order: 1}); s.end(); return s.solids().bare.map((b) => b.on); }"""
+    got = _solids(tmp_path, fn, "[[1, 'cliff', 0], [1, 'the cliff', 1], [1, 'orbit', 0], [0, 'cliff', 0]]")
+    assert got == [["cliff"], [], [], []], got
+
+
 def test_a_caption_over_the_edge_of_a_thing_is_seen_and_one_wholly_on_it_or_beside_it_is_not(tmp_path):
     q = _solids(tmp_path, "([x0, x1]) => { s.begin(1); N.ground(s, {}); s.put({x: 0, z: .5, what: 'crate'}, (pen) => pen.shape([[-1, 0], [1, 0], [1, -1.4], [-1, -1.4]], {fill: '#a9744a', ink: .012})); s.end(); const y = s.Y(.7, .5); if (x1 < 0) x1 += Math.round(s.X(-1, .5)); T.caption = () => ({s: 'one two', lines: [[x0, y - 14, x1, y + 14]]}); return s.solids().under.length; }",
                 "[[300, 660], [440, 520], [20, 160], [20, -5]]")

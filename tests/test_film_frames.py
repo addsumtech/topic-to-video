@@ -260,3 +260,44 @@ def test_an_inline_module_whose_import_fails_names_the_import(tmp_path):
                                         "</body></html>")
     r = _run(tmp_path, "--probe", "0")
     assert r.returncode != 0 and "missing_dep.js" in r.stderr and "404" in r.stderr, r.stderr
+
+
+SHOTS = [{"id": "gate", "start": 0.0, "end": 2.0}, {"id": "duel", "start": 2.0, "end": 6.0}]
+
+
+def test_moments_are_seconds_shots_or_the_whole_film():
+    import film_frames as ff
+    assert ff.moments(["1.5", "0.5"], None, 30) == [15, 45]
+    assert ff.moments(["gate"], SHOTS, 30) == [51]                       # its settled picture, inside the shot
+    assert ff.moments(["duel:.25", "gate:1"], SHOTS, 30) == [59, 90]      # its last frame, never the next shot's first
+    assert ff.moments(["all"], SHOTS, 30) == [21, 51, 102, 162]
+    for bad in ("gat", "gate:2", "gate:x"):
+        with pytest.raises(ValueError, match="gate duel"):
+            ff.moments([bad], SHOTS, 30)
+    with pytest.raises(ValueError, match="filmShots"):
+        ff.moments(["all"], None, 30)
+
+
+@pytest.mark.parametrize("size,n", [((1920, 1080), 30), ((1080, 1920), 30), ((1080, 1080), 3)])
+def test_many_moments_go_on_several_sheets_that_can_be_read(tmp_path, size, n):
+    import film_frames as ff
+    for f in range(n):
+        Image.new("RGB", size, (f * 8, 90, 90)).save(tmp_path / ("f_%05d.jpg" % f))
+    (tmp_path / "sheet_09.jpg").write_bytes(b"from an earlier, longer look")
+    paths, _ = ff.sheet(str(tmp_path), str(tmp_path), list(range(n)), 30, SHOTS)
+    assert sorted(os.path.basename(p) for p in paths) == sorted(p.name for p in tmp_path.glob("sheet*.jpg"))
+    sizes = [Image.open(p).size for p in paths]
+    assert all(w <= 1920 and h <= 1560 for w, h in sizes), sizes
+    assert (len(paths) == 1 and paths[0].endswith("sheet.jpg")) if n == 3 else len(paths) >= 3
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_at_takes_the_pages_shots_by_name(tmp_path):
+    d = _film(tmp_path, seconds=6)
+    (d / "film.html").write_text((d / "film.html").read_text().replace("window.seek =", "window.filmShots = %s; window.seek =" % __import__("json").dumps(SHOTS)))
+    r = _run(d, "--at", "gate,duel:.5", "--out", "work/look", "--sheet", "design/keyframes.jpg")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert sorted(p.name for p in (d / "work/look").glob("f_*.jpg")) == ["f_00051.jpg", "f_00120.jpg"]
+    assert (d / "design/keyframes.jpg").read_bytes() == (d / "work/look/sheet.jpg").read_bytes()
+    r = _run(d, "--at", "gaet")
+    assert r.returncode == 2 and "gate duel" in r.stderr

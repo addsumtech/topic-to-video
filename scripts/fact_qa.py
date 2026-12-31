@@ -112,10 +112,13 @@ def evaluate(film_dir, texts=None):
     items = {}
     for it in fc.get("items") or []:
         items.setdefault(_norm(it.get("text")), it)
+    # the words a picture shows, checked with that picture: '[picture] "800,000" struck out over "220,000 to 240,000"'
+    quoted = {_key(q): it for t, it in items.items() if t.lower().startswith("[picture") and it.get("verdict") == "ok"
+              for q in re.findall(r'["\u201c]([^"\u201c\u201d]+)["\u201d]', t)}
     have_sources = bool(_src.load(film_dir))
     errors, notes = [], []
     for where, text in want:
-        it = items.get(text)
+        it = items.get(text) or (quoted.get(_key(text)) if where == "label" else None)
         if it is None:
             errors.append("%s UNCHECKED (changed or added after the fact check): \"%s\"" % (where, text[:90]))
             continue

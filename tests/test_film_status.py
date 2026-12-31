@@ -78,6 +78,29 @@ def test_a_skipped_animatic_is_said_and_never_sent_back_to(tmp_path):
     assert _state(tmp_path)["5b animatic"] == "skipped" and r["next"]["step"] == "8 film_qc"
 
 
+def test_a_film_acted_by_drawn_figures_has_its_moving_preview_for_an_animatic(tmp_path):
+    """four finished drawn films stood at "NEXT: design" (2026-12-31): the path never said what its steps leave for that kind"""
+    _film(tmp_path, 5)
+    _put(tmp_path, "film.html", 1_000_900, '<script src="toon/people.js"></script>')
+    _put(tmp_path, "design/concepts.md", 1_000_600)
+    _put(tmp_path, "design/keyframes.jpg", 1_000_660)
+    r = fs.status(str(tmp_path))
+    assert r["next"]["step"] == "5b animatic" and "--motion" in r["next"]["next"]
+    _put(tmp_path, "design/motion_preview.mp4", 1_001_000)
+    assert _state(tmp_path)["5b animatic"] == "done"
+
+
+def test_the_frames_left_cost_what_this_films_own_frames_took(tmp_path):
+    _film(tmp_path, 10)
+    was = fs.status(str(tmp_path))["mechanical_left_s"]
+    import render_ledger as rl
+    rl.log(str(tmp_path), "film_frames.py", 12, (1920, 1080), "a look", seconds=60)           # too few to measure by
+    assert fs.status(str(tmp_path))["mechanical_left_s"] == was
+    rl.log(str(tmp_path), "animatic.py", 1000, (1920, 1080), "motion preview at 15 fps", seconds=100000)
+    assert rl.pace(rl.read(str(tmp_path))) == 100
+    assert fs.status(str(tmp_path))["mechanical_left_s"] > was + 100
+
+
 def test_film_qc_records_its_run_and_an_only_run_rejudges_on_top_of_it(tmp_path):
     t = _film(tmp_path, 18)
     v = str(tmp_path / "final.mp4")

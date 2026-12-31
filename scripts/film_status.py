@@ -12,7 +12,7 @@ voice changed after the mix, frames drawn again after the encode, the film re-en
 the first missing or stale step is NEXT, with the command for the mechanical ones. The film's own clock (the earliest
 and latest file it wrote) is said, and the measured cost of the mechanical steps left (frames ~0.03 s each with 4
 pages, an encode ~2 min, film_qc ~5 min for a 2-minute film); the steps an agent does (research, design, building) are
-never given a number nobody measured. The frames rendered so far are shown by stage from <film_dir>/_renders.jsonl
+never given a number nobody measured (and the frames cost what this film's own preview took a frame, once there is one). The frames rendered so far are shown by stage from <film_dir>/_renders.jsonl
 (scripts/render_ledger.py, written by every director-path renderer), flagging a build past ~1.5x the film's frames and a
 full-film render before the animatic was approved.
 
@@ -72,9 +72,12 @@ def status(d):
     step("4 voice + timeline", tl is not None, late["voice"])
     step("5 design", all(_m(d, "design/" + f) for f in ("concepts.md", "keyframes.jpg")) or _m(d, "design/keyframes/*") is not None,
          note=None if _m(d, "design/treatment.md") else "no design/treatment.md")
-    e = made_from.entry(d, os.path.join("design", "animatic.mp4"))
+    from film_qc import _uses_toon                                 # acted by drawn figures: the page itself, moving, is the animatic
+    toon = _uses_toon(d)
+    cuts = [c for c in ("motion_preview.mp4", "animatic.mp4") if _m(d, "design/" + c)]
+    e = made_from.entry(d, os.path.join("design", cuts[0])) if cuts else None
     recut = bool(e and made_from.changed(d, e["files"]))           # said, never sent back to: a line re-voiced after the yes
-    step("5b animatic", _m(d, "design/animatic.mp4") is not None, next_cmd=S + "animatic.py %s" % d,
+    step("5b animatic", bool(cuts), next_cmd=S + "animatic.py %s%s" % (d, " --motion" if toon else ""),
          note="cut on an earlier clock than timeline.json's" if recut else None)
     shots_left = 0.0
     if _m(d, "renders/*.json"):                              # the film's Blender shots (scripts/render_queue.py)
@@ -119,14 +122,18 @@ def status(d):
     # a step left undone while later steps went ahead was skipped on purpose (a non-interactive run's animatic,
     # a design kept in NOTES.md): said, never sent back to
     for i, s in enumerate(steps):
-        if s["step"] in SKIPPABLE and s["state"] == "todo" and any(x["state"] != "todo" for x in steps[i + 1:]):
+        if s["step"] in SKIPPABLE and s["state"] == "todo" and any(
+                x["state"] != "todo" for x in steps[i + 1:] if x["step"] != "6 build (film page)"):      # the animatic is cut FROM the page
             s["state"] = "skipped"
     nxt = next((s for s in steps if s["state"] not in ("done", "skipped")), None)
+    import render_ledger
+    led = render_ledger.read(d)
+    pace = render_ledger.pace(led)                                 # what this film's own frames took, once some were drawn
     # what the mechanical steps left would cost, from their measured rates (never the agent's own steps)
     left = shots_left
     for s in steps[steps.index(nxt):] if nxt else []:
         if s["step"] == "6 frames":
-            left += 0.03 * (n_plan or 3600)
+            left += (pace or 0.03) * (n_plan or 3600)
         elif s["step"].startswith("8 encode"):
             left += 120
         elif s["step"] == "8 film_qc":
@@ -145,8 +152,6 @@ def status(d):
         except (OSError, ValueError):
             prog = None
     # every frame the film's renderers drew, by stage (scripts/render_ledger.py): reported, never refused
-    import render_ledger
-    led = render_ledger.read(d)
     renders = render_ledger.summary(led, n_plan) if led else None
     return {"steps": steps, "next": nxt, "mechanical_left_s": round(left) if nxt else 0,
             "clock_h": round((clock[1] - clock[0]) / 3600, 2) if clock else None, "progress": prog, "renders": renders}

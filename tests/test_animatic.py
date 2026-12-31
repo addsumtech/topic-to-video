@@ -474,3 +474,20 @@ def test_a_picture_the_page_asks_for_that_is_not_there_is_red_and_named(tmp_path
     r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "film_frames.py"), str(d), "--at", "0.5", "--out", "work/look"],
                        capture_output=True, text=True)
     assert "clips/s3/draft/probe/0007.png" in r.stderr
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_the_motion_preview_is_the_page_itself_moving_with_the_films_sound(tmp_path):
+    d = _film(tmp_path)
+    (d / "shot_plan.json").unlink()                       # a film whose shots live in its page has none
+    (d / "film.html").write_text("""<!doctype html><body style="margin:0"><canvas id="c" width="1920" height="1080"></canvas><script>
+      const g = document.getElementById('c').getContext('2d'); window.seek = (t) => { g.fillStyle = '#103050'; g.fillRect(0, 0, 1920, 1080);
+        g.fillStyle = '#ffcc00'; g.fillRect(t * 500, 400, 200, 200); };</script>""")
+    r = subprocess.run([sys.executable, SCRIPT, str(d), "--motion", "--fps", "10"], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stdout + r.stderr
+    out = d / "design" / "motion_preview.mp4"
+    kinds = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration", "-of", "csv=p=0", str(out)],
+                           capture_output=True, text=True, check=True).stdout.split()
+    assert sorted(k.split(",")[0] for k in kinds) == ["audio", "video"] and all(abs(float(k.split(",")[1]) - 3) < .15 for k in kinds), kinds
+    assert _frame(out, 1.0).getpixel((600, 500))[0] > 200 and _frame(out, 2.0).getpixel((600, 500))[0] < 60      # it moved
+    assert "full render (90 frames at 30 fps)" in r.stdout, r.stdout

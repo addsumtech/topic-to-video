@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """toon_qa — do the drawn people of a toon film (assets/html/toon) stand, reach and show their faces? Read from the page.
 
-    python3 scripts/toon_qa.py <film_dir> [--page film.html] [--frames A-B] [--json]
+    python3 scripts/toon_qa.py <film_dir> [--page film.html] [--frames A-B] [--pages 4] [--json]
 
 The kit knows where everyone is, so nothing is guessed from pixels: `Toon.dry = true` makes window.seek(t) work out
 every pose and draw nothing, and this reads `Toon.frame()` at EVERY frame of the film (a minute of film in seconds),
@@ -38,7 +38,9 @@ drawing, with no paper halo), HAND (a shield hangs on somebody's own right arm: 
 LATE (a hat, a dress, an object or a piece of furniture is younger than the shot's year: Toon.film({year: 208, where: 'cn'}),
 or a shot's own `year`; no year, no check; the kit's dates are rough: look it up), VANISH (somebody is gone from the middle of the frame inside a shot), CAPTION (part of what
 lies behind a caption is of another tone: an edge, a sign, a window; its home is quiet ground, so move the thing), EDGE (a thing of the
-library is cut by the side of the frame), BEHIND (something far away ends right behind a head, as if it grew there).
+library is cut by the side of the frame), BEHIND (something far away ends right behind a head, as if it grew there, or a post, a
+pole or a trunk runs up out of it), NOTHING (somebody is said to stand on a thing, `on: 'the cliff'`, and no thing is drawn under
+their feet).
 Crowds are judged for nothing but SLIDE and WATER. A film without the kit prints that and passes.
 
 WHY. A figure this simple has only its body to act with, so the faults are those of a puppet: it glides, floats, points
@@ -57,7 +59,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _common as _c  # noqa: E402
 
-_USAGE = "usage: toon_qa.py <film_dir> [--page film.html] [--frames A-B] [--json]"
+_USAGE = "usage: toon_qa.py <film_dir> [--page film.html] [--frames A-B] [--pages 4] [--json]"
 PLANTED = 0.012          # a foot's lift (body heights) under which it is on the ground
 SLIDE_M = 0.16           # metres one foot may creep in one stance (a weight shift, a turn)
 JUMP_M = 0.45            # metres the body may move between two frames of 1/30 s (a sprint is 0.3)
@@ -81,27 +83,36 @@ _DRY = r"""(async (T) => { if (typeof window.seek !== 'function') return {error:
   const out = []; Toon.dry = %DRY%; try { for (const t of T) { Toon.stage = null; await window.seek(t); const s = Toon.stage; if (s && !Toon.dry && !s.report) { s.report = 1; await window.seek(t); } const f = Toon.frame(); if (f) { f.t = t; f.caption = Toon.caption ? Toon.caption(!Toon.dry) : null; if (!Toon.dry && s.solids) f.solids = s.solids(); } out.push(f); } } finally { Toon.dry = false; } return {frames: out}; })(%T%)"""
 
 
-def read(page_dir, page, times, dry=True, step=150):
+def _part(port, page, times, dry, step):
+    """what one page answers: ([frame or None at each time], (shots, cuts)); (None, ...) when it does not use the kit"""
+    import _filmpage as fp
+    pg, out = fp.FilmPage(port, page), []
+    try:
+        for i in range(0, len(times), step):
+            val = pg.ev(_DRY.replace("%DRY%", "true" if dry else "false").replace("%T%", json.dumps(times[i:i + step])), True) or {}
+            if val.get("error"):
+                raise fp.PageError(val["error"] + ": the page must expose window.seek(t)")
+            if val.get("none"):
+                return None, (None, None)
+            out += val["frames"]
+        return out, (pg.film_shots(), pg.film_cuts())
+    finally:
+        pg.close()
+
+
+def read(page_dir, page, times, dry=True, step=150, pages=1):
     """([Toon.frame() or None at each time], (the page's shots, its extra cuts)); (None, ...) when the page does not use
-    the kit. PageError when it cannot be read."""
+    the kit. PageError when it cannot be read. pages: how many read it side by side (each a stretch of the times)."""
+    from concurrent.futures import ThreadPoolExecutor
     import _filmpage as fp
     port, srv = fp.serve(page_dir)
-    out = []
+    size = max(1, -(-len(times) // max(1, pages)))
     try:
-        pg = fp.FilmPage(port, page)
-        try:
-            for i in range(0, len(times), step):
-                val = pg.ev(_DRY.replace("%DRY%", "true" if dry else "false").replace("%T%", json.dumps(times[i:i + step])), True) or {}
-                if val.get("error"):
-                    raise fp.PageError(val["error"] + ": the page must expose window.seek(t)")
-                if val.get("none"):
-                    return None, (None, None)
-                out += val["frames"]
-            return out, (pg.film_shots(), pg.film_cuts())
-        finally:
-            pg.close()
+        with ThreadPoolExecutor(max(1, pages)) as pool:
+            got = list(pool.map(lambda q: _part(port, page, q, dry, step), [times[i:i + size] for i in range(0, len(times), size)] or [[]]))
     finally:
         srv.shutdown()
+    return (None if got[0][0] is None else [f for g in got for f in g[0]]), got[0][1]
 
 
 def boxes(frames):
@@ -405,6 +416,10 @@ def judge_shot(frames, fps, name="", first=0):
             seen_at.setdefault(("EDGE", "the %s is cut by the side of the frame" % name), {})[i] = ""
         for c in q["behind"]:
             seen_at.setdefault(("BEHIND", "the %s ends right behind %s's head, as if it grew there" % (c["a"], c["who"])), {})[i] = ""
+        for c in q.get("stem") or []:            # a film keeps the kit it was made with: an older one does not say
+            seen_at.setdefault(("BEHIND", "%s stands right behind %s's head, as if it grew out of it: a step to the side" % (c["a"], c["who"])), {})[i] = ""
+        for c in q.get("bare") or []:
+            seen_at.setdefault(("NOTHING", "%s is said to stand on '%s', and nothing is drawn under their feet" % (c["who"], c["on"])), {})[i] = ""
         for c in q["under"]:
             seen_at.setdefault(("CAPTION", "the words lie over the edge of %s, or against it" % c["a"]), {})[i] = " (%.0f %% of a line): move it, or the picture" % (100 * c["part"])
         for c in q["words"]:
@@ -481,9 +496,9 @@ def cuts_of(d, n, fps, shots=None, cuts=None):
 
 
 def main(argv):
-    _c.refuse_unknown(argv, valued=("page", "frames"), switches=("json",), usage=_USAGE)
+    _c.refuse_unknown(argv, valued=("page", "frames", "pages"), switches=("json",), usage=_USAGE)
     span, page = _c.frame_span(argv), _c.argflag(argv, "page", "film.html")
-    args = [a for a in argv if not a.startswith("--") and a not in (page, _c.argflag(argv, "frames", None))]
+    args = [a for a in argv if not a.startswith("--") and a not in (page, _c.argflag(argv, "frames", None), _c.argflag(argv, "pages", None))]
     if len(args) != 1:
         print(_USAGE, file=sys.stderr)
         return 2
@@ -500,14 +515,15 @@ def main(argv):
     n = int(n)
     a, z = span or (0, n)
     try:
-        got, own = read(d, page, [f / fps for f in range(a, z)])
+        n_pages = lambda k, each: max(1, min(int(_c.argflag(argv, "pages", None) or 4), k // each))       # noqa: E731   a page takes a second or two to open
+        got, own = read(d, page, [f / fps for f in range(a, z)], pages=n_pages(z - a, 3000))
         if got is None:
             print("[toon_qa] OK  the page does not use the toon kit: nothing to judge")
             return 0
         shots = [(q[0], max(q[1], a), min(q[2], z)) for q in cuts_of(d, n, fps, *own)]
         look = sorted({min(z - 1, a + int((k + .5) * fps)) for k in range(int((z - a) / fps) + 1)}
                       | {s + int((e - s) * u) for _, s, e in shots for u in (.25, .55, .85) if e > s})
-        for f, r in zip(look, read(d, page, [f / fps for f in look], dry=False, step=10)[0] or []):
+        for f, r in zip(look, read(d, page, [f / fps for f in look], dry=False, step=10, pages=n_pages(len(look), 12))[0] or []):
             for p, q in zip((got[f - a] or {}).get("people", []), (r or {}).get("people", [])):
                 p["bg"] = q["bg"]
             if got[f - a] and r:
