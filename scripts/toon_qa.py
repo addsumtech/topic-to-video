@@ -406,7 +406,7 @@ def judge_shot(frames, fps, name="", first=0):
         for c in q["behind"]:
             seen_at.setdefault(("BEHIND", "the %s ends right behind %s's head, as if it grew there" % (c["a"], c["who"])), {})[i] = ""
         for c in q["under"]:
-            seen_at.setdefault(("CAPTION", "the words lie over the edge of %s" % c["a"]), {})[i] = " (%.0f %% of a line): move it, or the picture" % (100 * c["part"])
+            seen_at.setdefault(("CAPTION", "the words lie over the edge of %s, or against it" % c["a"]), {})[i] = " (%.0f %% of a line): move it, or the picture" % (100 * c["part"])
         for c in q["words"]:
             seen_at.setdefault(("SIGN", "the words '%s' are partly %s" % (c["s"], "out of the frame" if "frame" in c["by"] else "behind " + c["by"])), {})[i] = \
                 " (%.0f %%)" % (100 * c["part"])
