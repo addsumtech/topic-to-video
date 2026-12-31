@@ -74,6 +74,7 @@ REACH = 0.030            # body heights a hand may stop short (a fist's own size
 FROZEN_S = 2.5
 FACE_PX = 15             # the radius of a head at a 1080 short side under which eyes and mouth are specks
 JOINT_S = 0.25           # a joint is judged when it stays wrong this long: on the way from one pose to the next an arm passes odd angles
+CAP_DARK, CAP_LIGHT = 70, 185      # of 255: a ground on which dark, or light, letters are read by their outline only
 CAP_OTHER = 0.04         # share of a caption's ground that may be of another tone (three films: 0-0.01 on clean ground, 0.04-0.41 across an edge)
 _SMOOTHER = "the eye sees a row of outlines (60 frames a second: voice_assemble.py --fps 60; or the camera goes along; or slower)"
 TOUCH_S = 0.1            # a caption touched this long is seen
@@ -243,6 +244,7 @@ def judge_shot(frames, fps, name="", first=0):
     def add(kind, red, a, b, words):
         out.append((kind, red, first + a, first + b, words))
     slides = water = 0
+    together = {"VANISH": [], "BUSY": []}
     for tr in tracks.values():
         at = sorted(tr)
         p0 = tr[at[0]]
@@ -342,10 +344,13 @@ def judge_shot(frames, fps, name="", first=0):
         if at[-1] < len(frames) - 2 and frames[-1]:
             x, W = tr[at[-1]]["head"][0], frames[-1]["W"]
             if W * .08 < x < W * .92:
-                add("VANISH", False, at[-1], at[-1], "%s is gone from the middle of the frame" % who(p0))
+                together["VANISH"].append((who(p0), at[-1], at[-1]))
         busy = [i for i in at if tr[i].get("bg") and tr[i]["bg"][1] > BUSY and not tr[i]["halo"]]
         if busy:
-            add("BUSY", False, busy[0], busy[-1], "%s stands before a ground as contrasty as the drawing: quieten it there, or give a halo" % who(p0))
+            together["BUSY"].append((who(p0), busy[0], busy[-1]))
+    for kind, says in (("VANISH", "gone from the middle of the frame"), ("BUSY", "before a ground as contrasty as the drawing: quieten it there, or give a halo")):
+        if together[kind]:                              # one line a shot, however many people
+            add(kind, False, min(a for _, a, _ in together[kind]), max(b for *_, b in together[kind]), "%s: %s" % (", ".join(w for w, *_ in together[kind]), says))
     herd = {}
     for i, f in enumerate(frames):
         for k, b in enumerate((f or {}).get("beasts", [])):
@@ -437,6 +442,10 @@ def judge_shot(frames, fps, name="", first=0):
     seen = set()
     for i, f in enumerate(frames):
         c = (f or {}).get("caption")
+        if c and c.get("on") and (c["lit"] < CAP_DARK if c["on"] == "ink" else c["lit"] > CAP_LIGHT) and c["s"] not in seen:
+            seen.add(c["s"])
+            add("CAPTION", True, i, i, "'%s' is %s letters on %s ground: leave the shot's `caption` out and it is chosen, or give '%s'" % (
+                (" ".join(c["s"].split()),) + (("dark", "dark", "paper") if c["on"] == "ink" else ("light", "light", "ink"))))
         if c and c.get("other", 0) > CAP_OTHER and not under[i] and c["s"] not in seen:
             seen.add(c["s"])
             add("CAPTION", False, i, i, "'%s' crosses something of another tone (%.0f %% of its ground)" % (" ".join(c["s"].split()), 100 * c["other"]))

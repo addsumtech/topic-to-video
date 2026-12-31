@@ -467,6 +467,19 @@ def test_the_words_change_with_the_picture(page):
 
 
 @needs_chrome
+def test_a_caption_in_a_shot_that_goes_dark_is_light(page):
+    """'who was guarding it for Liu Bei' stood in dark letters on a black field: the tone was asked once a shot (2026-12-31). In a ground
+    that only wavers the letters stay as they are, and a page opens without drawing every shot"""
+    q = page("""const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080; document.body.appendChild(cv); const g = cv.getContext('2d'); let drawn = 0;
+      const L = (id, text, start, end) => ({id, text, start, end, words: text.split(' ').map((w, i, a) => ({w, t: start + i * (end - start) / a.length}))}), fill = (v) => { drawn++; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, 0, 1920, 1080); };
+      T.film({canvas: cv, timeline: {duration: 9, lines: [L('a', 'It was day', .2, 1), L('b', 'and still was', 1.4, 2), L('c', 'then it fell', 3, 3.9), L('d', 'a middling grey', 4.5, 5.4), L('e', 'a bit darker', 6.5, 7.5)]},
+        shots: [{id: 'x', from: 0, draw(t) { fill(t < 2.8 ? 220 : 20); }}, {id: 'y', from: 4.2, draw(t) { fill(t < 6 ? 128 : 108); }}]}); await filmReady;
+      const opened = drawn, c = [...document.querySelectorAll('[data-caption]')].pop(), on = (t) => { seek(t); return c.dataset.on; }, out = [.6, 1.7, 3.4, 5, 7].map(on), again = on(.6); seek(3.4); const px = g.getImageData(9, 9, 1, 1).data[0], cap = T.caption(true); cv.remove(); c.remove(); return {opened, out, again, px, lit: cap.lit, on: cap.on};""")
+    assert q["opened"] == 0 and q["out"] == ["ink", "ink", "paper", "paper", "paper"] and q["again"] == "ink", q
+    assert q["px"] == 20 and q["lit"] == 20 and q["on"] == "paper"      # the frame left on the page is the one asked for
+
+
+@needs_chrome
 def test_no_pose_and_no_step_asks_a_body_for_what_it_cannot_do(page):
     """the user saw a girl run with her elbows bent forwards (2026-12-30); every pose, gait and build is held to Toon.anatomy"""
     q = page("""const bad = {}, who = (b) => T.person({id: 'a', build: b, outfit: {kind: 'tee'}}), note = (k, a) => a.forEach((m) => { bad[k + ': ' + m] = 1; });

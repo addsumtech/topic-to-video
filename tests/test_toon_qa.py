@@ -183,6 +183,8 @@ def test_a_caption_over_a_bubble_or_a_face_is_red_and_over_an_edge_is_a_look():
     assert kinds(_cap(home, touch=True)) == {("CAPTION", True)}                       # an arrow, a wave, a letter in flight
     assert kinds(_cap(home, labels=[[600, 440, 760, 490]])) == {("CAPTION", True)}
     assert not kinds(_cap(home, labels=[[600, 400, 760, 460]]))
+    read = lambda on, lit: kinds(dict(_cap(home), caption={"s": "one", "box": home, "other": 0, "touch": False, "on": on, "lit": lit}))  # noqa: E731
+    assert read("ink", 20) == {("CAPTION", True)} and read("paper", 230) == {("CAPTION", True)} and not read("ink", 200) and not read("paper", 40)
 
 
 def test_what_is_fixed_to_a_thing_may_lie_over_its_edge_and_a_lamp_that_is_on_is_not_fixed(tmp_path):
@@ -285,3 +287,12 @@ def test_a_letter_none_of_the_films_faces_has_is_named(tmp_path):
     assert look("Baloo, Kai") == ["\u5f67"]
     assert len(look("Baloo, sans-serif")) == 4
     assert look("Baloo, 'PingFang SC'") == [] and look("") == []
+
+
+def test_a_hint_that_holds_for_everybody_in_a_shot_is_said_once():
+    """seventy-six lines for an eleven-minute film, four of them one shot's four officials (2026-12-31)"""
+    f = _cap([0, 0, 1, 1])
+    one = dict(f["people"][0], bg=[0, 999])
+    f = dict(f, caption=None, people=[one, dict(one, key="b", id="bo", head=[600, 300])])
+    busy = [w for k, _, _, _, w in tq.judge_shot([f] * 12, 30) if k == "BUSY"]
+    assert len(busy) == 1 and "ann, bo" in busy[0]
