@@ -65,7 +65,7 @@
     }
     // drawn at once, in metres with x = 0 the world's own: skies, ridges, grounds; far to near is the caller's order
     layer(z, fn, o) { if (T.dry) return; const g = this.g; g.save(); g.translate(this.X(0, z), this.Y(0, z)); const k = this.k(z); g.scale(k, k); fn(this.pen(z, this.cam.x, o), this); g.restore(); }
-    // a thing that stands on the ground. o: {x, z, y: lifted, h: its height for the light, shadow: 0 for none, halo, flip, order, what: its name, on: 'the house', what it is fixed to}
+    // a thing that stands on the ground. o: {x, z, y: lifted, h: its height for the light, shadow: 0 for none (none on the floor either for what is `on` something raised; 1 = keep it, a rider's), halo, flip, order, what: its name, on: 'the house', what it is fixed to}
     put(o, fn) { this.q.push(Object.assign({x: 0, z: 0, y: 0, what: T.making || ''}, o, {fn})); }
     person(who, perf, o = {}) {
       if (!who || !who.b) throw new Error('Stage.person: the first argument is a Toon.person({...})'); const tall = o.tall || who.tall || 1.7, t = this.t, x = typeof o.x === 'function' ? o.x(t) : o.x || 0, z = typeof o.z === 'function' ? o.z(t) : o.z || 0, rec = {id: o.id || who.id || '', key: uid(who), x, z, tall, props: o.props, on: o.on || ''};
@@ -96,7 +96,8 @@
       const g = this.g, L = this.L, H = this.H, q = this.q.sort((a, b) => (b.z - a.z) || (a.order || 0) - (b.order || 0));
       if (L.cast && L.cast[2] > 0) {      // the shadow each thing really casts, from its own pose
         const sg = this.sg; for (const e of q) {
-          if (e.shadow === 0 || this.far(e.z) > .8) continue; const k = this.k(e.z), p = this.lamp(e.x, e.z), near = p && p.w > .3; let sx = L.cast[0], sz = L.cast[1]; if (near) { const dx = e.x - p.l.x, dz = e.z - (p.l.z || 0), h = Math.max(.7, p.l.y || 1); sx = clamp(dx / h * .7, -1.3, 1.3); sz = clamp(dz / h * .7, -1.1, 1.1); if (Math.abs(sz) < .35) sz = sz < 0 ? -.35 : .35; }
+          if (e.shadow === 0 || this.far(e.z) > .8 || (e.on && e.y > .12 && !e.shadow)) continue;      // what stands ON a desk or an altar throws its shadow there, not on the floor before it
+          const k = this.k(e.z), p = this.lamp(e.x, e.z), near = p && p.w > .3; let sx = L.cast[0], sz = L.cast[1]; if (near) { const dx = e.x - p.l.x, dz = e.z - (p.l.z || 0), h = Math.max(.7, p.l.y || 1); sx = clamp(dx / h * .7, -1.3, 1.3); sz = clamp(dz / h * .7, -1.1, 1.1); if (Math.abs(sz) < .35) sz = sz < 0 ? -.35 : .35; }
           const hh = e.tallness || e.h || 1.7, zz = Math.max(e.z + hh * sz, -this.dist * .6), kk = this.k(zz); let cy = this.eye * (k - kk) / hh; cy = (cy < 0 ? -1 : 1) * Math.max(Math.abs(cy), k * .05); const cx = ((e.x + hh * sx - this.cam.x) * kk - (e.x - this.cam.x) * k) / hh;      // where the top's shadow really lands, in perspective
           sg.save(); this.base(sg); sg.transform(k, 0, -cx, cy, this.X(e.x, e.z), this.Y(0, e.z)); const pen = new Pen(sg, {px: k, K: 1, mode: 'shadow', flat: css(L.shadow), font: this.font, light: [0, -1]}); if (e.y) sg.translate(0, -e.y); if (e.flip && !e.person) sg.scale(-1, 1); e.fn(pen); sg.restore(); }
         g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = L.cast[2]; if (this.onGround) this.onGround(g); g.drawImage(this.sh, 0, 0); g.restore();

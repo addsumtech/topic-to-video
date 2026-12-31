@@ -375,6 +375,13 @@ def test_a_shadow_on_a_wall_is_one_flat_form(page):
 
 
 @needs_chrome
+def test_what_stands_on_something_throws_no_shadow_past_it(page):
+    q = page(INK + """const who = T.person({id: 'a', outfit: {kind: 'robe', col: '#c23b30'}}), pic = (o) => shot('indoor', () => { N.room(s, {beams: 0, wall: '#e8e0d0'}); if (o) s.person(who, () => T.P('stand'), Object.assign({x: 0, z: 1}, o)); }), diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 6) n++; return n; };
+      const none = pic({y: 1, shadow: 0}); return [diff(pic({y: 1, on: 'altar'}), none), diff(pic({y: 1}), none), diff(pic({y: 1, on: 'cart', shadow: 1}), none), diff(pic({y: .06, on: 'mat'}), pic({y: .06, on: 'mat', shadow: 0}))];""")
+    assert q[0] == 0 and q[1] > 300 and q[2] > 300 and q[3] > 300, q               # on an altar: none on the floor before it; in the air, or asked for: still there
+
+
+@needs_chrome
 def test_mountains_stand_along_their_range(page):
     q = page("""const M = T.map({features: [{geometry: {type: 'Polygon', coordinates: [[[0, 0], [20, 0], [20, 10], [0, 10], [0, 0]]]}}]}, {box: [0, 0, 20, 10], width: 14}), s = new T.Stage(c.getContext('2d'), {W: 960, H: 540}); s.begin(0, {light: 'paper', cam: M.cam()}); M.draw(s, {}); const n0 = s.q.length; M.ranges(s, [{pts: [[3, 5], [15, 5]], h: 1, snow: 1}]); const q = s.q.slice(n0).map((e) => [e.x, e.z]); s.end(); const a = M.at(3, 5), b = M.at(15, 5); return [q.length, Math.min(...q.map((v) => v[0])) - a.x, b.x - Math.max(...q.map((v) => v[0])), Math.max(...q.map((v) => Math.abs(v[1] - a.z)))];""")
     assert q[0] > 12 and abs(q[1]) < .6 and abs(q[2]) < .6 and q[3] < .3, q

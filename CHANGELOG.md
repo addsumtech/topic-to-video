@@ -42,6 +42,8 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
   elephant, a horse, horns, drums, marching, with its credit written; without the library it is silent and named. It was synthesised at first, and the user
   heard at once that somebody was imitating an elephant. These recordings are fetched last, and one that cannot be had leaves every other film's
   clicks and music in place.
+- Toon: what stands on something raised (`on:` with a height) throws no shadow on the floor before it: a lamp on a desk and a
+  person on an altar left a dark patch in front of them. `shadow: 1` keeps it, for a rider or a flag on a cart.
 - **It is smooth between frames, not only right in each.** The first films shook: a shiver of 9 a second, trumpeters trembling at 6, elephants moving 130 px
   between two frames, a thrown man lying down in one. Trembling is slow now, a fall turns in the air, a film with fast movers is made at 60 frames a
   second (`voice_assemble.py --fps 60`), and `toon_qa.py` names each of these. Every pair of poses, gait, turn, object and place was then measured
