@@ -272,3 +272,16 @@ def test_a_young_hat_and_a_shield_on_the_wrong_arm_are_pointed_at(tmp_path, bad)
     code, out = _run(str(tmp_path))
     assert code == 0 and {x["kind"] for x in out} == ({"HAND", "LATE"} if bad else set()), out
     assert not bad or any("cap was first seen about 1900, and the shot is in 202 BC" in x["msg"] for x in out)
+
+
+def test_a_letter_none_of_the_films_faces_has_is_named(tmp_path):
+    """the browser draws it in some face of the machine without a word; one of the machine's faces, named, is a choice"""
+    for f in ("Baloo2-VF.ttf", "TTVKaiSC-Subset.ttf"):
+        shutil.copy(os.path.join(ROOT, "assets", "fonts", f), tmp_path)
+    (tmp_path / "film.html").write_text("<style>@font-face{font-family:Baloo;src:url(Baloo2-VF.ttf);font-weight:400 800}"
+                                        "@font-face { font-family: 'Kai'; src: url('TTVKaiSC-Subset.ttf') }</style>")
+    said = ["Hello \u2014 it\u2019s 1,200!", "\u8340\u5f67\u6765\u4e86"]
+    look = lambda faces: [c for c, _ in tq.missing_letters(str(tmp_path), "film.html", faces, said)]  # noqa: E731
+    assert look("Baloo, Kai") == ["\u5f67"]
+    assert len(look("Baloo, sans-serif")) == 4
+    assert look("Baloo, 'PingFang SC'") == [] and look("") == []

@@ -119,7 +119,8 @@ Name it before any concept, with one line of why, at the top of `design/concepts
 - **A derivation**: the maths itself, moving, beside what its symbols mean.
 - **A story or idea for its own sake**: illustrated or typographic, in a look chosen for the story.
 - **A story acted by drawn figures** (stick figures, a cartoon): when the user asks for it, or when people and causes carry the
-  film and few true pictures of them exist (old history, a life, a habit, how a thing works). It openly is a drawing, so it claims
+  film and hardly anything of it was filmed or photographed (old history, a life, a habit, how a thing works); the user settled it at step 1. The three concepts
+  are then three ways of telling it, and `references/toon.md` section 0 says which of your files change. It openly is a drawing, so it claims
   nothing about a face or a room; dress, objects, numbers and the order of events are still checked, and real evidence that
   exists (the map, the object, the page) is shown. Read `references/toon.md` whole; its kit draws it.
 Another register needs a reason that serves this viewer and loses none of the truth.

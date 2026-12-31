@@ -198,6 +198,10 @@ GUIDE = [      # (what the guide says, word for word; what is run with it)
     ("{who: cao, pose: 'angry'}", "after.push(() => X.say(rec, [%s, {who: cao, full: 1}]))"),
     ("T.map(geojson, {box, width})", "{ const m = %s, q = m.at(5, 5); m.draw(s, {}); s.person(who, 'stand', {x: q.x, z: q.z}); }"),
     ("{from: 'indoor', amb: '#ffe9cf', haze: '#cdb48c'}", "{ const q = new T.Stage(c.getContext('2d'), {W: 400, H: 400}); q.begin(0, {light: %s}); q.end(); }"),
+    ("`const b = s.plate(u)`", "after.push(() => { %s })"),
+    ("`s.plates(t, [{draw: () => {...}, u}, {}])`", "after.push(() => { s.plates(t, [{draw: () => { s.begin(t); s.end(); }, u}, {}]); })"),
+    ("(`{tall: .42, at: 0, y: .84}`", "after.push(() => { s.begin(t, {cam: {tall: .42, at: 0, y: .84}}); s.end(); if (Math.abs(s.at(0, 0, 0)[1] - .84 * 400) > .5) throw new Error('feet not on y'); })"),
+    ("`road: [-.5, .8]`", "N.country(s, {road: [-.5, .8]})"),
 ]
 
 
@@ -217,7 +221,7 @@ def test_the_guides_examples_run_as_they_are_written(page):
     for says, runs in GUIDE:
         assert page(pre % (cao, runs.replace("%s", says))) == "ran", says
     assert page("const N = T.places, A = T.A, P = T.P, t = 1, u = 1, who = T.person({}), pose = P('stand'), s = new T.Stage(c.getContext('2d'), {W: 400, H: 400}); let rec = {head: [200, 200], headR: 20, feet: [[190, 380], [210, 380]]};\n%s\nreturn 'ran';" % blocks[0]) == "ran"
-    assert page("const A = T.A, P = T.P, cue = 1, f = %s; for (let t = 0; t < 3; t += .1) T.figurePose(T.person({}), f, t); return 'ran';" % blocks[2].strip()) == "ran"
+    assert page("const P = T.P, cue = 1, who = T.person({}), s = new T.Stage(c.getContext('2d'), {W: 400, H: 400}); for (let t = 0; t < 3; t += .1) { s.begin(t, {}); %s\ns.end(); } return 'ran';" % blocks[2].strip()) == "ran"
 
 
 @needs_chrome
@@ -543,3 +547,94 @@ def test_water_is_blue_under_a_red_sky_and_an_old_door_has_no_knob(page):
     assert warm, q[0]
     assert all(near > sky + 40 for near, sky in warm.values()), warm
     assert q[1] >= 1 and q[2] == 0
+
+
+STAGE = "const s = new T.Stage(c.getContext('2d'), {W: 400, H: 400}), N = T.places; "
+
+
+@needs_chrome
+def test_one_line_of_acting_breathes_and_never_changes_the_pose_it_was_given(page):
+    got = page("""const p = T.P('point', {yaw: .4}), was = JSON.stringify(p), one = T.play(p), says = T.play('stand', {talk: [1, 2]});
+      for (let i = 0; i < 300; i++) one(i / 30);
+      const mouth = (t0) => Math.max(...[...Array(30)].map((_, i) => says(t0 + i / 30).open || 0));
+      return {same: JSON.stringify(p) === was, moves: one(.2).hy !== one(1.6).hy, before: mouth(0), while_: mouth(1), after: mouth(2.1),
+              score: Math.round(T.play([[0, 'stand'], [1, T.P('stand', {yaw: .8}), .16]])(3).yaw * 10)}""")
+    assert got["same"] and got["moves"] and got["score"] == 8
+    assert got["while_"] > .2 and got["before"] < .1 and got["after"] < .1
+
+
+@needs_chrome
+def test_a_finished_frame_becomes_a_plate_and_frames_stand_side_by_side(page):
+    """whole pictures on a page: inside the frame, over the caption's home, and u = 0 leaves the frame as it was"""
+    got = page(STAGE + """const red = () => { s.begin(0, {light: 'paper'}); s.end(); s.g.setTransform(1, 0, 0, 1, 0, 0); s.g.fillStyle = '#ff0000'; s.g.fillRect(0, 0, 400, 400); };
+      const at = (x, y) => [...s.g.getImageData(Math.round(x), Math.round(y), 1, 1).data].slice(0, 3), isRed = (q) => q[0] > 200 && q[1] < 60;
+      red(); const b0 = s.plate(0), whole = isRed(at(2, 2)); red(); const b = s.plate(1), mid = isRed(at(b.x + b.w / 2, b.y + b.h / 2)), corner = isRed(at(2, 398));
+      const two = s.plates(0, [{draw: red}, {}]), first = isRed(at(two[0].x + two[0].w / 2, two[0].y + two[0].h / 2)), empty = isRed(at(two[1].x + two[1].w / 2, two[1].y + two[1].h / 2));
+      return {b0, whole, mid, corner, b, two, first, empty}""")
+    assert got["whole"] and got["b0"]["w"] == 400 and got["mid"] and not got["corner"]
+    assert got["first"] and not got["empty"]
+    for q in [got["b"], *got["two"]]:
+        assert q["x"] >= 0 and q["y"] >= 0 and q["x"] + q["w"] <= 400 and q["y"] + q["h"] <= 400 * .86
+    assert got["two"][0]["x"] + got["two"][0]["w"] < got["two"][1]["x"]
+
+
+@needs_chrome
+def test_farmed_land_stays_behind_the_actors_and_another_seed_is_another_country(page):
+    got = page(STAGE + """const at = (seed, o) => { s.begin(0, {light: 'day', cam: {tall: .4}}); N.sky(s); N.ground(s, {}); N.country(s, Object.assign({seed}, o)); const z = s.q.map((e) => e.z); s.end(); return {n: z.length, near: Math.min(...z), pic: s.g.canvas.toDataURL().length + ':' + s.g.canvas.toDataURL().slice(-400)}; };
+      const a = at(1), b = at(5), bare = at(1, {far: 0, road: [-.5, .8]}); return {n: a.n, near: Math.min(a.near, b.near), differ: a.pic !== b.pic, again: at(1).pic === a.pic, bare: bare.n};""")
+    assert got["n"] > 10 and got["near"] > 20 and got["differ"] and got["again"] and got["bare"] == 0
+
+
+@needs_chrome
+def test_everybody_in_a_film_is_on_its_model_sheet(tmp_path):
+    """named once, with what they carry; a crowd is not a cast; the film's own things are there"""
+    import subprocess
+    d = tmp_path / "f"
+    d.mkdir()
+    (d / "timeline.json").write_text(json.dumps({"fps": 30, "duration": 4, "lines": [{"id": "l1", "text": "Hello.", "start": 0, "end": 1, "words": [{"w": "Hello.", "t": 0}]}]}))
+    run = lambda *a: subprocess.run([sys.executable, os.path.join(ROOT, "scripts", a[0]), str(d), *a[1:]], capture_output=True, text=True)  # noqa: E731
+    assert run("toon_new.py").returncode == 0
+    (d / "film.js").write_text("""const T = Toon, N = T.places, s = new T.Stage(document.getElementById('c').getContext('2d'), {W: 1920, H: 1080, font: 'Baloo'}), bo = T.person({id: 'bo', tall: 1.9});
+      T.define('kite', {h: .6, draw: (d) => d.p([[-60, 50], [0, 0], [60, 50], [0, 100]], '#c33')});
+      T.film({font: 'Baloo', shots: [{id: 'a', from: 0, draw(t) { s.begin(t, {}); N.ground(s, {}); s.person(CAST.ana, T.play('stand'), {x: 0, props: {r: 'hoe'}}); s.person(T.person({id: 'many'}), T.play('stand'), {x: 2, crowd: 1}); s.end(); }},
+        {id: 'b', from: 2, draw(t) { s.begin(t, {}); N.ground(s, {}); s.person(bo, T.play('stand'), {x: 0}); s.end(); }}]});""")
+    r = run("toon_cast.py")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "2 people, 1 things" in r.stdout and "bo" in r.stdout and "1.90 m" in r.stdout and "many" not in r.stdout
+    from PIL import Image
+    assert Image.open(d / "design" / "objects.jpg").size == (1920, 1080)
+
+
+def test_a_new_film_has_its_own_kit_its_table_and_never_loses_work(tmp_path, capsys):
+    import toon_new as tn
+    d, ser = tmp_path / "f", tmp_path / "series"
+    d.mkdir(), ser.mkdir()
+    (d / "script.json").write_text(json.dumps({"language": "zh", "sequences": [{"name": "o", "lines": [{"id": "l01", "text": "\u4e09\u56fd|\u5f00\u59cb"}, {"id": "l02", "text": "two"}]}]}))
+    (ser / "cast.js").write_text("window.CAST = {};")
+    (ser / "land.js").write_text("window.LAND = 1;")
+    (ser / "LOOKS.md").write_text("who looks how")
+    assert tn.main([str(d), "--size", "1080x1920", "--from", str(ser)]) == 0
+    html = (d / "film.html").read_text()
+    assert 'content="1080x1920"' in html and 'width="1080" height="1920"' in html and "TTVKaiSC" in html and (d / "TTVKaiSC-Subset.ttf").is_file()
+    order = re.findall(r'src="([^"]+\.js)"', html)
+    assert order[:7] == ["toon/%s.js" % p for p in tn.PARTS] and order[7:] == ["land.js", "cast.js", "film.js"]
+    assert not (d / "toon").is_symlink() and (d / "toon" / "KIT_COMMIT").read_text().strip()
+    rows = [x for x in (d / "design" / "treatment.md").read_text().splitlines() if x.startswith("| l0")]
+    assert len(rows) == 2 and rows[0].count("|") == 8
+    (d / "film.js").write_text("mine")
+    (d / "toon" / "pen.js").write_text("old kit")
+    assert tn.main([str(d)]) == 0 and (d / "film.js").read_text() == "mine" and (d / "toon" / "pen.js").read_text() == "old kit"
+    assert tn.main([str(d), "--update"]) == 0 and (d / "toon" / "pen.js").read_text() != "old kit" and (d / "film.js").read_text() == "mine"
+    assert tn.main([str(tmp_path / "nothing"), "--update"]) == 2 and tn.main([str(d), "--from", str(tmp_path / "no")]) == 2
+
+
+def test_an_update_turns_a_link_into_a_copy_and_leaves_the_skill_alone(tmp_path):
+    """the link itself goes, never the files it leads to"""
+    import toon_new as tn
+    d, other = tmp_path / "f", tmp_path / "kit"
+    d.mkdir()
+    shutil.copytree(KIT, other)
+    (other / "pen.js").write_text("theirs")
+    os.symlink(other, d / "toon")
+    assert tn.main([str(d), "--update"]) == 0
+    assert not (d / "toon").is_symlink() and (other / "pen.js").read_text() == "theirs" and (d / "toon" / "pen.js").read_text() != "theirs"

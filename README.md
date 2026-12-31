@@ -75,7 +75,7 @@ And every film gets a **signature idea** only its subject could have: a brain sl
 | **Fact-checker** | Checks every spoken line, on-screen label and post caption against the primary sources: framing, causes and "each/all" claims as well as figures. A line it has not passed cannot ship |
 | **Writer and voice** | Writes for the ear, lets you hear it, then voices it (edge-tts free; MiniMax or OpenAI optional) with word-level timing, and transcribes it back to catch a dropped or misread line |
 | **Designer** | Three concepts, a signature idea and finished hero keyframes; then the whole film as a rough cut on the real voice |
-| **Builders** | Blender and a lit 3D stage for objects, typed motion for text, real photos, maps and satellite images, apps, web apps and terminals captured from the real programs |
+| **Builders** | Blender and a lit 3D stage for objects, typed motion for text, real photos, maps and satellite images, a cast of drawn stick figures for stories nobody filmed, apps, web apps and terminals captured from the real programs |
 | **Sound** | Effects on real events; a score only for launch films, held under the voice |
 | **Checker** | Up to 26 automatic checks on the rendered film (flashes, shots out of focus, steps in a camera move, banding, clipped or overlapping text, objects passing through each other, a click that misses its button), then every shot opened at full size |
 

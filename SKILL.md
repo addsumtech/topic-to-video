@@ -6,14 +6,13 @@ version: 5.0.0
 description: >-
   Turn ANY topic — or a slide deck — into a narrated explainer or launch short video,
   automatically: researches the topic, writes the script and lets the user HEAR it and
-  pick the voice, designs the film (concepts, hero keyframes, an animatic on the real
-  voice for the user to approve), builds it in one look sequence by sequence (with
-  lighting, material and 3D where it fits), adds sound, captions and subtitles, and
-  checks the picture. Can also voice a finished deck as-is (narrated unchanged). Any
+  pick the voice, designs the film (concepts, keyframes, an animatic the user approves),
+  builds it in one look (real pictures, graphics, 3D, or a story acted by drawn stick
+  figures), adds sound, captions and subtitles, and checks the picture. Can also voice a finished deck as-is (narrated unchanged). Any
   language; can voice a deck in a different language than its slides. Use whenever the user wants a short
   video about a subject or from slides — e.g. "make a video explaining how MRI works",
   "make a launch video for this product", "做一个讲解视频介绍X", "turn these slides into
-  a video", "narrate my pptx", "add a voiceover to my slides", "把幻灯片做成视频",
+  a video", "narrate my pptx", "a stick-figure history of X", "用火柴人讲历史", "把幻灯片做成视频",
   "把英文幻灯片配成中文解说视频". Accepts a topic, .pptx, .pdf, an image folder, or a
   hand-off from slide-maker. Free by default: a local voice (VoxCPM2) when installed, else edge-tts; optional cloud TTS.
   Trigger even without the word "skill".
@@ -99,6 +98,11 @@ A second screen only when it applies:
   moment that convinces can be recorded for real. Without these there is no true product film.
 - **The form** of a launch whose request names none: a **short promo** told in pictures, type and music, no voice (15 · 30
   · 45 s; the default with no one to ask) · a **narrated product film** (1-2 min, for someone who has never used it).
+- **How it is told**, when people and causes carry the subject and hardly anything of it was ever filmed or photographed (old history, a
+  life, a habit, an idea told as a story): **acted by drawn figures** (stick figures; recommended there, and for a series with a cast
+  that comes back) · **its real pictures, places and maps** (recommended when they exist). Not offered when the viewer must see the thing
+  itself (a product, an app's steps, a place, footage that exists), when the data is the subject, or when a grief is recent. A user who asks for stick
+  figures or a cartoon has answered. Drawn: read `references/toon.md` whole now, before the script, which is written for actions; its section 0 says what steps 3-8 become.
 - **Brand assets** for a product or company film: logo + colours · colours only · none.
 - **Music**: a short promo is scored; an explainer and a narrated product film have none under the voice unless the user
   asks; **a story, a history or a film about a place or person asks** (a score that follows the story, recommended · none).
@@ -184,8 +188,8 @@ seams}`). **This timeline is the film's clock: every picture is built to it.**
    look <id> --said "…" --purpose <purpose>`). **Non-interactive:** one round of `agents/keyframe-review.md` (fresh, effort
    "high") on the keyframes with each frame's line, `objects.jpg`, `siblings.jpg`, `surface_qa.py --stills` (CLAY) and any
    baseline film; the designer revises every frame it calls unclear or forgettable. One round, not a loop.
-3. **A style the user named** constrains the concepts; it does not replace them. Stick figures, a cartoon, an animated-history
-   channel: `references/toon.md`, whose kit (`assets/html/toon/`) acts any story, place or mechanism out in one ink. A brand's own colours and logo always apply.
+3. **A style the user named** constrains the concepts; it does not replace them. Drawn figures (step 1):
+   `references/toon.md`, its kit `assets/html/toon/`, set up by `scripts/toon_new.py`. A brand's own colours and logo always apply.
 
 ### 5b. The animatic — the film on its real clock, rough (checkpoint 3)
 
@@ -200,8 +204,8 @@ model. A page slow to seek (over ~1 s) blocks in draft (`const DRAFT = true`: `p
 - ONE round of `agents/keyframe-review.md` in its animatic mode, in the foreground, on `scripts/review_sheet.py <film_dir>
   --video=<film_dir>/design/animatic.mp4` and `design/objects.jpg`: every shot, every object. It fills the line ledger
   (`scripts/line_sheet.py <film_dir> --page film.html`); `line_sheet.py <film_dir> --check` must show no CONTRADICTS.
-- **The blind first watch**: render a motion preview (`scripts/film_frames.py <film_dir> --fps 15 --out work/preview`, with the
-  clock's audio, `design/motion_preview.mp4`) and dispatch `agents/blind-viewer.md`, fresh, told nothing but the file and
+- **The blind first watch**: render a motion preview (`python3 scripts/animatic.py <film_dir> --motion`: the page itself at 15 fps with the
+  film's sound, `design/motion_preview.mp4`) and dispatch `agents/blind-viewer.md`, fresh, told nothing but the file and
   `playback`. Fix every confusion it names. One blind viewer finds in minutes what every insider missed.
 
 **Checkpoint 3: the user watches the animatic and the preview.** Say how long the renders will take (a Blender shot: one

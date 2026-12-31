@@ -1192,6 +1192,9 @@ agent on the beats it points at.
   names a figure that slides, jumps, floats, stands on water, a face cut or covered, a hand short of what it holds (RED), and one that is
   frozen, tiny, before a busy ground, or gone (LOOK). From frame to frame: SNAP a pose that changes in one, SHAKE a tremble over 5 a second, STROBE too fast
   for the frame rate, FLIP a label from ink to paper; LABEL a word over a face, a bubble or another word. `film_qc.py` runs it as `figures`; `rewind_qa.py --film` leaves the acting to it.
+- `scripts/toon_new.py <film_dir> [--size WxH] [--from <series folder>]` — sets such a film up: a copy of the kit with its commit, `film.html`, `cast.js`, `film.js`,
+  `design/treatment.md` with a row for every line; writes over nothing. `--update` takes today's kit, a link becomes a copy.
+- `scripts/toon_cast.py <film_dir>` — its model sheet, `design/objects.jpg`: everybody with an `id` at one scale, small as in the widest shot, and the film's own things.
 - `scripts/toon_list.py [name ... | place | thing | person | light | define | sound]` — what the drawn-figure kit has and the options each part
   takes, read from the kit's own code; an unknown name prints the nearest.
 - `scripts/toon_foley.py <film_dir> [--list]` — its sound: a step for every foot and hoof that lands, from the poses; bubbles, cards;

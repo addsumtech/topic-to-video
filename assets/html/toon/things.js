@@ -299,7 +299,7 @@
 
   const THINGS = {};
   // a thing from a row, or from a vector drawing (svg: the text of an .svg, one that may be used)
-  function define(name, o) { if (!o || !(o.h > 0) || !(o.draw || o.svg)) throw new Error('Toon.define("' + name + '"): give h (its real height in metres) and draw(d, o) or svg'); THINGS[name] = Object.assign({w: 1, group: 'film'}, o, o.svg ? vector(o.svg, o) : null); return THINGS[name]; }
+  function define(name, o) { if (!o || !(o.h > 0) || !(o.draw || o.svg)) throw new Error('Toon.define("' + name + '"): give h (its real height in metres) and draw(d, o) or svg'); THINGS[name] = Object.assign({w: 1, group: 'film'}, o, o.svg ? vector(o.svg, o) : null); if (T.OWN && !T.OWN.includes(name)) T.OWN.push(name); return THINGS[name]; }
   for (const g in L) for (const n in L[g]) if (L[g][n]) define(n, {h: L[g][n][0], w: L[g][n][1], draw: L[g][n][2], group: g});
 
   // The year from which a thing CAN be seen, about, where it came first (cn: in China). A thing not here has been about for as long as the
@@ -365,5 +365,5 @@
   function geometry(e) { const n = (a) => e[a].baseVal.value; switch (e.tagName) { case 'path': return e.getAttribute('d') || ''; case 'rect': { const x = n('x'), y = n('y'), w = n('width'), h = n('height'), r = Math.min(n('rx') || n('ry') || 0, w / 2, h / 2); return r ? `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z` : `M${x} ${y}h${w}v${h}h${-w}Z`; } case 'circle': case 'ellipse': { const x = n('cx'), y = n('cy'), a = e.tagName === 'circle' ? n('r') : n('rx'), b = e.tagName === 'circle' ? a : n('ry'); return `M${x - a} ${y}A${a} ${b} 0 1 0 ${x + a} ${y}A${a} ${b} 0 1 0 ${x - a} ${y}Z`; } case 'line': return `M${n('x1')} ${n('y1')}L${n('x2')} ${n('y2')}`; default: return 'M' + (e.getAttribute('points') || '').trim().replace(/[\s,]+/g, ' ') + (e.tagName === 'polygon' ? 'Z' : ''); } }
 
   for (const n in T.places) if (typeof T.places[n] === 'function') { const fn = T.places[n]; T.places[n] = (...a) => { if (T.used) T.used.add('place:' + n); return fn(...a); }; }
-  Object.assign(T, {SINCE, late, THINGS, thing, held, define, findThing: find, vector, Draw, PAINT: W});
+  Object.assign(T, {OWN: [], SINCE, late, THINGS, thing, held, define, findThing: find, vector, Draw, PAINT: W});
 })(typeof window !== 'undefined' ? window : globalThis);

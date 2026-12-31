@@ -280,7 +280,8 @@ class FilmPage:
         r = self.cmd("Runtime.evaluate", {"expression": expr, "awaitPromise": aw, "returnByValue": True}, self.sid)
         res = r["result"]
         if "exceptionDetails" in res:
-            raise PageError(json.dumps(res["exceptionDetails"])[:1500])
+            e = res["exceptionDetails"]                   # what the page's own code threw, with the lines it came from; the rest is the protocol's
+            raise PageError(((e.get("exception") or {}).get("description") or json.dumps(e))[:1500])
         return res["result"].get("value")
 
     def seek(self, t):

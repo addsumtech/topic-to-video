@@ -378,8 +378,7 @@ animatic's sheet (`scripts/review_sheet.py <film_dir> --video=<film_dir>/design/
 `design/objects.jpg`, with the full taste brief: it judges EVERY shot and EVERY object, not only the heroes, and the
 designer fixes what it fails. It also fills the line ledger (`scripts/line_sheet.py <film_dir> --page film.html`: every
 line beside its settled picture); `line_sheet.py <film_dir> --check` must pass (no CONTRADICTS) before the user sees the cut. Then **the blind first watch**: render the film once as a continuous motion preview
-(`scripts/film_frames.py <film_dir> --fps 15 --out work/preview`, encoded with the clock's audio to
-`design/motion_preview.mp4`) and dispatch `agents/blind-viewer.md` in a fresh context, told nothing but the file and
+(`scripts/animatic.py <film_dir> --motion`, which writes `design/motion_preview.mp4` with the film's sound) and dispatch `agents/blind-viewer.md` in a fresh context, told nothing but the file and
 `playback`. It says what the product or subject is, who it is for, what the first 3 s told it, what confused or bored
 it, and would it act; fix every confusion it names before the user sees the cut. A film whose first 3 s it cannot name
 is not ready. (Every insider review missed what one blind viewer found in minutes: slide-maker v3, scored 6/10.)

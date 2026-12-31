@@ -31,6 +31,7 @@ RED, what a viewer cannot forgive:
   SIGN     writing in the picture (a sign, a board) is partly behind somebody or something, or partly out of frame.
   JOINT    a body does what no body can (Toon.anatomy): an elbow or a knee bent the wrong way, an arm held out like a wing with
            the forearm hanging, a hand or a foot under the floor, a leg too far behind the hip.
+  LETTER   a letter of the captions or the labels is in none of the film's faces: Chinese in Baloo, a rare name in a subset.
   REACH    a hand is asked for a point the arm cannot reach (`hlA`, `hrA`): it stops in the air short of the thing.
 LOOK, a place to look, never red: FROZEN (somebody in view does not move at all for FROZEN_S: Toon.A.alive), TINY (the
 largest face of a shot is under FACE_PX, so no expression can be read), BUSY (a face over a ground as contrasty as the
@@ -54,6 +55,7 @@ Exit 0 clean, 1 a RED, 2 usage error or a page that cannot be read.
 """
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -483,6 +485,25 @@ def _off_ground(f, p):
     return ""
 
 
+def missing_letters(d, page, faces, texts):
+    """[(letter, a text it is in)] of the letters none of the film's faces has. faces: the css list Toon.film was given; a face the
+    page has no @font-face for is one of the machine's, named on purpose: nothing to say then."""
+    from PIL import ImageFont
+    src = open(os.path.join(d, page), encoding="utf-8").read()
+    files = {m[1].strip().strip("'\""): m[2] for m in re.finditer(r"@font-face\s*{[^}]*font-family:\s*([^;}]+)[^}]*?src:\s*url\(['\"]?([^'\")]+)", src)}
+    want = [f.strip().strip("'\"") for f in faces.split(",") if f.strip() and f.strip() not in ("sans-serif", "serif", "monospace", "cursive")]
+    if not want or any(f not in files or not os.path.isfile(os.path.join(d, files[f])) for f in want):
+        return []
+    fonts = [ImageFont.truetype(os.path.join(d, files[f]), 40) for f in want]
+    none = [bytes(f.getmask("\U0010fffd")) for f in fonts]                       # what the face draws for a letter it does not have
+    out = {}
+    for t in texts:
+        for c in t:
+            if not c.isspace() and c not in out and all(bytes(f.getmask(c)) == n for f, n in zip(fonts, none)):
+                out[c] = t
+    return sorted(out.items())
+
+
 def cuts_of(d, n, fps, shots=None, cuts=None):
     """[(name, first frame, end frame)] of the film's shots: the page's own (a cut plan on disk may be from before a line was
     voiced again), else the cut plan's, else the whole length"""
@@ -536,6 +557,14 @@ def main(argv):
         print("toon_qa: %s" % e, file=sys.stderr)
         return 2
     found = []
+    drawn = [f for f in got if f]
+    tl = os.path.join(d, "timeline.json")
+    said = [ln.get("text") or "" for ln in json.load(open(tl, encoding="utf-8")).get("lines") or []] if os.path.isfile(tl) else []
+    gone = missing_letters(d, page, drawn[0].get("faces") or "", said + sorted({q["s"] for f in drawn for q in f["labels"]})) if drawn else []
+    if gone:
+        found.append(("", "LETTER", True, a, z, "the film's type (%s) has no %s ('%s'): a face of this machine draws %s, another shape on another machine. Add a "
+                      "face that has %s: Toon.film({font: 'Baloo, Kai'}) with its @font-face, or name one of the machine's" % (
+                          drawn[0]["faces"], " ".join(c for c, _ in gone[:12]), gone[0][1][:40], *(("it", "it") if len(gone) == 1 else ("them", "them")))))
     for name, s, e in shots:
         if e > s:
             found += [(name,) + x for x in judge_shot(got[s - a:e - a], fps, name, s)]

@@ -149,7 +149,7 @@
   const A = {
     breathe: (p, t, w = 1) => { p.hy += .0035 * w * Math.sin(t * 2.6); p.hl = add(p.hl, [0, .002 * w * Math.sin(t * 2.6 + 1)]); return p; },
     blink: (p, t, seed = 0) => { const c = 3.1, k = Math.floor(t / c), b = k * c + .4 + 2.2 * T.hash(k + seed * 13 + 5); p.eye *= 1 - Math.max(0, 1 - Math.abs(t - b) / .07); return p; },
-    alive: (p, t, seed = SEED) => { const e = p.eye; A.blink(A.breathe(p, t + seed), t, seed); p.eye = lerp(p.eye, e, clamp(p.wide * 2.5)); return p; },      // everybody blinks at their own time, and nobody at the moment of a surprise
+    alive: (p, t, seed = SEED) => { p = Object.assign({}, p); const e = p.eye; A.blink(A.breathe(p, t + seed), t, seed); p.eye = lerp(p.eye, e, clamp(p.wide * 2.5)); return p; },      // everybody blinks at their own time, and nobody at the moment of a surprise
     eat: (p, t, w = 1, hz = 1.1) => { const c = (t * hz) % 1, up = c < .45 ? smooth(c / .22) * (1 - smooth((c - .30) / .15)) : 0; p.mr = Math.max(p.mr, w * lerp(.35, 1, up)); p.open = lerp(p.open, up > .5 ? .55 : .10 + .10 * Math.max(0, Math.sin(t * TAU * 3.2)), w); p.pitch += w * .15 * (1 - up); return p; },      // the right hand brings it, then they chew
     blow: (p, t, w = 1) => { p.puff = w * (.85 + .15 * Math.sin(t * 23)); p.open = 0; p.squeeze = Math.max(p.squeeze, w > .6 ? 1 : 0); p.lean += .05 * w; return p; },
     laugh: (p, t, w = 1) => { const s = Math.sin(t * TAU * 4.3); p.hy += w * .013 * s; p.tilt += w * .055 * Math.sin(t * TAU * 4.3 + .8); p.lean += w * .03 * s; p.open = clamp(p.open + w * .10 * s); p.laugh = w; return p; },
@@ -166,6 +166,10 @@
     look: (p, dx, dy, w = 1) => { p.yaw = lerp(p.yaw, clamp(dx, -1, 1), w); p.pitch = lerp(p.pitch, clamp(dy, -1, 1), w); p.tilt = lerp(p.tilt, .16 * clamp(dy, -1, 1) * Math.sign(dx || 1), w); return p; },
     hit: (p, t, at, hz = 1.4) => { const c = ((t - at) * hz) % 1, u = c < .55 ? smooth(c / .55) : 1 - Math.pow((c - .55) / .2, 2) * (c < .75 ? 1 : 0) - (c >= .75 ? 1 : 0); p.wr = 0; p.hr = mix([.230, .130], [.200, -.205], clamp(u)); p.er = 1; p.gr = lerp(1.75, -.45, clamp(u)); p.lean += lerp(.16, -.06, clamp(u)); return p; },     // hammer, axe, hoe: the blow lands at `at`, then every 1/hz s
   };
+
+  // what somebody does in a shot, as the perf stage.person takes: play('read') | play(P('point', {...})) | play([[0, 'read'], [cue, 'shock', .16, 'snap']]).
+  // They breathe and blink; o.talk: 1, or [from, to] seconds while they are the one who speaks
+  const play = (what, o = {}) => (t) => { const p = A.alive(Array.isArray(what) ? act(what, t) : P(what), t), k = o.talk; return k && (k === 1 || (t >= k[0] && t < k[1])) ? A.talk(p, t) : p; };
 
   // ---------------------------------------------------------------- the skeleton
   const BUILD = {leg: .40, torso: .255, neck: .012, head: .118, arm: .36, sh: .012, shDrop: .018, hp: .006, ankle: .012, wide: 1};
@@ -576,5 +580,5 @@
   const figurePose = (who, perf, t, props) => { SEED = seedOf(who); const p = carry(acts(perf)(t), props), J = skeleton(p, who.b); J.p = p; return J; };
   // the point (X, Y metres up) of the stage as hlA / hrA of somebody drawn with {x, y, tall, flip}: P('push', {hrA: T.reach({x: 1, tall: 1.7}, 1.8, 1.1), wr: 1})
   const reach = (o, X, Y) => [(o.flip ? -1 : 1) * (X - (o.x || 0)) / (o.tall || 1.7), -(Y - (o.y || 0)) / (o.tall || 1.7)];
-  Object.assign(T, {FACES, face: faceOf, anatomy, arms, rightHand, ARMED, reach, figurePose, STAND, P, POSES, act, GAITS, gait, go, travel, A, BUILDS, skeleton, ik, HAIR, HATS, BEARDS, HANDS, PROPS, OUTFITS, person, figure, strip, along, arcPts});
+  Object.assign(T, {FACES, face: faceOf, play, anatomy, arms, rightHand, ARMED, reach, figurePose, STAND, P, POSES, act, GAITS, gait, go, travel, A, BUILDS, skeleton, ik, HAIR, HATS, BEARDS, HANDS, PROPS, OUTFITS, person, figure, strip, along, arcPts});
 })(typeof window !== 'undefined' ? window : globalThis);

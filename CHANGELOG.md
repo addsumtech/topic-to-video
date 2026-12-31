@@ -13,13 +13,24 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
   a new figure.
 - **Any person:** 37 kinds of hat and helmet, hair, beards, builds and 15 outfits from a toga to a spacesuit, told apart by a hat, a colour and an object. A field or a
   name that does not exist is an error that lists the right ones.
-- **A library of over 280 things**, ships, houses, animals and weapons among them, found by everyday words, each with its real height, the same on the ground, in a hand, in a speech bubble or on a map; an openly licensed
+- **A library of over 290 things**, ships, houses, animals and weapons among them, found by everyday words, each with its real height, the same on the ground, in a hand, in a speech bubble or on a map; an openly licensed
   vector file joins it in one line. **Any of them can act:** a phone, a clock or a satellite gets limbs and a face, and every pose and walk works on it.
 - **Nobody slides.** A walk is made from its footprints, with the steps a runner needs to stop.
 - **Bodies bend as bodies do.** A user saw a girl run with her elbows bent forwards. Every pose, gait and build was drawn large and compared with
   how people move: elbows and knees now have one way to bend side-on whatever a pose asks, walking arms hang nearly straight and running arms are bent,
   each against its leg, a foot comes down on the heel and leaves by the toe, a runner is lowest over the standing foot. 23 faces go on any pose
   (`T.face`), brows show under every hat, and `toon_qa.py` is red for a joint no body has (JOINT).
+- **When to use it is asked at the start.** The judgement was one line in the designer's notes, after the script was written. It is now a question of step 1, with
+  what speaks for and against, because lines for actors are written differently; `references/toon.md` section 0 also says what every later step becomes.
+- **Set up in one command** (`toon_new.py`): the film's own copy of the kit, the page at its size, the letters its language needs, the staging table with every
+  spoken line, and what a series shares (cast, props, places, sources). Four films had been set up by hand, three with a link that let work on the kit change a finished film.
+- **A model sheet of the whole cast** (`toon_cast.py`), read from the film, so nobody is left out.
+- **Looking costs less**: `film_frames.py --at all` or by shot name, readable sheets; `animatic.py --motion` makes the moving preview with sound; `toon_qa.py --pages 4`
+  reads a long film side by side.
+- **More faults are seen**: a post or a trunk that grows out of a head, feet on a thing that is not there, a letter the film's type lacks (a rare Chinese name was drawn in
+  some other face without a word).
+- **Acting in one line** (`T.play`), a finished frame that becomes a plate in a book (`s.plate`), whole frames side by side (`s.plates`), farmed land behind a
+  scene (`N.country`), willows that read as willows from afar.
 - **A check that reads the poses** (`toon_qa.py`): sliding, floating, jumping, covered or cut faces, a hand that misses what it holds, a
   caption over a bubble or across an edge, in seconds for a whole film. Bubbles and floor lines keep out of the caption's way by themselves.
 - **Things keep off each other.** A user saw a name plate lying half over a window; every check read people and none read things. `toon_qa.py` now

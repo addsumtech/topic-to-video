@@ -87,5 +87,14 @@
     M.cam = (q = {}) => { const c = q.lon == null ? {x: X0, z: Z0} : at(q.lon, q.lat), kc = 1.72 / W * (q.near || 1), lens = q.lens || 1.5; return {x: c.x, z: c.z, at: 0, y: q.y == null ? .50 : q.y, tall: 1.7 * kc, lens, eye: (q.tilt || .62) * lens / kc}; };
     return M;
   }
-  Object.assign(T, {explain: (s, o) => new Explain(s, o), Explain, map, band});
+  // the film's model sheet: everybody in it side by side at one scale, with what they carry, and small in the corner as the widest shot shows them; then the things the
+  // film drew itself, each with its size. cast: [{who, id, props, least: px}], own: names. page: which dozen. Returns how many pages there are (scripts/toon_cast.py)
+  function lineup(s, cast, own, page = 0) {
+    const all = [...cast.map((c) => ({c})), ...own.map((n) => ({n}))], cols = s.W >= s.H ? 6 : 4, rows = s.W >= s.H ? 2 : 4, per = cols * rows, w = s.W / cols, h = s.H / rows, top = Math.max(1.7, ...cast.map((c) => c.who.tall || 1.7)), k = h * .68 / top / 1.12, u = Math.min(s.W, s.H) / 1080;
+    s.begin(0, {light: 'paper'}); s.end(); s.sheet('#f4efe4'); const X = new Explain(s, {t: 0}), g = s.g, fig = (c, x, y, px) => { const pen = new Pen(g, {px, K: 1, light: [-.6, -.8], shade: .45, shadeCol: '#a59db4', tint: rgb, font: s.font}), tall = c.who.tall || 1.7; pen.at(x, y, px * tall, 0, () => { pen.s = 1; pen.K = Math.pow(620 / (px * tall), .45); pen.fine = px * tall > 105; T.figure(pen, c.who, () => T.P('stand'), 0, {props: c.props}); }); };
+    all.slice(page * per, page * per + per).forEach((q, i) => { const x = (i % cols + .5) * w, y = (Math.floor(i / cols) + .84) * h, name = (s1, s2) => { X.text(s1, x, y + 30 * u, 30, {edge: 0, on: '#f4efe4'}); X.text(s2, x, y + 60 * u, 22, {edge: 0, on: '#f4efe4', weight: 500}); };
+      if (q.c) { const c = q.c, tall = c.who.tall || 1.7; g.setTransform(1, 0, 0, 1, 0, 0); fig(c, x - w * .06, y, k); if (c.least < k * tall * .7) fig(c, x + w * .36, y, Math.max(8 * u, c.least) / tall); name(c.id, tall.toFixed(2) + ' m'); }
+      else { const d = T.THINGS[q.n], m = Math.min(h * .62 / d.h, w * .8 / (d.w * d.h || d.h)), pen = new Pen(g, {px: m, K: 3.1 * u / .85 / (.0125 * m), light: [-.6, -.8], shade: .45, shadeCol: '#a59db4', tint: rgb, font: s.font}); g.save(); g.setTransform(m, 0, 0, m, x, y); T.thing(pen, q.n, {t: 0}); g.restore(); name(q.n, d.h.toFixed(2) + ' m high'); } });
+    return Math.max(1, Math.ceil(all.length / per)); }
+  Object.assign(T, {explain: (s, o) => new Explain(s, o), Explain, map, band, lineup});
 })(typeof window !== 'undefined' ? window : globalThis);

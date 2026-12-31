@@ -139,7 +139,7 @@ Each look: **what it is** · **made of** (palette, type, texture) · **moves lik
   told by a hat, a colour, an object; bubbles that hold pictures; captions in a round, friendly face.
 - **Moves like:** a pose on the word, snapped into and held; walks from footprints; a new staging every shot; no wobble of the line.
 - **Best for:** history and war, a person's life, daily psychology, how a thing works, an idea told as a story; any age.
-- **Avoid when:** the viewer must see the real thing (a product, a place, footage that exists), or the grief is recent.
+- **Avoid when:** the viewer must see the real thing (a product, a place, footage that exists), the data is the subject, or the grief is recent.
 - **Engine:** `assets/html/toon/`, guide `references/toon.md`. Section 10 is the other sketch look: a hand writing on a ground.
 
 ## 11. Retro and subculture registers
