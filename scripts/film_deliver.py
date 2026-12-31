@@ -84,20 +84,25 @@ def srt_text(cues):
 
 
 CUE_STEP = 0.1      # s between readings of the page's caption
+CUE_BATCH = 40      # moments read from the page in one call
 
 
 def page_cues(p, duration, step=CUE_STEP):
     """[(t0, t1, text)] the captions an open film page (_filmpage.FilmPage) itself shows: its `[data-caption]` element
     read every `step` s through the film, while visible; None when the page marks no caption element.
     WHY: the slide-maker intro's final.srt came from the classic chunker (32 cues) while its page burned 48
-    phrase-split ones (2026-12-02); the subtitles and the animatic's captions are the ones the film shows."""
-    texts = p.ev("""(async () => { if (!document.querySelector('[data-caption]')) return null; const out = [];
-      for (let i = 0; i < %d; i++) { const r = window.seek(i * %r); if (r && r.then) await r;
+    phrase-split ones (2026-12-02); the subtitles and the animatic's captions are the ones the film shows.
+    The page is asked for CUE_BATCH moments at a time, and a page of drawn figures (Toon.dry) works them out without
+    drawing: a 47 s film of armies on a busy machine took longer than one call may, after it was encoded (2026-12-31)."""
+    if not p.ev("!!document.querySelector('[data-caption]')"):
+        return None
+    n, texts = int(duration / step) + 1, []
+    for a in range(0, n, CUE_BATCH):
+        texts += p.ev("""(async () => { const out = [], K = window.Toon, was = K && K.dry; if (K) K.dry = true;
+      try { for (let i = %d; i < %d; i++) { const r = window.seek(i * %r); if (r && r.then) await r;
         const e = document.querySelector('[data-caption]'), cs = e && getComputedStyle(e);
         out.push(e && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05 ? e.innerText : ''); }
-      return out; })()""" % (int(duration / step) + 1, step), True)
-    if texts is None:
-        return None
+      } finally { if (K) K.dry = was; } return out; })()""" % (a, min(a + CUE_BATCH, n), step), True)
     cues, cur, t0 = [], "", 0.0
     for i, raw in enumerate(texts + [""]):
         text = "\n".join(x.strip() for x in raw.splitlines() if x.strip())

@@ -92,6 +92,26 @@ def test_the_srt_is_the_captions_the_page_shows(tmp_path):
 
 
 @pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_a_heavy_film_is_asked_for_its_captions_a_little_at_a_time_and_without_drawing(tmp_path):
+    # one call for a whole 47 s film of armies ran past the 300 s a call may take, after the encode (2026-12-31)
+    import _filmpage as fp
+    (tmp_path / "film.html").write_text(PHRASED.replace("window.seek = (t) => {", "window.Toon = {dry: false}; window.drawn = 0; window.seek = (t) => { if (!Toon.dry) window.drawn++;"))
+    port, srv = fp.serve(str(tmp_path))
+    pg = fp.FilmPage(port, "film.html")
+    try:
+        asked, ev = [], pg.ev
+        pg.ev = lambda js, *a: (asked.append(js), ev(js, *a))[1]
+        before = ev("window.drawn")
+        cues = fd.page_cues(pg, 12.0)
+        assert [c[2] for c in cues] == ["Hand it", "the work.", "Keep the final say."], cues
+        assert len(asked) == 1 + -(-121 // fd.CUE_BATCH)
+        assert ev("window.drawn") == before and ev("Toon.dry") is False
+    finally:
+        pg.close()
+        srv.shutdown()
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
 def test_frames_nobody_recorded_are_not_encoded_against_another_page_without_a_written_reason(tmp_path):
     # the slide-maker intro (2026-12-02): film.html edited, only some shots re-rendered, the film encoded; a full
     # re-render showed the s21 fix missing from final.mp4

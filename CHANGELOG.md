@@ -27,6 +27,8 @@ Stick-figure films, as the animated-history and explainer channels make them, ar
   hidden (SIGN), for a caption over the edge of a thing and for anything drawn over the picture that touches it; it points at a thing cut by the frame's side and at one that
   grows out of a head. A building's outside is a wall to hang things on (`N.front`), a spear's butt rests on the ground whoever holds it, and
   a door's panels close up as it opens. An archer's elbow no longer jumps to its other side in one frame.
+- **Delivery no longer times out on a heavy film.** `film_deliver.py` read a whole film's captions from the page in one call; it now asks for a few
+  seconds at a time and has a drawn page work them out without drawing (over five minutes before, 26 s after, on the same busy machine).
 - **Somebody new can use it.** A fresh agent given only the guide and a script about bread made a 13-shot film; every place where the guide had left it to
   read the source is closed: `toon_list.py` prints each part and its options, a hand is put on a point with `Toon.reach`, the inside of anything is a
   place (`hollow`), a stream pours, a shelf holds goods, somebody eats or blows. Children, babies and round bodies sit, kneel and lie ON the floor, no
