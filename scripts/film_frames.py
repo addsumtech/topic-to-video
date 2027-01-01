@@ -77,10 +77,13 @@ PROBE_SHARE = 0.0002    # and the frame differs when more than this share of pix
 
 
 def _worker(port, page, frames, fps, out, quality, q):
+    parent = os.getppid()
     try:
         p, took = _fp.FilmPage(port, page), {}
         try:
             for f in frames:
+                if os.getppid() != parent:      # the render was stopped: its pages went on drawing for twelve minutes, six Chromes at full speed (2027-01-01)
+                    return
                 t0 = time.time()
                 p.seek(f / fps)
                 p.shot(os.path.join(out, "f_%05d.jpg" % f), "jpeg", quality)

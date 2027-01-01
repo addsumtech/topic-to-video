@@ -301,3 +301,28 @@ def test_at_takes_the_pages_shots_by_name(tmp_path):
     assert (d / "design/keyframes.jpg").read_bytes() == (d / "work/look/sheet.jpg").read_bytes()
     r = _run(d, "--at", "gaet")
     assert r.returncode == 2 and "gate duel" in r.stderr
+
+
+@pytest.mark.skipif(not CHROME, reason="Chrome not installed")
+def test_a_stopped_render_leaves_no_page_drawing(tmp_path):
+    """the main program was stopped, its six pages went on for twelve minutes and wrote old pictures into the film (2027-01-01)"""
+    import time
+    d = _film(tmp_path, seconds=300)
+    p = subprocess.Popen([sys.executable, SCRIPT, str(d), "--workers", "2"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        kids, out = [], os.path.join(str(d), "frames")
+        for _ in range(240):
+            kids = [int(q) for q in subprocess.run(["pgrep", "-P", str(p.pid)], capture_output=True, text=True).stdout.split()]
+            if len(kids) >= 2 and any(f.endswith(".jpg") for _r, _d, fs in os.walk(str(d)) for f in fs):
+                break
+            time.sleep(.25)
+        assert len(kids) >= 2, out
+    finally:
+        p.kill()
+        p.wait()
+    alive = lambda q: subprocess.run(["ps", "-o", "stat=", "-p", str(q)], capture_output=True, text=True).stdout.strip()[:1] not in ("", "Z")      # noqa: E731
+    for _ in range(120):
+        if not any(alive(q) for q in kids):
+            return
+        time.sleep(.25)
+    assert not [q for q in kids if alive(q)]
